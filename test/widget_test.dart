@@ -47,13 +47,20 @@ void main() {
       of: find.byType(CustomScrollView),
       matching: find.byType(Scrollable),
     );
-    await tester.scrollUntilVisible(
-      find.text('Work VPN'),
-      200,
-      scrollable: list,
-    );
-    await tester.tap(find.text('Work VPN'));
+    final workVpn = find.widgetWithText(ListTile, 'Work VPN');
+    await tester.scrollUntilVisible(workVpn, 400, scrollable: list);
+    for (var step = 0; step < 8; step++) {
+      final dy = tester.getTopLeft(workVpn).dy;
+      if (dy > 100 && dy < 420) {
+        break;
+      }
+      // Drag the list so a row sitting under the floating bar moves up.
+      await tester.drag(list, Offset(0, dy > 420 ? -220 : 80));
+      await tester.pump();
+    }
+    await tester.tap(workVpn);
     await tester.pump();
+    expect(find.byTooltip('Add item'), findsNothing);
     expect(find.text('demo-vpn-password'), findsNothing);
     await tester.tap(find.byTooltip('Show password'));
     await tester.pump();
@@ -78,6 +85,8 @@ void main() {
     await tester.pump();
     expect(find.text('correct-horse'), findsOneWidget);
 
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
     await tester.tap(find.text('Settings'));
     await tester.pump();
     await tester.tap(find.text('Security'));
@@ -137,6 +146,13 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Login'));
     await tester.pump();
+    expect(find.byTooltip('Add item'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Save'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Save'), findsOneWidget);
     await tester.tap(find.byTooltip('Generate password'));
     await tester.pump();
     await tester.tap(find.byTooltip('Show password'));
@@ -177,7 +193,13 @@ void main() {
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await tester.binding.setSurfaceSize(const Size(412, 915));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.binding.setSurfaceSize(null);
+    });
     await tester.pumpWidget(
       KeyvaultApp(
         key: UniqueKey(),
@@ -234,7 +256,13 @@ Future<void> _pump(
   Size size = const Size(412, 915),
 }) async {
   await tester.binding.setSurfaceSize(size);
-  addTearDown(() => tester.binding.setSurfaceSize(null));
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  addTearDown(() {
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+    tester.binding.setSurfaceSize(null);
+  });
   final settings = SettingsStore.memory()..languageCode = locale?.languageCode;
   await tester.pumpWidget(
     KeyvaultApp(

@@ -101,9 +101,9 @@ Merge rules, in order: higher revision wins; if the revision ties, the later tim
 - Offline audit for weak, reused, and old passwords (the age is configurable). Items that already have a TOTP secret are listed as 2FA supported. Compromised and breached checks need a network service and are shown as coming later. This build does not open a socket.
 - Export and import of the same encrypted file, through the system file picker.
 - Settings: vault, general (language and light or dark theme; dark is the default), security (auto-lock and biometrics), an autofill placeholder, advanced, help, and about.
-- English and Korean from the start (`lib/l10n`), no hard-coded UI strings, directional layout, Noto Sans CJK (Korean face, which covers Hangul, kana, and CJK ideographs), large text, and screen-reader labels.
+- English and Korean from the start (`lib/l10n`), no hard-coded UI strings, directional layout, Pretendard Regular and Bold (Latin and the full Hangul syllable block), large text, and screen-reader labels.
 
-Passphrases use the [EFF large wordlist](https://www.eff.org/deeplinks/2016/07/new-wordlists-random-passphrases) (CC BY 3.0). Noto Sans CJK is under the SIL Open Font License; see `assets/fonts/OFL.txt`.
+Passphrases use the [EFF large wordlist](https://www.eff.org/deeplinks/2016/07/new-wordlists-random-passphrases) (CC BY 3.0). Pretendard is under the SIL Open Font License; see `assets/fonts/OFL.txt` and `assets/fonts/NOTICE.txt`.
 
 ## Status
 

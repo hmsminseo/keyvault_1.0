@@ -143,8 +143,12 @@ class _VaultShell extends StatelessWidget {
     final showSecondary =
         desktop ||
         (!compact && controller.openItemId != null && !controller.adding);
+    // Pushed screens (add, edit, detail, and the other drills) are full screen
+    // on a phone. The floating bar stays on the four top-level tabs.
+    final showPhoneBar = compact && !controller.canBack;
     return Scaffold(
-      extendBody: compact,
+      resizeToAvoidBottomInset: true,
+      extendBody: showPhoneBar,
       appBar: AppBar(
         title: Text(vaultTitle(l10n, controller)),
         leading: controller.canBack
@@ -183,7 +187,9 @@ class _VaultShell extends StatelessWidget {
                 ],
               ],
             ),
-      bottomNavigationBar: compact ? _PhoneBar(controller: controller) : null,
+      bottomNavigationBar: showPhoneBar
+          ? _PhoneBar(controller: controller)
+          : null,
     );
   }
 }

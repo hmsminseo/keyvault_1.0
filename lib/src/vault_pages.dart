@@ -13,13 +13,15 @@ import 'package:material_ui/material_ui.dart';
 
 enum VaultSlot { compact, primary, secondary }
 
-/// Adds the floating bar's reserved space so the last row can scroll clear of it.
+/// Clears the floating bar, the system gesture area, and the keyboard so the
+/// last field and the Save button can scroll into view.
 EdgeInsetsGeometry barClearance(
   BuildContext context,
   EdgeInsetsGeometry padding,
 ) {
+  final media = MediaQuery.of(context);
   return padding.add(
-    EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+    EdgeInsets.only(bottom: media.padding.bottom + media.viewInsets.bottom),
   );
 }
 

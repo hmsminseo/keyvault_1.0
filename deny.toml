@@ -1,3 +1,7 @@
+# Bundled UI fonts are not Rust crates. Pretendard (Regular and Bold only)
+# is SIL OFL 1.1, which allows commercial use. The files include the full
+# Hangul syllable block. See assets/fonts/OFL.txt and assets/fonts/NOTICE.txt.
+#
 # Commercial-use license gate.
 # Anything not listed here is denied. That includes GPL, AGPL, and LGPL,
 # which are incompatible with shipping this app as closed-source software.
