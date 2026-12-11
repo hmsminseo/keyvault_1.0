@@ -1,0 +1,35 @@
+[package]
+name = "rust_lib_keyvault"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.93.1"
+publish = false
+license = "UNLICENSED"
+description = "Local-first vault core for the Keyvault password manager."
+
+[lib]
+name = "rust_lib_keyvault"
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+flutter_rust_bridge = "=2.13.0"
+argon2 = "=0.6.0"
+chacha20poly1305 = { version = "=0.11.0", features = ["zeroize"] }
+rand = "0.9"
+getrandom = "0.3"
+zeroize = { version = "1.8", features = ["derive"] }
+secrecy = "0.10"
+totp-rs = { version = "=6.0.0", default-features = false, features = ["std", "otpauth", "zeroize"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+thiserror = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

@@ -1,0 +1,15 @@
+#![forbid(unsafe_code)]
+
+pub(crate) mod crypto;
+pub(crate) mod error;
+pub(crate) mod format;
+pub(crate) mod generator;
+pub(crate) mod session;
+pub(crate) mod store;
+pub(crate) mod strength;
+pub(crate) mod sync;
+pub(crate) mod totp;
+pub(crate) mod vault;
+
+#[cfg(test)]
+pub(crate) mod testutil;

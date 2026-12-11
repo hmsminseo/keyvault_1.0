@@ -1,0 +1,151 @@
+import 'dart:typed_data';
+
+import 'package:keyvault/src/rust/api/vault.dart' as rust;
+
+/// The Dart view of the Rust core. Widget tests use a fake.
+abstract class VaultCore {
+  int get minMasterLength;
+
+  int passwordStrength(String password);
+
+  Future<rust.SessionInfo> createVault(String path, String password);
+
+  Future<rust.SessionInfo> unlockVault(String path, String password);
+
+  Future<rust.SessionInfo> unlockWithKey(String path, Uint8List vaultKey);
+
+  void lock(BigInt sessionId);
+
+  Uint8List copyVaultKey(BigInt sessionId);
+
+  Future<void> changeMasterPassword(BigInt sessionId, String newPassword);
+
+  List<rust.LoginSummary> listLogins(BigInt sessionId, String query);
+
+  rust.LoginDetail getLogin(BigInt sessionId, String id);
+
+  String saveLogin(BigInt sessionId, rust.LoginInput input);
+
+  void deleteLogin(BigInt sessionId, String id);
+
+  String generatePassword(rust.PasswordRequest request);
+
+  String generatePassphrase(int words, String separator);
+
+  rust.TotpView totpNow(String secret, int unixSeconds);
+
+  void exportVault(BigInt sessionId, String dest);
+
+  void importVault(String src, String dest);
+}
+
+class RustVaultCore implements VaultCore {
+  @override
+  int get minMasterLength => rust.minimumMasterLength();
+
+  @override
+  int passwordStrength(String password) =>
+      rust.passwordStrength(password: password);
+
+  @override
+  Future<rust.SessionInfo> createVault(String path, String password) {
+    return rust.createVault(path: path, password: password);
+  }
+
+  @override
+  Future<rust.SessionInfo> unlockVault(String path, String password) {
+    return rust.unlockVault(path: path, password: password);
+  }
+
+  @override
+  Future<rust.SessionInfo> unlockWithKey(String path, Uint8List vaultKey) {
+    return rust.unlockWithKey(path: path, vaultKey: vaultKey);
+  }
+
+  @override
+  void lock(BigInt sessionId) => rust.lockVault(sessionId: sessionId);
+
+  @override
+  Uint8List copyVaultKey(BigInt sessionId) =>
+      rust.copyVaultKey(sessionId: sessionId);
+
+  @override
+  Future<void> changeMasterPassword(BigInt sessionId, String newPassword) {
+    return rust.changeMasterPassword(
+      sessionId: sessionId,
+      newPassword: newPassword,
+    );
+  }
+
+  @override
+  List<rust.LoginSummary> listLogins(BigInt sessionId, String query) {
+    return rust.listLogins(sessionId: sessionId, query: query);
+  }
+
+  @override
+  rust.LoginDetail getLogin(BigInt sessionId, String id) {
+    return rust.getLogin(sessionId: sessionId, id: id);
+  }
+
+  @override
+  String saveLogin(BigInt sessionId, rust.LoginInput input) {
+    return rust.saveLogin(sessionId: sessionId, input: input);
+  }
+
+  @override
+  void deleteLogin(BigInt sessionId, String id) {
+    rust.deleteLogin(sessionId: sessionId, id: id);
+  }
+
+  @override
+  String generatePassword(rust.PasswordRequest request) {
+    return rust.generatePassword(request: request);
+  }
+
+  @override
+  String generatePassphrase(int words, String separator) {
+    return rust.generatePassphrase(words: words, separator: separator);
+  }
+
+  @override
+  rust.TotpView totpNow(String secret, int unixSeconds) {
+    return rust.totpNow(secret: secret, unixSeconds: unixSeconds);
+  }
+
+  @override
+  void exportVault(BigInt sessionId, String dest) {
+    rust.exportVault(sessionId: sessionId, dest: dest);
+  }
+
+  @override
+  void importVault(String src, String dest) {
+    rust.importVault(src: src, dest: dest);
+  }
+}
+
+String errorToken(Object error) {
+  final text = error.toString();
+  const tokens = [
+    'locked_out:',
+    'wrong_password',
+    'damaged',
+    'tampered',
+    'unsupported_version',
+    'weak_password',
+    'invalid_input',
+    'not_found',
+    'session_expired',
+  ];
+  for (final token in tokens) {
+    final index = text.indexOf(token);
+    if (index < 0) {
+      continue;
+    }
+    if (token == 'locked_out:') {
+      final match = RegExp(r'locked_out:(\d+)').firstMatch(text);
+      return 'locked_out:${match?.group(1) ?? '1'}';
+    }
+    return token;
+  }
+  return 'generic';
+}
