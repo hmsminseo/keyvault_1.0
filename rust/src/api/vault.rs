@@ -152,6 +152,13 @@ pub fn field_template(category: String) -> Result<Vec<FieldValue>, String> {
 }
 
 #[flutter_rust_bridge::frb(sync)]
+pub fn read_secret(session_id: u64, id: String, key: String) -> Result<String, String> {
+    session::get_item(session_id, &id)
+        .map(|item| item.value(&key).to_string())
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
 pub fn get_item(session_id: u64, id: String) -> Result<ItemDetail, String> {
     session::get_item(session_id, &id)
         .map(|item| ItemDetail {

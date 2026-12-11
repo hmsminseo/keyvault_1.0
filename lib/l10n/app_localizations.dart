@@ -374,7 +374,7 @@ abstract class AppLocalizations {
   /// No description provided for @copied.
   ///
   /// In en, this message translates to:
-  /// **'Copied. The clipboard clears in 30 seconds.'**
+  /// **'Copied, clears in 30s'**
   String get copied;
 
   /// No description provided for @totpCode.
@@ -940,6 +940,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Light'**
   String get themeLight;
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeSystem;
+
+  /// No description provided for @themeGlass.
+  ///
+  /// In en, this message translates to:
+  /// **'Liquid Glass'**
+  String get themeGlass;
+
+  /// No description provided for @reduceTransparency.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduce transparency'**
+  String get reduceTransparency;
+
+  /// No description provided for @reduceTransparencyHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Use solid surfaces instead of blur. High contrast does this too.'**
+  String get reduceTransparencyHelp;
+
+  /// No description provided for @licencesHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Licences'**
+  String get licencesHeading;
+
+  /// No description provided for @licencesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Pretendard Regular and Bold are used under the SIL Open Font License 1.1. The EFF large wordlist is CC BY 3.0.'**
+  String get licencesBody;
 
   /// No description provided for @auditAge.
   ///

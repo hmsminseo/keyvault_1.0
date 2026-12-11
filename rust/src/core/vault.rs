@@ -26,13 +26,30 @@ pub(crate) const BODY_VERSION_V1: u16 = 1;
 
 pub(crate) const CATEGORIES: [&str; 5] = ["login", "card", "note", "identity", "password"];
 
-#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct VaultBody {
     pub(crate) v: u16,
     pub(crate) vault_id: String,
     pub(crate) items: Vec<Item>,
+    /// Lowercased search blobs. Rebuilt when items change. Not written to disk.
+    #[serde(skip)]
+    index: std::cell::RefCell<SearchCache>,
 }
+
+#[derive(Clone, Default)]
+struct SearchCache {
+    stamp: u64,
+    rows: Vec<(String, String)>,
+}
+
+impl PartialEq for VaultBody {
+    fn eq(&self, other: &Self) -> bool {
+        self.v == other.v && self.vault_id == other.vault_id && self.items == other.items
+    }
+}
+
+impl Eq for VaultBody {}
 
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -229,6 +246,7 @@ pub(crate) fn migrate_v1(old: VaultBodyV1) -> Result<VaultBody, Error> {
         v: BODY_VERSION,
         vault_id: old.vault_id,
         items,
+        index: std::cell::RefCell::new(SearchCache::default()),
     })
 }
 
@@ -238,6 +256,7 @@ impl VaultBody {
             v: BODY_VERSION,
             vault_id,
             items: Vec::new(),
+            index: std::cell::RefCell::new(SearchCache::default()),
         }
     }
 
@@ -338,10 +357,25 @@ impl VaultBody {
 
     pub(crate) fn list_filtered(&self, query: &ItemQuery) -> Vec<ItemRow> {
         let needle = query.text.trim().to_lowercase();
+        self.ensure_index();
+        let matched = if needle.is_empty() {
+            None
+        } else {
+            let cache = self.index.borrow();
+            Some(
+                cache
+                    .rows
+                    .iter()
+                    .filter(|(_, haystack)| haystack.contains(&needle))
+                    .map(|(id, _)| id.clone())
+                    .collect::<std::collections::HashSet<_>>(),
+            )
+        };
         let mut rows: Vec<ItemRow> = self
             .items
             .iter()
             .filter(|item| !item.deleted)
+            .filter(|item| matched.as_ref().is_none_or(|ids| ids.contains(&item.id)))
             .filter(|item| !query.favorites_only || item.favorite)
             .filter(|item| {
                 query
@@ -355,7 +389,6 @@ impl VaultBody {
                     .as_ref()
                     .is_none_or(|tag| item.tags.iter().any(|own| own == tag))
             })
-            .filter(|item| needle.is_empty() || matches_query(item, &needle))
             .map(summary_of)
             .collect();
         rows.sort_by(|a, b| {
@@ -587,20 +620,50 @@ fn mask_number(raw: &str) -> String {
     format!("•••• {last}")
 }
 
-fn matches_query(item: &Item, needle: &str) -> bool {
-    let mut haystack = Vec::new();
-    haystack.push(item.category.to_lowercase());
-    for tag in &item.tags {
-        haystack.push(tag.to_lowercase());
+impl VaultBody {
+    fn search_stamp(&self) -> u64 {
+        let mut stamp = self.items.len() as u64;
+        for item in &self.items {
+            stamp = stamp
+                .wrapping_mul(131)
+                .wrapping_add(item.revision)
+                .wrapping_add(item.modified_ms as u64)
+                .wrapping_add(u64::from(item.deleted));
+        }
+        stamp
     }
-    for field in &item.fields {
-        haystack.push(field.value.to_lowercase());
+
+    /// Case-insensitive index. Hangul has no case, so `to_lowercase` keeps
+    /// syllables intact and Latin folds to lower case.
+    fn ensure_index(&self) {
+        let stamp = self.search_stamp();
+        if self.index.borrow().stamp == stamp {
+            return;
+        }
+        let mut rows = Vec::with_capacity(self.items.len());
+        for item in self.items.iter().filter(|item| !item.deleted) {
+            let mut haystack = String::new();
+            push_folded(&mut haystack, &item.category);
+            for tag in &item.tags {
+                push_folded(&mut haystack, tag);
+            }
+            for field in &item.fields {
+                push_folded(&mut haystack, &field.value);
+            }
+            rows.push((item.id.clone(), haystack));
+        }
+        let mut cache = self.index.borrow_mut();
+        for (_, mut haystack) in cache.rows.drain(..) {
+            haystack.zeroize();
+        }
+        cache.rows = rows;
+        cache.stamp = stamp;
     }
-    let found = haystack.iter().any(|part| part.contains(needle));
-    for part in &mut haystack {
-        part.zeroize();
-    }
-    found
+}
+
+fn push_folded(haystack: &mut String, value: &str) {
+    haystack.push('\n');
+    haystack.push_str(&value.to_lowercase());
 }
 
 fn prefer(candidate: &Item, current: &Item) -> bool {
@@ -634,6 +697,7 @@ pub(crate) fn merge_bodies(local: &VaultBody, remote: &VaultBody) -> Result<Vaul
         v: local.v,
         vault_id: local.vault_id.clone(),
         items: chosen.into_values().collect(),
+        index: std::cell::RefCell::new(SearchCache::default()),
     })
 }
 
@@ -861,6 +925,56 @@ mod tests {
                 .find(|f| f.key == "password")
                 .unwrap()
                 .sensitive
+        );
+    }
+
+    #[test]
+    fn search_is_case_insensitive_and_matches_hangul() {
+        let mut body = VaultBody::empty("vault".to_string());
+        body.upsert(
+            login_draft("예시 은행", "Ada@Example.com", "secret", "", "", None),
+            1,
+        )
+        .unwrap();
+        assert_eq!(body.list("은행").len(), 1);
+        assert_eq!(body.list("ADA@").len(), 1);
+        assert_eq!(body.list("예시").len(), 1);
+        assert!(body.list("없는이름").is_empty());
+    }
+
+    #[test]
+    fn search_one_thousand_items() {
+        let mut body = VaultBody::empty("vault".to_string());
+        for index in 0..1_000 {
+            body.upsert(
+                login_draft(
+                    &format!("Item {index}"),
+                    "ada",
+                    "secret-value",
+                    "",
+                    "",
+                    None,
+                ),
+                1,
+            )
+            .unwrap();
+        }
+        body.upsert(
+            login_draft("예시 은행", "ada", "secret-value", "", "", None),
+            1,
+        )
+        .unwrap();
+        let started = std::time::Instant::now();
+        let found = body.list("은행");
+        let elapsed = started.elapsed();
+        eprintln!("SEARCH_1000_MS={}", elapsed.as_secs_f64() * 1000.0);
+        assert_eq!(found.len(), 1);
+        assert!(elapsed.as_millis() < 200);
+        let again = std::time::Instant::now();
+        assert_eq!(body.list("item 999").len(), 1);
+        eprintln!(
+            "SEARCH_1000_CACHED_MS={}",
+            again.elapsed().as_secs_f64() * 1000.0
         );
     }
 }

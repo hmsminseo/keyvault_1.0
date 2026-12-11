@@ -37,7 +37,9 @@ class _CreateVaultScreenState extends State<CreateVaultScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final controller = widget.controller;
-    final score = _password.text.isEmpty ? 0 : controller.strength(_password.text);
+    final score = _password.text.isEmpty
+        ? 0
+        : controller.strength(_password.text);
     final min = controller.core.minMasterLength;
     final longEnough = _password.text.characters.length >= min;
     final matches = _password.text == _confirm.text;
@@ -49,7 +51,10 @@ class _CreateVaultScreenState extends State<CreateVaultScreen> {
             children: [
               Text(kAppName, style: Theme.of(context).textTheme.headlineMedium),
               const SizedBox(height: 8),
-              Text(l10n.createVaultTitle, style: Theme.of(context).textTheme.headlineSmall),
+              Text(
+                l10n.createVaultTitle,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
               const SizedBox(height: 12),
               Text(l10n.createVaultBody),
               const SizedBox(height: 24),
@@ -62,13 +67,18 @@ class _CreateVaultScreenState extends State<CreateVaultScreen> {
                   suffixIcon: IconButton(
                     tooltip: _obscure ? l10n.showPassword : l10n.hidePassword,
                     onPressed: () => setState(() => _obscure = !_obscure),
-                    icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+                    icon: Icon(
+                      _obscure ? Icons.visibility : Icons.visibility_off,
+                    ),
                   ),
                 ),
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 12),
-              StrengthMeter(score: score, label: strengthLabel(l10n, _password.text, score)),
+              StrengthMeter(
+                score: score,
+                label: strengthLabel(l10n, _password.text, score),
+              ),
               const SizedBox(height: 12),
               TextField(
                 controller: _confirm,
@@ -90,8 +100,11 @@ class _CreateVaultScreenState extends State<CreateVaultScreen> {
               FilledButton(
                 onPressed: controller.busy || !longEnough || !matches
                     ? null
-                    : () => controller.createVault(_password.text, _confirm.text),
-                child: Text(controller.busy ? l10n.working : l10n.createVaultButton),
+                    : () =>
+                          controller.createVault(_password.text, _confirm.text),
+                child: Text(
+                  controller.busy ? l10n.working : l10n.createVaultButton,
+                ),
               ),
             ],
           ),
@@ -145,11 +158,13 @@ class _UnlockScreenState extends State<UnlockScreen> {
   void _focusFallback() {
     final controller = widget.controller;
     final showPassword =
-        !controller.settings.biometricEnabled || controller.biometricNeedsPassword;
+        !controller.settings.biometricEnabled ||
+        controller.biometricNeedsPassword;
     if (!showPassword || _focusedFallback) {
       return;
     }
-    if (controller.settings.biometricEnabled && !controller.biometricNeedsPassword) {
+    if (controller.settings.biometricEnabled &&
+        !controller.biometricNeedsPassword) {
       return;
     }
     _focusedFallback = true;
@@ -187,7 +202,10 @@ class _UnlockScreenState extends State<UnlockScreen> {
             children: [
               Text(kAppName, style: Theme.of(context).textTheme.headlineMedium),
               const SizedBox(height: 8),
-              Text(l10n.unlockTitle, style: Theme.of(context).textTheme.headlineSmall),
+              Text(
+                l10n.unlockTitle,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
               const SizedBox(height: 12),
               Text(l10n.unlockBody),
               const SizedBox(height: 24),
@@ -214,9 +232,13 @@ class _UnlockScreenState extends State<UnlockScreen> {
                           icon: const Icon(Icons.fingerprint),
                         ),
                       IconButton(
-                        tooltip: _obscure ? l10n.showPassword : l10n.hidePassword,
+                        tooltip: _obscure
+                            ? l10n.showPassword
+                            : l10n.hidePassword,
                         onPressed: () => setState(() => _obscure = !_obscure),
-                        icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+                        icon: Icon(
+                          _obscure ? Icons.visibility : Icons.visibility_off,
+                        ),
                       ),
                     ],
                   ),
@@ -227,12 +249,23 @@ class _UnlockScreenState extends State<UnlockScreen> {
                 Padding(
                   padding: const EdgeInsetsDirectional.only(top: 12),
                   child: Text(
-                    explainToken(l10n, controller.errorToken, controller.core.minMasterLength),
+                    explainToken(
+                      l10n,
+                      controller.errorToken,
+                      controller.core.minMasterLength,
+                    ),
                   ),
                 ),
               const SizedBox(height: 24),
+              if (controller.busy)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 16),
+                  child: LinearProgressIndicator(),
+                ),
               FilledButton(
-                onPressed: controller.busy ? null : () => controller.unlock(_password.text),
+                onPressed: controller.busy
+                    ? null
+                    : () => controller.unlock(_password.text),
                 child: Text(controller.busy ? l10n.working : l10n.unlockButton),
               ),
             ],

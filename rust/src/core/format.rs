@@ -428,4 +428,46 @@ mod tests {
             Error::UnsupportedVersion
         );
     }
+
+    #[test]
+    fn malformed_input_never_panics() {
+        let samples: &[&[u8]] = &[
+            b"",
+            b"KVLT",
+            b"not a vault file",
+            &[0u8; 8],
+            &[0xff; 64],
+            &[0u8; 128],
+        ];
+        for bytes in samples {
+            let _ = validate_sealed(bytes);
+            let _ = unlock_with_password(bytes, &pw("correct horse battery staple"));
+        }
+        let mut junk = [0u8; 96];
+        for length in [0usize, 1, 3, 9, 16, 40, 96] {
+            junk[length.saturating_sub(1)] = 0x5a;
+            let _ = unlock_with_password(&junk[..length], &pw("x"));
+        }
+        let mut sealed = seal(&sample()).unwrap();
+        if sealed.len() > 20 {
+            sealed[20] ^= 0xff;
+        }
+        let _ = unlock_with_password(&sealed, &pw("correct horse battery staple"));
+    }
+
+    #[test]
+    fn unlock_with_mobile_kdf_reports_milliseconds() {
+        let kdf = KdfParams::mobile_default().unwrap();
+        let started = std::time::Instant::now();
+        let opened = create_vault(&pw("correct horse battery staple"), kdf, 1).unwrap();
+        let sealed = seal(&opened).unwrap();
+        let created_ms = started.elapsed().as_secs_f64() * 1000.0;
+        let unlocking = std::time::Instant::now();
+        let again = unlock_with_password(&sealed, &pw("correct horse battery staple")).unwrap();
+        let unlock_ms = unlocking.elapsed().as_secs_f64() * 1000.0;
+        eprintln!("CREATE_MS={created_ms}");
+        eprintln!("UNLOCK_MS={unlock_ms}");
+        assert_eq!(again.header.vault_id, opened.header.vault_id);
+        assert!(unlocking.elapsed().as_secs() < 30);
+    }
 }

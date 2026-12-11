@@ -209,6 +209,7 @@ void main() {
         vaultPath: path,
         lightOnly: true,
         trackIdle: false,
+        motion: Duration.zero,
       ),
     );
     await tester.pump();
@@ -244,6 +245,25 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(bio.reveals, 2);
   });
+
+  testWidgets('settings switches to liquid glass and can turn the blur off', (
+    tester,
+  ) async {
+    await _pump(tester, screenshot: 'settings', lightOnly: false);
+    await tester.tap(find.text('General'));
+    await tester.pump();
+    await tester.tap(find.text('Dark'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Liquid Glass').last);
+    await tester.pump();
+    expect(find.byKey(const Key('vault-glass')), findsOneWidget);
+
+    await tester.tap(find.text('Reduce transparency'));
+    await tester.pump();
+    expect(find.byKey(const Key('vault-glass')), findsNothing);
+    expect(find.text('Liquid Glass'), findsWidgets);
+  });
 }
 
 Future<void> _pump(
@@ -254,6 +274,7 @@ Future<void> _pump(
   double textScale = 1,
   TextDirection? direction,
   Size size = const Size(412, 915),
+  bool lightOnly = true,
 }) async {
   await tester.binding.setSurfaceSize(size);
   tester.view.devicePixelRatio = 1;
@@ -272,8 +293,9 @@ Future<void> _pump(
       biometrics: UnavailableBiometric(),
       vaultPath: '/tmp/keyvault-widget-test-missing.keyvault',
       screenshot: screenshot,
-      lightOnly: true,
+      lightOnly: lightOnly,
       trackIdle: false,
+      motion: Duration.zero,
       textScale: textScale,
       forcedDirection: direction,
     ),
@@ -427,6 +449,20 @@ class _FakeCore implements VaultCore {
     return [
       for (final key in keys) FieldValue(key: key, value: '', sensitive: false),
     ];
+  }
+
+  @override
+  String readSecret(BigInt sessionId, String id, String key) {
+    final item = _items[id];
+    if (item == null) {
+      return '';
+    }
+    for (final field in item.fields) {
+      if (field.key == key) {
+        return field.value;
+      }
+    }
+    return '';
   }
 
   @override

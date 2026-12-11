@@ -119,7 +119,9 @@ Checked on this build:
 - `flutter analyze`: no issues
 - `flutter test`: 8 passed (UI in English and Korean, large text, right-to-left, the biometric prompt firing once, and a real vault round trip through the bridge)
 
-The release APK is `app-release.apk` (arm64-v8a for the app, Flutter engine, and Rust core), signed with the local debug keystore. Screenshots of All Items, Browse, Audit, Settings, a login, and Add item with the generator, in English and Korean, at 412×915, 915×412, and 1280×800, are in `docs/screenshots/`. They were taken from the Linux build because this environment has no Android emulator. They use fake demo items only.
+Unlock and vault encryption run on a Rust worker (`async` bridge calls) so the UI can show progress. Search uses an in-memory index in the open vault and is case-insensitive; Hangul is matched as syllables. List rows are summaries and do not contain passwords. A password is read only when it is revealed or copied. Dart still cannot wipe a `String` the way Rust can zeroize memory: after a secret is dropped it waits for garbage collection. Text controllers are cleared when their screen is disposed, including when the vault locks.
+
+The release APK is arm64-v8a only, signed with the local debug keystore. Symbols are written outside the repo with `--split-debug-info`. Screenshots of All Items, Browse, Audit, Settings, a login, and Add item with the generator, in English and Korean, at 412×915, 915×412, and 1280×800, are in `docs/screenshots/`. They were taken from the Linux build because this environment has no Android emulator. They use fake demo items only.
 
 Not in this phase, and not started: Android autofill, Google Drive sync, LAN sync, a desktop product, and a browser extension. There is no web build.
 

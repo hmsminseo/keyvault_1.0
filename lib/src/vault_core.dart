@@ -34,6 +34,8 @@ abstract class VaultCore {
 
   rust.ItemDetail getItem(BigInt sessionId, String id);
 
+  String readSecret(BigInt sessionId, String id, String key);
+
   String saveItem(BigInt sessionId, rust.ItemInput input);
 
   void setFavorite(BigInt sessionId, String id, bool favorite);
@@ -67,7 +69,8 @@ class RustVaultCore implements VaultCore {
   int get minMasterLength => rust.minimumMasterLength();
 
   @override
-  int passwordStrength(String password) => rust.passwordStrength(password: password);
+  int passwordStrength(String password) =>
+      rust.passwordStrength(password: password);
 
   @override
   Future<rust.SessionInfo> createVault(String path, String password) {
@@ -88,11 +91,15 @@ class RustVaultCore implements VaultCore {
   void lock(BigInt sessionId) => rust.lockVault(sessionId: sessionId);
 
   @override
-  Uint8List copyVaultKey(BigInt sessionId) => rust.copyVaultKey(sessionId: sessionId);
+  Uint8List copyVaultKey(BigInt sessionId) =>
+      rust.copyVaultKey(sessionId: sessionId);
 
   @override
   Future<void> changeMasterPassword(BigInt sessionId, String newPassword) {
-    return rust.changeMasterPassword(sessionId: sessionId, newPassword: newPassword);
+    return rust.changeMasterPassword(
+      sessionId: sessionId,
+      newPassword: newPassword,
+    );
   }
 
   @override
@@ -113,7 +120,8 @@ class RustVaultCore implements VaultCore {
   }
 
   @override
-  List<String> listTags(BigInt sessionId) => rust.listTags(sessionId: sessionId);
+  List<String> listTags(BigInt sessionId) =>
+      rust.listTags(sessionId: sessionId);
 
   @override
   List<rust.FieldValue> fieldTemplate(String category) {
@@ -123,6 +131,11 @@ class RustVaultCore implements VaultCore {
   @override
   rust.ItemDetail getItem(BigInt sessionId, String id) {
     return rust.getItem(sessionId: sessionId, id: id);
+  }
+
+  @override
+  String readSecret(BigInt sessionId, String id, String key) {
+    return rust.readSecret(sessionId: sessionId, id: id, key: key);
   }
 
   @override
@@ -147,7 +160,11 @@ class RustVaultCore implements VaultCore {
 
   @override
   rust.AuditCounts auditCounts(BigInt sessionId, int nowMs, int maxAgeDays) {
-    return rust.auditCounts(sessionId: sessionId, nowMs: nowMs, maxAgeDays: maxAgeDays);
+    return rust.auditCounts(
+      sessionId: sessionId,
+      nowMs: nowMs,
+      maxAgeDays: maxAgeDays,
+    );
   }
 
   @override

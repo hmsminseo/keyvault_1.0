@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:keyvault/app_name.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/generator_controls.dart';
+import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/theme.dart';
@@ -288,47 +290,50 @@ class ItemSearchField extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: l10n.searchLabel,
-                prefixIcon: const Icon(Icons.search),
-                isDense: true,
+      child: GlassPanel(
+        radius: 16,
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                decoration: InputDecoration(
+                  hintText: l10n.searchLabel,
+                  prefixIcon: const Icon(Icons.search),
+                  isDense: true,
+                ),
+                onChanged: controller.setQuery,
               ),
-              onChanged: controller.setQuery,
             ),
-          ),
-          if (showSort)
-            PopupMenuButton<String>(
-              tooltip: l10n.sort,
-              onSelected: (value) {
-                if (value == 'favorites') {
-                  controller.toggleFavoritesFirst();
-                } else {
-                  controller.setSort(recent: value == 'recent');
-                }
-              },
-              itemBuilder: (context) => [
-                CheckedPopupMenuItem(
-                  value: 'title',
-                  checked: !controller.sortRecent,
-                  child: Text(l10n.sortTitle),
-                ),
-                CheckedPopupMenuItem(
-                  value: 'recent',
-                  checked: controller.sortRecent,
-                  child: Text(l10n.sortRecent),
-                ),
-                CheckedPopupMenuItem(
-                  value: 'favorites',
-                  checked: controller.favoritesFirst,
-                  child: Text(l10n.favoritesFirst),
-                ),
-              ],
-            ),
-        ],
+            if (showSort)
+              PopupMenuButton<String>(
+                tooltip: l10n.sort,
+                onSelected: (value) {
+                  if (value == 'favorites') {
+                    controller.toggleFavoritesFirst();
+                  } else {
+                    controller.setSort(recent: value == 'recent');
+                  }
+                },
+                itemBuilder: (context) => [
+                  CheckedPopupMenuItem(
+                    value: 'title',
+                    checked: !controller.sortRecent,
+                    child: Text(l10n.sortTitle),
+                  ),
+                  CheckedPopupMenuItem(
+                    value: 'recent',
+                    checked: controller.sortRecent,
+                    child: Text(l10n.sortRecent),
+                  ),
+                  CheckedPopupMenuItem(
+                    value: 'favorites',
+                    checked: controller.favoritesFirst,
+                    child: Text(l10n.favoritesFirst),
+                  ),
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -361,39 +366,65 @@ class ItemListPage extends StatelessWidget {
       children: [
         ItemSearchField(controller: controller, showSort: showSort),
         Expanded(
-          child: rows.isEmpty
-              ? Padding(
-                  padding: EdgeInsets.only(
-                    bottom: MediaQuery.paddingOf(context).bottom,
-                  ),
-                  child: Center(
-                    child: Text(
-                      controller.query.isEmpty ? l10n.noItems : l10n.noMatches,
-                    ),
-                  ),
-                )
-              : CustomScrollView(
-                  slivers: [
-                    for (final group in groups) ...[
-                      if (group.header.isNotEmpty)
-                        SliverPersistentHeader(
-                          pinned: true,
-                          delegate: _LetterHeader(group.header),
-                        ),
-                      SliverList(
-                        delegate: SliverChildBuilderDelegate((context, index) {
-                          final item = group.rows[index];
-                          return _ItemRow(controller: controller, item: item);
-                        }, childCount: group.rows.length),
-                      ),
-                    ],
-                    SliverPadding(
+          child: GlassPanel(
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (notification) {
+                if (notification is OverscrollNotification &&
+                    notification.overscroll < 0 &&
+                    notification.metrics.pixels <= 0) {
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  final field = FocusScope.of(context).focusedChild;
+                  if (field == null) {
+                    // Pulling down at the top moves focus to the search field.
+                    FocusScope.of(context).nextFocus();
+                  }
+                }
+                return false;
+              },
+              child: rows.isEmpty
+                  ? Padding(
                       padding: EdgeInsets.only(
                         bottom: MediaQuery.paddingOf(context).bottom,
                       ),
+                      child: Center(
+                        child: Text(
+                          controller.query.isEmpty
+                              ? l10n.noItems
+                              : l10n.noMatches,
+                        ),
+                      ),
+                    )
+                  : CustomScrollView(
+                      slivers: [
+                        for (final group in groups) ...[
+                          if (group.header.isNotEmpty)
+                            SliverPersistentHeader(
+                              pinned: true,
+                              delegate: _LetterHeader(group.header),
+                            ),
+                          SliverList(
+                            delegate: SliverChildBuilderDelegate((
+                              context,
+                              index,
+                            ) {
+                              final item = group.rows[index];
+                              return _ItemRow(
+                                key: ValueKey(item.id),
+                                controller: controller,
+                                item: item,
+                              );
+                            }, childCount: group.rows.length),
+                          ),
+                        ],
+                        SliverPadding(
+                          padding: EdgeInsets.only(
+                            bottom: MediaQuery.paddingOf(context).bottom,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+            ),
+          ),
         ),
       ],
     );
@@ -401,7 +432,7 @@ class ItemListPage extends StatelessWidget {
 }
 
 class _ItemRow extends StatelessWidget {
-  const _ItemRow({required this.controller, required this.item});
+  const _ItemRow({super.key, required this.controller, required this.item});
 
   final VaultController controller;
   final ItemSummary item;
@@ -409,15 +440,51 @@ class _ItemRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selected = controller.openItemId == item.id;
-    return ListTile(
-      selected: selected,
-      leading: _LetterBadge(title: item.title, category: item.category),
-      title: Text(item.title),
-      subtitle: item.subtitle.isEmpty ? null : Text(item.subtitle),
-      trailing: item.favorite
-          ? const Icon(Icons.star, color: Color(0xFFE2B340))
-          : null,
-      onTap: () => controller.openItem(item.id),
+    final l10n = AppLocalizations.of(context);
+    return Dismissible(
+      key: ValueKey('swipe-${item.id}'),
+      confirmDismiss: (direction) async {
+        if (direction == DismissDirection.startToEnd) {
+          final secret = controller.readSecret(item.id, 'password');
+          if (secret != null && secret.isNotEmpty) {
+            await controller.copy(secret);
+          }
+        } else {
+          await controller.toggleFavoriteId(item.id);
+          HapticFeedback.selectionClick();
+        }
+        return false;
+      },
+      background: ColoredBox(
+        color: const Color(0xFF1D5BDB),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 20),
+            child: Text(l10n.copyPassword),
+          ),
+        ),
+      ),
+      secondaryBackground: ColoredBox(
+        color: const Color(0xFF2F6FED),
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(end: 20),
+            child: Text(l10n.favorite),
+          ),
+        ),
+      ),
+      child: ListTile(
+        selected: selected,
+        leading: _LetterBadge(title: item.title, category: item.category),
+        title: Text(item.title),
+        subtitle: item.subtitle.isEmpty ? null : Text(item.subtitle),
+        trailing: item.favorite
+            ? const Icon(Icons.star, color: Color(0xFFE2B340))
+            : null,
+        onTap: () => controller.openItem(item.id),
+      ),
     );
   }
 }
@@ -728,8 +795,10 @@ class AuditPage extends StatelessWidget {
     String kind,
     Color accent,
   ) {
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainer,
+    final tile = Material(
+      color: vaultGlass(context)
+          ? Colors.transparent
+          : Theme.of(context).colorScheme.surfaceContainer,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -765,6 +834,7 @@ class AuditPage extends StatelessWidget {
         ),
       ),
     );
+    return GlassPanel(radius: 16, child: tile);
   }
 }
 
@@ -838,7 +908,7 @@ class SettingsPageBody extends StatelessWidget {
       SettingsPage.about => _textPage(
         context,
         kAppName,
-        '${l10n.aboutVersion(kAppVersion)}\n\n${l10n.aboutBody}',
+        '${l10n.aboutVersion(kAppVersion)}\n\n${l10n.aboutBody}\n\n${l10n.licencesHeading}\n${l10n.licencesBody}',
       ),
       null => const SizedBox.shrink(),
     };
@@ -889,13 +959,40 @@ class SettingsPageBody extends StatelessWidget {
       children: [
         Text(l10n.theme, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
-        SegmentedButton<bool>(
-          segments: [
-            ButtonSegment(value: false, label: Text(l10n.themeDark)),
-            ButtonSegment(value: true, label: Text(l10n.themeLight)),
+        DropdownButtonFormField<AppThemeChoice>(
+          initialValue: settings.theme,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: l10n.theme),
+          items: [
+            DropdownMenuItem(
+              value: AppThemeChoice.dark,
+              child: Text(l10n.themeDark),
+            ),
+            DropdownMenuItem(
+              value: AppThemeChoice.light,
+              child: Text(l10n.themeLight),
+            ),
+            DropdownMenuItem(
+              value: AppThemeChoice.system,
+              child: Text(l10n.themeSystem),
+            ),
+            DropdownMenuItem(
+              value: AppThemeChoice.glass,
+              child: Text(l10n.themeGlass),
+            ),
           ],
-          selected: {settings.themeLight},
-          onSelectionChanged: (value) => controller.setThemeLight(value.first),
+          onChanged: (value) {
+            if (value != null) {
+              controller.setTheme(value);
+            }
+          },
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.reduceTransparency),
+          subtitle: Text(l10n.reduceTransparencyHelp),
+          value: settings.reduceTransparency,
+          onChanged: controller.setReduceTransparency,
         ),
         const SizedBox(height: 16),
         DropdownButtonFormField<String?>(
@@ -1163,7 +1260,9 @@ class _ItemFormState extends State<ItemForm> {
   void initState() {
     super.initState();
     final controller = widget.controller;
-    final existing = controller.editing ? controller.readOpenItem() : null;
+    final existing = controller.editing
+        ? controller.readOpenItem(includeSecrets: true)
+        : null;
     final template = controller.core.fieldTemplate(widget.category);
     for (final field in template) {
       var value = existing == null ? '' : fieldValue(existing, field.key);
@@ -1182,6 +1281,7 @@ class _ItemFormState extends State<ItemForm> {
   @override
   void dispose() {
     for (final controller in _fields.values) {
+      controller.clear();
       controller.dispose();
     }
     _tags.dispose();
@@ -1195,6 +1295,7 @@ class _ItemFormState extends State<ItemForm> {
       setState(() => _error = l10n.generatorNeedsSet);
       return;
     }
+    HapticFeedback.selectionClick();
     final value = widget.controller.generateUsingSettings();
     _fields['password']?.text = value;
     widget.controller.generatedDraft = value;
@@ -1368,6 +1469,7 @@ class ItemDetailPage extends StatefulWidget {
 class _ItemDetailPageState extends State<ItemDetailPage> {
   Timer? _timer;
   bool _reveal = false;
+  String? _password;
 
   @override
   void initState() {
@@ -1375,9 +1477,10 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     final item = widget.controller.readOpenItem();
     if (item != null && fieldValue(item, 'totp').isNotEmpty) {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) {
-          setState(() {});
+        if (!mounted || !widget.controller.inForeground) {
+          return;
         }
+        setState(() {});
       });
     }
   }
@@ -1385,6 +1488,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   @override
   void dispose() {
     _timer?.cancel();
+    _password = null;
     super.dispose();
   }
 
@@ -1466,7 +1570,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     FieldValue field,
   ) {
     final hidden = field.key == 'password' && !_reveal;
-    final shown = hidden ? '•' * field.value.length : field.value;
+    final shown = field.key == 'password'
+        ? (hidden ? field.value : (_password ?? field.value))
+        : field.value;
     return Padding(
       padding: const EdgeInsetsDirectional.only(bottom: 8),
       child: Row(
@@ -1486,7 +1592,17 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
           if (field.key == 'password')
             IconButton(
               tooltip: _reveal ? l10n.hidePassword : l10n.showPassword,
-              onPressed: () => setState(() => _reveal = !_reveal),
+              onPressed: () {
+                setState(() {
+                  _reveal = !_reveal;
+                  _password = _reveal
+                      ? widget.controller.readSecret(
+                          widget.controller.openItemId ?? '',
+                          'password',
+                        )
+                      : null;
+                });
+              },
               icon: Icon(_reveal ? Icons.visibility_off : Icons.visibility),
             ),
           if (field.key == 'username' || field.key == 'password')
@@ -1495,12 +1611,14 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                   ? l10n.copyUsername
                   : l10n.copyPassword,
               onPressed: () async {
-                await widget.controller.copy(field.value);
-                if (!context.mounted) {
-                  return;
-                }
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text(l10n.copied)));
+                final value = field.key == 'password'
+                    ? (widget.controller.readSecret(
+                            widget.controller.openItemId ?? '',
+                            'password',
+                          ) ??
+                          '')
+                    : field.value;
+                await widget.controller.copy(value);
               },
               icon: const Icon(Icons.copy),
             ),
@@ -1568,6 +1686,7 @@ class _GeneratorPageState extends State<GeneratorPage> {
       setState(() => _error = l10n.generatorNeedsSet);
       return;
     }
+    HapticFeedback.selectionClick();
     final value = widget.controller.generateUsingSettings();
     widget.controller.generatedDraft = value;
     setState(() {

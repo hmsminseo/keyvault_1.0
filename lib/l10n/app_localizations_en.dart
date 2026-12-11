@@ -154,7 +154,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get copyPassword => 'Copy password';
 
   @override
-  String get copied => 'Copied. The clipboard clears in 30 seconds.';
+  String get copied => 'Copied, clears in 30s';
 
   @override
   String get totpCode => 'Authentication code';
@@ -450,6 +450,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themeLight => 'Light';
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
+  String get themeGlass => 'Liquid Glass';
+
+  @override
+  String get reduceTransparency => 'Reduce transparency';
+
+  @override
+  String get reduceTransparencyHelp =>
+      'Use solid surfaces instead of blur. High contrast does this too.';
+
+  @override
+  String get licencesHeading => 'Licences';
+
+  @override
+  String get licencesBody =>
+      'Pretendard Regular and Bold are used under the SIL Open Font License 1.1. The EFF large wordlist is CC BY 3.0.';
 
   @override
   String get auditAge => 'Password age';

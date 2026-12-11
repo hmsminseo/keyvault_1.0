@@ -67,6 +67,16 @@ List<String> listTags({required BigInt sessionId}) =>
 List<FieldValue> fieldTemplate({required String category}) =>
     RustLib.instance.api.crateApiVaultFieldTemplate(category: category);
 
+String readSecret({
+  required BigInt sessionId,
+  required String id,
+  required String key,
+}) => RustLib.instance.api.crateApiVaultReadSecret(
+  sessionId: sessionId,
+  id: id,
+  key: key,
+);
+
 ItemDetail getItem({required BigInt sessionId, required String id}) =>
     RustLib.instance.api.crateApiVaultGetItem(sessionId: sessionId, id: id);
 

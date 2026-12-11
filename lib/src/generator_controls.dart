@@ -72,10 +72,26 @@ class GeneratorControls extends StatelessWidget {
             },
             onChangeEnd: (_) => onCommit(),
           ),
-          _set(l10n.lowercase, settings.lower, (value) => settings.lower = value),
-          _set(l10n.uppercase, settings.upper, (value) => settings.upper = value),
-          _set(l10n.digits, settings.digits, (value) => settings.digits = value),
-          _set(l10n.symbols, settings.symbols, (value) => settings.symbols = value),
+          _set(
+            l10n.lowercase,
+            settings.lower,
+            (value) => settings.lower = value,
+          ),
+          _set(
+            l10n.uppercase,
+            settings.upper,
+            (value) => settings.upper = value,
+          ),
+          _set(
+            l10n.digits,
+            settings.digits,
+            (value) => settings.digits = value,
+          ),
+          _set(
+            l10n.symbols,
+            settings.symbols,
+            (value) => settings.symbols = value,
+          ),
           _set(
             l10n.excludeAmbiguous,
             settings.excludeAmbiguous,

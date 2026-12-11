@@ -10,27 +10,61 @@ import 'package:path_provider/path_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await RustLib.init();
-  final screenshot = Platform.environment['KEYVAULT_SCREEN'];
-  final language = Platform.environment['KEYVAULT_LANG'];
-  final settings = screenshot == null
-      ? await SettingsStore.load()
-      : SettingsStore.memory();
-  if (screenshot != null && (language == 'en' || language == 'ko')) {
-    settings.languageCode = language;
+  runApp(const _Boot());
+}
+
+class _Boot extends StatefulWidget {
+  const _Boot();
+
+  @override
+  State<_Boot> createState() => _BootState();
+}
+
+class _BootState extends State<_Boot> {
+  Widget? _app;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
-  final path = screenshot == null
-      ? await _vaultPath()
-      : await _screenshotPath();
-  runApp(
-    KeyvaultApp(
-      core: RustVaultCore(),
-      settings: settings,
-      biometrics: screenshot == null ? PlatformBiometric() : UnavailableBiometric(),
-      vaultPath: path,
-      screenshot: screenshot,
-    ),
-  );
+
+  Future<void> _start() async {
+    await RustLib.init();
+    final screenshot = Platform.environment['KEYVAULT_SCREEN'];
+    final language = Platform.environment['KEYVAULT_LANG'];
+    final settings = screenshot == null
+        ? await SettingsStore.load()
+        : SettingsStore.memory();
+    if (screenshot != null && (language == 'en' || language == 'ko')) {
+      settings.languageCode = language;
+    }
+    if (Platform.environment['KEYVAULT_THEME'] == 'glass') {
+      settings.theme = AppThemeChoice.glass;
+    }
+    final path = screenshot == null
+        ? await _vaultPath()
+        : await _screenshotPath();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _app = KeyvaultApp(
+        core: RustVaultCore(),
+        settings: settings,
+        biometrics: screenshot == null
+            ? PlatformBiometric()
+            : UnavailableBiometric(),
+        vaultPath: path,
+        screenshot: screenshot,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _app ?? const ColoredBox(color: Color(0xFF0C0D10));
+  }
 }
 
 Future<String> _vaultPath() async {
@@ -39,7 +73,9 @@ Future<String> _vaultPath() async {
 }
 
 Future<String> _screenshotPath() async {
-  final dir = Directory('${Directory.systemTemp.path}${Platform.pathSeparator}keyvault-shot');
+  final dir = Directory(
+    '${Directory.systemTemp.path}${Platform.pathSeparator}keyvault-shot',
+  );
   if (dir.existsSync()) {
     await dir.delete(recursive: true);
   }

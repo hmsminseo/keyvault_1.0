@@ -1,5 +1,16 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+enum AppThemeChoice { dark, light, system, glass }
+
+AppThemeChoice themeChoiceFrom(String? raw) {
+  return switch (raw) {
+    'light' => AppThemeChoice.light,
+    'system' => AppThemeChoice.system,
+    'glass' => AppThemeChoice.glass,
+    _ => AppThemeChoice.dark,
+  };
+}
+
 /// Last generator choices. Generation itself stays in the Rust core.
 class GeneratorSettings {
   GeneratorSettings({
@@ -46,7 +57,8 @@ class SettingsStore {
     required this.autoLockSeconds,
     required this.biometricEnabled,
     required this.languageCode,
-    required this.themeLight,
+    required this.theme,
+    required this.reduceTransparency,
     required this.auditMaxAgeDays,
     required this.generator,
     this.persist = true,
@@ -57,7 +69,8 @@ class SettingsStore {
     : autoLockSeconds = 300,
       biometricEnabled = false,
       languageCode = null,
-      themeLight = false,
+      theme = AppThemeChoice.dark,
+      reduceTransparency = false,
       auditMaxAgeDays = 180,
       generator = GeneratorSettings.defaults(),
       persist = false;
@@ -67,7 +80,8 @@ class SettingsStore {
   int autoLockSeconds;
   bool biometricEnabled;
   String? languageCode;
-  bool themeLight;
+  AppThemeChoice theme;
+  bool reduceTransparency;
   int auditMaxAgeDays;
   final GeneratorSettings generator;
   final bool persist;
@@ -76,11 +90,18 @@ class SettingsStore {
     final prefs = await SharedPreferences.getInstance();
     final language = prefs.getString('language');
     final defaults = GeneratorSettings.defaults();
+    final storedTheme = prefs.getString('theme');
+    final theme = storedTheme == null
+        ? ((prefs.getBool('theme_light') ?? false)
+              ? AppThemeChoice.light
+              : AppThemeChoice.dark)
+        : themeChoiceFrom(storedTheme);
     return SettingsStore(
       autoLockSeconds: prefs.getInt('auto_lock_seconds') ?? 300,
       biometricEnabled: prefs.getBool('biometric_enabled') ?? false,
       languageCode: language == null || language.isEmpty ? null : language,
-      themeLight: prefs.getBool('theme_light') ?? false,
+      theme: theme,
+      reduceTransparency: prefs.getBool('reduce_transparency') ?? false,
       auditMaxAgeDays: prefs.getInt('audit_max_age_days') ?? 180,
       generator: GeneratorSettings(
         passphrase: prefs.getBool('gen_passphrase') ?? defaults.passphrase,
@@ -90,7 +111,8 @@ class SettingsStore {
         upper: prefs.getBool('gen_upper') ?? defaults.upper,
         digits: prefs.getBool('gen_digits') ?? defaults.digits,
         symbols: prefs.getBool('gen_symbols') ?? defaults.symbols,
-        excludeAmbiguous: prefs.getBool('gen_ambiguous') ?? defaults.excludeAmbiguous,
+        excludeAmbiguous:
+            prefs.getBool('gen_ambiguous') ?? defaults.excludeAmbiguous,
         separator: prefs.getString('gen_separator') ?? defaults.separator,
       ),
     );
@@ -103,7 +125,8 @@ class SettingsStore {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('auto_lock_seconds', autoLockSeconds);
     await prefs.setBool('biometric_enabled', biometricEnabled);
-    await prefs.setBool('theme_light', themeLight);
+    await prefs.setString('theme', theme.name);
+    await prefs.setBool('reduce_transparency', reduceTransparency);
     await prefs.setInt('audit_max_age_days', auditMaxAgeDays);
     if (languageCode == null) {
       await prefs.remove('language');

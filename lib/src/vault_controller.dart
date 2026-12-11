@@ -39,8 +39,17 @@ class VaultController {
   SettingsPage? settingsPage;
   BigInt? sessionId;
   List<ItemSummary> items = [];
+  List<ItemSummary>? searchHits;
   List<ItemSummary> auditRows = [];
-  AuditCounts audit = const AuditCounts(weak: 0, reused: 0, old: 0, totp: 0, excluded: 0);
+  bool inForeground = true;
+  int copyNotice = 0;
+  AuditCounts audit = const AuditCounts(
+    weak: 0,
+    reused: 0,
+    old: 0,
+    totp: 0,
+    excluded: 0,
+  );
   String query = '';
   bool favoritesFirst = false;
   bool sortRecent = false;
@@ -114,7 +123,9 @@ class VaultController {
       await _prepareScreenshot(screenshot);
       return;
     }
-    phase = File(vaultPath).existsSync() ? VaultPhase.unlock : VaultPhase.create;
+    phase = File(vaultPath).existsSync()
+        ? VaultPhase.unlock
+        : VaultPhase.create;
     _notify();
   }
 
@@ -153,6 +164,9 @@ class VaultController {
       phase = VaultPhase.ready;
       await _reload();
     });
+    if (phase == VaultPhase.ready && errorToken == null) {
+      HapticFeedback.lightImpact();
+    }
   }
 
   Future<void> unlock(String password) async {
@@ -164,6 +178,9 @@ class VaultController {
       errorToken = null;
       await _reload();
     });
+    if (phase == VaultPhase.ready && errorToken == null) {
+      HapticFeedback.lightImpact();
+    }
   }
 
   Future<void> unlockWithBiometrics({
@@ -179,7 +196,11 @@ class VaultController {
     busy = true;
     _notify();
     try {
-      final attempt = await biometrics.reveal(title: title, reason: reason, cancel: cancel);
+      final attempt = await biometrics.reveal(
+        title: title,
+        reason: reason,
+        cancel: cancel,
+      );
       switch (attempt.outcome) {
         case BiometricOutcome.success:
           final key = attempt.key;
@@ -234,6 +255,7 @@ class VaultController {
     final id = sessionId;
     sessionId = null;
     items = [];
+    searchHits = null;
     auditRows = [];
     openItemId = null;
     adding = false;
@@ -254,13 +276,39 @@ class VaultController {
     if (id != null) {
       core.lock(id);
     }
-    phase = File(vaultPath).existsSync() ? VaultPhase.unlock : VaultPhase.create;
+    phase = File(vaultPath).existsSync()
+        ? VaultPhase.unlock
+        : VaultPhase.create;
+    _notify();
+  }
+
+  void setForeground(bool value) {
+    if (inForeground == value) {
+      return;
+    }
+    inForeground = value;
     _notify();
   }
 
   void setQuery(String value) {
     query = value;
+    _applyQuery();
     _notify();
+  }
+
+  void _applyQuery() {
+    final id = sessionId;
+    final needle = query.trim();
+    if (id == null || needle.isEmpty) {
+      searchHits = null;
+      return;
+    }
+    try {
+      searchHits = core.listItems(id, query: needle);
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      searchHits = [];
+    }
   }
 
   void setSort({required bool recent}) {
@@ -437,11 +485,13 @@ class VaultController {
   }
 
   List<ItemSummary> visibleItems({bool auditList = false}) {
-    final source = auditList ? auditRows : items;
+    final fromRust = !auditList && searchHits != null;
+    final source = auditList ? auditRows : (searchHits ?? items);
     final needle = query.trim().toLowerCase();
     final rows = source.where((item) {
       if (!auditList) {
-        if (categoryFilter == 'more' && knownCategories.contains(item.category)) {
+        if (categoryFilter == 'more' &&
+            knownCategories.contains(item.category)) {
           return false;
         }
         if (categoryFilter != null &&
@@ -453,7 +503,7 @@ class VaultController {
           return false;
         }
       }
-      if (needle.isEmpty) {
+      if (fromRust || needle.isEmpty) {
         return true;
       }
       return item.title.toLowerCase().contains(needle) ||
@@ -474,7 +524,9 @@ class VaultController {
 
   int countCategory(String category) {
     if (category == 'more') {
-      return items.where((item) => !knownCategories.contains(item.category)).length;
+      return items
+          .where((item) => !knownCategories.contains(item.category))
+          .length;
     }
     return items.where((item) => item.category == category).length;
   }
@@ -511,14 +563,38 @@ class VaultController {
     );
   }
 
-  ItemDetail? readOpenItem() {
+  ItemDetail? readOpenItem({bool includeSecrets = false}) {
     final id = sessionId;
     final itemId = openItemId;
     if (id == null || itemId == null) {
       return null;
     }
     try {
-      return core.getItem(id, itemId);
+      final item = core.getItem(id, itemId);
+      if (includeSecrets) {
+        return item;
+      }
+      return ItemDetail(
+        id: item.id,
+        category: item.category,
+        favorite: item.favorite,
+        auditExcluded: item.auditExcluded,
+        tags: item.tags,
+        revision: item.revision,
+        modifiedMs: item.modifiedMs,
+        fields: [
+          for (final field in item.fields)
+            if ((field.key == 'password' || field.key == 'cvv') &&
+                field.value.isNotEmpty)
+              FieldValue(
+                key: field.key,
+                value: '•' * field.value.length,
+                sensitive: true,
+              )
+            else
+              field,
+        ],
+      );
     } catch (error) {
       errorToken = errorTokenOf(error);
       return null;
@@ -584,7 +660,8 @@ class VaultController {
 
   int strength(String password) => core.passwordStrength(password);
 
-  String generatePassword(PasswordRequest request) => core.generatePassword(request);
+  String generatePassword(PasswordRequest request) =>
+      core.generatePassword(request);
 
   String generatePassphrase(int words, String separator) {
     return core.generatePassphrase(words, separator);
@@ -597,6 +674,9 @@ class VaultController {
 
   Future<void> copy(String value) async {
     await Clipboard.setData(ClipboardData(text: value));
+    HapticFeedback.selectionClick();
+    copyNotice++;
+    _notify();
     final generation = ++_copyGeneration;
     unawaited(
       Future<void>.delayed(const Duration(seconds: 30), () async {
@@ -623,9 +703,47 @@ class VaultController {
     _notify();
   }
 
-  Future<void> setThemeLight(bool light) async {
-    settings.themeLight = light;
+  Future<void> setTheme(AppThemeChoice choice) async {
+    settings.theme = choice;
     await settings.save();
+    _notify();
+  }
+
+  Future<void> setReduceTransparency(bool value) async {
+    settings.reduceTransparency = value;
+    await settings.save();
+    _notify();
+  }
+
+  String? readSecret(String itemId, String key) {
+    final id = sessionId;
+    if (id == null) {
+      return null;
+    }
+    try {
+      return core.readSecret(id, itemId, key);
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      _notify();
+      return null;
+    }
+  }
+
+  Future<void> toggleFavoriteId(String itemId) async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    final current = items.where((row) => row.id == itemId);
+    if (current.isEmpty) {
+      return;
+    }
+    try {
+      core.setFavorite(id, itemId, !current.first.favorite);
+      await _reload();
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
     _notify();
   }
 
@@ -718,7 +836,10 @@ class VaultController {
       _notify();
       return;
     }
-    final info = await core.createVault(vaultPath, 'Screenshot-demo-password-1');
+    final info = await core.createVault(
+      vaultPath,
+      'Screenshot-demo-password-1',
+    );
     sessionId = info.sessionId;
     if (screen != 'unlock') {
       _seedScreenshotItems();
@@ -869,9 +990,15 @@ class VaultController {
       return;
     }
     items = core.listItems(id);
+    _applyQuery();
     audit = core.auditCounts(id, _nowMs, settings.auditMaxAgeDays);
     if (auditKind != null && countedAudits.contains(auditKind)) {
-      auditRows = core.auditItems(id, auditKind!, _nowMs, settings.auditMaxAgeDays);
+      auditRows = core.auditItems(
+        id,
+        auditKind!,
+        _nowMs,
+        settings.auditMaxAgeDays,
+      );
     }
   }
 
@@ -884,6 +1011,7 @@ class VaultController {
       errorToken = null;
     } catch (error) {
       errorToken = errorTokenOf(error);
+      HapticFeedback.mediumImpact();
     } finally {
       busy = false;
       _notify();

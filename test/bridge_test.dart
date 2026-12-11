@@ -49,7 +49,11 @@ void main() {
           FieldValue(key: 'title', value: 'Bank', sensitive: false),
           FieldValue(key: 'username', value: 'ada', sensitive: false),
           FieldValue(key: 'password', value: 's3cret-value', sensitive: true),
-          FieldValue(key: 'url', value: 'https://example.com', sensitive: false),
+          FieldValue(
+            key: 'url',
+            value: 'https://example.com',
+            sensitive: false,
+          ),
           FieldValue(key: 'notes', value: 'note', sensitive: false),
           FieldValue(
             key: 'totp',
@@ -69,9 +73,19 @@ void main() {
     final opened = await unlockVault(path: path, password: master);
     final detail = getItem(sessionId: opened.sessionId, id: id);
     expect(detail.category, 'login');
-    expect(detail.fields.firstWhere((field) => field.key == 'password').value, 's3cret-value');
+    expect(
+      detail.fields.firstWhere((field) => field.key == 'password').value,
+      's3cret-value',
+    );
     expect(detail.tags, ['work']);
-    expect(listItems(sessionId: opened.sessionId, query: 's3cret', favoritesOnly: false).length, 1);
+    expect(
+      listItems(
+        sessionId: opened.sessionId,
+        query: 's3cret',
+        favoritesOnly: false,
+      ).length,
+      1,
+    );
     lockVault(sessionId: opened.sessionId);
     await dir.delete(recursive: true);
   });

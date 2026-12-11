@@ -153,7 +153,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get copyPassword => '비밀번호 복사';
 
   @override
-  String get copied => '복사했습니다. 30초 후에 클립보드가 지워집니다.';
+  String get copied => '복사됨, 30초 후 지워집니다';
 
   @override
   String get totpCode => '인증 코드';
@@ -443,6 +443,25 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get themeLight => '밝게';
+
+  @override
+  String get themeSystem => '시스템';
+
+  @override
+  String get themeGlass => '리퀴드 글라스';
+
+  @override
+  String get reduceTransparency => '투명도 줄이기';
+
+  @override
+  String get reduceTransparencyHelp => '흐림 대신 단색 표면을 사용합니다. 고대비가 켜져 있어도 단색입니다.';
+
+  @override
+  String get licencesHeading => '라이선스';
+
+  @override
+  String get licencesBody =>
+      'Pretendard Regular와 Bold는 SIL Open Font License 1.1입니다. EFF 대형 단어 목록은 CC BY 3.0입니다.';
 
   @override
   String get auditAge => '비밀번호 기간';

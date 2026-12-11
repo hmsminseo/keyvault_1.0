@@ -1,4 +1,5 @@
 import 'package:keyvault/l10n/app_localizations.dart';
+import 'package:keyvault/src/glass.dart';
 import 'package:material_ui/material_ui.dart';
 
 ThemeData keyvaultTheme(Brightness brightness) {
@@ -14,7 +15,9 @@ ThemeData keyvaultTheme(Brightness brightness) {
     colorScheme: scheme.copyWith(
       primary: primary,
       surface: surface,
-      surfaceContainer: dark ? const Color(0xFF16181D) : const Color(0xFFFFFFFF),
+      surfaceContainer: dark
+          ? const Color(0xFF16181D)
+          : const Color(0xFFFFFFFF),
     ),
     scaffoldBackgroundColor: surface,
     fontFamily: 'KeyvaultSans',
@@ -23,6 +26,43 @@ ThemeData keyvaultTheme(Brightness brightness) {
       backgroundColor: primary,
       foregroundColor: dark ? const Color(0xFF04101F) : Colors.white,
       elevation: 6,
+    ),
+  );
+}
+
+/// Dark, high-contrast type on a transparent scaffold so the gradient shows through.
+ThemeData liquidGlassTheme() {
+  const onSurface = Color(0xFFF5F7FF);
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: const Color(0xFF8EB4FF),
+        brightness: Brightness.dark,
+      ).copyWith(
+        primary: const Color(0xFFD6E4FF),
+        onPrimary: const Color(0xFF0C1224),
+        surface: Colors.transparent,
+        surfaceContainer: const Color(0xFF1A2238),
+        onSurface: onSurface,
+        onSurfaceVariant: const Color(0xFFD5DCEC),
+      );
+  return ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: Colors.transparent,
+    canvasColor: Colors.transparent,
+    fontFamily: 'KeyvaultSans',
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Color(0xCC14182A),
+      foregroundColor: onSurface,
+      elevation: 0,
+    ),
+    dialogTheme: const DialogThemeData(backgroundColor: Color(0xF21A2238)),
+    extensions: const [VaultChrome(glass: true)],
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(
+      backgroundColor: Color(0xFFD6E4FF),
+      foregroundColor: Color(0xFF0C1224),
+      elevation: 4,
     ),
   );
 }
