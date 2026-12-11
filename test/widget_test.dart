@@ -12,9 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('launcher name matches the single app-name constant', () {
-    final xml = File(
-      'android/app/src/main/res/values/strings.xml',
-    ).readAsStringSync();
+    final xml = File('android/app/src/main/res/values/strings.xml')
+        .readAsStringSync();
     expect(xml.contains('<string name="app_name">$kAppName</string>'), isTrue);
   });
 
@@ -24,7 +23,10 @@ void main() {
     await _pump(tester, locale: const Locale('en'));
     expect(find.text('Create a vault'), findsOneWidget);
     expect(find.text(kAppName), findsOneWidget);
-    await tester.enterText(find.byType(TextField).first, 'Screenshot-demo-password-1');
+    await tester.enterText(
+      find.byType(TextField).first,
+      'Screenshot-demo-password-1',
+    );
     await tester.pump();
     expect(find.text('Strong'), findsOneWidget);
 
@@ -41,6 +43,15 @@ void main() {
     expect(find.text('Example Bank'), findsOneWidget);
     expect(find.text('Mail'), findsOneWidget);
 
+    final list = find.descendant(
+      of: find.byType(CustomScrollView),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Work VPN'),
+      200,
+      scrollable: list,
+    );
     await tester.tap(find.text('Work VPN'));
     await tester.pump();
     expect(find.text('demo-vpn-password'), findsNothing);
@@ -51,13 +62,31 @@ void main() {
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pump();
-    await tester.tap(find.text('Generator'));
+    await tester.tap(find.text('Audit'));
+    await tester.pump();
+    final auditList = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Password Generator'),
+      200,
+      scrollable: auditList,
+    );
+    await tester.tap(find.text('Password Generator'));
+    await tester.pump();
     await tester.pump();
     expect(find.text('correct-horse'), findsOneWidget);
 
     await tester.tap(find.text('Settings'));
     await tester.pump();
+    await tester.tap(find.text('Security'));
+    await tester.pump();
     expect(find.text('Biometric unlock'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    await tester.tap(find.text('Vaults'));
+    await tester.pump();
     expect(find.text('Export encrypted backup'), findsOneWidget);
   });
 
@@ -76,6 +105,16 @@ void main() {
 
     await _pump(
       tester,
+      screenshot: 'list',
+      textScale: 2,
+      direction: TextDirection.rtl,
+      size: const Size(412, 915),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip('Add item'), findsOneWidget);
+
+    await _pump(
+      tester,
       screenshot: 'settings',
       locale: const Locale('ko'),
       textScale: 1.6,
@@ -84,7 +123,104 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.text('설정'), findsWidgets);
+    await tester.tap(find.text('보안'));
+    await tester.pump();
     expect(find.text('생체 인증 잠금 해제'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('add login generates a password from the last settings', (
+    tester,
+  ) async {
+    await _pump(tester, core: _FakeCore(), screenshot: 'list');
+    await tester.tap(find.byTooltip('Add item'));
+    await tester.pump();
+    await tester.tap(find.text('Login'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Generate password'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pump();
+    expect(find.text('correct-horse'), findsOneWidget);
+    expect(find.text('Fair'), findsOneWidget);
+
+    await tester.tap(find.text('Generator options'));
+    await tester.pump();
+    expect(find.textContaining('Length'), findsOneWidget);
+    expect(find.text('Lowercase'), findsOneWidget);
+    await tester.tap(find.text('Passphrase'));
+    await tester.pump();
+    expect(find.text('word-word-word-word-word-word'), findsOneWidget);
+
+    await _pump(tester, locale: const Locale('ko'), screenshot: 'add');
+    expect(find.text('로그인 추가'), findsWidgets);
+    expect(find.text('생성기 옵션 숨기기'), findsOneWidget);
+    expect(find.byTooltip('비밀번호 생성'), findsOneWidget);
+    expect(find.text('correct-horse'), findsOneWidget);
+    expect(find.text('보통'), findsOneWidget);
+  });
+
+  testWidgets('biometric prompt fires once per lock and then falls back', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('kv-bio');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/vault.keyvault';
+    File(path).writeAsStringSync('present');
+    final bio = _ScriptedBiometric([
+      BiometricOutcome.cancelled,
+      BiometricOutcome.invalidated,
+    ]);
+    final settings = SettingsStore.memory()
+      ..languageCode = 'en'
+      ..biometricEnabled = true;
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.binding.setSurfaceSize(const Size(412, 915));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      KeyvaultApp(
+        key: UniqueKey(),
+        core: _FakeCore(),
+        settings: settings,
+        biometrics: bio,
+        vaultPath: path,
+        lightOnly: true,
+        trackIdle: false,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(bio.reveals, 0, reason: 'a background lock must not prompt');
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.pump();
+    expect(bio.reveals, 1);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(bio.reveals, 1, reason: 'cancel must not start another prompt');
+
+    expect(find.byTooltip('Retry biometric unlock'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byType(TextField).first)
+          .focusNode
+          ?.hasFocus,
+      isTrue,
+    );
+
+    await tester.tap(find.byTooltip('Retry biometric unlock'));
+    await tester.pump();
+    await tester.pump();
+    expect(bio.reveals, 2);
+    expect(settings.biometricEnabled, isFalse);
+    expect(bio.clears, 1);
+    expect(find.textContaining('Biometrics changed'), findsOneWidget);
+    expect(find.byTooltip('Retry biometric unlock'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(bio.reveals, 2);
   });
 }
 
@@ -118,8 +254,66 @@ Future<void> _pump(
   await tester.pump(const Duration(milliseconds: 50));
 }
 
+class _ScriptedBiometric implements BiometricStore {
+  _ScriptedBiometric(this.outcomes);
+
+  final List<BiometricOutcome> outcomes;
+  int reveals = 0;
+  int clears = 0;
+
+  @override
+  Future<bool> get isAvailable async => true;
+
+  @override
+  Future<void> clear() async {
+    clears++;
+  }
+
+  @override
+  Future<bool> protect({
+    required String title,
+    required String reason,
+    required String cancel,
+    required Uint8List vaultKey,
+  }) async {
+    return true;
+  }
+
+  @override
+  Future<BiometricAttempt> reveal({
+    required String title,
+    required String reason,
+    required String cancel,
+  }) async {
+    final outcome = outcomes[reveals.clamp(0, outcomes.length - 1)];
+    reveals++;
+    if (outcome == BiometricOutcome.success) {
+      return BiometricAttempt(outcome, Uint8List(32));
+    }
+    return BiometricAttempt(outcome);
+  }
+}
+
+class _Stored {
+  _Stored({
+    required this.id,
+    required this.category,
+    required this.favorite,
+    required this.auditExcluded,
+    required this.tags,
+    required this.fields,
+  });
+
+  final String id;
+  String category;
+  bool favorite;
+  bool auditExcluded;
+  List<String> tags;
+  List<FieldValue> fields;
+}
+
 class _FakeCore implements VaultCore {
-  final Map<String, LoginDetail> _items = {};
+  final Map<String, _Stored> _items = {};
   var _seq = 0;
 
   @override
@@ -158,56 +352,140 @@ class _FakeCore implements VaultCore {
   Uint8List copyVaultKey(BigInt sessionId) => Uint8List(32);
 
   @override
-  Future<void> changeMasterPassword(BigInt sessionId, String newPassword) async {}
+  Future<void> changeMasterPassword(
+    BigInt sessionId,
+    String newPassword,
+  ) async {}
 
   @override
-  List<LoginSummary> listLogins(BigInt sessionId, String query) {
-    final needle = query.toLowerCase();
-    return _items.values
-        .where((item) {
-          if (needle.isEmpty) {
-            return true;
-          }
-          return item.title.toLowerCase().contains(needle) ||
-              item.password.toLowerCase().contains(needle);
-        })
-        .map(
-          (item) => LoginSummary(
-            id: item.id,
-            title: item.title,
-            username: item.username,
-            url: item.url,
-            hasTotp: item.totp != null,
-            revision: item.revision,
-            modifiedMs: item.modifiedMs,
-          ),
-        )
-        .toList();
+  List<ItemSummary> listItems(
+    BigInt sessionId, {
+    String query = '',
+    bool favoritesOnly = false,
+    String? category,
+    String? tag,
+  }) {
+    return _items.values.map(_summary).toList();
   }
 
   @override
-  LoginDetail getLogin(BigInt sessionId, String id) => _items[id]!;
+  List<String> listTags(BigInt sessionId) {
+    final tags = <String>{};
+    for (final item in _items.values) {
+      tags.addAll(item.tags);
+    }
+    return tags.toList()..sort();
+  }
 
   @override
-  String saveLogin(BigInt sessionId, LoginInput input) {
-    final id = input.id ?? 'id-${_seq++}';
-    _items[id] = LoginDetail(
-      id: id,
-      title: input.title,
-      username: input.username,
-      password: input.password,
-      url: input.url,
-      notes: input.notes,
-      totp: input.totp,
+  List<FieldValue> fieldTemplate(String category) {
+    final keys = switch (category) {
+      'login' => ['title', 'username', 'password', 'url', 'notes', 'totp'],
+      'card' => ['title', 'holder', 'number', 'expiry', 'cvv', 'notes'],
+      'password' => ['title', 'password', 'notes'],
+      'note' => ['title', 'body'],
+      'identity' => [
+        'title',
+        'first_name',
+        'last_name',
+        'email',
+        'phone',
+        'address',
+        'id_number',
+        'notes',
+      ],
+      _ => <String>[],
+    };
+    return [
+      for (final key in keys) FieldValue(key: key, value: '', sensitive: false),
+    ];
+  }
+
+  @override
+  ItemDetail getItem(BigInt sessionId, String id) {
+    final item = _items[id]!;
+    return ItemDetail(
+      id: item.id,
+      category: item.category,
+      favorite: item.favorite,
+      auditExcluded: item.auditExcluded,
+      tags: item.tags,
+      fields: item.fields,
       revision: BigInt.one,
       modifiedMs: 0,
+    );
+  }
+
+  @override
+  String saveItem(BigInt sessionId, ItemInput input) {
+    final id = input.id ?? 'id-${_seq++}';
+    _items[id] = _Stored(
+      id: id,
+      category: input.category,
+      favorite: input.favorite,
+      auditExcluded: input.auditExcluded,
+      tags: input.tags,
+      fields: input.fields,
     );
     return id;
   }
 
   @override
-  void deleteLogin(BigInt sessionId, String id) {
+  void setFavorite(BigInt sessionId, String id, bool favorite) {
+    _items[id]?.favorite = favorite;
+  }
+
+  @override
+  void setAuditExcluded(BigInt sessionId, String id, bool excluded) {
+    _items[id]?.auditExcluded = excluded;
+  }
+
+  @override
+  void deleteItem(BigInt sessionId, String id) {
     _items.remove(id);
+  }
+
+  @override
+  AuditCounts auditCounts(BigInt sessionId, int nowMs, int maxAgeDays) {
+    return const AuditCounts(weak: 2, reused: 2, old: 0, totp: 1, excluded: 1);
+  }
+
+  @override
+  List<ItemSummary> auditItems(
+    BigInt sessionId,
+    String kind,
+    int nowMs,
+    int maxAgeDays,
+  ) {
+    return listItems(sessionId);
+  }
+
+  ItemSummary _summary(_Stored item) {
+    String value(String key) {
+      for (final field in item.fields) {
+        if (field.key == key) {
+          return field.value;
+        }
+      }
+      return '';
+    }
+
+    final subtitle = switch (item.category) {
+      'login' => value('username'),
+      'identity' => value('email'),
+      _ => '',
+    };
+    return ItemSummary(
+      id: item.id,
+      title: value('title'),
+      subtitle: subtitle,
+      category: item.category,
+      favorite: item.favorite,
+      hasTotp: value('totp').isNotEmpty,
+      tags: item.tags,
+      revision: BigInt.one,
+      modifiedMs: 0,
+    );
   }
 
   @override

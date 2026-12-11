@@ -197,6 +197,21 @@ class AppLocalizationsKo extends AppLocalizations {
   String get generate => '생성';
 
   @override
+  String get generatePassword => '비밀번호 생성';
+
+  @override
+  String get generatorOptions => '생성기 옵션';
+
+  @override
+  String get hideGeneratorOptions => '생성기 옵션 숨기기';
+
+  @override
+  String get regenerate => '다시 생성';
+
+  @override
+  String get generatorNeedsSet => '문자 종류를 하나 이상 선택하세요.';
+
+  @override
   String get generatedValue => '생성된 값';
 
   @override
@@ -299,4 +314,224 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get hasTotp => '일회용 코드 있음';
+
+  @override
+  String get allItems => '모든 항목';
+
+  @override
+  String get browse => '둘러보기';
+
+  @override
+  String get audit => '점검';
+
+  @override
+  String get addItem => '항목 추가';
+
+  @override
+  String get categories => '분류';
+
+  @override
+  String get tags => '태그';
+
+  @override
+  String get categoryLogin => '로그인';
+
+  @override
+  String get categoryCard => '신용카드';
+
+  @override
+  String get categoryIdentity => '신원';
+
+  @override
+  String get categoryNote => '메모';
+
+  @override
+  String get categoryPassword => '비밀번호';
+
+  @override
+  String get categoryMore => '더보기';
+
+  @override
+  String get sort => '정렬';
+
+  @override
+  String get sortTitle => '제목';
+
+  @override
+  String get sortRecent => '최근 변경';
+
+  @override
+  String get favoritesFirst => '즐겨찾기 먼저';
+
+  @override
+  String get favorite => '즐겨찾기';
+
+  @override
+  String get sectionPasswords => '비밀번호';
+
+  @override
+  String get sectionWebsites => '웹사이트';
+
+  @override
+  String get auditWeak => '취약';
+
+  @override
+  String get auditIdentical => '동일';
+
+  @override
+  String get auditOld => '오래됨';
+
+  @override
+  String get auditCompromised => '유출됨';
+
+  @override
+  String get auditBreached => '침해됨';
+
+  @override
+  String get auditTotp => '2단계 인증';
+
+  @override
+  String get auditExcluded => '점검 제외';
+
+  @override
+  String get checkOnlineSoon => '온라인 확인 (준비 중)';
+
+  @override
+  String get passwordGenerator => '비밀번호 생성기';
+
+  @override
+  String get settingsVaults => '보관함';
+
+  @override
+  String get settingsGeneral => '일반';
+
+  @override
+  String get settingsSecurity => '보안';
+
+  @override
+  String get settingsAutofill => '자동 입력';
+
+  @override
+  String get settingsAdvanced => '고급';
+
+  @override
+  String get settingsHelp => '도움말';
+
+  @override
+  String get settingsAbout => '정보';
+
+  @override
+  String get autofillLater => '자동 입력은 이후 버전에서 제공됩니다. 이 빌드는 네트워크를 사용하지 않습니다.';
+
+  @override
+  String aboutVersion(String version) {
+    return '버전 $version';
+  }
+
+  @override
+  String get aboutBody => '보관함은 이 기기에 있습니다. 마스터 비밀번호는 저장되지 않습니다.';
+
+  @override
+  String get helpBody =>
+      '항목은 이 기기에서 암호화됩니다. 취약하고, 재사용되고, 오래된 비밀번호는 오프라인으로 확인합니다. 유출 비밀번호와 침해 확인은 네트워크가 필요하며 이 버전에는 없습니다.';
+
+  @override
+  String get theme => '테마';
+
+  @override
+  String get themeDark => '어둡게';
+
+  @override
+  String get themeLight => '밝게';
+
+  @override
+  String get auditAge => '비밀번호 기간';
+
+  @override
+  String get auditAgeHelp => '이 기간보다 오래된 비밀번호를 오래된 항목으로 표시합니다.';
+
+  @override
+  String auditAgeDays(int days) {
+    return '$days일';
+  }
+
+  @override
+  String get chooseCategory => '분류 선택';
+
+  @override
+  String get noItems => '항목 없음';
+
+  @override
+  String get retryBiometric => '생체 인증 다시 시도';
+
+  @override
+  String get biometricLockout =>
+      '시도가 너무 많아 생체 인증을 껐습니다. 마스터 비밀번호를 입력하세요. 설정에서 다시 켤 수 있습니다.';
+
+  @override
+  String get biometricInvalidated =>
+      '생체 정보가 바뀌어 생체 인증을 껐습니다. 마스터 비밀번호를 입력하세요. 설정에서 다시 켤 수 있습니다.';
+
+  @override
+  String get cardHolder => '카드 명의';
+
+  @override
+  String get cardNumber => '카드 번호';
+
+  @override
+  String get cardExpiry => '만료';
+
+  @override
+  String get cardCvv => '보안 코드';
+
+  @override
+  String get noteBody => '메모';
+
+  @override
+  String get firstName => '이름';
+
+  @override
+  String get lastName => '성';
+
+  @override
+  String get email => '이메일';
+
+  @override
+  String get phone => '전화';
+
+  @override
+  String get address => '주소';
+
+  @override
+  String get idNumber => '신분증 번호';
+
+  @override
+  String get tagsField => '태그';
+
+  @override
+  String get tagsHint => '쉼표로 태그를 구분하세요';
+
+  @override
+  String get excludeFromAudit => '점검에서 제외';
+
+  @override
+  String get selectItem => '항목을 선택하세요';
+
+  @override
+  String get chooseSetting => '설정을 선택하세요';
+
+  @override
+  String get details => '세부 정보';
+
+  @override
+  String get editItem => '편집';
+
+  @override
+  String get thisDevice => '이 기기';
+
+  @override
+  String get moreTypesLater => '다른 항목 종류는 나중에 추가할 수 있습니다.';
+
+  @override
+  String get phase2Placeholder => '이 버전에는 없습니다.';
 }

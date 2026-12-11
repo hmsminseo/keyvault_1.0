@@ -16,7 +16,7 @@ use super::crypto::{KdfParams, VaultKey, MIN_MASTER_CHARS};
 use super::error::Error;
 use super::format::{self, OpenedVault};
 use super::store::{write_private_atomic, FileVaultStore, VaultStore};
-use super::vault::{self, ItemDetail, ItemSummary, LoginDraft};
+use super::vault::{self, ItemDraft, ItemQuery, ItemRow, ItemView};
 
 struct SessionInner {
     path: PathBuf,
@@ -111,30 +111,94 @@ pub(crate) fn change_master_password(id: u64, new_password: SecretString) -> Res
     persist(session)
 }
 
-pub(crate) fn list_logins(id: u64, query: &str) -> Result<Vec<ItemSummary>, Error> {
+pub(crate) fn list_items(id: u64, query: &ItemQuery) -> Result<Vec<ItemRow>, Error> {
     let map = sessions();
     let session = map.get(&id).ok_or(Error::SessionExpired)?;
-    Ok(session.opened.body.list(query))
+    Ok(session.opened.body.list_filtered(query))
 }
 
-pub(crate) fn get_login(id: u64, login_id: &str) -> Result<ItemDetail, Error> {
+pub(crate) fn item_tags(id: u64) -> Result<Vec<String>, Error> {
     let map = sessions();
     let session = map.get(&id).ok_or(Error::SessionExpired)?;
-    session.opened.body.get(login_id)
+    Ok(session.opened.body.tags())
 }
 
-pub(crate) fn save_login(id: u64, draft: LoginDraft, now_ms: i64) -> Result<String, Error> {
+pub(crate) fn get_item(id: u64, item_id: &str) -> Result<ItemView, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    session.opened.body.get(item_id)
+}
+
+pub(crate) fn save_item(id: u64, draft: ItemDraft, now_ms: i64) -> Result<String, Error> {
     let mut map = sessions();
     let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
-    let login_id = session.opened.body.upsert(draft, now_ms)?;
+    let item_id = session.opened.body.upsert(draft, now_ms)?;
     persist(session)?;
-    Ok(login_id)
+    Ok(item_id)
 }
 
-pub(crate) fn delete_login(id: u64, login_id: &str, now_ms: i64) -> Result<(), Error> {
+pub(crate) fn set_favorite(
+    id: u64,
+    item_id: &str,
+    favorite: bool,
+    now_ms: i64,
+) -> Result<(), Error> {
     let mut map = sessions();
     let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
-    session.opened.body.delete(login_id, now_ms)?;
+    session
+        .opened
+        .body
+        .set_favorite(item_id, favorite, now_ms)?;
+    persist(session)
+}
+
+pub(crate) fn set_audit_excluded(
+    id: u64,
+    item_id: &str,
+    excluded: bool,
+    now_ms: i64,
+) -> Result<(), Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    session
+        .opened
+        .body
+        .set_audit_excluded(item_id, excluded, now_ms)?;
+    persist(session)
+}
+
+pub(crate) fn audit_counts(
+    id: u64,
+    now_ms: i64,
+    max_age_days: u32,
+) -> Result<vault::VaultAudit, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    Ok(session.opened.body.audit(now_ms, max_age_days))
+}
+
+pub(crate) fn audit_items(
+    id: u64,
+    kind: &str,
+    now_ms: i64,
+    max_age_days: u32,
+) -> Result<Vec<ItemRow>, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let ids = session.opened.body.audit_ids(kind, now_ms, max_age_days);
+    Ok(session
+        .opened
+        .body
+        .list("")
+        .into_iter()
+        .filter(|row| ids.iter().any(|id| id == &row.id))
+        .collect())
+}
+
+pub(crate) fn delete_item(id: u64, item_id: &str, now_ms: i64) -> Result<(), Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    session.opened.body.delete(item_id, now_ms)?;
     persist(session)
 }
 

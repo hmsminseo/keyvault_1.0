@@ -92,12 +92,15 @@ Merge rules, in order: higher revision wins; if the revision ties, the later tim
 
 ## Phase 1 features
 
-- Create a vault with a master password and a strength meter. Unlock and lock.
-- Logins: add, edit, delete, list, search (title, username, password, URL, notes, TOTP secret). Copy username or password. Show or hide the password.
+- Create a vault with a master password and a strength meter. Unlock and lock. When biometric unlock is on, the system prompt appears once per lock, after the first frame, and only while the app is in the foreground. Cancel or failure leaves the master-password field focused, with a fingerprint button to retry. A biometric lockout or an invalidated key turns biometric unlock off until it is enabled again.
+- Items in five categories: Login, Credit Card, Identity, Note, and a standalone Password. Favorites and tags. The vault file is format version 2; version 1 files migrate on open.
+- All Items, Browse, Audit, and Settings. On a phone the sections sit in a floating pill bar with a raised add button. Landscape uses a rounded navigation rail, and a wide window shows the list and the open item side by side.
+- Add and edit keep an inline password generator. One tap fills the password from the last settings; the panel can change length, character sets, or passphrase mode without leaving the form.
 - Password generator (length and character sets) and passphrase mode. Randomness comes from the OS CSPRNG (`getrandom`) and `rand`.
 - TOTP codes with a countdown. SHA-1, 6 digits, 30 seconds, unless an `otpauth://` URI says otherwise.
+- Offline audit for weak, reused, and old passwords (the age is configurable). Items that already have a TOTP secret are listed as 2FA supported. Compromised and breached checks need a network service and are shown as coming later. This build does not open a socket.
 - Export and import of the same encrypted file, through the system file picker.
-- Settings: auto-lock timeout, biometric toggle, language.
+- Settings: vault, general (language and light or dark theme; dark is the default), security (auto-lock and biometrics), an autofill placeholder, advanced, help, and about.
 - English and Korean from the start (`lib/l10n`), no hard-coded UI strings, directional layout, Noto Sans CJK (Korean face, which covers Hangul, kana, and CJK ideographs), large text, and screen-reader labels.
 
 Passphrases use the [EFF large wordlist](https://www.eff.org/deeplinks/2016/07/new-wordlists-random-passphrases) (CC BY 3.0). Noto Sans CJK is under the SIL Open Font License; see `assets/fonts/OFL.txt`.
@@ -108,15 +111,15 @@ Phase 1 is implemented: the Rust core, the Flutter UI, tests, license checks, an
 
 Checked on this build:
 
-- `cargo test`: 23 passed
+- `cargo test`: 27 passed
 - `cargo clippy --all-targets -- -D warnings`: clean
 - `cargo fmt --check`: clean
 - `cargo audit`: no vulnerabilities in `rust/Cargo.lock`
 - `cargo deny check`: advisories, bans, licenses, and sources ok
 - `flutter analyze`: no issues
-- `flutter test`: 6 passed (UI in English and Korean, large text, right-to-left, and a real vault round trip through the bridge)
+- `flutter test`: 8 passed (UI in English and Korean, large text, right-to-left, the biometric prompt firing once, and a real vault round trip through the bridge)
 
-The release APK is `app-release.apk` (arm64-v8a for the app, Flutter engine, and Rust core), signed with the local debug keystore. Screenshots of vault creation, unlock, the list, a login with a TOTP countdown, the generator, and settings, in English and Korean, at 412×915 and 1280×800, are in `docs/screenshots/`. They were taken from the Linux build because this environment has no Android emulator.
+The release APK is `app-release.apk` (arm64-v8a for the app, Flutter engine, and Rust core), signed with the local debug keystore. Screenshots of All Items, Browse, Audit, Settings, a login, and Add item with the generator, in English and Korean, at 412×915, 915×412, and 1280×800, are in `docs/screenshots/`. They were taken from the Linux build because this environment has no Android emulator. They use fake demo items only.
 
 Not in this phase, and not started: Android autofill, Google Drive sync, LAN sync, a desktop product, and a browser extension. There is no web build.
 

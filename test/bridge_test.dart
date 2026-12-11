@@ -38,24 +38,40 @@ void main() {
     final path = '${dir.path}${Platform.pathSeparator}vault.keyvault';
     const master = 'correct horse battery staple';
     final created = await createVault(path: path, password: master);
-    final id = saveLogin(
+    final id = saveItem(
       sessionId: created.sessionId,
-      input: const LoginInput(
-        title: 'Bank',
-        username: 'ada',
-        password: 's3cret-value',
-        url: 'https://example.com',
-        notes: 'note',
-        totp: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+      input: ItemInput(
+        category: 'login',
+        favorite: false,
+        auditExcluded: false,
+        tags: const ['work'],
+        fields: const [
+          FieldValue(key: 'title', value: 'Bank', sensitive: false),
+          FieldValue(key: 'username', value: 'ada', sensitive: false),
+          FieldValue(key: 'password', value: 's3cret-value', sensitive: true),
+          FieldValue(key: 'url', value: 'https://example.com', sensitive: false),
+          FieldValue(key: 'notes', value: 'note', sensitive: false),
+          FieldValue(
+            key: 'totp',
+            value: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+            sensitive: true,
+          ),
+        ],
       ),
     );
+    final counts = auditCounts(
+      sessionId: created.sessionId,
+      nowMs: DateTime.now().millisecondsSinceEpoch,
+      maxAgeDays: 180,
+    );
+    expect(counts.totp, 1);
     lockVault(sessionId: created.sessionId);
     final opened = await unlockVault(path: path, password: master);
-    final detail = getLogin(sessionId: opened.sessionId, id: id);
-    expect(detail.title, 'Bank');
-    expect(detail.password, 's3cret-value');
-    expect(detail.totp, 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
-    expect(listLogins(sessionId: opened.sessionId, query: 's3cret').length, 1);
+    final detail = getItem(sessionId: opened.sessionId, id: id);
+    expect(detail.category, 'login');
+    expect(detail.fields.firstWhere((field) => field.key == 'password').value, 's3cret-value');
+    expect(detail.tags, ['work']);
+    expect(listItems(sessionId: opened.sessionId, query: 's3cret', favoritesOnly: false).length, 1);
     lockVault(sessionId: opened.sessionId);
     await dir.delete(recursive: true);
   });

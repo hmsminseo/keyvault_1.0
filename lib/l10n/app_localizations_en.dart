@@ -198,6 +198,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get generate => 'Generate';
 
   @override
+  String get generatePassword => 'Generate password';
+
+  @override
+  String get generatorOptions => 'Generator options';
+
+  @override
+  String get hideGeneratorOptions => 'Hide generator options';
+
+  @override
+  String get regenerate => 'Regenerate';
+
+  @override
+  String get generatorNeedsSet => 'Choose at least one character set.';
+
+  @override
   String get generatedValue => 'Generated value';
 
   @override
@@ -304,4 +319,226 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hasTotp => 'Has a one-time code';
+
+  @override
+  String get allItems => 'All Items';
+
+  @override
+  String get browse => 'Browse';
+
+  @override
+  String get audit => 'Audit';
+
+  @override
+  String get addItem => 'Add item';
+
+  @override
+  String get categories => 'Categories';
+
+  @override
+  String get tags => 'Tags';
+
+  @override
+  String get categoryLogin => 'Login';
+
+  @override
+  String get categoryCard => 'Credit Card';
+
+  @override
+  String get categoryIdentity => 'Identity';
+
+  @override
+  String get categoryNote => 'Note';
+
+  @override
+  String get categoryPassword => 'Password';
+
+  @override
+  String get categoryMore => 'More';
+
+  @override
+  String get sort => 'Sort';
+
+  @override
+  String get sortTitle => 'Title';
+
+  @override
+  String get sortRecent => 'Recently changed';
+
+  @override
+  String get favoritesFirst => 'Show favorites first';
+
+  @override
+  String get favorite => 'Favorite';
+
+  @override
+  String get sectionPasswords => 'Passwords';
+
+  @override
+  String get sectionWebsites => 'Websites';
+
+  @override
+  String get auditWeak => 'Weak';
+
+  @override
+  String get auditIdentical => 'Identical';
+
+  @override
+  String get auditOld => 'Expired/Old';
+
+  @override
+  String get auditCompromised => 'Compromised';
+
+  @override
+  String get auditBreached => 'Breached';
+
+  @override
+  String get auditTotp => '2FA Supported';
+
+  @override
+  String get auditExcluded => 'Excluded Passwords';
+
+  @override
+  String get checkOnlineSoon => 'Check online (coming soon)';
+
+  @override
+  String get passwordGenerator => 'Password Generator';
+
+  @override
+  String get settingsVaults => 'Vaults';
+
+  @override
+  String get settingsGeneral => 'General';
+
+  @override
+  String get settingsSecurity => 'Security';
+
+  @override
+  String get settingsAutofill => 'Autofill';
+
+  @override
+  String get settingsAdvanced => 'Advanced';
+
+  @override
+  String get settingsHelp => 'Help';
+
+  @override
+  String get settingsAbout => 'About';
+
+  @override
+  String get autofillLater =>
+      'Autofill arrives in a later version. This build does not use the network.';
+
+  @override
+  String aboutVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get aboutBody =>
+      'The vault stays on this device. The master password is never stored.';
+
+  @override
+  String get helpBody =>
+      'Items are encrypted on this device. Weak, reused, and old passwords are checked offline. Compromised-password and breach checks need a network service and are not in this version.';
+
+  @override
+  String get theme => 'Theme';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get auditAge => 'Password age';
+
+  @override
+  String get auditAgeHelp => 'Passwords older than this are listed as old.';
+
+  @override
+  String auditAgeDays(int days) {
+    return '$days days';
+  }
+
+  @override
+  String get chooseCategory => 'Choose a category';
+
+  @override
+  String get noItems => 'No items yet';
+
+  @override
+  String get retryBiometric => 'Retry biometric unlock';
+
+  @override
+  String get biometricLockout =>
+      'Biometric unlock is off after too many attempts. Enter the master password. You can turn it on again in Settings.';
+
+  @override
+  String get biometricInvalidated =>
+      'Biometrics changed, so unlock is off. Enter the master password. You can turn it on again in Settings.';
+
+  @override
+  String get cardHolder => 'Name on card';
+
+  @override
+  String get cardNumber => 'Card number';
+
+  @override
+  String get cardExpiry => 'Expiry';
+
+  @override
+  String get cardCvv => 'Security code';
+
+  @override
+  String get noteBody => 'Note';
+
+  @override
+  String get firstName => 'First name';
+
+  @override
+  String get lastName => 'Last name';
+
+  @override
+  String get email => 'Email';
+
+  @override
+  String get phone => 'Phone';
+
+  @override
+  String get address => 'Address';
+
+  @override
+  String get idNumber => 'ID number';
+
+  @override
+  String get tagsField => 'Tags';
+
+  @override
+  String get tagsHint => 'Separate tags with commas';
+
+  @override
+  String get excludeFromAudit => 'Exclude from audit';
+
+  @override
+  String get selectItem => 'Select an item';
+
+  @override
+  String get chooseSetting => 'Choose a setting';
+
+  @override
+  String get details => 'Details';
+
+  @override
+  String get editItem => 'Edit';
+
+  @override
+  String get thisDevice => 'This device';
+
+  @override
+  String get moreTypesLater => 'Other item types can be added later.';
+
+  @override
+  String get phase2Placeholder => 'Not in this version.';
 }

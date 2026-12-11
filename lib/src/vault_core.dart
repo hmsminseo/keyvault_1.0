@@ -20,13 +20,36 @@ abstract class VaultCore {
 
   Future<void> changeMasterPassword(BigInt sessionId, String newPassword);
 
-  List<rust.LoginSummary> listLogins(BigInt sessionId, String query);
+  List<rust.ItemSummary> listItems(
+    BigInt sessionId, {
+    String query = '',
+    bool favoritesOnly = false,
+    String? category,
+    String? tag,
+  });
 
-  rust.LoginDetail getLogin(BigInt sessionId, String id);
+  List<String> listTags(BigInt sessionId);
 
-  String saveLogin(BigInt sessionId, rust.LoginInput input);
+  List<rust.FieldValue> fieldTemplate(String category);
 
-  void deleteLogin(BigInt sessionId, String id);
+  rust.ItemDetail getItem(BigInt sessionId, String id);
+
+  String saveItem(BigInt sessionId, rust.ItemInput input);
+
+  void setFavorite(BigInt sessionId, String id, bool favorite);
+
+  void setAuditExcluded(BigInt sessionId, String id, bool excluded);
+
+  void deleteItem(BigInt sessionId, String id);
+
+  rust.AuditCounts auditCounts(BigInt sessionId, int nowMs, int maxAgeDays);
+
+  List<rust.ItemSummary> auditItems(
+    BigInt sessionId,
+    String kind,
+    int nowMs,
+    int maxAgeDays,
+  );
 
   String generatePassword(rust.PasswordRequest request);
 
@@ -44,8 +67,7 @@ class RustVaultCore implements VaultCore {
   int get minMasterLength => rust.minimumMasterLength();
 
   @override
-  int passwordStrength(String password) =>
-      rust.passwordStrength(password: password);
+  int passwordStrength(String password) => rust.passwordStrength(password: password);
 
   @override
   Future<rust.SessionInfo> createVault(String path, String password) {
@@ -66,35 +88,81 @@ class RustVaultCore implements VaultCore {
   void lock(BigInt sessionId) => rust.lockVault(sessionId: sessionId);
 
   @override
-  Uint8List copyVaultKey(BigInt sessionId) =>
-      rust.copyVaultKey(sessionId: sessionId);
+  Uint8List copyVaultKey(BigInt sessionId) => rust.copyVaultKey(sessionId: sessionId);
 
   @override
   Future<void> changeMasterPassword(BigInt sessionId, String newPassword) {
-    return rust.changeMasterPassword(
+    return rust.changeMasterPassword(sessionId: sessionId, newPassword: newPassword);
+  }
+
+  @override
+  List<rust.ItemSummary> listItems(
+    BigInt sessionId, {
+    String query = '',
+    bool favoritesOnly = false,
+    String? category,
+    String? tag,
+  }) {
+    return rust.listItems(
       sessionId: sessionId,
-      newPassword: newPassword,
+      query: query,
+      favoritesOnly: favoritesOnly,
+      category: category,
+      tag: tag,
     );
   }
 
   @override
-  List<rust.LoginSummary> listLogins(BigInt sessionId, String query) {
-    return rust.listLogins(sessionId: sessionId, query: query);
+  List<String> listTags(BigInt sessionId) => rust.listTags(sessionId: sessionId);
+
+  @override
+  List<rust.FieldValue> fieldTemplate(String category) {
+    return rust.fieldTemplate(category: category);
   }
 
   @override
-  rust.LoginDetail getLogin(BigInt sessionId, String id) {
-    return rust.getLogin(sessionId: sessionId, id: id);
+  rust.ItemDetail getItem(BigInt sessionId, String id) {
+    return rust.getItem(sessionId: sessionId, id: id);
   }
 
   @override
-  String saveLogin(BigInt sessionId, rust.LoginInput input) {
-    return rust.saveLogin(sessionId: sessionId, input: input);
+  String saveItem(BigInt sessionId, rust.ItemInput input) {
+    return rust.saveItem(sessionId: sessionId, input: input);
   }
 
   @override
-  void deleteLogin(BigInt sessionId, String id) {
-    rust.deleteLogin(sessionId: sessionId, id: id);
+  void setFavorite(BigInt sessionId, String id, bool favorite) {
+    rust.setFavorite(sessionId: sessionId, id: id, favorite: favorite);
+  }
+
+  @override
+  void setAuditExcluded(BigInt sessionId, String id, bool excluded) {
+    rust.setAuditExcluded(sessionId: sessionId, id: id, excluded: excluded);
+  }
+
+  @override
+  void deleteItem(BigInt sessionId, String id) {
+    rust.deleteItem(sessionId: sessionId, id: id);
+  }
+
+  @override
+  rust.AuditCounts auditCounts(BigInt sessionId, int nowMs, int maxAgeDays) {
+    return rust.auditCounts(sessionId: sessionId, nowMs: nowMs, maxAgeDays: maxAgeDays);
+  }
+
+  @override
+  List<rust.ItemSummary> auditItems(
+    BigInt sessionId,
+    String kind,
+    int nowMs,
+    int maxAgeDays,
+  ) {
+    return rust.auditItems(
+      sessionId: sessionId,
+      kind: kind,
+      nowMs: nowMs,
+      maxAgeDays: maxAgeDays,
+    );
   }
 
   @override

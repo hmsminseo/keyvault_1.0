@@ -29,7 +29,6 @@ Future<void> main() async {
       biometrics: screenshot == null ? PlatformBiometric() : UnavailableBiometric(),
       vaultPath: path,
       screenshot: screenshot,
-      lightOnly: screenshot != null,
     ),
   );
 }

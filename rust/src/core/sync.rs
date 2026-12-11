@@ -93,7 +93,7 @@ mod tests {
     use crate::core::crypto::KdfParams;
     use crate::core::format::{self, change_password};
     use crate::core::store::MemoryVaultStore;
-    use crate::core::vault::LoginDraft;
+    use crate::core::vault::login_draft;
 
     fn pw(text: &str) -> SecretString {
         SecretString::from(text.to_string())
@@ -105,18 +105,7 @@ mod tests {
             format::create_vault(&pw("correct horse battery staple"), kdf, 10).unwrap();
         opened
             .body
-            .upsert(
-                LoginDraft {
-                    id: None,
-                    title: title.to_string(),
-                    username: "ada".to_string(),
-                    password: "pw".to_string(),
-                    url: String::new(),
-                    notes: String::new(),
-                    totp: None,
-                },
-                20,
-            )
+            .upsert(login_draft(title, "ada", "pw", "", "", None), 20)
             .unwrap();
         opened
     }
@@ -129,18 +118,7 @@ mod tests {
             format::unlock_with_key(&format::seal(&local_open).unwrap(), &local_open.key).unwrap();
         remote_open
             .body
-            .upsert(
-                LoginDraft {
-                    id: None,
-                    title: "Remote".to_string(),
-                    username: "ada".to_string(),
-                    password: "other".to_string(),
-                    url: String::new(),
-                    notes: String::new(),
-                    totp: None,
-                },
-                30,
-            )
+            .upsert(login_draft("Remote", "ada", "other", "", "", None), 30)
             .unwrap();
         change_password(&mut remote_open, &pw("another-master-password")).unwrap();
         assert_eq!(local_open.key.as_bytes(), remote_open.key.as_bytes());

@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `info`
+// These functions are ignored because they are not marked as `pub`: `field_out`, `info`, `summary_out`
 
 Future<SessionInfo> createVault({
   required String path,
@@ -47,25 +47,79 @@ Future<void> changeMasterPassword({
   newPassword: newPassword,
 );
 
-List<LoginSummary> listLogins({
+List<ItemSummary> listItems({
   required BigInt sessionId,
   required String query,
-}) => RustLib.instance.api.crateApiVaultListLogins(
+  required bool favoritesOnly,
+  String? category,
+  String? tag,
+}) => RustLib.instance.api.crateApiVaultListItems(
   sessionId: sessionId,
   query: query,
+  favoritesOnly: favoritesOnly,
+  category: category,
+  tag: tag,
 );
 
-LoginDetail getLogin({required BigInt sessionId, required String id}) =>
-    RustLib.instance.api.crateApiVaultGetLogin(sessionId: sessionId, id: id);
+List<String> listTags({required BigInt sessionId}) =>
+    RustLib.instance.api.crateApiVaultListTags(sessionId: sessionId);
 
-String saveLogin({required BigInt sessionId, required LoginInput input}) =>
-    RustLib.instance.api.crateApiVaultSaveLogin(
+List<FieldValue> fieldTemplate({required String category}) =>
+    RustLib.instance.api.crateApiVaultFieldTemplate(category: category);
+
+ItemDetail getItem({required BigInt sessionId, required String id}) =>
+    RustLib.instance.api.crateApiVaultGetItem(sessionId: sessionId, id: id);
+
+String saveItem({required BigInt sessionId, required ItemInput input}) =>
+    RustLib.instance.api.crateApiVaultSaveItem(
       sessionId: sessionId,
       input: input,
     );
 
-void deleteLogin({required BigInt sessionId, required String id}) =>
-    RustLib.instance.api.crateApiVaultDeleteLogin(sessionId: sessionId, id: id);
+void setFavorite({
+  required BigInt sessionId,
+  required String id,
+  required bool favorite,
+}) => RustLib.instance.api.crateApiVaultSetFavorite(
+  sessionId: sessionId,
+  id: id,
+  favorite: favorite,
+);
+
+void setAuditExcluded({
+  required BigInt sessionId,
+  required String id,
+  required bool excluded,
+}) => RustLib.instance.api.crateApiVaultSetAuditExcluded(
+  sessionId: sessionId,
+  id: id,
+  excluded: excluded,
+);
+
+void deleteItem({required BigInt sessionId, required String id}) =>
+    RustLib.instance.api.crateApiVaultDeleteItem(sessionId: sessionId, id: id);
+
+AuditCounts auditCounts({
+  required BigInt sessionId,
+  required PlatformInt64 nowMs,
+  required int maxAgeDays,
+}) => RustLib.instance.api.crateApiVaultAuditCounts(
+  sessionId: sessionId,
+  nowMs: nowMs,
+  maxAgeDays: maxAgeDays,
+);
+
+List<ItemSummary> auditItems({
+  required BigInt sessionId,
+  required String kind,
+  required PlatformInt64 nowMs,
+  required int maxAgeDays,
+}) => RustLib.instance.api.crateApiVaultAuditItems(
+  sessionId: sessionId,
+  kind: kind,
+  nowMs: nowMs,
+  maxAgeDays: maxAgeDays,
+);
 
 String generatePassword({required PasswordRequest request}) =>
     RustLib.instance.api.crateApiVaultGeneratePassword(request: request);
@@ -98,25 +152,82 @@ void importVault({required String src, required String dest}) =>
 int minimumMasterLength() =>
     RustLib.instance.api.crateApiVaultMinimumMasterLength();
 
-class LoginDetail {
+class AuditCounts {
+  final int weak;
+  final int reused;
+  final int old;
+  final int totp;
+  final int excluded;
+
+  const AuditCounts({
+    required this.weak,
+    required this.reused,
+    required this.old,
+    required this.totp,
+    required this.excluded,
+  });
+
+  @override
+  int get hashCode =>
+      weak.hashCode ^
+      reused.hashCode ^
+      old.hashCode ^
+      totp.hashCode ^
+      excluded.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AuditCounts &&
+          runtimeType == other.runtimeType &&
+          weak == other.weak &&
+          reused == other.reused &&
+          old == other.old &&
+          totp == other.totp &&
+          excluded == other.excluded;
+}
+
+class FieldValue {
+  final String key;
+  final String value;
+  final bool sensitive;
+
+  const FieldValue({
+    required this.key,
+    required this.value,
+    required this.sensitive,
+  });
+
+  @override
+  int get hashCode => key.hashCode ^ value.hashCode ^ sensitive.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FieldValue &&
+          runtimeType == other.runtimeType &&
+          key == other.key &&
+          value == other.value &&
+          sensitive == other.sensitive;
+}
+
+class ItemDetail {
   final String id;
-  final String title;
-  final String username;
-  final String password;
-  final String url;
-  final String notes;
-  final String? totp;
+  final String category;
+  final bool favorite;
+  final bool auditExcluded;
+  final List<String> tags;
+  final List<FieldValue> fields;
   final BigInt revision;
   final PlatformInt64 modifiedMs;
 
-  const LoginDetail({
+  const ItemDetail({
     required this.id,
-    required this.title,
-    required this.username,
-    required this.password,
-    required this.url,
-    required this.notes,
-    this.totp,
+    required this.category,
+    required this.favorite,
+    required this.auditExcluded,
+    required this.tags,
+    required this.fields,
     required this.revision,
     required this.modifiedMs,
   });
@@ -124,89 +235,87 @@ class LoginDetail {
   @override
   int get hashCode =>
       id.hashCode ^
-      title.hashCode ^
-      username.hashCode ^
-      password.hashCode ^
-      url.hashCode ^
-      notes.hashCode ^
-      totp.hashCode ^
+      category.hashCode ^
+      favorite.hashCode ^
+      auditExcluded.hashCode ^
+      tags.hashCode ^
+      fields.hashCode ^
       revision.hashCode ^
       modifiedMs.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is LoginDetail &&
+      other is ItemDetail &&
           runtimeType == other.runtimeType &&
           id == other.id &&
-          title == other.title &&
-          username == other.username &&
-          password == other.password &&
-          url == other.url &&
-          notes == other.notes &&
-          totp == other.totp &&
+          category == other.category &&
+          favorite == other.favorite &&
+          auditExcluded == other.auditExcluded &&
+          tags == other.tags &&
+          fields == other.fields &&
           revision == other.revision &&
           modifiedMs == other.modifiedMs;
 }
 
-class LoginInput {
+class ItemInput {
   final String? id;
-  final String title;
-  final String username;
-  final String password;
-  final String url;
-  final String notes;
-  final String? totp;
+  final String category;
+  final bool favorite;
+  final bool auditExcluded;
+  final List<String> tags;
+  final List<FieldValue> fields;
 
-  const LoginInput({
+  const ItemInput({
     this.id,
-    required this.title,
-    required this.username,
-    required this.password,
-    required this.url,
-    required this.notes,
-    this.totp,
+    required this.category,
+    required this.favorite,
+    required this.auditExcluded,
+    required this.tags,
+    required this.fields,
   });
 
   @override
   int get hashCode =>
       id.hashCode ^
-      title.hashCode ^
-      username.hashCode ^
-      password.hashCode ^
-      url.hashCode ^
-      notes.hashCode ^
-      totp.hashCode;
+      category.hashCode ^
+      favorite.hashCode ^
+      auditExcluded.hashCode ^
+      tags.hashCode ^
+      fields.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is LoginInput &&
+      other is ItemInput &&
           runtimeType == other.runtimeType &&
           id == other.id &&
-          title == other.title &&
-          username == other.username &&
-          password == other.password &&
-          url == other.url &&
-          notes == other.notes &&
-          totp == other.totp;
+          category == other.category &&
+          favorite == other.favorite &&
+          auditExcluded == other.auditExcluded &&
+          tags == other.tags &&
+          fields == other.fields;
 }
 
-class LoginSummary {
+class ItemSummary {
   final String id;
   final String title;
-  final String username;
-  final String url;
+  final String subtitle;
+  final String category;
+  final bool favorite;
   final bool hasTotp;
+  final List<String> tags;
   final BigInt revision;
   final PlatformInt64 modifiedMs;
 
-  const LoginSummary({
+  const ItemSummary({
     required this.id,
     required this.title,
-    required this.username,
-    required this.url,
+    required this.subtitle,
+    required this.category,
+    required this.favorite,
     required this.hasTotp,
+    required this.tags,
     required this.revision,
     required this.modifiedMs,
   });
@@ -215,22 +324,26 @@ class LoginSummary {
   int get hashCode =>
       id.hashCode ^
       title.hashCode ^
-      username.hashCode ^
-      url.hashCode ^
+      subtitle.hashCode ^
+      category.hashCode ^
+      favorite.hashCode ^
       hasTotp.hashCode ^
+      tags.hashCode ^
       revision.hashCode ^
       modifiedMs.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is LoginSummary &&
+      other is ItemSummary &&
           runtimeType == other.runtimeType &&
           id == other.id &&
           title == other.title &&
-          username == other.username &&
-          url == other.url &&
+          subtitle == other.subtitle &&
+          category == other.category &&
+          favorite == other.favorite &&
           hasTotp == other.hasTotp &&
+          tags == other.tags &&
           revision == other.revision &&
           modifiedMs == other.modifiedMs;
 }

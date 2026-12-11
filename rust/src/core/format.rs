@@ -25,10 +25,11 @@ use zeroize::Zeroizing;
 
 use super::crypto::{self, aead_open, aead_seal, KdfParams, VaultKey, NONCE_LEN, SALT_LEN};
 use super::error::Error;
-use super::vault::{VaultBody, BODY_VERSION};
+use super::vault::{self, VaultBody, VaultBodyV1, BODY_VERSION};
 
 pub(crate) const MAGIC: &[u8; 4] = b"KVLT";
-pub(crate) const FORMAT_VERSION: u16 = 1;
+pub(crate) const FORMAT_VERSION: u16 = 2;
+const FORMAT_VERSION_V1: u16 = 1;
 const MAX_HEADER: usize = 64 * 1024;
 const MAX_FILE: usize = 32 * 1024 * 1024;
 const ALG_KDF: &str = "argon2id";
@@ -115,9 +116,13 @@ pub(crate) fn seal(opened: &OpenedVault) -> Result<Vec<u8>, Error> {
     if opened.header.vault_id != opened.body.vault_id {
         return Err(Error::Damaged);
     }
-    let plaintext = Zeroizing::new(serde_json::to_vec(&opened.body).map_err(|_| Error::Damaged)?);
-    let header_bytes = serde_json::to_vec(&opened.header).map_err(|_| Error::Damaged)?;
-    let mut file = encode_prefix(&header_bytes)?;
+    let mut header = opened.header.clone();
+    header.v = FORMAT_VERSION;
+    let mut body = opened.body.clone();
+    body.v = BODY_VERSION;
+    let plaintext = Zeroizing::new(serde_json::to_vec(&body).map_err(|_| Error::Damaged)?);
+    let header_bytes = serde_json::to_vec(&header).map_err(|_| Error::Damaged)?;
+    let mut file = encode_prefix(&header_bytes, FORMAT_VERSION)?;
     let mut nonce = [0u8; NONCE_LEN];
     crypto::fill_random(&mut nonce)?;
     let aad_len = file.len();
@@ -184,7 +189,7 @@ fn parse(bytes: &[u8]) -> Result<Parsed, Error> {
         return Err(Error::Damaged);
     }
     let version = u16::from_le_bytes(bytes[4..6].try_into().map_err(|_| Error::Damaged)?);
-    if version != FORMAT_VERSION {
+    if version != FORMAT_VERSION && version != FORMAT_VERSION_V1 {
         return Err(Error::UnsupportedVersion);
     }
     let header_len =
@@ -199,7 +204,7 @@ fn parse(bytes: &[u8]) -> Result<Parsed, Error> {
     }
     let header: Header =
         serde_json::from_slice(&bytes[10..header_end]).map_err(|_| Error::Damaged)?;
-    if header.v != FORMAT_VERSION || header.wrap.alg != ALG_AEAD || header.kdf.alg != ALG_KDF {
+    if header.v != version || header.wrap.alg != ALG_AEAD || header.kdf.alg != ALG_KDF {
         return Err(Error::UnsupportedVersion);
     }
     let mut nonce = [0u8; NONCE_LEN];
@@ -219,25 +224,32 @@ fn decrypt_with_key(parsed: Parsed, key: VaultKey) -> Result<OpenedVault, Error>
         &parsed.ciphertext,
         &parsed.aad,
     )?;
-    let body: VaultBody = serde_json::from_slice(&plaintext).map_err(|_| Error::Damaged)?;
-    if body.v != BODY_VERSION || body.vault_id != parsed.header.vault_id {
+    let body = if parsed.header.v == FORMAT_VERSION_V1 {
+        let old: VaultBodyV1 = serde_json::from_slice(&plaintext).map_err(|_| Error::Damaged)?;
+        vault::migrate_v1(old)?
+    } else {
+        let body: VaultBody = serde_json::from_slice(&plaintext).map_err(|_| Error::Damaged)?;
+        if body.v != BODY_VERSION {
+            return Err(Error::Damaged);
+        }
+        body
+    };
+    if body.vault_id != parsed.header.vault_id {
         return Err(Error::Damaged);
     }
-    Ok(OpenedVault {
-        header: parsed.header,
-        body,
-        key,
-    })
+    let mut header = parsed.header;
+    header.v = FORMAT_VERSION;
+    Ok(OpenedVault { header, body, key })
 }
 
-fn encode_prefix(header: &[u8]) -> Result<Vec<u8>, Error> {
+fn encode_prefix(header: &[u8], version: u16) -> Result<Vec<u8>, Error> {
     if header.len() > MAX_HEADER {
         return Err(Error::Damaged);
     }
     let len = u32::try_from(header.len()).map_err(|_| Error::Damaged)?;
     let mut out = Vec::with_capacity(10 + header.len());
     out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
+    out.extend_from_slice(&version.to_le_bytes());
     out.extend_from_slice(&len.to_le_bytes());
     out.extend_from_slice(header);
     Ok(out)
@@ -281,6 +293,25 @@ fn decode_fixed<const N: usize>(text: &str) -> Result<[u8; N], Error> {
     bytes.try_into().map_err(|_| Error::Damaged)
 }
 
+#[cfg(test)]
+pub(crate) fn seal_body_version(
+    opened: &OpenedVault,
+    version: u16,
+    body: &[u8],
+) -> Result<Vec<u8>, Error> {
+    let mut header = opened.header.clone();
+    header.v = version;
+    let header_bytes = serde_json::to_vec(&header).map_err(|_| Error::Damaged)?;
+    let mut file = encode_prefix(&header_bytes, version)?;
+    let mut nonce = [0u8; NONCE_LEN];
+    crypto::fill_random(&mut nonce)?;
+    let aad_len = file.len();
+    file.extend_from_slice(&nonce);
+    let ciphertext = aead_seal(opened.key.as_bytes(), &nonce, body, &file[..aad_len])?;
+    file.extend_from_slice(&ciphertext);
+    Ok(file)
+}
+
 fn b64_decode(text: &str) -> Result<Vec<u8>, Error> {
     STANDARD.decode(text).map_err(|_| Error::Damaged)
 }
@@ -290,7 +321,7 @@ mod tests {
     use secrecy::SecretString;
 
     use super::*;
-    use crate::core::vault::LoginDraft;
+    use crate::core::vault::login_draft;
 
     fn pw(text: &str) -> SecretString {
         SecretString::from(text.to_string())
@@ -307,15 +338,14 @@ mod tests {
         opened
             .body
             .upsert(
-                LoginDraft {
-                    id: None,
-                    title: "Bank".to_string(),
-                    username: "ada".to_string(),
-                    password: "s3cret".to_string(),
-                    url: "https://example.com".to_string(),
-                    notes: "hello".to_string(),
-                    totp: None,
-                },
+                login_draft(
+                    "Bank",
+                    "ada",
+                    "s3cret",
+                    "https://example.com",
+                    "hello",
+                    None,
+                ),
                 10,
             )
             .unwrap();
@@ -353,18 +383,7 @@ mod tests {
         let mut opened = sample();
         opened
             .body
-            .upsert(
-                LoginDraft {
-                    id: None,
-                    title: "Mail".to_string(),
-                    username: "ada".to_string(),
-                    password: "s3cret".to_string(),
-                    url: String::new(),
-                    notes: String::new(),
-                    totp: None,
-                },
-                10,
-            )
+            .upsert(login_draft("Mail", "ada", "s3cret", "", "", None), 10)
             .unwrap();
         let key_before = *opened.key.as_bytes();
         change_password(&mut opened, &pw("a-brand-new-master-password")).unwrap();
@@ -377,6 +396,26 @@ mod tests {
         let again = unlock_with_password(&sealed, &pw("a-brand-new-master-password")).unwrap();
         assert_eq!(again.body.list("")[0].title, "Mail");
         assert_eq!(again.key.as_bytes(), &key_before);
+    }
+
+    #[test]
+    fn v1_file_migrates_to_v2_on_open() {
+        let opened = sample();
+        let json = format!(
+            r#"{{"v":1,"vault_id":"{}","items":[{{"id":"legacy","revision":3,"modified_ms":11,"deleted":false,"kind":"login","login":{{"title":"Legacy","username":"ada","password":"s3cret","url":"https://example.com","notes":"hi","totp":null}}}}]}}"#,
+            opened.header.vault_id
+        );
+        let sealed = seal_body_version(&opened, 1, json.as_bytes()).unwrap();
+        assert_eq!(u16::from_le_bytes(sealed[4..6].try_into().unwrap()), 1);
+        let migrated = unlock_with_password(&sealed, &pw("correct horse battery staple")).unwrap();
+        let view = migrated.body.get("legacy").unwrap();
+        assert_eq!(view.value("title"), "Legacy");
+        assert_eq!(view.value("password"), "s3cret");
+        assert!(!view.favorite);
+        let rewritten = seal(&migrated).unwrap();
+        assert_eq!(u16::from_le_bytes(rewritten[4..6].try_into().unwrap()), 2);
+        let again = unlock_with_password(&rewritten, &pw("correct horse battery staple")).unwrap();
+        assert_eq!(again.body.get("legacy").unwrap().value("username"), "ada");
     }
 
     #[test]

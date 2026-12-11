@@ -455,6 +455,36 @@ abstract class AppLocalizations {
   /// **'Generate'**
   String get generate;
 
+  /// No description provided for @generatePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate password'**
+  String get generatePassword;
+
+  /// No description provided for @generatorOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Generator options'**
+  String get generatorOptions;
+
+  /// No description provided for @hideGeneratorOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide generator options'**
+  String get hideGeneratorOptions;
+
+  /// No description provided for @regenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Regenerate'**
+  String get regenerate;
+
+  /// No description provided for @generatorNeedsSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose at least one character set.'**
+  String get generatorNeedsSet;
+
   /// No description provided for @generatedValue.
   ///
   /// In en, this message translates to:
@@ -658,6 +688,432 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Has a one-time code'**
   String get hasTotp;
+
+  /// No description provided for @allItems.
+  ///
+  /// In en, this message translates to:
+  /// **'All Items'**
+  String get allItems;
+
+  /// No description provided for @browse.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse'**
+  String get browse;
+
+  /// No description provided for @audit.
+  ///
+  /// In en, this message translates to:
+  /// **'Audit'**
+  String get audit;
+
+  /// No description provided for @addItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Add item'**
+  String get addItem;
+
+  /// No description provided for @categories.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get categories;
+
+  /// No description provided for @tags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get tags;
+
+  /// No description provided for @categoryLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Login'**
+  String get categoryLogin;
+
+  /// No description provided for @categoryCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit Card'**
+  String get categoryCard;
+
+  /// No description provided for @categoryIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity'**
+  String get categoryIdentity;
+
+  /// No description provided for @categoryNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get categoryNote;
+
+  /// No description provided for @categoryPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get categoryPassword;
+
+  /// No description provided for @categoryMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get categoryMore;
+
+  /// No description provided for @sort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get sort;
+
+  /// No description provided for @sortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get sortTitle;
+
+  /// No description provided for @sortRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently changed'**
+  String get sortRecent;
+
+  /// No description provided for @favoritesFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Show favorites first'**
+  String get favoritesFirst;
+
+  /// No description provided for @favorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite'**
+  String get favorite;
+
+  /// No description provided for @sectionPasswords.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords'**
+  String get sectionPasswords;
+
+  /// No description provided for @sectionWebsites.
+  ///
+  /// In en, this message translates to:
+  /// **'Websites'**
+  String get sectionWebsites;
+
+  /// No description provided for @auditWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak'**
+  String get auditWeak;
+
+  /// No description provided for @auditIdentical.
+  ///
+  /// In en, this message translates to:
+  /// **'Identical'**
+  String get auditIdentical;
+
+  /// No description provided for @auditOld.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired/Old'**
+  String get auditOld;
+
+  /// No description provided for @auditCompromised.
+  ///
+  /// In en, this message translates to:
+  /// **'Compromised'**
+  String get auditCompromised;
+
+  /// No description provided for @auditBreached.
+  ///
+  /// In en, this message translates to:
+  /// **'Breached'**
+  String get auditBreached;
+
+  /// No description provided for @auditTotp.
+  ///
+  /// In en, this message translates to:
+  /// **'2FA Supported'**
+  String get auditTotp;
+
+  /// No description provided for @auditExcluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded Passwords'**
+  String get auditExcluded;
+
+  /// No description provided for @checkOnlineSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Check online (coming soon)'**
+  String get checkOnlineSoon;
+
+  /// No description provided for @passwordGenerator.
+  ///
+  /// In en, this message translates to:
+  /// **'Password Generator'**
+  String get passwordGenerator;
+
+  /// No description provided for @settingsVaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Vaults'**
+  String get settingsVaults;
+
+  /// No description provided for @settingsGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get settingsGeneral;
+
+  /// No description provided for @settingsSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Security'**
+  String get settingsSecurity;
+
+  /// No description provided for @settingsAutofill.
+  ///
+  /// In en, this message translates to:
+  /// **'Autofill'**
+  String get settingsAutofill;
+
+  /// No description provided for @settingsAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get settingsAdvanced;
+
+  /// No description provided for @settingsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get settingsHelp;
+
+  /// No description provided for @settingsAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get settingsAbout;
+
+  /// No description provided for @autofillLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Autofill arrives in a later version. This build does not use the network.'**
+  String get autofillLater;
+
+  /// No description provided for @aboutVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String aboutVersion(String version);
+
+  /// No description provided for @aboutBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault stays on this device. The master password is never stored.'**
+  String get aboutBody;
+
+  /// No description provided for @helpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Items are encrypted on this device. Weak, reused, and old passwords are checked offline. Compromised-password and breach checks need a network service and are not in this version.'**
+  String get helpBody;
+
+  /// No description provided for @theme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get theme;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeDark;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeLight;
+
+  /// No description provided for @auditAge.
+  ///
+  /// In en, this message translates to:
+  /// **'Password age'**
+  String get auditAge;
+
+  /// No description provided for @auditAgeHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords older than this are listed as old.'**
+  String get auditAgeHelp;
+
+  /// No description provided for @auditAgeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days'**
+  String auditAgeDays(int days);
+
+  /// No description provided for @chooseCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a category'**
+  String get chooseCategory;
+
+  /// No description provided for @noItems.
+  ///
+  /// In en, this message translates to:
+  /// **'No items yet'**
+  String get noItems;
+
+  /// No description provided for @retryBiometric.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry biometric unlock'**
+  String get retryBiometric;
+
+  /// No description provided for @biometricLockout.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometric unlock is off after too many attempts. Enter the master password. You can turn it on again in Settings.'**
+  String get biometricLockout;
+
+  /// No description provided for @biometricInvalidated.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometrics changed, so unlock is off. Enter the master password. You can turn it on again in Settings.'**
+  String get biometricInvalidated;
+
+  /// No description provided for @cardHolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Name on card'**
+  String get cardHolder;
+
+  /// No description provided for @cardNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Card number'**
+  String get cardNumber;
+
+  /// No description provided for @cardExpiry.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry'**
+  String get cardExpiry;
+
+  /// No description provided for @cardCvv.
+  ///
+  /// In en, this message translates to:
+  /// **'Security code'**
+  String get cardCvv;
+
+  /// No description provided for @noteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get noteBody;
+
+  /// No description provided for @firstName.
+  ///
+  /// In en, this message translates to:
+  /// **'First name'**
+  String get firstName;
+
+  /// No description provided for @lastName.
+  ///
+  /// In en, this message translates to:
+  /// **'Last name'**
+  String get lastName;
+
+  /// No description provided for @email.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get email;
+
+  /// No description provided for @phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get phone;
+
+  /// No description provided for @address.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get address;
+
+  /// No description provided for @idNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'ID number'**
+  String get idNumber;
+
+  /// No description provided for @tagsField.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get tagsField;
+
+  /// No description provided for @tagsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate tags with commas'**
+  String get tagsHint;
+
+  /// No description provided for @excludeFromAudit.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude from audit'**
+  String get excludeFromAudit;
+
+  /// No description provided for @selectItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Select an item'**
+  String get selectItem;
+
+  /// No description provided for @chooseSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a setting'**
+  String get chooseSetting;
+
+  /// No description provided for @details.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get details;
+
+  /// No description provided for @editItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get editItem;
+
+  /// No description provided for @thisDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get thisDevice;
+
+  /// No description provided for @moreTypesLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Other item types can be added later.'**
+  String get moreTypesLater;
+
+  /// No description provided for @phase2Placeholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in this version.'**
+  String get phase2Placeholder;
 }
 
 class _AppLocalizationsDelegate

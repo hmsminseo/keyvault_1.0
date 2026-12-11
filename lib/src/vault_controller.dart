@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:keyvault/src/biometric_store.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_store.dart';
@@ -8,7 +10,13 @@ import 'package:keyvault/src/vault_core.dart';
 
 enum VaultPhase { loading, create, unlock, ready }
 
-enum VaultTab { logins, generator, settings }
+enum VaultSection { items, browse, audit, settings }
+
+enum SettingsPage { vaults, general, security, autofill, advanced, help, about }
+
+const knownCategories = ['login', 'card', 'identity', 'note', 'password'];
+const countedAudits = ['weak', 'identical', 'old', 'totp', 'excluded'];
+const onlineAudits = ['compromised', 'breached'];
 
 class VaultController {
   VaultController({
@@ -20,7 +28,6 @@ class VaultController {
   });
 
   final bool trackIdle;
-
   final VaultCore core;
   final SettingsStore settings;
   final BiometricStore biometrics;
@@ -28,21 +35,38 @@ class VaultController {
 
   final List<void Function()> _listeners = [];
   VaultPhase phase = VaultPhase.loading;
-  VaultTab tab = VaultTab.logins;
+  VaultSection section = VaultSection.items;
+  SettingsPage? settingsPage;
   BigInt? sessionId;
-  List<LoginSummary> logins = [];
+  List<ItemSummary> items = [];
+  List<ItemSummary> auditRows = [];
+  AuditCounts audit = const AuditCounts(weak: 0, reused: 0, old: 0, totp: 0, excluded: 0);
   String query = '';
+  bool favoritesFirst = false;
+  bool sortRecent = false;
+  String? categoryFilter;
+  String? tagFilter;
+  String? auditKind;
+  bool showingGenerator = false;
   String? errorToken;
   bool busy = false;
-  String? openLoginId;
+  String? openItemId;
+  bool adding = false;
   bool editing = false;
+  String? draftCategory;
   String? generatedDraft;
+  bool showGeneratorOptions = false;
+  bool revealPassword = false;
   bool autoLock = true;
   bool suppressLock = false;
+  bool biometricNeedsPassword = false;
   String? prefillPassword;
   DateTime _active = DateTime.now();
   Timer? _idle;
   int _copyGeneration = 0;
+  int _lockSerial = 0;
+  int? _promptedSerial;
+  bool _promptInFlight = false;
 
   void addListener(void Function() listener) => _listeners.add(listener);
 
@@ -51,6 +75,33 @@ class VaultController {
   void _notify() {
     for (final listener in List<void Function()>.from(_listeners)) {
       listener();
+    }
+  }
+
+  bool get shouldAutoPromptBiometric {
+    if (!settings.biometricEnabled || phase != VaultPhase.unlock) {
+      return false;
+    }
+    if (_promptedSerial == _lockSerial || _promptInFlight) {
+      return false;
+    }
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
+  /// Marks this lock event as already prompted. A second call in the same
+  /// lock does nothing, so a cancel cannot start another prompt.
+  bool claimAutoBiometricPrompt() {
+    if (!shouldAutoPromptBiometric) {
+      return false;
+    }
+    _promptedSerial = _lockSerial;
+    return true;
+  }
+
+  void onAppResumed() {
+    if (phase == VaultPhase.unlock) {
+      _notify();
     }
   }
 
@@ -109,6 +160,8 @@ class VaultController {
       final info = await core.unlockVault(vaultPath, password);
       sessionId = info.sessionId;
       phase = VaultPhase.ready;
+      biometricNeedsPassword = false;
+      errorToken = null;
       await _reload();
     });
   }
@@ -118,35 +171,86 @@ class VaultController {
     required String reason,
     required String cancel,
   }) async {
-    suppressLock = true;
-    final key = await biometrics.reveal(title: title, reason: reason, cancel: cancel);
-    suppressLock = false;
-    if (key == null) {
-      errorToken = 'generic';
-      _notify();
+    if (_promptInFlight || phase != VaultPhase.unlock) {
       return;
     }
+    _promptInFlight = true;
+    suppressLock = true;
+    busy = true;
+    _notify();
     try {
-      await _run(() async {
-        final info = await core.unlockWithKey(vaultPath, key);
-        sessionId = info.sessionId;
-        phase = VaultPhase.ready;
-        await _reload();
-      });
+      final attempt = await biometrics.reveal(title: title, reason: reason, cancel: cancel);
+      switch (attempt.outcome) {
+        case BiometricOutcome.success:
+          final key = attempt.key;
+          if (key == null) {
+            await _disableBiometric('biometric_invalidated');
+            break;
+          }
+          try {
+            await _run(() async {
+              final info = await core.unlockWithKey(vaultPath, key);
+              sessionId = info.sessionId;
+              phase = VaultPhase.ready;
+              biometricNeedsPassword = false;
+              await _reload();
+            });
+            if (phase != VaultPhase.ready) {
+              biometricNeedsPassword = true;
+            }
+          } finally {
+            wipeBytes(key);
+          }
+        case BiometricOutcome.cancelled:
+        case BiometricOutcome.failed:
+          biometricNeedsPassword = true;
+          errorToken = null;
+          _notify();
+        case BiometricOutcome.lockout:
+          await _disableBiometric('biometric_lockout');
+        case BiometricOutcome.invalidated:
+          await _disableBiometric('biometric_invalidated');
+      }
     } finally {
-      wipeBytes(key);
+      suppressLock = false;
+      _promptInFlight = false;
+      if (busy) {
+        busy = false;
+        _notify();
+      }
     }
+  }
+
+  Future<void> _disableBiometric(String token) async {
+    await biometrics.clear();
+    settings.biometricEnabled = false;
+    await settings.save();
+    biometricNeedsPassword = true;
+    errorToken = token;
+    _notify();
   }
 
   void lock() {
     final id = sessionId;
     sessionId = null;
-    logins = [];
-    openLoginId = null;
+    items = [];
+    auditRows = [];
+    openItemId = null;
+    adding = false;
     editing = false;
+    draftCategory = null;
     generatedDraft = null;
+    showGeneratorOptions = false;
+    revealPassword = false;
     query = '';
+    categoryFilter = null;
+    tagFilter = null;
+    auditKind = null;
+    showingGenerator = false;
+    settingsPage = null;
     errorToken = null;
+    biometricNeedsPassword = false;
+    _lockSerial++;
     if (id != null) {
       core.lock(id);
     }
@@ -154,94 +258,322 @@ class VaultController {
     _notify();
   }
 
-  Future<void> search(String value) async {
+  void setQuery(String value) {
     query = value;
-    final id = sessionId;
-    if (id == null) {
+    _notify();
+  }
+
+  void setSort({required bool recent}) {
+    sortRecent = recent;
+    _notify();
+  }
+
+  void toggleFavoritesFirst() {
+    favoritesFirst = !favoritesFirst;
+    _notify();
+  }
+
+  void showSection(VaultSection next) {
+    section = next;
+    openItemId = null;
+    adding = false;
+    editing = false;
+    draftCategory = null;
+    generatedDraft = null;
+    showGeneratorOptions = false;
+    categoryFilter = null;
+    tagFilter = null;
+    auditKind = null;
+    showingGenerator = false;
+    settingsPage = null;
+    query = '';
+    _notify();
+  }
+
+  void openItem(String id) {
+    openItemId = id;
+    adding = false;
+    editing = false;
+    _notify();
+  }
+
+  void useGeneratedPassword(String password) {
+    adding = true;
+    editing = false;
+    openItemId = null;
+    draftCategory = 'login';
+    generatedDraft = password;
+    showGeneratorOptions = true;
+    revealPassword = true;
+    showingGenerator = false;
+    _notify();
+  }
+
+  void beginAdd() {
+    adding = true;
+    editing = false;
+    openItemId = null;
+    draftCategory = null;
+    generatedDraft = null;
+    showGeneratorOptions = false;
+    revealPassword = false;
+    _notify();
+  }
+
+  void chooseCategory(String category) {
+    draftCategory = category;
+    generatedDraft = null;
+    showGeneratorOptions = false;
+    revealPassword = false;
+    _notify();
+  }
+
+  void beginEdit({String? password}) {
+    final current = readOpenItem();
+    adding = true;
+    editing = true;
+    draftCategory = current?.category ?? draftCategory ?? 'login';
+    generatedDraft = password;
+    showGeneratorOptions = false;
+    revealPassword = false;
+    _notify();
+  }
+
+  bool get canBack =>
+      adding ||
+      openItemId != null ||
+      settingsPage != null ||
+      categoryFilter != null ||
+      tagFilter != null ||
+      auditKind != null ||
+      showingGenerator;
+
+  void back() {
+    if (adding) {
+      if (draftCategory != null && !editing) {
+        draftCategory = null;
+        generatedDraft = null;
+        showGeneratorOptions = false;
+      } else {
+        adding = false;
+        editing = false;
+        draftCategory = null;
+      }
+      _notify();
       return;
     }
-    try {
-      logins = core.listLogins(id, value);
-      errorToken = null;
-    } catch (error) {
-      errorToken = errorTokenOf(error);
-    }
-    _notify();
-  }
-
-  void showTab(VaultTab next) {
-    tab = next;
-    openLoginId = null;
-    editing = false;
-    _notify();
-  }
-
-  void openLogin(String id) {
-    openLoginId = id;
-    editing = false;
-    _notify();
-  }
-
-  void closeLogin() {
-    openLoginId = null;
-    editing = false;
-    generatedDraft = null;
-    _notify();
-  }
-
-  void beginEdit({String? id, String? password}) {
-    openLoginId = id;
-    editing = true;
-    generatedDraft = password;
-    tab = VaultTab.logins;
-    _notify();
-  }
-
-  LoginDetail? readOpenLogin() {
-    final id = sessionId;
-    final loginId = openLoginId;
-    if (id == null || loginId == null) {
-      return null;
-    }
-    try {
-      return core.getLogin(id, loginId);
-    } catch (error) {
-      errorToken = errorTokenOf(error);
+    if (openItemId != null) {
+      openItemId = null;
+      editing = false;
       _notify();
+      return;
+    }
+    if (showingGenerator) {
+      showingGenerator = false;
+      _notify();
+      return;
+    }
+    if (auditKind != null) {
+      auditKind = null;
+      auditRows = [];
+      _notify();
+      return;
+    }
+    if (categoryFilter != null || tagFilter != null) {
+      categoryFilter = null;
+      tagFilter = null;
+      _notify();
+      return;
+    }
+    if (settingsPage != null) {
+      settingsPage = null;
+      _notify();
+    }
+  }
+
+  void openCategory(String category) {
+    categoryFilter = category;
+    tagFilter = null;
+    openItemId = null;
+    query = '';
+    _notify();
+  }
+
+  void openTag(String tag) {
+    tagFilter = tag;
+    categoryFilter = null;
+    openItemId = null;
+    query = '';
+    _notify();
+  }
+
+  void openSettings(SettingsPage page) {
+    settingsPage = page;
+    _notify();
+  }
+
+  Future<void> openAudit(String kind) async {
+    showingGenerator = kind == 'generator';
+    auditKind = kind == 'generator' ? null : kind;
+    categoryFilter = null;
+    tagFilter = null;
+    settingsPage = null;
+    openItemId = null;
+    adding = false;
+    query = '';
+    final id = sessionId;
+    if (id != null && countedAudits.contains(kind)) {
+      try {
+        auditRows = core.auditItems(id, kind, _nowMs, settings.auditMaxAgeDays);
+        errorToken = null;
+      } catch (error) {
+        errorToken = errorTokenOf(error);
+        auditRows = [];
+      }
+    } else {
+      auditRows = [];
+    }
+    _notify();
+  }
+
+  List<ItemSummary> visibleItems({bool auditList = false}) {
+    final source = auditList ? auditRows : items;
+    final needle = query.trim().toLowerCase();
+    final rows = source.where((item) {
+      if (!auditList) {
+        if (categoryFilter == 'more' && knownCategories.contains(item.category)) {
+          return false;
+        }
+        if (categoryFilter != null &&
+            categoryFilter != 'more' &&
+            item.category != categoryFilter) {
+          return false;
+        }
+        if (tagFilter != null && !item.tags.contains(tagFilter)) {
+          return false;
+        }
+      }
+      if (needle.isEmpty) {
+        return true;
+      }
+      return item.title.toLowerCase().contains(needle) ||
+          item.subtitle.toLowerCase().contains(needle) ||
+          item.tags.any((tag) => tag.toLowerCase().contains(needle));
+    }).toList();
+    rows.sort((a, b) {
+      if (favoritesFirst && a.favorite != b.favorite) {
+        return a.favorite ? -1 : 1;
+      }
+      if (sortRecent && a.modifiedMs != b.modifiedMs) {
+        return b.modifiedMs.compareTo(a.modifiedMs);
+      }
+      return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    });
+    return rows;
+  }
+
+  int countCategory(String category) {
+    if (category == 'more') {
+      return items.where((item) => !knownCategories.contains(item.category)).length;
+    }
+    return items.where((item) => item.category == category).length;
+  }
+
+  List<({String tag, int count})> tagCounts() {
+    final counts = <String, int>{};
+    for (final item in items) {
+      for (final tag in item.tags) {
+        counts[tag] = (counts[tag] ?? 0) + 1;
+      }
+    }
+    final names = counts.keys.toList()..sort();
+    return [for (final name in names) (tag: name, count: counts[name] ?? 0)];
+  }
+
+  GeneratorSettings get generator => settings.generator;
+
+  Future<void> saveGenerator() => settings.save();
+
+  String generateUsingSettings() {
+    final chosen = settings.generator;
+    if (chosen.passphrase) {
+      return core.generatePassphrase(chosen.words, chosen.separator);
+    }
+    return core.generatePassword(
+      PasswordRequest(
+        length: chosen.length,
+        lower: chosen.lower,
+        upper: chosen.upper,
+        digits: chosen.digits,
+        symbols: chosen.symbols,
+        excludeAmbiguous: chosen.excludeAmbiguous,
+      ),
+    );
+  }
+
+  ItemDetail? readOpenItem() {
+    final id = sessionId;
+    final itemId = openItemId;
+    if (id == null || itemId == null) {
+      return null;
+    }
+    try {
+      return core.getItem(id, itemId);
+    } catch (error) {
+      errorToken = errorTokenOf(error);
       return null;
     }
   }
 
-  Future<bool> saveLogin(LoginInput input) async {
+  Future<bool> saveCurrent(ItemInput input) async {
     final id = sessionId;
     if (id == null) {
       return false;
     }
     try {
-      final saved = core.saveLogin(id, input);
+      final saved = core.saveItem(id, input);
       await _reload();
-      openLoginId = saved;
+      openItemId = saved;
+      adding = false;
       editing = false;
+      draftCategory = null;
       generatedDraft = null;
+      showGeneratorOptions = false;
       errorToken = null;
       _notify();
       return true;
     } catch (error) {
-      errorToken = errorTokenOf(error);
+      final token = errorTokenOf(error);
+      errorToken = token == 'invalid_input' ? 'totp_invalid' : token;
       _notify();
       return false;
     }
   }
 
-  Future<void> deleteOpenLogin() async {
+  Future<void> toggleFavorite() async {
     final id = sessionId;
-    final loginId = openLoginId;
-    if (id == null || loginId == null) {
+    final item = readOpenItem();
+    if (id == null || item == null) {
       return;
     }
     try {
-      core.deleteLogin(id, loginId);
-      openLoginId = null;
+      core.setFavorite(id, item.id, !item.favorite);
+      await _reload();
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
+  Future<void> deleteOpenItem() async {
+    final id = sessionId;
+    final itemId = openItemId;
+    if (id == null || itemId == null) {
+      return;
+    }
+    try {
+      core.deleteItem(id, itemId);
+      openItemId = null;
       editing = false;
       await _reload();
     } catch (error) {
@@ -288,6 +620,19 @@ class VaultController {
   Future<void> setLanguage(String? code) async {
     settings.languageCode = code;
     await settings.save();
+    _notify();
+  }
+
+  Future<void> setThemeLight(bool light) async {
+    settings.themeLight = light;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setAuditAge(int days) async {
+    settings.auditMaxAgeDays = days;
+    await settings.save();
+    await _reload();
     _notify();
   }
 
@@ -376,86 +721,158 @@ class VaultController {
     final info = await core.createVault(vaultPath, 'Screenshot-demo-password-1');
     sessionId = info.sessionId;
     if (screen != 'unlock') {
-      _seedScreenshotLogins();
+      _seedScreenshotItems();
     }
     if (screen == 'unlock') {
       lock();
       return;
     }
     phase = VaultPhase.ready;
-    if (screen == 'generator') {
-      tab = VaultTab.generator;
-    } else if (screen == 'settings') {
-      tab = VaultTab.settings;
-    } else {
-      tab = VaultTab.logins;
-    }
+    section = switch (screen) {
+      'browse' => VaultSection.browse,
+      'audit' => VaultSection.audit,
+      'settings' => VaultSection.settings,
+      _ => VaultSection.items,
+    };
     await _reload();
-    if (screen == 'detail' && logins.isNotEmpty) {
-      final withCode = logins.where((row) => row.hasTotp);
-      openLoginId = (withCode.isEmpty ? logins.last : withCode.last).id;
+    if (screen == 'add') {
+      adding = true;
+      editing = false;
+      openItemId = null;
+      draftCategory = 'login';
+      showGeneratorOptions = true;
+      revealPassword = true;
+      generatedDraft = generateUsingSettings();
+    }
+    if (screen == 'detail' && items.isNotEmpty) {
+      final withCode = items.where((row) => row.hasTotp);
+      openItemId = (withCode.isEmpty ? items.last : withCode.last).id;
     }
     if (screen == 'generator') {
-      generatedDraft = core.generatePassword(
-        const PasswordRequest(
-          length: 20,
-          lower: true,
-          upper: true,
-          digits: true,
-          symbols: true,
-          excludeAmbiguous: true,
-        ),
-      );
+      section = VaultSection.audit;
+      showingGenerator = true;
+      generatedDraft = generateUsingSettings();
     }
     _notify();
   }
 
-  void _seedScreenshotLogins() {
+  void _seedScreenshotItems() {
     final id = sessionId;
     if (id == null) {
       return;
     }
     final korean = settings.languageCode == 'ko';
-    core.saveLogin(
-      id,
-      LoginInput(
+    String saved(ItemInput input) => core.saveItem(id, input);
+    saved(
+      _login(
         title: korean ? '예시 은행' : 'Example Bank',
         username: 'ada@example.com',
         password: 'demo-bank-password',
         url: 'https://bank.example',
         notes: korean ? '예시 데이터' : 'Sample only',
+        favorite: true,
+        tags: ['work'],
       ),
     );
-    core.saveLogin(
-      id,
-      LoginInput(
+    saved(
+      _login(
         title: korean ? '메일' : 'Mail',
         username: 'ada@example.com',
         password: 'demo-mail-password',
         url: 'https://mail.example',
-        notes: '',
+        tags: ['personal'],
       ),
     );
-    core.saveLogin(
-      id,
-      LoginInput(
+    saved(
+      _login(
         title: korean ? '업무 VPN' : 'Work VPN',
         username: 'ada',
         password: 'demo-vpn-password',
         url: 'https://vpn.example',
         notes: korean ? '일회용 코드 예시' : 'Sample one-time code',
         totp: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+        tags: ['work'],
       ),
     );
+    saved(
+      _item(
+        category: 'card',
+        favorite: false,
+        tags: const [],
+        fields: {
+          'title': korean ? '비자' : 'Visa',
+          'holder': 'Ada Lovelace',
+          'number': '4111111111114242',
+          'expiry': '12/30',
+        },
+      ),
+    );
+    saved(
+      _item(
+        category: 'identity',
+        favorite: false,
+        tags: const [],
+        fields: {
+          'title': korean ? '여권' : 'Passport',
+          'first_name': 'Ada',
+          'last_name': 'Lovelace',
+          'email': 'ada@example.com',
+        },
+      ),
+    );
+    saved(
+      _item(
+        category: 'note',
+        favorite: false,
+        tags: const [],
+        fields: {
+          'title': korean ? '장보기' : 'Grocery list',
+          'body': korean ? '우유, 쌀' : 'Milk, rice',
+        },
+      ),
+    );
+    final locker = saved(
+      _item(
+        category: 'password',
+        favorite: false,
+        tags: const [],
+        fields: {
+          'title': korean ? '사물함' : 'Locker',
+          'password': 'demo-locker-code-1',
+        },
+      ),
+    );
+    saved(
+      _login(
+        title: korean ? '체육관' : 'Gym',
+        username: 'ada',
+        password: 'password',
+        tags: ['personal'],
+      ),
+    );
+    saved(
+      _login(
+        title: korean ? '게시판' : 'Forum',
+        username: 'ada',
+        password: 'password',
+      ),
+    );
+    core.setAuditExcluded(id, locker, true);
   }
+
+  int get _nowMs => DateTime.now().millisecondsSinceEpoch;
 
   Future<void> _reload() async {
     final id = sessionId;
     if (id == null) {
-      logins = [];
+      items = [];
       return;
     }
-    logins = core.listLogins(id, query);
+    items = core.listItems(id);
+    audit = core.auditCounts(id, _nowMs, settings.auditMaxAgeDays);
+    if (auditKind != null && countedAudits.contains(auditKind)) {
+      auditRows = core.auditItems(id, auditKind!, _nowMs, settings.auditMaxAgeDays);
+    }
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -474,4 +891,56 @@ class VaultController {
   }
 }
 
+ItemInput _login({
+  required String title,
+  required String username,
+  required String password,
+  String url = '',
+  String notes = '',
+  String? totp,
+  bool favorite = false,
+  List<String> tags = const [],
+}) {
+  return _item(
+    category: 'login',
+    favorite: favorite,
+    tags: tags,
+    fields: {
+      'title': title,
+      'username': username,
+      'password': password,
+      'url': url,
+      'notes': notes,
+      'totp': totp ?? '',
+    },
+  );
+}
+
+ItemInput _item({
+  required String category,
+  required bool favorite,
+  required List<String> tags,
+  required Map<String, String> fields,
+}) {
+  return ItemInput(
+    category: category,
+    favorite: favorite,
+    auditExcluded: false,
+    tags: tags,
+    fields: [
+      for (final entry in fields.entries)
+        FieldValue(key: entry.key, value: entry.value, sensitive: false),
+    ],
+  );
+}
+
 String errorTokenOf(Object error) => errorToken(error);
+
+String fieldValue(ItemDetail item, String key) {
+  for (final field in item.fields) {
+    if (field.key == key) {
+      return field.value;
+    }
+  }
+  return '';
+}

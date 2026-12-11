@@ -4,6 +4,41 @@ import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
+enum BiometricOutcome { success, cancelled, failed, lockout, invalidated }
+
+class BiometricAttempt {
+  const BiometricAttempt(this.outcome, [this.key]);
+
+  final BiometricOutcome outcome;
+  final Uint8List? key;
+}
+
+/// Maps platform errors to a single outcome.
+///
+/// Android BiometricPrompt reports cancel as codes 5, 10, and 13, and lockout
+/// as 7 and 9. A key that no longer matches the enrolled biometrics arrives as
+/// `KeyPermanentlyInvalidatedException`.
+BiometricOutcome classifyBiometricError(Object error) {
+  final text = error.toString().toLowerCase();
+  if (text.contains('invalidat') || text.contains('keystore')) {
+    return BiometricOutcome.invalidated;
+  }
+  if (text.contains('[7]') ||
+      text.contains('[9]') ||
+      text.contains('lockout') ||
+      text.contains('too many')) {
+    return BiometricOutcome.lockout;
+  }
+  if (text.contains('[5]') ||
+      text.contains('[10]') ||
+      text.contains('[13]') ||
+      text.contains('cancel') ||
+      text.contains('negative')) {
+    return BiometricOutcome.cancelled;
+  }
+  return BiometricOutcome.failed;
+}
+
 /// Stores the vault key in Android Keystore-backed storage.
 ///
 /// `flutter_secure_storage` wraps the key with AES-GCM in the Android
@@ -21,7 +56,7 @@ abstract class BiometricStore {
     required Uint8List vaultKey,
   });
 
-  Future<Uint8List?> reveal({
+  Future<BiometricAttempt> reveal({
     required String title,
     required String reason,
     required String cancel,
@@ -48,12 +83,12 @@ class UnavailableBiometric implements BiometricStore {
   }
 
   @override
-  Future<Uint8List?> reveal({
+  Future<BiometricAttempt> reveal({
     required String title,
     required String reason,
     required String cancel,
   }) async {
-    return null;
+    return const BiometricAttempt(BiometricOutcome.failed);
   }
 }
 
@@ -122,7 +157,7 @@ class PlatformBiometric implements BiometricStore {
   }
 
   @override
-  Future<Uint8List?> reveal({
+  Future<BiometricAttempt> reveal({
     required String title,
     required String reason,
     required String cancel,
@@ -133,11 +168,14 @@ class PlatformBiometric implements BiometricStore {
         aOptions: _options(title: title, reason: reason, cancel: cancel),
       );
       if (stored == null || stored.isEmpty) {
-        return null;
+        return const BiometricAttempt(BiometricOutcome.invalidated);
       }
-      return Uint8List.fromList(base64Decode(stored));
-    } catch (_) {
-      return null;
+      return BiometricAttempt(
+        BiometricOutcome.success,
+        Uint8List.fromList(base64Decode(stored)),
+      );
+    } catch (error) {
+      return BiometricAttempt(classifyBiometricError(error));
     }
   }
 

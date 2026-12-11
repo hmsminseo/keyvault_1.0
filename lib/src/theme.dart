@@ -2,19 +2,28 @@ import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 ThemeData keyvaultTheme(Brightness brightness) {
+  final dark = brightness == Brightness.dark;
   final scheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF1B4332),
+    seedColor: const Color(0xFF2F6FED),
     brightness: brightness,
   );
-  final surface = brightness == Brightness.light
-      ? const Color(0xFFF4F1EA)
-      : const Color(0xFF121614);
+  final surface = dark ? const Color(0xFF0C0D10) : const Color(0xFFF5F7FB);
+  final primary = dark ? const Color(0xFF4C8DFF) : const Color(0xFF1D5BDB);
   return ThemeData(
     useMaterial3: true,
-    colorScheme: scheme.copyWith(surface: surface),
+    colorScheme: scheme.copyWith(
+      primary: primary,
+      surface: surface,
+      surfaceContainer: dark ? const Color(0xFF16181D) : const Color(0xFFFFFFFF),
+    ),
     scaffoldBackgroundColor: surface,
     fontFamily: 'KeyvaultSans',
     visualDensity: VisualDensity.standard,
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: primary,
+      foregroundColor: dark ? const Color(0xFF04101F) : Colors.white,
+      elevation: 6,
+    ),
   );
 }
 
@@ -107,6 +116,8 @@ String explainToken(AppLocalizations l10n, String? token, int minLength) {
     'totp_invalid' => l10n.totpInvalid,
     'title_required' => l10n.titleRequired,
     'biometric_unavailable' => l10n.biometricUnavailable,
+    'biometric_lockout' => l10n.biometricLockout,
+    'biometric_invalidated' => l10n.biometricInvalidated,
     _ => l10n.genericError,
   };
 }

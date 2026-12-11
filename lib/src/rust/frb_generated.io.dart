@@ -25,34 +25,46 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  AuditCounts dco_decode_audit_counts(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
 
   @protected
-  LoginInput dco_decode_box_autoadd_login_input(dynamic raw);
+  ItemInput dco_decode_box_autoadd_item_input(dynamic raw);
 
   @protected
   PasswordRequest dco_decode_box_autoadd_password_request(dynamic raw);
 
   @protected
+  FieldValue dco_decode_field_value(dynamic raw);
+
+  @protected
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
-  List<LoginSummary> dco_decode_list_login_summary(dynamic raw);
+  ItemDetail dco_decode_item_detail(dynamic raw);
+
+  @protected
+  ItemInput dco_decode_item_input(dynamic raw);
+
+  @protected
+  ItemSummary dco_decode_item_summary(dynamic raw);
+
+  @protected
+  List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<FieldValue> dco_decode_list_field_value(dynamic raw);
+
+  @protected
+  List<ItemSummary> dco_decode_list_item_summary(dynamic raw);
 
   @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
-
-  @protected
-  LoginDetail dco_decode_login_detail(dynamic raw);
-
-  @protected
-  LoginInput dco_decode_login_input(dynamic raw);
-
-  @protected
-  LoginSummary dco_decode_login_summary(dynamic raw);
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
@@ -70,6 +82,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_u_16(dynamic raw);
 
   @protected
+  int dco_decode_u_32(dynamic raw);
+
+  @protected
   BigInt dco_decode_u_64(dynamic raw);
 
   @protected
@@ -82,10 +97,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  AuditCounts sse_decode_audit_counts(SseDeserializer deserializer);
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
-  LoginInput sse_decode_box_autoadd_login_input(SseDeserializer deserializer);
+  ItemInput sse_decode_box_autoadd_item_input(SseDeserializer deserializer);
 
   @protected
   PasswordRequest sse_decode_box_autoadd_password_request(
@@ -93,27 +111,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FieldValue sse_decode_field_value(SseDeserializer deserializer);
+
+  @protected
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
-  List<LoginSummary> sse_decode_list_login_summary(
-    SseDeserializer deserializer,
-  );
+  ItemDetail sse_decode_item_detail(SseDeserializer deserializer);
+
+  @protected
+  ItemInput sse_decode_item_input(SseDeserializer deserializer);
+
+  @protected
+  ItemSummary sse_decode_item_summary(SseDeserializer deserializer);
+
+  @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<FieldValue> sse_decode_list_field_value(SseDeserializer deserializer);
+
+  @protected
+  List<ItemSummary> sse_decode_list_item_summary(SseDeserializer deserializer);
 
   @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
-
-  @protected
-  LoginDetail sse_decode_login_detail(SseDeserializer deserializer);
-
-  @protected
-  LoginInput sse_decode_login_input(SseDeserializer deserializer);
-
-  @protected
-  LoginSummary sse_decode_login_summary(SseDeserializer deserializer);
 
   @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
@@ -131,6 +156,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_u_16(SseDeserializer deserializer);
 
   @protected
+  int sse_decode_u_32(SseDeserializer deserializer);
+
+  @protected
   BigInt sse_decode_u_64(SseDeserializer deserializer);
 
   @protected
@@ -146,11 +174,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_audit_counts(AuditCounts self, SseSerializer serializer);
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_login_input(
-    LoginInput self,
+  void sse_encode_box_autoadd_item_input(
+    ItemInput self,
     SseSerializer serializer,
   );
 
@@ -161,11 +192,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_field_value(FieldValue self, SseSerializer serializer);
+
+  @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_login_summary(
-    List<LoginSummary> self,
+  void sse_encode_item_detail(ItemDetail self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_item_input(ItemInput self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_item_summary(ItemSummary self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_field_value(
+    List<FieldValue> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_item_summary(
+    List<ItemSummary> self,
     SseSerializer serializer,
   );
 
@@ -177,15 +229,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Uint8List self,
     SseSerializer serializer,
   );
-
-  @protected
-  void sse_encode_login_detail(LoginDetail self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_login_input(LoginInput self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_login_summary(LoginSummary self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
@@ -204,6 +247,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_u_16(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_64(BigInt self, SseSerializer serializer);

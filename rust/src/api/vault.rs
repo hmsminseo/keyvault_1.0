@@ -13,43 +13,57 @@ use crate::core::generator::{self, PasswordOptions};
 use crate::core::session;
 use crate::core::strength;
 use crate::core::totp;
-use crate::core::vault::LoginDraft;
+use crate::core::vault::{self, Field, ItemDraft, ItemQuery};
 
 pub struct SessionInfo {
     pub session_id: u64,
     pub vault_id: String,
 }
 
-pub struct LoginSummary {
+pub struct ItemSummary {
     pub id: String,
     pub title: String,
-    pub username: String,
-    pub url: String,
+    pub subtitle: String,
+    pub category: String,
+    pub favorite: bool,
     pub has_totp: bool,
+    pub tags: Vec<String>,
     pub revision: u64,
     pub modified_ms: i64,
 }
 
-pub struct LoginDetail {
+pub struct FieldValue {
+    pub key: String,
+    pub value: String,
+    pub sensitive: bool,
+}
+
+pub struct ItemDetail {
     pub id: String,
-    pub title: String,
-    pub username: String,
-    pub password: String,
-    pub url: String,
-    pub notes: String,
-    pub totp: Option<String>,
+    pub category: String,
+    pub favorite: bool,
+    pub audit_excluded: bool,
+    pub tags: Vec<String>,
+    pub fields: Vec<FieldValue>,
     pub revision: u64,
     pub modified_ms: i64,
 }
 
-pub struct LoginInput {
+pub struct ItemInput {
     pub id: Option<String>,
-    pub title: String,
-    pub username: String,
-    pub password: String,
-    pub url: String,
-    pub notes: String,
-    pub totp: Option<String>,
+    pub category: String,
+    pub favorite: bool,
+    pub audit_excluded: bool,
+    pub tags: Vec<String>,
+    pub fields: Vec<FieldValue>,
+}
+
+pub struct AuditCounts {
+    pub weak: u32,
+    pub reused: u32,
+    pub old: u32,
+    pub totp: u32,
+    pub excluded: u32,
 }
 
 pub struct TotpView {
@@ -105,77 +119,146 @@ pub async fn change_master_password(session_id: u64, new_password: String) -> Re
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn list_logins(session_id: u64, query: String) -> Result<Vec<LoginSummary>, String> {
-    session::list_logins(session_id, &query)
-        .map(|rows| {
-            rows.into_iter()
-                .map(|row| LoginSummary {
-                    id: row.id,
-                    title: row.title,
-                    username: row.username,
-                    url: row.url,
-                    has_totp: row.has_totp,
-                    revision: row.revision,
-                    modified_ms: row.modified_ms,
-                })
-                .collect()
+pub fn list_items(
+    session_id: u64,
+    query: String,
+    favorites_only: bool,
+    category: Option<String>,
+    tag: Option<String>,
+) -> Result<Vec<ItemSummary>, String> {
+    session::list_items(
+        session_id,
+        &ItemQuery {
+            text: query,
+            favorites_only,
+            category,
+            tag,
+        },
+    )
+    .map(|rows| rows.into_iter().map(summary_out).collect())
+    .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn list_tags(session_id: u64) -> Result<Vec<String>, String> {
+    session::item_tags(session_id).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn field_template(category: String) -> Result<Vec<FieldValue>, String> {
+    vault::blank_fields(&category)
+        .map(|fields| fields.into_iter().map(field_out).collect())
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn get_item(session_id: u64, id: String) -> Result<ItemDetail, String> {
+    session::get_item(session_id, &id)
+        .map(|item| ItemDetail {
+            id: item.id,
+            category: item.category,
+            favorite: item.favorite,
+            audit_excluded: item.audit_excluded,
+            tags: item.tags,
+            fields: item.fields.into_iter().map(field_out).collect(),
+            revision: item.revision,
+            modified_ms: item.modified_ms,
         })
         .map_err(Error::token)
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn get_login(session_id: u64, id: String) -> Result<LoginDetail, String> {
-    session::get_login(session_id, &id)
-        .map(|mut item| {
-            let view = LoginDetail {
-                id: item.id.clone(),
-                title: item.title.clone(),
-                username: item.username.clone(),
-                password: item.password.clone(),
-                url: item.url.clone(),
-                notes: item.notes.clone(),
-                totp: item.totp.clone(),
-                revision: item.revision,
-                modified_ms: item.modified_ms,
-            };
-            item.password.zeroize();
-            item.notes.zeroize();
-            if let Some(secret) = &mut item.totp {
-                secret.zeroize();
-            }
-            view
-        })
-        .map_err(Error::token)
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn save_login(session_id: u64, input: LoginInput) -> Result<String, String> {
-    let totp = input.totp.and_then(|value| {
-        let trimmed = value.trim().to_string();
-        if trimmed.is_empty() {
-            None
-        } else {
-            Some(trimmed)
-        }
-    });
-    if let Some(secret) = &totp {
-        totp::totp_code(secret, now_ms() / 1000).map_err(Error::token)?;
+pub fn save_item(session_id: u64, input: ItemInput) -> Result<String, String> {
+    if let Some(secret) = input
+        .fields
+        .iter()
+        .find(|field| field.key == "totp" && !field.value.trim().is_empty())
+    {
+        totp::totp_code(secret.value.trim(), now_ms() / 1000).map_err(Error::token)?;
     }
-    let draft = LoginDraft {
+    let draft = ItemDraft {
         id: input.id,
-        title: input.title,
-        username: input.username,
-        password: input.password,
-        url: input.url,
-        notes: input.notes,
-        totp,
+        category: input.category,
+        favorite: input.favorite,
+        tags: input.tags,
+        audit_excluded: input.audit_excluded,
+        fields: input
+            .fields
+            .into_iter()
+            .map(|field| Field {
+                key: field.key,
+                value: field.value,
+                sensitive: field.sensitive,
+            })
+            .collect(),
     };
-    session::save_login(session_id, draft, now_ms()).map_err(Error::token)
+    session::save_item(session_id, draft, now_ms()).map_err(Error::token)
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn delete_login(session_id: u64, id: String) -> Result<(), String> {
-    session::delete_login(session_id, &id, now_ms()).map_err(Error::token)
+pub fn set_favorite(session_id: u64, id: String, favorite: bool) -> Result<(), String> {
+    session::set_favorite(session_id, &id, favorite, now_ms()).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_audit_excluded(session_id: u64, id: String, excluded: bool) -> Result<(), String> {
+    session::set_audit_excluded(session_id, &id, excluded, now_ms()).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn delete_item(session_id: u64, id: String) -> Result<(), String> {
+    session::delete_item(session_id, &id, now_ms()).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn audit_counts(
+    session_id: u64,
+    now_ms: i64,
+    max_age_days: u32,
+) -> Result<AuditCounts, String> {
+    session::audit_counts(session_id, now_ms, max_age_days)
+        .map(|counts| AuditCounts {
+            weak: counts.weak,
+            reused: counts.reused,
+            old: counts.old,
+            totp: counts.totp,
+            excluded: counts.excluded,
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn audit_items(
+    session_id: u64,
+    kind: String,
+    now_ms: i64,
+    max_age_days: u32,
+) -> Result<Vec<ItemSummary>, String> {
+    session::audit_items(session_id, &kind, now_ms, max_age_days)
+        .map(|rows| rows.into_iter().map(summary_out).collect())
+        .map_err(Error::token)
+}
+
+fn summary_out(row: vault::ItemRow) -> ItemSummary {
+    ItemSummary {
+        id: row.id,
+        title: row.title,
+        subtitle: row.subtitle,
+        category: row.category,
+        favorite: row.favorite,
+        has_totp: row.has_totp,
+        tags: row.tags,
+        revision: row.revision,
+        modified_ms: row.modified_ms,
+    }
+}
+
+fn field_out(field: Field) -> FieldValue {
+    FieldValue {
+        key: field.key,
+        value: field.value,
+        sensitive: field.sensitive,
+    }
 }
 
 #[flutter_rust_bridge::frb(sync)]

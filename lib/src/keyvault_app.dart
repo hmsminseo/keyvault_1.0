@@ -6,6 +6,7 @@ import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:keyvault/src/vault_core.dart';
+import 'package:keyvault/src/vault_pages.dart';
 import 'package:material_ui/material_ui.dart';
 
 class KeyvaultApp extends StatefulWidget {
@@ -72,11 +73,15 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
     if (background && _controller.autoLock && !_controller.suppressLock) {
       _controller.lock();
     }
+    if (state == AppLifecycleState.resumed) {
+      _controller.onAppResumed();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final language = _controller.settings.languageCode;
+    final light = widget.lightOnly || _controller.settings.themeLight;
     return Listener(
       onPointerDown: (_) => _controller.bumpActivity(),
       child: MaterialApp(
@@ -84,16 +89,19 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
         debugShowCheckedModeBanner: false,
         theme: keyvaultTheme(Brightness.light),
         darkTheme: keyvaultTheme(Brightness.dark),
-        themeMode: widget.lightOnly ? ThemeMode.light : ThemeMode.system,
+        themeMode: light ? ThemeMode.light : ThemeMode.dark,
         locale: language == null ? null : Locale(language),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) {
           final media = MediaQuery.of(context);
           return MediaQuery(
-            data: media.copyWith(textScaler: TextScaler.linear(widget.textScale)),
+            data: media.copyWith(
+              textScaler: TextScaler.linear(widget.textScale),
+            ),
             child: Directionality(
-              textDirection: widget.forcedDirection ?? Directionality.of(context),
+              textDirection:
+                  widget.forcedDirection ?? Directionality.of(context),
               child: child ?? const SizedBox.shrink(),
             ),
           );
@@ -113,9 +121,7 @@ class _Home extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return switch (controller.phase) {
-      VaultPhase.loading => Scaffold(
-        body: Center(child: Text(l10n.working)),
-      ),
+      VaultPhase.loading => Scaffold(body: Center(child: Text(l10n.working))),
       VaultPhase.create => CreateVaultScreen(controller: controller),
       VaultPhase.unlock => UnlockScreen(controller: controller),
       VaultPhase.ready => _VaultShell(controller: controller),
@@ -131,81 +137,245 @@ class _VaultShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final wide = MediaQuery.sizeOf(context).width >= 800;
-    final showingLogin = controller.openLoginId != null || controller.editing;
-    final body = PageFrame(child: _body(l10n));
-    final destinations = [
-      NavigationDestination(icon: const Icon(Icons.key), label: l10n.logins),
-      NavigationDestination(icon: const Icon(Icons.password), label: l10n.generator),
-      NavigationDestination(icon: const Icon(Icons.settings), label: l10n.settings),
-    ];
+    final width = MediaQuery.sizeOf(context).width;
+    final compact = width < 700;
+    final desktop = width >= 1100;
+    final showSecondary =
+        desktop ||
+        (!compact && controller.openItemId != null && !controller.adding);
     return Scaffold(
+      extendBody: compact,
       appBar: AppBar(
-        title: Text(showingLogin ? _title(l10n) : kAppName),
-        leading: showingLogin
+        title: Text(vaultTitle(l10n, controller)),
+        leading: controller.canBack
             ? IconButton(
                 tooltip: l10n.back,
-                onPressed: controller.closeLogin,
+                onPressed: controller.back,
                 icon: const Icon(Icons.arrow_back),
               )
             : null,
       ),
-      body: wide
-          ? Row(
+      body: compact
+          ? VaultBody(
+              controller: controller,
+              slot: VaultSlot.compact,
+              desktop: false,
+            )
+          : Row(
               children: [
-                NavigationRail(
-                  selectedIndex: controller.tab.index,
-                  onDestinationSelected: (index) =>
-                      controller.showTab(VaultTab.values[index]),
-                  labelType: NavigationRailLabelType.all,
-                  destinations: [
-                    for (final destination in destinations)
-                      NavigationRailDestination(
-                        icon: destination.icon,
-                        label: Text(destination.label),
-                      ),
-                  ],
+                _Rail(controller: controller),
+                Expanded(
+                  child: VaultBody(
+                    controller: controller,
+                    slot: VaultSlot.primary,
+                    desktop: desktop,
+                  ),
                 ),
-                const VerticalDivider(width: 1),
-                Expanded(child: body),
+                if (showSecondary) ...[
+                  const VerticalDivider(width: 1),
+                  Expanded(
+                    child: VaultBody(
+                      controller: controller,
+                      slot: VaultSlot.secondary,
+                      desktop: desktop,
+                    ),
+                  ),
+                ],
               ],
-            )
-          : body,
-      floatingActionButton: controller.tab == VaultTab.logins && !showingLogin
-          ? FloatingActionButton.extended(
-              onPressed: () => controller.beginEdit(),
-              icon: const Icon(Icons.add),
-              label: Text(l10n.addLogin),
-            )
-          : null,
-      bottomNavigationBar: wide
-          ? null
-          : NavigationBar(
-              selectedIndex: controller.tab.index,
-              onDestinationSelected: (index) => controller.showTab(VaultTab.values[index]),
-              destinations: destinations,
             ),
+      bottomNavigationBar: compact ? _PhoneBar(controller: controller) : null,
+    );
+  }
+}
+
+class _PhoneBar extends StatelessWidget {
+  const _PhoneBar({required this.controller});
+
+  final VaultController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    final showLabels = MediaQuery.textScalerOf(context).scale(1) < 1.7;
+    final barColor = dark ? const Color(0xFF1E222B) : Colors.white;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 10, 16, 12 + safeBottom),
+      child: SizedBox(
+        height: 64,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            Material(
+              elevation: 8,
+              shadowColor: Colors.black.withValues(alpha: dark ? 0.45 : 0.18),
+              color: barColor,
+              borderRadius: BorderRadius.circular(32),
+              clipBehavior: Clip.antiAlias,
+              child: SizedBox(
+                height: 64,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    children: [
+                      _item(
+                        context,
+                        VaultSection.items,
+                        Icons.list_alt,
+                        l10n.allItems,
+                        showLabels,
+                      ),
+                      _item(
+                        context,
+                        VaultSection.browse,
+                        Icons.grid_view,
+                        l10n.browse,
+                        showLabels,
+                      ),
+                      const SizedBox(width: 72),
+                      _item(
+                        context,
+                        VaultSection.audit,
+                        Icons.health_and_safety_outlined,
+                        l10n.audit,
+                        showLabels,
+                      ),
+                      _item(
+                        context,
+                        VaultSection.settings,
+                        Icons.settings,
+                        l10n.settings,
+                        showLabels,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: -10,
+              child: FloatingActionButton(
+                tooltip: l10n.addItem,
+                onPressed: controller.beginAdd,
+                elevation: 6,
+                shape: const CircleBorder(),
+                child: const Icon(Icons.add),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
-  String _title(AppLocalizations l10n) {
-    if (controller.editing) {
-      return controller.openLoginId == null ? l10n.addLogin : l10n.editLogin;
-    }
-    return l10n.loginDetails;
+  Widget _item(
+    BuildContext context,
+    VaultSection section,
+    IconData icon,
+    String label,
+    bool showLabel,
+  ) {
+    final selected = controller.section == section;
+    final color = selected
+        ? Theme.of(context).colorScheme.primary
+        : Theme.of(context).colorScheme.onSurfaceVariant;
+    return Expanded(
+      child: Tooltip(
+        message: label,
+        child: InkWell(
+          onTap: () => controller.showSection(section),
+          child: Semantics(
+            button: true,
+            selected: selected,
+            label: label,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, color: color, applyTextScaling: false),
+                if (showLabel) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: color, fontSize: 11),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
+}
 
-  Widget _body(AppLocalizations l10n) {
-    if (controller.editing) {
-      return LoginEditScreen(controller: controller);
-    }
-    if (controller.openLoginId != null) {
-      return LoginDetailScreen(controller: controller);
-    }
-    return switch (controller.tab) {
-      VaultTab.logins => LoginListScreen(controller: controller),
-      VaultTab.generator => GeneratorScreen(controller: controller),
-      VaultTab.settings => SettingsScreen(controller: controller),
-    };
+class _Rail extends StatelessWidget {
+  const _Rail({required this.controller});
+
+  final VaultController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final size = MediaQuery.sizeOf(context);
+    final extended = size.width >= 1100;
+    final short = size.height < 480;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final barColor = dark ? const Color(0xFF1E222B) : Colors.white;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12, short ? 8 : 12, 0, short ? 8 : 12),
+      child: Material(
+        elevation: 6,
+        shadowColor: Colors.black.withValues(alpha: dark ? 0.45 : 0.16),
+        color: barColor,
+        borderRadius: BorderRadius.circular(28),
+        clipBehavior: Clip.antiAlias,
+        child: NavigationRail(
+          backgroundColor: Colors.transparent,
+          extended: extended,
+          selectedIndex: controller.section.index,
+          onDestinationSelected: (index) =>
+              controller.showSection(VaultSection.values[index]),
+          labelType: extended || short
+              ? NavigationRailLabelType.none
+              : NavigationRailLabelType.all,
+          selectedIconTheme: IconThemeData(color: scheme.primary),
+          unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
+          indicatorColor: scheme.primary.withValues(alpha: 0.16),
+          leading: Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: FloatingActionButton(
+              tooltip: l10n.addItem,
+              onPressed: controller.beginAdd,
+              elevation: 4,
+              shape: const CircleBorder(),
+              child: const Icon(Icons.add),
+            ),
+          ),
+          destinations: [
+            NavigationRailDestination(
+              icon: const Icon(Icons.list_alt),
+              label: Text(l10n.allItems),
+            ),
+            NavigationRailDestination(
+              icon: const Icon(Icons.grid_view),
+              label: Text(l10n.browse),
+            ),
+            NavigationRailDestination(
+              icon: const Icon(Icons.health_and_safety_outlined),
+              label: Text(l10n.audit),
+            ),
+            NavigationRailDestination(
+              icon: const Icon(Icons.settings),
+              label: Text(l10n.settings),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
