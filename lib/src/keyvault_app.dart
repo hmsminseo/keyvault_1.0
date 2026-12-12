@@ -88,10 +88,7 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final language = _controller.settings.languageCode;
     final settings = _controller.settings;
-    final glass =
-        !widget.lightOnly &&
-        settings.theme == AppThemeChoice.glass &&
-        !settings.reduceTransparency;
+    final glass = !widget.lightOnly && settings.theme == AppThemeChoice.glass;
     final mode = widget.lightOnly
         ? ThemeMode.light
         : switch (settings.theme) {
@@ -105,8 +102,12 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
       child: MaterialApp(
         title: kAppName,
         debugShowCheckedModeBanner: false,
-        theme: glass ? liquidGlassTheme() : keyvaultTheme(Brightness.light),
-        darkTheme: glass ? liquidGlassTheme() : keyvaultTheme(Brightness.dark),
+        theme: glass
+            ? liquidGlassTheme(reduced: settings.reduceTransparency)
+            : keyvaultTheme(Brightness.light),
+        darkTheme: glass
+            ? liquidGlassTheme(reduced: settings.reduceTransparency)
+            : keyvaultTheme(Brightness.dark),
         themeMode: mode,
         locale: language == null ? null : Locale(language),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -281,6 +282,7 @@ class _PhoneBar extends StatelessWidget {
     );
     final addButton = glass
         ? GlassPanel(
+            blur: true,
             radius: 28,
             child: SizedBox(
               width: 56,
@@ -309,6 +311,7 @@ class _PhoneBar extends StatelessWidget {
           children: [
             glass
                 ? GlassPanel(
+                    blur: true,
                     radius: 32,
                     child: SizedBox(height: 64, child: destinations),
                   )

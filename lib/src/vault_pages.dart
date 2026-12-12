@@ -291,6 +291,7 @@ class ItemSearchField extends StatelessWidget {
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
       child: GlassPanel(
+        blur: true,
         radius: 16,
         child: Row(
           children: [
@@ -367,6 +368,7 @@ class ItemListPage extends StatelessWidget {
         ItemSearchField(controller: controller, showSort: showSort),
         Expanded(
           child: GlassPanel(
+            blur: false,
             child: NotificationListener<ScrollNotification>(
               onNotification: (notification) {
                 if (notification is OverscrollNotification &&
@@ -834,7 +836,7 @@ class AuditPage extends StatelessWidget {
         ),
       ),
     );
-    return GlassPanel(radius: 16, child: tile);
+    return GlassPanel(blur: true, radius: 16, child: tile);
   }
 }
 
@@ -870,17 +872,20 @@ class SettingsMenu extends StatelessWidget {
         l10n.aboutVersion(kAppVersion),
       ),
     ];
-    return ListView(
-      children: [
-        for (final row in rows)
-          ListTile(
-            leading: Icon(row.$3),
-            title: Text(row.$2),
-            subtitle: row.$4 == null ? null : Text(row.$4!),
-            trailing: Icon(_forward(context)),
-            onTap: () => controller.openSettings(row.$1),
-          ),
-      ],
+    return GlassPanel(
+      blur: false,
+      child: ListView(
+        children: [
+          for (final row in rows)
+            ListTile(
+              leading: Icon(row.$3),
+              title: Text(row.$2),
+              subtitle: row.$4 == null ? null : Text(row.$4!),
+              trailing: Icon(_forward(context)),
+              onTap: () => controller.openSettings(row.$1),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -1115,7 +1120,7 @@ class SettingsPageBody extends StatelessWidget {
     final confirm = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => GlassDialog(
         title: Text(l10n.changeMasterPassword),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1173,7 +1178,7 @@ class SettingsPageBody extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => GlassDialog(
         content: Text(l10n.importConfirm),
         actions: [
           TextButton(
@@ -1631,7 +1636,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     final l10n = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => GlassDialog(
         title: Text(l10n.deleteTitle),
         content: Text(l10n.deleteBody),
         actions: [

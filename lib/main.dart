@@ -42,6 +42,10 @@ class _BootState extends State<_Boot> {
     if (Platform.environment['KEYVAULT_THEME'] == 'glass') {
       settings.theme = AppThemeChoice.glass;
     }
+    if (Platform.environment['KEYVAULT_REDUCE'] == '1') {
+      settings.theme = AppThemeChoice.glass;
+      settings.reduceTransparency = true;
+    }
     final path = screenshot == null
         ? await _vaultPath()
         : await _screenshotPath();

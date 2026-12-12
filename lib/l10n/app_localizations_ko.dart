@@ -454,7 +454,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reduceTransparency => '투명도 줄이기';
 
   @override
-  String get reduceTransparencyHelp => '흐림 대신 단색 표면을 사용합니다. 고대비가 켜져 있어도 단색입니다.';
+  String get reduceTransparencyHelp =>
+      '배경이 조금 비치도록 70% 농도로 둡니다. 목록 행은 흐림 없이 색만 씁니다. 고대비에서도 같습니다.';
 
   @override
   String get licencesHeading => '라이선스';

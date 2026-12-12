@@ -462,7 +462,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reduceTransparencyHelp =>
-      'Use solid surfaces instead of blur. High contrast does this too.';
+      'Keep a 70% tint so the background still shows through. List rows skip the blur. High contrast does this too.';
 
   @override
   String get licencesHeading => 'Licences';

@@ -157,7 +157,7 @@
   "themeSystem": "System",
   "themeGlass": "Liquid Glass",
   "reduceTransparency": "Reduce transparency",
-  "reduceTransparencyHelp": "Use solid surfaces instead of blur. High contrast does this too.",
+  "reduceTransparencyHelp": "Keep a 70% tint so the background still shows through. List rows skip the blur. High contrast does this too.",
   "licencesHeading": "Licences",
   "licencesBody": "Pretendard Regular and Bold are used under the SIL Open Font License 1.1. The EFF large wordlist is CC BY 3.0.",
   "auditAge": "Password age",

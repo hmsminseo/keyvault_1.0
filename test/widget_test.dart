@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:keyvault/app_name.dart';
 import 'package:keyvault/src/biometric_store.dart';
+import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/keyvault_app.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_store.dart';
@@ -261,8 +262,14 @@ void main() {
 
     await tester.tap(find.text('Reduce transparency'));
     await tester.pump();
-    expect(find.byKey(const Key('vault-glass')), findsNothing);
+    expect(find.byKey(const Key('vault-glass')), findsOneWidget);
     expect(find.text('Liquid Glass'), findsWidgets);
+  });
+
+  test('glass strength constants stay easy to tune', () {
+    expect(kReducedTransparencyOpacity, 0.70);
+    expect(kGlassTintOpacity, inInclusiveRange(0.05, 0.15));
+    expect(kGlassBlurSigma, inInclusiveRange(3, 6));
   });
 }
 

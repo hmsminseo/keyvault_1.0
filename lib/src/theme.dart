@@ -31,7 +31,7 @@ ThemeData keyvaultTheme(Brightness brightness) {
 }
 
 /// Dark, high-contrast type on a transparent scaffold so the gradient shows through.
-ThemeData liquidGlassTheme() {
+ThemeData liquidGlassTheme({required bool reduced}) {
   const onSurface = Color(0xFFF5F7FF);
   final scheme =
       ColorScheme.fromSeed(
@@ -41,7 +41,7 @@ ThemeData liquidGlassTheme() {
         primary: const Color(0xFFD6E4FF),
         onPrimary: const Color(0xFF0C1224),
         surface: Colors.transparent,
-        surfaceContainer: const Color(0xFF1A2238),
+        surfaceContainer: kGlassTint,
         onSurface: onSurface,
         onSurfaceVariant: const Color(0xFFD5DCEC),
       );
@@ -57,8 +57,8 @@ ThemeData liquidGlassTheme() {
       foregroundColor: onSurface,
       elevation: 0,
     ),
-    dialogTheme: const DialogThemeData(backgroundColor: Color(0xF21A2238)),
-    extensions: const [VaultChrome(glass: true)],
+    dialogTheme: const DialogThemeData(backgroundColor: Colors.transparent),
+    extensions: [VaultChrome(glass: true, reduced: reduced)],
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
       backgroundColor: Color(0xFFD6E4FF),
       foregroundColor: Color(0xFF0C1224),

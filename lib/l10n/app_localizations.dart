@@ -962,7 +962,7 @@ abstract class AppLocalizations {
   /// No description provided for @reduceTransparencyHelp.
   ///
   /// In en, this message translates to:
-  /// **'Use solid surfaces instead of blur. High contrast does this too.'**
+  /// **'Keep a 70% tint so the background still shows through. List rows skip the blur. High contrast does this too.'**
   String get reduceTransparencyHelp;
 
   /// No description provided for @licencesHeading.
