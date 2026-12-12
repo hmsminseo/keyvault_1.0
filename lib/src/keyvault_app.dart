@@ -250,41 +250,71 @@ class _PhoneBar extends StatelessWidget {
     final showLabels = MediaQuery.textScalerOf(context).scale(1) < 1.7;
     final barColor = dark ? const Color(0xFF1E222B) : Colors.white;
     final glass = vaultGlass(context);
-    // The circle stays 56dp, centred, and 10dp above the 64dp bar slot.
-    // Two pills leave a gap so the bar does not run behind the circle.
-    const barHeight = 64.0;
-    const addSize = 56.0;
-    const addTop = -10.0;
-    const addGap = 96.0;
-    Widget segment(Key key, List<Widget> items) {
-      final row = Row(children: items);
-      if (glass) {
-        return GlassPanel(
-          key: key,
-          blur: true,
-          radius: 32,
-          child: SizedBox(height: barHeight, child: row),
-        );
-      }
-      return Material(
-        key: key,
-        elevation: 8,
-        shadowColor: Colors.black.withValues(alpha: dark ? 0.45 : 0.18),
-        color: barColor,
-        borderRadius: BorderRadius.circular(32),
-        clipBehavior: Clip.antiAlias,
-        child: SizedBox(height: barHeight, child: row),
-      );
-    }
-
+    // The circle stays 56dp, centred, and 10dp above the 64dp bar.
+    // One pill has a circular notch so the circle does not sit on the fill.
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(
+        children: [
+          _item(
+            context,
+            VaultSection.items,
+            Icons.list_alt,
+            l10n.allItems,
+            showLabels,
+          ),
+          _item(
+            context,
+            VaultSection.browse,
+            Icons.grid_view,
+            l10n.browse,
+            showLabels,
+          ),
+          const SizedBox(width: kNotchShoulder * 2),
+          _item(
+            context,
+            VaultSection.audit,
+            Icons.health_and_safety_outlined,
+            l10n.audit,
+            showLabels,
+          ),
+          _item(
+            context,
+            VaultSection.settings,
+            Icons.settings,
+            l10n.settings,
+            showLabels,
+          ),
+        ],
+      ),
+    );
+    final barChild = SizedBox(height: kBarHeight, child: row);
+    final bar = glass
+        ? GlassPanel(
+            key: const Key('vault-bar'),
+            blur: true,
+            radius: kBarHeight / 2,
+            shape: const NotchedPillBorder(),
+            child: barChild,
+          )
+        : Material(
+            key: const Key('vault-bar'),
+            elevation: 8,
+            shadowColor: Colors.black.withValues(alpha: dark ? 0.45 : 0.18),
+            surfaceTintColor: Colors.transparent,
+            color: barColor,
+            shape: const NotchedPillBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: barChild,
+          );
     final addButton = glass
         ? GlassPanel(
             blur: true,
-            radius: addSize / 2,
+            radius: kAddButtonSize / 2,
             pressable: true,
             child: SizedBox(
-              width: addSize,
-              height: addSize,
+              width: kAddButtonSize,
+              height: kAddButtonSize,
               child: IconButton(
                 tooltip: l10n.addItem,
                 onPressed: controller.beginAdd,
@@ -305,53 +335,13 @@ class _PhoneBar extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 10, 16, 12 + safeBottom),
       child: SizedBox(
-        height: barHeight,
+        height: kBarHeight,
         child: Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: segment(const Key('vault-bar-left'), [
-                    _item(
-                      context,
-                      VaultSection.items,
-                      Icons.list_alt,
-                      l10n.allItems,
-                      showLabels,
-                    ),
-                    _item(
-                      context,
-                      VaultSection.browse,
-                      Icons.grid_view,
-                      l10n.browse,
-                      showLabels,
-                    ),
-                  ]),
-                ),
-                const SizedBox(width: addGap),
-                Expanded(
-                  child: segment(const Key('vault-bar-right'), [
-                    _item(
-                      context,
-                      VaultSection.audit,
-                      Icons.health_and_safety_outlined,
-                      l10n.audit,
-                      showLabels,
-                    ),
-                    _item(
-                      context,
-                      VaultSection.settings,
-                      Icons.settings,
-                      l10n.settings,
-                      showLabels,
-                    ),
-                  ]),
-                ),
-              ],
-            ),
-            Positioned(top: addTop, child: addButton),
+            bar,
+            Positioned(top: kAddButtonTop, child: addButton),
           ],
         ),
       ),

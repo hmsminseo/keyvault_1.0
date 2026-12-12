@@ -17,8 +17,15 @@ const double kGlassTintOpacity = 0.10;
 /// at [kGlassTintOpacity] or [kReducedTransparencyOpacity] over the dark gradient.
 const Color kGlassTint = Color(0xFF1A2238);
 
-/// Light-mode frost. White-ish, so the pastel gradient still reads through.
-const Color kGlassTintLight = Color(0xFFF7F9FF);
+/// Light-mode frost. Neutral white.
+const Color kGlassTintLight = Color(0xFFFFFFFF);
+
+/// Light-mode fill when Reduce transparency is off. High enough to read as
+/// white glass. Dark mode stays on [kGlassTintOpacity].
+const double kGlassLightTintOpacity = 0.65;
+
+/// Light-mode fill when Reduce transparency is on.
+const double kGlassLightReducedOpacity = 0.85;
 
 /// Colours for one Liquid Glass brightness.
 class GlassPalette {
@@ -70,21 +77,21 @@ const GlassPalette kDarkGlass = GlassPalette(
 
 const GlassPalette kLightGlass = GlassPalette(
   tint: kGlassTintLight,
-  backdrop: [Color(0xFFD7E3FF), Color(0xFFF6DDF3), Color(0xFFE5F3EA)],
+  backdrop: [Color(0xFFFFFFFF), Color(0xFFF7F8FB), Color(0xFFF4F6FA)],
   onSurface: Color(0xFF12141C),
   onSurfaceVariant: Color(0xFF2C3448),
   primary: Color(0xFF143270),
   rimLight: Color(0xFFFFFFFF),
-  rimShade: Color(0x80909CB8),
-  sheen: Color(0x33FFFFFF),
+  rimShade: Color(0xFFE3E6EC),
+  sheen: Color(0x18FFFFFF),
   shadows: [
-    BoxShadow(color: Color(0x2E1A2744), blurRadius: 20, offset: Offset(0, 10)),
-    BoxShadow(color: Color(0x1A1A2744), blurRadius: 5, offset: Offset(0, 2)),
+    BoxShadow(color: Color(0x28000000), blurRadius: 18, offset: Offset(0, 8)),
+    BoxShadow(color: Color(0x14000000), blurRadius: 4, offset: Offset(0, 1)),
   ],
   pressedShadows: [
-    BoxShadow(color: Color(0x1A1A2744), blurRadius: 6, offset: Offset(0, 1)),
+    BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 1)),
   ],
-  appBar: Color(0xD9F4F7FF),
+  appBar: Color(0xF7FFFFFF),
 );
 
 GlassPalette glassPalette(Brightness brightness) {
@@ -116,10 +123,15 @@ bool vaultReduced(BuildContext context) {
   return (chrome?.reduced ?? false) || MediaQuery.highContrastOf(context);
 }
 
-Color glassSurfaceColor(Color tint, {required bool reduced}) {
-  return tint.withValues(
-    alpha: reduced ? kReducedTransparencyOpacity : kGlassTintOpacity,
-  );
+Color glassSurfaceColor(
+  Color tint, {
+  required bool reduced,
+  Brightness brightness = Brightness.dark,
+}) {
+  final alpha = brightness == Brightness.light
+      ? (reduced ? kGlassLightReducedOpacity : kGlassLightTintOpacity)
+      : (reduced ? kReducedTransparencyOpacity : kGlassTintOpacity);
+  return tint.withValues(alpha: alpha);
 }
 
 /// WCAG contrast ratio. Both colours are treated as opaque.
@@ -141,6 +153,100 @@ double _luminance(Color color) {
   return 0.2126 * channel(color.r) +
       0.7152 * channel(color.g) +
       0.0722 * channel(color.b);
+}
+
+/// Phone bar and the add button that floats above its centre.
+const double kBarHeight = 64;
+const double kAddButtonSize = 56;
+const double kAddButtonTop = -10;
+const double kNotchGap = 6;
+const double kNotchRadius = kAddButtonSize / 2 + kNotchGap;
+const double kNotchCenterY = kAddButtonTop + kAddButtonSize / 2;
+
+/// How far the smooth notch shoulders reach from the bar's centre.
+const double kNotchShoulder = kNotchRadius + 16;
+
+/// Pill with a circular top notch. The notch circle is [kNotchGap] outside
+/// the add button, and the corners of the scoop ease back into the top edge
+/// the way [CircularNotchedRectangle] does.
+class NotchedPillBorder extends ShapeBorder {
+  const NotchedPillBorder();
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) {
+    return getOuterPath(rect, textDirection: textDirection);
+  }
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    return notchedPillPath(rect);
+  }
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+
+  @override
+  ShapeBorder scale(double t) => const NotchedPillBorder();
+}
+
+Path notchedPillPath(Rect host) {
+  final guest = Rect.fromCenter(
+    center: Offset(host.center.dx, host.top + kNotchCenterY),
+    width: kNotchRadius * 2,
+    height: kNotchRadius * 2,
+  );
+  final points = _notchControlPoints(host, guest);
+  final cap = host.height / 2;
+  return Path()
+    ..moveTo(host.left + cap, host.top)
+    ..lineTo(points[0].dx, points[0].dy)
+    ..quadraticBezierTo(points[1].dx, points[1].dy, points[2].dx, points[2].dy)
+    ..arcToPoint(
+      points[3],
+      radius: const Radius.circular(kNotchRadius),
+      clockwise: false,
+    )
+    ..quadraticBezierTo(points[4].dx, points[4].dy, points[5].dx, points[5].dy)
+    ..lineTo(host.right - cap, host.top)
+    ..arcToPoint(
+      Offset(host.right - cap, host.bottom),
+      radius: Radius.circular(cap),
+    )
+    ..lineTo(host.left + cap, host.bottom)
+    ..arcToPoint(
+      Offset(host.left + cap, host.top),
+      radius: Radius.circular(cap),
+    )
+    ..close();
+}
+
+/// Control points for the smooth notch, in the same arrangement as
+/// [CircularNotchedRectangle].
+List<Offset> _notchControlPoints(Rect host, Rect guest) {
+  final r = guest.width / 2;
+  const s1 = 15.0;
+  const s2 = 1.0;
+  final a = -r - s2;
+  final b = host.top - guest.center.dy;
+  final n2 = math.sqrt(b * b * r * r * (a * a + b * b - r * r));
+  final p2xA = ((a * r * r) - n2) / (a * a + b * b);
+  final p2xB = ((a * r * r) + n2) / (a * a + b * b);
+  final p2yA = math.sqrt(r * r - p2xA * p2xA);
+  final p2yB = math.sqrt(r * r - p2xB * p2xB);
+  final cmp = b < 0 ? -1.0 : 1.0;
+  final p2 = cmp * p2yA > cmp * p2yB ? Offset(p2xA, p2yA) : Offset(p2xB, p2yB);
+  final points = <Offset>[
+    Offset(a - s1, b),
+    Offset(a, b),
+    p2,
+    Offset(-p2.dx, p2.dy),
+    Offset(-a, b),
+    Offset(-(a - s1), b),
+  ];
+  return [for (final point in points) point + guest.center];
 }
 
 /// Scales to 0.97 while pressed, unless the platform asks to reduce motion.
@@ -218,6 +324,7 @@ class GlassPanel extends StatelessWidget {
     this.padding = EdgeInsets.zero,
     this.blur = false,
     this.pressable = false,
+    this.shape,
   });
 
   final Widget child;
@@ -225,6 +332,9 @@ class GlassPanel extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final bool blur;
   final bool pressable;
+
+  /// When set, the fill, blur, shadow, and rim follow this outline.
+  final ShapeBorder? shape;
 
   @override
   Widget build(BuildContext context) {
@@ -236,6 +346,7 @@ class GlassPanel extends StatelessWidget {
       radius: radius,
       padding: padding,
       blur: blur,
+      shape: shape,
       child: child,
     );
     if (!pressable) {
@@ -251,22 +362,46 @@ class _GlassBody extends StatelessWidget {
     required this.radius,
     required this.padding,
     required this.blur,
+    this.shape,
   });
 
   final Widget child;
   final double radius;
   final EdgeInsetsGeometry padding;
   final bool blur;
+  final ShapeBorder? shape;
 
   @override
   Widget build(BuildContext context) {
-    final palette = glassPalette(Theme.of(context).brightness);
+    final brightness = Theme.of(context).brightness;
+    final palette = glassPalette(brightness);
     final reduced = vaultReduced(context);
     final pressed = _PressMark.read(context);
     final shape = BorderRadius.circular(radius);
-    final fill = glassSurfaceColor(palette.tint, reduced: reduced);
-    Widget body = DecoratedBox(
-      decoration: BoxDecoration(color: fill, borderRadius: shape),
+    final fill = glassSurfaceColor(
+      palette.tint,
+      reduced: reduced,
+      brightness: brightness,
+    );
+    if (this.shape != null) {
+      return _ShapedGlass(
+        shape: this.shape!,
+        fill: fill,
+        blur: blur,
+        padding: padding,
+        sheen: palette.sheen,
+        shadows: pressed ? palette.pressedShadows : palette.shadows,
+        rimLight: palette.rimLight,
+        rimShade: palette.rimShade,
+        child: child,
+      );
+    }
+    Widget body = Material(
+      color: fill,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: shape),
       child: Padding(padding: padding, child: child),
     );
     body = CustomPaint(
@@ -361,6 +496,136 @@ class _RimPainter extends CustomPainter {
   @override
   bool shouldRepaint(_RimPainter oldDelegate) {
     return oldDelegate.radius != radius ||
+        oldDelegate.light != light ||
+        oldDelegate.shade != shade;
+  }
+}
+
+class _ShapedGlass extends StatelessWidget {
+  const _ShapedGlass({
+    required this.shape,
+    required this.fill,
+    required this.blur,
+    required this.padding,
+    required this.sheen,
+    required this.shadows,
+    required this.rimLight,
+    required this.rimShade,
+    required this.child,
+  });
+
+  final ShapeBorder shape;
+  final Color fill;
+  final bool blur;
+  final EdgeInsetsGeometry padding;
+  final Color sheen;
+  final List<BoxShadow> shadows;
+  final Color rimLight;
+  final Color rimShade;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget body = Material(
+      color: fill,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.transparent,
+      child: Padding(padding: padding, child: child),
+    );
+    body = CustomPaint(foregroundPainter: _SheenPainter(sheen, 0), child: body);
+    body = ClipPath(
+      clipper: _ShapeClipper(shape),
+      child: blur
+          ? BackdropFilter(
+              filter: ImageFilter.blur(
+                sigmaX: kGlassBlurSigma,
+                sigmaY: kGlassBlurSigma,
+              ),
+              child: body,
+            )
+          : body,
+    );
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: _ShapeShadowPainter(shape, shadows),
+        foregroundPainter: _ShapeRimPainter(shape, rimLight, rimShade),
+        child: body,
+      ),
+    );
+  }
+}
+
+class _ShapeClipper extends CustomClipper<Path> {
+  const _ShapeClipper(this.shape);
+
+  final ShapeBorder shape;
+
+  @override
+  Path getClip(Size size) => shape.getOuterPath(Offset.zero & size);
+
+  @override
+  bool shouldReclip(_ShapeClipper oldClipper) => oldClipper.shape != shape;
+}
+
+class _ShapeShadowPainter extends CustomPainter {
+  const _ShapeShadowPainter(this.shape, this.shadows);
+
+  final ShapeBorder shape;
+  final List<BoxShadow> shadows;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = shape.getOuterPath(Offset.zero & size);
+    for (final shadow in shadows) {
+      final paint = Paint()
+        ..color = shadow.color
+        ..maskFilter = MaskFilter.blur(
+          BlurStyle.normal,
+          _shadowSigma(shadow.blurRadius),
+        );
+      canvas.save();
+      canvas.translate(shadow.offset.dx, shadow.offset.dy);
+      canvas.drawPath(path, paint);
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ShapeShadowPainter oldDelegate) {
+    return oldDelegate.shape != shape || oldDelegate.shadows != shadows;
+  }
+}
+
+double _shadowSigma(double radius) {
+  return radius > 0 ? radius * 0.57735 + 0.5 : 0;
+}
+
+class _ShapeRimPainter extends CustomPainter {
+  const _ShapeRimPainter(this.shape, this.light, this.shade);
+
+  final ShapeBorder shape;
+  final Color light;
+  final Color shade;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final path = shape.getOuterPath(rect.deflate(0.6));
+    final paint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [light, shade],
+      ).createShader(rect)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.15;
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(_ShapeRimPainter oldDelegate) {
+    return oldDelegate.shape != shape ||
         oldDelegate.light != light ||
         oldDelegate.shade != shade;
   }

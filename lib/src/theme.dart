@@ -45,7 +45,13 @@ ThemeData liquidGlassTheme({
         primary: palette.primary,
         onPrimary: dark ? const Color(0xFF0C1224) : Colors.white,
         surface: Colors.transparent,
+        surfaceTint: Colors.transparent,
         surfaceContainer: palette.tint,
+        surfaceContainerLow: palette.tint,
+        surfaceContainerHigh: dark ? palette.tint : const Color(0xFFF4F6FA),
+        surfaceContainerHighest: dark
+            ? const Color(0xFF24304A)
+            : const Color(0xFFF4F6FA),
         onSurface: palette.onSurface,
         onSurfaceVariant: palette.onSurfaceVariant,
       );

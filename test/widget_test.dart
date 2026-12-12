@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:keyvault/app_name.dart';
@@ -277,21 +278,34 @@ void main() {
     );
   });
 
-  testWidgets('the add button floats in the gap and keeps its place', (
+  testWidgets('the add button floats in a notched bar and keeps its place', (
     tester,
   ) async {
+    Future<void> check() async {
+      expect(find.byKey(const Key('vault-bar')), findsOneWidget);
+      final add = tester.getRect(find.byTooltip('Add item'));
+      final bar = tester.getRect(find.byKey(const Key('vault-bar')));
+      expect(add.width, closeTo(kAddButtonSize, 1));
+      expect(add.height, closeTo(kAddButtonSize, 1));
+      expect(add.center.dx, closeTo(bar.center.dx, 1));
+      expect(add.top, closeTo(bar.top + kAddButtonTop, 1));
+      final path = notchedPillPath(Rect.fromLTWH(0, 0, bar.width, bar.height));
+      final localX = add.center.dx - bar.left;
+      final gapY = add.bottom - bar.top + 3;
+      expect(path.contains(Offset(localX, gapY)), isFalse);
+      expect(path.contains(Offset(localX, add.bottom - bar.top + 14)), isTrue);
+      expect(path.contains(Offset(bar.width * 0.15, 12)), isTrue);
+    }
+
     await _pump(tester, screenshot: 'list', lightOnly: false);
-    final add = tester.getRect(find.byTooltip('Add item'));
-    final left = tester.getRect(find.byKey(const Key('vault-bar-left')));
-    final right = tester.getRect(find.byKey(const Key('vault-bar-right')));
-    expect(add.width, closeTo(56, 1));
-    expect(add.height, closeTo(56, 1));
-    expect(add.center.dx, closeTo((left.right + right.left) / 2, 1));
-    expect(add.top, closeTo(left.top - 10, 1));
-    expect(add.left, greaterThan(left.right));
-    expect(add.right, lessThan(right.left));
-    expect(add.left - left.right, greaterThan(8));
-    expect(right.left - add.right, greaterThan(8));
+    await check();
+    await _pump(
+      tester,
+      screenshot: 'list',
+      lightOnly: false,
+      liquidGlass: true,
+    );
+    await check();
   });
 
   test('glass strength constants stay easy to tune', () {
@@ -299,12 +313,33 @@ void main() {
     expect(kGlassTintOpacity, inInclusiveRange(0.05, 0.15));
     expect(kGlassBlurSigma, inInclusiveRange(3, 6));
     expect(kGlassTint, const Color(0xFF1A2238));
-    expect(kGlassTintLight, isNot(equals(kGlassTint)));
+    expect(kGlassTintLight, const Color(0xFFFFFFFF));
+    expect(kGlassLightTintOpacity, inInclusiveRange(0.55, 0.75));
+    expect(kGlassLightReducedOpacity, closeTo(0.85, 0.001));
+    for (final stop in kLightGlass.backdrop) {
+      expect(stop.g, lessThanOrEqualTo(math.max(stop.r, stop.b) + 0.004));
+    }
+    for (final shadow in kLightGlass.shadows) {
+      expect(shadow.color.r, shadow.color.g);
+      expect(shadow.color.g, shadow.color.b);
+    }
   });
 
   test('glass text stays at WCAG AA in both modes and both strengths', () {
-    for (final palette in [kDarkGlass, kLightGlass]) {
-      for (final opacity in [kGlassTintOpacity, kReducedTransparencyOpacity]) {
+    const cases = <(GlassPalette, List<double>)>[
+      (kDarkGlass, [kGlassTintOpacity, kReducedTransparencyOpacity]),
+      (
+        kLightGlass,
+        [
+          kGlassTintOpacity,
+          kReducedTransparencyOpacity,
+          kGlassLightTintOpacity,
+          kGlassLightReducedOpacity,
+        ],
+      ),
+    ];
+    for (final (palette, opacities) in cases) {
+      for (final opacity in opacities) {
         for (final stop in palette.backdrop) {
           final surface = Color.alphaBlend(
             palette.tint.withValues(alpha: opacity),
@@ -336,6 +371,7 @@ Future<void> _pump(
   TextDirection? direction,
   Size size = const Size(412, 915),
   bool lightOnly = true,
+  bool liquidGlass = false,
 }) async {
   await tester.binding.setSurfaceSize(size);
   tester.view.devicePixelRatio = 1;
@@ -345,7 +381,9 @@ Future<void> _pump(
     tester.view.resetDevicePixelRatio();
     tester.binding.setSurfaceSize(null);
   });
-  final settings = SettingsStore.memory()..languageCode = locale?.languageCode;
+  final settings = SettingsStore.memory()
+    ..languageCode = locale?.languageCode
+    ..liquidGlass = liquidGlass;
   await tester.pumpWidget(
     KeyvaultApp(
       key: UniqueKey(),
