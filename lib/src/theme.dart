@@ -92,7 +92,6 @@ ThemeData keyvaultTheme(Brightness brightness) {
 ThemeData liquidGlassTheme({
   required bool reduced,
   required Brightness brightness,
-  GlassReducedOption reducedOption = kGlassReducedOption,
 }) {
   final palette = glassPalette(brightness);
   final dark = brightness == Brightness.dark;
@@ -153,9 +152,7 @@ ThemeData liquidGlassTheme({
       backgroundColor: Colors.transparent,
       elevation: 0,
     ),
-    extensions: [
-      VaultChrome(glass: true, reduced: reduced, reducedOption: reducedOption),
-    ],
+    extensions: [VaultChrome(glass: true, reduced: reduced)],
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: palette.primary,
       foregroundColor: dark ? Colors.black : Colors.white,

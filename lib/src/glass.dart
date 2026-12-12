@@ -3,10 +3,6 @@ import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 
-/// Opacity of the Option B fill when Reduce transparency is on.
-/// Change this one value (for example to 0.6) to retune that fill.
-const double kReducedTransparencyOpacity = 0.70;
-
 /// Sigma that counts as 100% blur. At this strength, what sits behind the
 /// glass is unrecognisable.
 const double kGlassBlurSigmaFull = 30;
@@ -27,18 +23,6 @@ const double kGlassBlurSigma = kGlassBlurSigmaFull * kGlassBlurPercentNormal;
 const double kGlassBlurSigmaReduced =
     kGlassBlurSigmaFull * kGlassBlurPercentReduced;
 
-/// The two Reduce transparency treatments. Blur is sigma 21 either way.
-enum GlassReducedOption {
-  /// Heavy frost only, with the same tint as normal glass.
-  optionA,
-
-  /// Heavy frost plus the 70% fill.
-  optionB,
-}
-
-/// Shipping path. Option A until one treatment is chosen.
-const GlassReducedOption kGlassReducedOption = GlassReducedOption.optionA;
-
 /// Blur sigma for the current Reduce transparency state.
 double glassBlurSigma({required bool reduced}) {
   return reduced ? kGlassBlurSigmaReduced : kGlassBlurSigma;
@@ -51,19 +35,12 @@ const double kGlassTintOpacity = 0.10;
 /// over true black so the surface is graphite with no hue.
 const Color kGlassTint = Color(0xFFFFFFFF);
 
-/// Neutral graphite used when Reduce transparency is on. Drawn at
-/// [kReducedTransparencyOpacity], so the fill stays dark and not solid.
-const Color kGlassReducedTint = Color(0xFF161616);
-
 /// Light-mode frost. Neutral white.
 const Color kGlassTintLight = Color(0xFFFFFFFF);
 
 /// Light-mode fill when Reduce transparency is off. High enough to read as
 /// white glass. Dark mode stays on [kGlassTintOpacity].
 const double kGlassLightTintOpacity = 0.65;
-
-/// Light-mode fill when Reduce transparency is on.
-const double kGlassLightReducedOpacity = 0.85;
 
 /// Colours for one Liquid Glass brightness.
 class GlassPalette {
@@ -138,29 +115,14 @@ GlassPalette glassPalette(Brightness brightness) {
 
 /// Marks a Liquid Glass theme and whether the tint is raised.
 class VaultChrome extends ThemeExtension<VaultChrome> {
-  const VaultChrome({
-    required this.glass,
-    required this.reduced,
-    this.reducedOption = kGlassReducedOption,
-  });
+  const VaultChrome({required this.glass, required this.reduced});
 
   final bool glass;
   final bool reduced;
 
-  /// Which Reduce transparency treatment to draw. Ignored when [reduced]
-  /// is false. The default is Option A.
-  final GlassReducedOption reducedOption;
-
   @override
-  VaultChrome copyWith({
-    bool? glass,
-    bool? reduced,
-    GlassReducedOption? reducedOption,
-  }) => VaultChrome(
-    glass: glass ?? this.glass,
-    reduced: reduced ?? this.reduced,
-    reducedOption: reducedOption ?? this.reducedOption,
-  );
+  VaultChrome copyWith({bool? glass, bool? reduced}) =>
+      VaultChrome(glass: glass ?? this.glass, reduced: reduced ?? this.reduced);
 
   @override
   VaultChrome lerp(ThemeExtension<VaultChrome>? other, double t) => this;
@@ -176,25 +138,9 @@ bool vaultReduced(BuildContext context) {
   return (chrome?.reduced ?? false) || MediaQuery.highContrastOf(context);
 }
 
-GlassReducedOption vaultReducedOption(BuildContext context) {
-  return Theme.of(context).extension<VaultChrome>()?.reducedOption ??
-      kGlassReducedOption;
-}
-
-Color glassSurfaceColor(
-  Color tint, {
-  required bool reduced,
-  Brightness brightness = Brightness.dark,
-  GlassReducedOption reducedOption = kGlassReducedOption,
-}) {
-  final heavyFill = reduced && reducedOption == GlassReducedOption.optionB;
+Color glassSurfaceColor(Color tint, {Brightness brightness = Brightness.dark}) {
   if (brightness == Brightness.light) {
-    return tint.withValues(
-      alpha: heavyFill ? kGlassLightReducedOpacity : kGlassLightTintOpacity,
-    );
-  }
-  if (heavyFill) {
-    return kGlassReducedTint.withValues(alpha: kReducedTransparencyOpacity);
+    return tint.withValues(alpha: kGlassLightTintOpacity);
   }
   return tint.withValues(alpha: kGlassTintOpacity);
 }
@@ -380,8 +326,7 @@ class _PressMark extends InheritedWidget {
 /// [blur] is only honored for the bar, add button, search, tiles, and dialogs.
 /// List rows pass `blur: false` so scrolling does not run a filter per row.
 /// Reduce transparency raises that blur from [kGlassBlurSigma] to
-/// [kGlassBlurSigmaReduced]. Option A keeps the normal tint. Option B also
-/// uses the 70% fill.
+/// [kGlassBlurSigmaReduced] and keeps the same tint as normal glass.
 class GlassPanel extends StatelessWidget {
   const GlassPanel({
     super.key,
@@ -445,12 +390,7 @@ class _GlassBody extends StatelessWidget {
     final pressed = _PressMark.read(context);
     final shape = BorderRadius.circular(radius);
     final sigma = glassBlurSigma(reduced: reduced);
-    final fill = glassSurfaceColor(
-      palette.tint,
-      reduced: reduced,
-      brightness: brightness,
-      reducedOption: vaultReducedOption(context),
-    );
+    final fill = glassSurfaceColor(palette.tint, brightness: brightness);
     if (this.shape != null) {
       return _ShapedGlass(
         shape: this.shape!,
@@ -697,46 +637,27 @@ class _ShapeRimPainter extends CustomPainter {
 }
 
 class GlassBackdrop extends StatelessWidget {
-  const GlassBackdrop({
-    super.key,
-    required this.child,
-    this.previewBackdrop,
-    this.previewSample,
-  });
+  const GlassBackdrop({super.key, required this.child});
 
   final Widget child;
-
-  /// Design previews pass a busy background so the frost can be judged.
-  /// Production leaves this null and the flat page fill is used.
-  final WidgetBuilder? previewBackdrop;
-
-  /// Design previews pass a glass card painted over the page. Production
-  /// leaves this null.
-  final WidgetBuilder? previewSample;
 
   @override
   Widget build(BuildContext context) {
     final palette = glassPalette(Theme.of(context).brightness);
-    final preview = previewBackdrop;
-    final sample = previewSample;
     return Stack(
-      key: const Key('vault-glass'),
       fit: StackFit.expand,
       children: [
-        if (preview != null)
-          preview(context)
-        else
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: palette.backdrop,
-              ),
+        DecoratedBox(
+          key: const Key('vault-glass'),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: palette.backdrop,
             ),
           ),
+        ),
         child,
-        if (sample != null) sample(context),
       ],
     );
   }

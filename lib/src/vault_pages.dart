@@ -1016,12 +1016,21 @@ class SettingsPageBody extends StatelessWidget {
           value: settings.liquidGlass,
           onChanged: controller.setLiquidGlass,
         ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.reduceTransparency),
-          subtitle: Text(l10n.reduceTransparencyHelp),
-          value: settings.reduceTransparency,
-          onChanged: controller.setReduceTransparency,
+        Semantics(
+          label: l10n.reduceTransparency,
+          hint: l10n.reduceTransparencyHelp,
+          toggled: settings.reduceTransparency,
+          enabled: true,
+          onTap: () =>
+              controller.setReduceTransparency(!settings.reduceTransparency),
+          child: ExcludeSemantics(
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.reduceTransparency),
+              value: settings.reduceTransparency,
+              onChanged: controller.setReduceTransparency,
+            ),
+          ),
         ),
         const SizedBox(height: 16),
         DropdownButtonFormField<String?>(
