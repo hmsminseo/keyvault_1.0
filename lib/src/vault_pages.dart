@@ -927,8 +927,6 @@ class SettingsPageBody extends StatelessWidget {
         Text(l10n.aboutVersion(kAppVersion)),
         const SizedBox(height: 24),
         const Center(child: Mh2Mark(height: 64)),
-        const SizedBox(height: 8),
-        Center(child: Text(l10n.makerCredit)),
         const SizedBox(height: 24),
         Text(l10n.aboutBody),
         const SizedBox(height: 16),

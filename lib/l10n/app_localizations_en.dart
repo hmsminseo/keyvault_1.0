@@ -23,12 +23,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get welcomePrivate => 'No tracking';
 
   @override
-  String get makerBy => 'by MH_2';
-
-  @override
-  String get makerCredit => 'MH_2';
-
-  @override
   String get welcomeNew => 'I\'m new';
 
   @override

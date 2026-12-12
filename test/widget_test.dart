@@ -1,6 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:keyvault/app_name.dart';
 import 'package:keyvault/src/biometric_store.dart';
 import 'package:flutter/foundation.dart';
@@ -14,18 +19,54 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('clean MH_2 artwork is the chosen polygon and the trace is unused', () {
+    final clean = File('assets/brand/mh2_mark_clean.svg')
+        .readAsStringSync()
+        .trim();
+    expect(
+      clean,
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 405.5 468"><path fill="currentColor" d="$kMh2MarkSvgPath"/></svg>',
+    );
+    expect(kMh2ViewWidth, 405.5);
+    expect(kMh2ViewHeight, 468);
+    expect(kMh2MarkPath.getBounds().width, greaterThan(400));
+    expect(kMh2MarkMetrics, isNotEmpty);
+    final traced = File('assets/brand/mh2_mark.svg').readAsStringSync();
+    expect(traced.contains(kMh2MarkSvgPath), isFalse);
+    expect(mh2StrokeOpacity(1), 0);
+    expect(mh2SheenOpacity(1), 0);
+    expect(mh2FillOpacity(1), 1);
+    expect(mh2StrokeOpacity(0.2), 1);
+    expect(mh2FillOpacity(0), 0);
+    expect(mh2SheenOpacity(0.78), greaterThan(0));
+    expect(mh2SheenOpacity(0.95), 0);
+    expect(kMh2MarkDuration, const Duration(milliseconds: 1200));
+  });
+
   testWidgets(
     'the MH_2 mark draws once and stays still when motion is reduced',
     (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(800, 600);
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      await tester.binding.setSurfaceSize(const Size(800, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
         const MaterialApp(
-          home: Scaffold(body: Center(child: Mh2Mark(height: 32, caption: 'by MH_2'))),
+          home: Scaffold(body: Center(child: Mh2Mark(height: 40))),
         ),
       );
       expect(find.bySemanticsLabel('MH_2'), findsOneWidget);
+      expect(find.text('MH_2'), findsNothing);
+      expect(find.text('by MH_2'), findsNothing);
+      expect(find.text('MH_2 제작'), findsNothing);
+      expect(tester.getSize(find.byType(Mh2Mark)), const Size(35, 40));
       final moving = tester.state<Mh2MarkState>(find.byType(Mh2Mark));
       expect(moving.progress, lessThan(1));
-      await tester.pump(const Duration(milliseconds: 1200));
+      await tester.pump(kMh2MarkDuration);
       expect(moving.progress, 1);
       await tester.pump(const Duration(milliseconds: 800));
       expect(moving.progress, 1);
@@ -37,12 +78,145 @@ void main() {
       );
       await tester.pumpWidget(
         const MaterialApp(
-          home: Scaffold(body: Center(child: Mh2Mark(height: 32, caption: 'by MH_2'))),
+          home: Scaffold(body: Center(child: Mh2Mark(height: 40))),
         ),
       );
       await tester.pump();
       expect(tester.state<Mh2MarkState>(find.byType(Mh2Mark)).progress, 1);
+      expect(find.text('by MH_2'), findsNothing);
     },
+  );
+
+  testWidgets('welcome, unlock, and about show the mark without a caption', (
+    tester,
+  ) async {
+    await _pump(tester, screenshot: 'welcome');
+    expect(find.text('by MH_2'), findsNothing);
+    expect(find.text('MH_2'), findsNothing);
+    expect(find.text('MH_2 제작'), findsNothing);
+    expect(find.bySemanticsLabel('MH_2'), findsOneWidget);
+    expect(tester.getSize(find.byType(Mh2Mark)).height, closeTo(40, 0.6));
+    final button = tester.getRect(find.text('I already have a vault'));
+    final mark = tester.getRect(find.byType(Mh2Mark));
+    expect(mark.top, greaterThanOrEqualTo(button.bottom + 24));
+    expect(mark.center.dx, closeTo(412 / 2, 1));
+
+    await _pump(tester, locale: const Locale('ko'), screenshot: 'welcome');
+    expect(find.text('MH_2 제작'), findsNothing);
+    expect(find.text('by MH_2'), findsNothing);
+    expect(find.text('MH_2'), findsNothing);
+
+    await _pump(tester, screenshot: 'unlock', lightOnly: false);
+    expect(find.text('by MH_2'), findsNothing);
+    expect(find.text('MH_2'), findsNothing);
+    expect(tester.getSize(find.byType(Mh2Mark)).height, closeTo(40, 0.6));
+    expect(tester.getRect(find.byType(Mh2Mark)).center.dx, closeTo(412 / 2, 1));
+
+    await _pump(tester, screenshot: 'about', lightOnly: false);
+    expect(find.text('MH_2'), findsNothing);
+    expect(find.text('by MH_2'), findsNothing);
+    expect(find.bySemanticsLabel('MH_2'), findsOneWidget);
+    expect(tester.getSize(find.byType(Mh2Mark)).height, closeTo(64, 0.6));
+  });
+
+  testWidgets('light status bar is transparent and matches #F4F6FA', (
+    tester,
+  ) async {
+    addTearDown(() {
+      tester.view.resetPadding();
+      tester.view.resetViewPadding();
+    });
+    tester.view.padding = const FakeViewPadding(top: 24);
+    tester.view.viewPadding = const FakeViewPadding(top: 24);
+    await _pump(tester, screenshot: 'welcome', lightOnly: true);
+    final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find.byKey(const Key('keyvault-system-bars')),
+    );
+    expect(region.value.statusBarColor, Colors.transparent);
+    expect(region.value.systemNavigationBarColor, Colors.transparent);
+    expect(region.value.statusBarIconBrightness, Brightness.dark);
+    expect(region.value.systemStatusBarContrastEnforced, isFalse);
+    final top = await _pixel(tester, 206, 6);
+    final below = await _pixel(tester, 206, 80);
+    expect(top, const Color(0xFFF4F6FA));
+    expect(below, const Color(0xFFF4F6FA));
+
+    await _pump(tester, screenshot: 'welcome', lightOnly: false);
+    final dark = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find.byKey(const Key('keyvault-system-bars')),
+    );
+    expect(dark.value.statusBarColor, Colors.transparent);
+    expect(dark.value.statusBarIconBrightness, Brightness.light);
+  });
+
+  testWidgets(
+    'writes the mark screenshots',
+    (tester) async {
+      final dir = Platform.environment['KEYVAULT_SHOTS']!;
+      Directory(dir).createSync(recursive: true);
+      await tester.runAsync(() async {
+        final sans = FontLoader('KeyvaultSans')
+          ..addFont(rootBundle.load('assets/fonts/Pretendard-Regular.otf'))
+          ..addFont(rootBundle.load('assets/fonts/Pretendard-Bold.otf'));
+        await sans.load();
+        final icons = File(
+          'build/unit_test_assets/fonts/MaterialIcons-Regular.otf',
+        ).readAsBytesSync();
+        final material = FontLoader('MaterialIcons')
+          ..addFont(Future.value(ByteData.sublistView(icons)));
+        await material.load();
+      });
+
+      Future<void> settle(String screen, {required bool light}) async {
+        await _pump(
+          tester,
+          screenshot: screen,
+          lightOnly: light,
+          locale: const Locale('en'),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      await settle('welcome', light: false);
+      await _savePng(tester, '$dir/welcome-dark.png');
+      await _saveLogoCrop(tester, '$dir/logo-dark-3x.png');
+      await settle('welcome', light: true);
+      await _savePng(tester, '$dir/welcome-light.png');
+      final vaultFile = File('/tmp/keyvault-widget-test-missing.keyvault');
+      vaultFile.writeAsStringSync('present');
+      addTearDown(() {
+        if (vaultFile.existsSync()) {
+          vaultFile.deleteSync();
+        }
+      });
+      await settle('unlock', light: false);
+      await _savePng(tester, '$dir/unlock-dark.png');
+      await settle('about', light: false);
+      await _savePng(tester, '$dir/about-dark.png');
+
+      for (final name in [
+        'welcome-dark.png',
+        'welcome-light.png',
+        'unlock-dark.png',
+        'about-dark.png',
+      ]) {
+        final bytes = File('$dir/$name').readAsBytesSync();
+        final width =
+            (bytes[16] << 24) |
+            (bytes[17] << 16) |
+            (bytes[18] << 8) |
+            bytes[19];
+        final height =
+            (bytes[20] << 24) |
+            (bytes[21] << 16) |
+            (bytes[22] << 8) |
+            bytes[23];
+        expect(width, 412, reason: name);
+        expect(height, 915, reason: name);
+      }
+    },
+    skip: (Platform.environment['KEYVAULT_SHOTS'] ?? '').isEmpty,
+    timeout: const Timeout(Duration(minutes: 2)),
   );
 
   test('launcher name matches the single app-name constant', () {
@@ -450,6 +624,165 @@ void main() {
       }
     }
   });
+}
+
+RenderRepaintBoundary _fullBoundary(WidgetTester tester) {
+  RenderRepaintBoundary? boundary;
+  var best = 0.0;
+  for (final object in tester.allRenderObjects) {
+    if (object is RenderRepaintBoundary) {
+      final area = object.size.width * object.size.height;
+      if (area > best) {
+        boundary = object;
+        best = area;
+      }
+    }
+  }
+  if (boundary == null) {
+    throw StateError('no repaint boundary');
+  }
+  return boundary;
+}
+
+Future<Color> _pixel(WidgetTester tester, int x, int y) async {
+  final boundary = _fullBoundary(tester);
+  final image = await tester.runAsync(() => boundary.toImage(pixelRatio: 1));
+  final data = await tester.runAsync(
+    () => image!.toByteData(format: ui.ImageByteFormat.rawRgba),
+  );
+  final bytes = data!.buffer.asUint8List();
+  final i = (y * image!.width + x) * 4;
+  final color = Color.fromARGB(
+    bytes[i + 3],
+    bytes[i],
+    bytes[i + 1],
+    bytes[i + 2],
+  );
+  image.dispose();
+  return color;
+}
+
+Future<({int width, int height, Uint8List rgba})> _rgba(
+  WidgetTester tester,
+  RenderRepaintBoundary boundary, {
+  double pixelRatio = 1,
+}) async {
+  final image = await tester.runAsync(
+    () => boundary.toImage(pixelRatio: pixelRatio),
+  );
+  final data = await tester.runAsync(
+    () => image!.toByteData(format: ui.ImageByteFormat.rawRgba),
+  );
+  final rgba = Uint8List.fromList(data!.buffer.asUint8List());
+  final size = (width: image!.width, height: image.height, rgba: rgba);
+  image.dispose();
+  return size;
+}
+
+Uint8List _encodePng(int width, int height, Uint8List rgba) {
+  final raw = BytesBuilder(copy: false);
+  for (var y = 0; y < height; y++) {
+    raw.addByte(0);
+    raw.add(rgba.sublist(y * width * 4, (y + 1) * width * 4));
+  }
+  final compressed = ZLibEncoder(level: 1).convert(raw.takeBytes());
+  final out = BytesBuilder(copy: false);
+  out.add(const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+  void chunk(String tag, List<int> data) {
+    final name = ascii.encode(tag);
+    final body = BytesBuilder(copy: false)
+      ..add(name)
+      ..add(data);
+    final bytes = body.toBytes();
+    out.add(_u32(data.length));
+    out.add(bytes);
+    out.add(_u32(crc32(bytes)));
+  }
+
+  final header = BytesBuilder(copy: false)
+    ..add(_u32(width))
+    ..add(_u32(height))
+    ..add(const [8, 6, 0, 0, 0]);
+  chunk('IHDR', header.toBytes());
+  chunk('IDAT', compressed);
+  chunk('IEND', const []);
+  return out.toBytes();
+}
+
+Uint8List _u32(int value) {
+  final data = ByteData(4)..setUint32(0, value);
+  return data.buffer.asUint8List();
+}
+
+int crc32(List<int> bytes) {
+  var crc = 0xFFFFFFFF;
+  for (final byte in bytes) {
+    crc ^= byte;
+    for (var i = 0; i < 8; i++) {
+      final mask = -(crc & 1);
+      crc = (crc >> 1) ^ (0xEDB88320 & mask);
+    }
+  }
+  return (crc ^ 0xFFFFFFFF) & 0xFFFFFFFF;
+}
+
+Uint8List _cropRgba({
+  required Uint8List rgba,
+  required int width,
+  required int left,
+  required int top,
+  required int cropWidth,
+  required int cropHeight,
+}) {
+  final out = Uint8List(cropWidth * cropHeight * 4);
+  for (var y = 0; y < cropHeight; y++) {
+    final src = ((top + y) * width + left) * 4;
+    final dst = y * cropWidth * 4;
+    out.setRange(dst, dst + cropWidth * 4, rgba, src);
+  }
+  return out;
+}
+
+Future<void> _savePng(WidgetTester tester, String path) async {
+  final shot = await _rgba(tester, _fullBoundary(tester));
+  File(path).writeAsBytesSync(_encodePng(shot.width, shot.height, shot.rgba));
+}
+
+Future<void> _saveLogoCrop(WidgetTester tester, String path) async {
+  const pixelRatio = 3.0;
+  final boundary = _fullBoundary(tester);
+  final mark = tester.renderObject<RenderBox>(find.byType(Mh2Mark));
+  final origin = mark.localToGlobal(Offset.zero, ancestor: boundary);
+  final heightPx = (mark.size.height * pixelRatio).round();
+  final widthPx = (heightPx * kMh2ViewWidth / kMh2ViewHeight).round();
+  final centerX = (origin.dx + mark.size.width / 2) * pixelRatio;
+  final top = origin.dy * pixelRatio;
+  const pad = 8.0 * pixelRatio;
+  final shot = await _rgba(tester, boundary, pixelRatio: pixelRatio);
+  final srcLeft = (centerX - widthPx / 2 - pad).round().clamp(
+    0,
+    shot.width - 1,
+  );
+  final srcTop = (top - pad).round().clamp(0, shot.height - 1);
+  final srcRight = (centerX + widthPx / 2 + pad).round().clamp(
+    srcLeft + 1,
+    shot.width,
+  );
+  final srcBottom = (top + heightPx + pad).round().clamp(
+    srcTop + 1,
+    shot.height,
+  );
+  final cropWidth = srcRight - srcLeft;
+  final cropHeight = srcBottom - srcTop;
+  final cropped = _cropRgba(
+    rgba: shot.rgba,
+    width: shot.width,
+    left: srcLeft,
+    top: srcTop,
+    cropWidth: cropWidth,
+    cropHeight: cropHeight,
+  );
+  File(path).writeAsBytesSync(_encodePng(cropWidth, cropHeight, cropped));
 }
 
 Future<void> _pump(

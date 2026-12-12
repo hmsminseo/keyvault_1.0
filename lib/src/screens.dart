@@ -55,8 +55,8 @@ class WelcomeScreen extends StatelessWidget {
           label: l10n.welcomeExisting,
           onPressed: controller.beginRestore,
         ),
-        const SizedBox(height: 18),
-        Mh2Mark(height: 32, caption: l10n.makerBy),
+        const SizedBox(height: 32),
+        const Mh2Mark(height: 40),
       ],
     );
     return Scaffold(
@@ -226,7 +226,7 @@ class _LaunchFrame extends StatelessWidget {
               end: Alignment.bottomCenter,
               colors: dark
                   ? const [Color(0xFF000000), Color(0xFF000000)]
-                  : const [Color(0xFFFFFFFF), Color(0xFFF4F6FA)],
+                  : const [Color(0xFFF4F6FA), Color(0xFFF4F6FA)],
             ),
           ),
         ),
@@ -901,9 +901,9 @@ class _UnlockScreenState extends State<UnlockScreen> {
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Mh2Mark(height: 32, caption: l10n.makerBy),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(24, 20, 24, 24),
+                child: Mh2Mark(height: 40),
               ),
             ],
           ),

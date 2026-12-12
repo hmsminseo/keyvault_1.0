@@ -1,34 +1,67 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:path_drawing/path_drawing.dart';
 
-/// Harris's maker's mark. View box is 382 by 468. The path is even-odd.
+/// Harris's clean redraw of the maker's mark. View box is 405.5 by 468.
+/// One filled polygon. The traced outline in `assets/brand/mh2_mark.svg` is
+/// kept as a reference and is not painted.
 const String kMh2MarkSvgPath =
-    'M189.4,467.1L188.5,466.2L159.5,447.4L130.5,428.7L120.8,422.6L111.0,416.5L111.0,395.3L111.0,374.0L121.2,380.7L131.5,387.3L145.0,396.0L158.5,404.7L174.8,415.3L191.1,426.0L191.8,426.0L192.5,425.9L217.5,409.6L242.5,393.3L243.0,364.9L243.5,336.5L245.2,332.2L246.8,328.0L250.1,322.4L253.5,316.8L283.0,283.2L312.4,249.5L329.7,230.0L347.0,210.5L347.0,172.9L347.0,135.3L331.8,126.0L316.5,116.7L291.5,101.5L266.5,86.3L257.0,80.5L247.5,74.7L219.6,57.8L191.8,41.0L191.3,41.0L190.8,41.0L172.1,52.3L153.5,63.7L120.0,84.0L86.5,104.2L73.0,112.5L59.5,120.7L47.3,128.1L35.0,135.5L35.0,231.0L35.0,326.5L45.8,333.2L56.5,339.8L57.0,240.2L57.5,140.6L93.3,180.8L129.1,221.0L137.8,210.6L146.5,200.3L154.4,190.9L162.3,181.5L181.4,159.1L200.5,136.8L202.3,134.4L204.2,132.0L205.1,132.0L206.0,132.0L206.0,174.5L206.0,217.0L235.0,217.0L264.0,217.0L264.2,164.6L264.5,112.2L288.0,126.4L311.5,140.5L315.2,143.3L318.9,146.2L320.9,150.3L322.9,154.5L323.6,171.0L324.3,187.4L321.8,185.8L319.3,184.2L309.5,177.1L299.8,170.0L299.1,170.0L298.5,170.0L298.8,207.4L299.0,244.9L292.7,251.9L286.3,259.0L275.4,271.9L264.5,284.8L263.9,284.9L263.3,285.0L263.4,268.2L263.5,251.5L234.8,251.2L206.0,251.0L206.0,320.8L206.0,390.7L198.8,395.5L191.6,400.3L190.4,399.4L189.1,398.5L180.1,392.5L171.0,386.5L171.0,306.5L171.0,226.5L168.1,229.5L165.2,232.5L147.5,253.5L129.8,274.5L129.0,274.5L128.2,274.5L115.8,259.9L103.5,245.3L97.8,238.9L92.1,232.5L92.0,318.3L92.0,404.2L91.2,403.8L90.5,403.5L80.0,396.7L69.5,389.8L40.8,371.7L12.1,353.5L6.1,349.8L0.2,346.1L0.3,230.9L0.5,115.7L26.5,99.8L52.5,83.8L81.5,66.2L110.5,48.7L150.9,24.4L191.3,0.1L192.9,1.0L194.5,1.8L248.0,34.0L301.5,66.2L341.7,90.8L382.0,115.5L381.9,170.0L381.9,224.5L356.3,252.5L330.7,280.5L308.4,305.1L286.2,329.8L283.6,333.9L281.0,338.0L279.5,344.2L278.0,350.5L278.0,360.4L278.0,370.2L279.5,369.7L280.9,369.1L314.0,347.8L347.0,326.6L347.0,317.4L347.0,308.2L363.2,294.8L379.4,281.5L380.7,280.7L382.0,279.9L382.0,313.2L381.9,346.5L335.7,376.0L289.5,405.4L243.5,434.8L197.5,464.3L194.8,466.1L192.2,468.0L191.3,468.0L190.4,468.0L189.4,467.1Z';
+    'M132.00,427.00 L132.00,386.50 L202.50,427.50 L267.50,387.00 L267.50,343.50 L278.00,324.00 L370.50,227.00 L370.50,137.00 L202.50,40.50 L35.00,137.00 L35.00,326.50 L68.00,343.50 L68.00,140.50 L140.50,221.00 L218.50,132.00 L218.50,217.00 L280.00,217.00 L280.50,112.00 L344.00,154.50 L344.00,187.50 L313.00,167.50 L313.00,240.50 L280.50,285.00 L279.50,251.50 L218.50,251.00 L218.50,390.50 L203.50,400.50 L181.50,386.50 L181.50,226.50 L141.00,274.50 L104.50,232.50 L104.50,404.00 L0.00,351.00 L0.00,117.00 L202.50,0.00 L405.50,117.00 L405.50,224.50 L312.50,337.00 L310.00,341.00 L304.00,357.50 L304.00,365.50 L370.50,326.50 L370.50,308.00 L405.50,280.00 L405.50,351.00 L202.50,468.00 Z';
 
-const double kMh2ViewWidth = 382;
+const double kMh2ViewWidth = 405.5;
 const double kMh2ViewHeight = 468;
 
-final ui.Path kMh2MarkPath = parseSvgPathData(kMh2MarkSvgPath)
-  ..fillType = ui.PathFillType.evenOdd;
+const Duration kMh2MarkDuration = Duration(milliseconds: 1200);
+
+final ui.Path kMh2MarkPath = parseSvgPathData(kMh2MarkSvgPath);
 
 final List<ui.PathMetric> kMh2MarkMetrics = kMh2MarkPath
     .computeMetrics()
     .toList();
 
+/// How far the outline has been traced, from 0 to 1.
+double mh2StrokeDraw(double progress) => (progress / 0.48).clamp(0.0, 1.0);
+
+/// Outline opacity. Zero before the animation ends so the stroke cannot
+/// widen the settled mark.
+double mh2StrokeOpacity(double progress) {
+  if (progress <= 0.48) {
+    return progress <= 0 ? 0 : 1;
+  }
+  if (progress >= 0.70) {
+    return 0;
+  }
+  return 1 - ((progress - 0.48) / 0.22);
+}
+
+/// Solid fill. Fully opaque well before the last frame.
+double mh2FillOpacity(double progress) {
+  if (progress <= 0.40) {
+    return 0;
+  }
+  if (progress >= 0.68) {
+    return 1;
+  }
+  return (progress - 0.40) / 0.28;
+}
+
+/// One sheen, gone before the end so the last frame has no tint.
+double mh2SheenOpacity(double progress) {
+  const start = 0.66;
+  const end = 0.90;
+  if (progress <= start || progress >= end) {
+    return 0;
+  }
+  final u = (progress - start) / (end - start);
+  return math.sin(u * math.pi) * 0.34;
+}
+
 /// Small animated maker's mark. Decorative only: it never blocks unlock.
 class Mh2Mark extends StatefulWidget {
-  const Mh2Mark({
-    super.key,
-    this.height = 32,
-    this.freezeAt,
-    this.caption,
-  });
-
-  /// Localized caption, such as "by MH_2".
-  final String? caption;
+  const Mh2Mark({super.key, this.height = 40, this.freezeAt});
 
   final double height;
 
@@ -42,7 +75,7 @@ class Mh2Mark extends StatefulWidget {
 class Mh2MarkState extends State<Mh2Mark> with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1200),
+    duration: kMh2MarkDuration,
   );
 
   double get progress => _progress;
@@ -89,27 +122,22 @@ class Mh2MarkState extends State<Mh2Mark> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final color = dark ? Colors.white : const Color(0xFF111111);
-    final width = widget.height * kMh2ViewWidth / kMh2ViewHeight;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final heightPx = math.max(1, (widget.height * dpr).round());
+    final widthPx = math.max(
+      1,
+      (heightPx * kMh2ViewWidth / kMh2ViewHeight).round(),
+    );
     return Semantics(
       label: 'MH_2',
       child: ExcludeSemantics(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CustomPaint(
-              size: Size(width, widget.height),
-              painter: _Mh2MarkPainter(progress: _progress, color: color),
-            ),
-            if (widget.caption != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                widget.caption!,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ],
+        child: CustomPaint(
+          size: Size(widthPx / dpr, heightPx / dpr),
+          painter: _Mh2MarkPainter(
+            progress: _progress,
+            color: color,
+            devicePixelRatio: dpr,
+          ),
         ),
       ),
     );
@@ -125,65 +153,92 @@ double? _envFreeze() {
 }
 
 class _Mh2MarkPainter extends CustomPainter {
-  const _Mh2MarkPainter({required this.progress, required this.color});
+  const _Mh2MarkPainter({
+    required this.progress,
+    required this.color,
+    required this.devicePixelRatio,
+  });
 
   final double progress;
   final Color color;
+  final double devicePixelRatio;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scale = size.height / kMh2ViewHeight;
-    final dx = (size.width - kMh2ViewWidth * scale) / 2;
-    canvas.save();
-    canvas.translate(dx, 0);
-    canvas.scale(scale);
-
-    final strokeT = (progress / 0.5).clamp(0.0, 1.0);
-    final total = kMh2MarkMetrics.fold<double>(
-      0,
-      (sum, metric) => sum + metric.length,
+    final matrix = canvas.getTransform();
+    final originX = matrix[12];
+    final originY = matrix[13];
+    final dpr = devicePixelRatio <= 0 ? 1.0 : devicePixelRatio;
+    final heightPx = math.max(1, (size.height * dpr).round());
+    final widthPx = math.max(
+      1,
+      (heightPx * kMh2ViewWidth / kMh2ViewHeight).round(),
     );
-    var budget = total * strokeT;
-    final stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6 / scale
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = color;
-    for (final metric in kMh2MarkMetrics) {
-      final take = budget.clamp(0.0, metric.length);
-      if (take > 0) {
-        canvas.drawPath(metric.extractPath(0, take), stroke);
+    final drawW = widthPx / dpr;
+    final drawH = heightPx / dpr;
+    final left = (size.width - drawW) / 2;
+    final top = (size.height - drawH) / 2;
+    final snappedLeft = ((originX + left) * dpr).round() / dpr - originX;
+    final snappedTop = ((originY + top) * dpr).round() / dpr - originY;
+    canvas.save();
+    canvas.translate(snappedLeft, snappedTop);
+    canvas.scale(drawW / kMh2ViewWidth, drawH / kMh2ViewHeight);
+    final scale = drawH / kMh2ViewHeight;
+
+    final settled = progress >= 1;
+    if (!settled) {
+      final strokeOpacity = mh2StrokeOpacity(progress);
+      if (strokeOpacity > 0) {
+        final total = kMh2MarkMetrics.fold<double>(
+          0,
+          (sum, metric) => sum + metric.length,
+        );
+        var budget = total * mh2StrokeDraw(progress);
+        final stroke = Paint()
+          ..isAntiAlias = true
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5 / scale
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = color.withValues(alpha: strokeOpacity);
+        for (final metric in kMh2MarkMetrics) {
+          final take = budget.clamp(0.0, metric.length);
+          if (take > 0) {
+            canvas.drawPath(metric.extractPath(0, take), stroke);
+          }
+          budget -= metric.length;
+        }
       }
-      budget -= metric.length;
     }
 
-    final fillT = ((progress - 0.45) / 0.28).clamp(0.0, 1.0);
-    if (fillT > 0) {
+    final fillOpacity = settled ? 1.0 : mh2FillOpacity(progress);
+    if (fillOpacity > 0) {
       canvas.drawPath(
         kMh2MarkPath,
         Paint()
+          ..isAntiAlias = true
           ..style = PaintingStyle.fill
-          ..color = color.withValues(alpha: fillT),
+          ..color = settled ? color : color.withValues(alpha: fillOpacity),
       );
     }
 
-    final sheenT = ((progress - 0.75) / 0.25).clamp(0.0, 1.0);
-    if (sheenT > 0 && sheenT < 1) {
+    final sheenOpacity = settled ? 0.0 : mh2SheenOpacity(progress);
+    if (sheenOpacity > 0) {
       canvas.save();
       canvas.clipPath(kMh2MarkPath);
-      final x = -40 + (kMh2ViewWidth + 80) * sheenT;
+      final travel = kMh2ViewWidth + 90;
+      final x = -45 + travel * ((progress - 0.66) / 0.24).clamp(0.0, 1.0);
       final sheen = Paint()
+        ..isAntiAlias = true
+        ..blendMode = BlendMode.srcATop
         ..shader = LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
           colors: [
             const Color(0x00FFFFFF),
-            color.withValues(alpha: 0.45),
+            Colors.white.withValues(alpha: sheenOpacity),
             const Color(0x00FFFFFF),
           ],
-        ).createShader(Rect.fromLTWH(x, 0, 70, kMh2ViewHeight));
-      canvas.drawRect(Rect.fromLTWH(x, 0, 70, kMh2ViewHeight), sheen);
+        ).createShader(Rect.fromLTWH(x, 0, 56, kMh2ViewHeight));
+      canvas.drawRect(Rect.fromLTWH(x, 0, 56, kMh2ViewHeight), sheen);
       canvas.restore();
     }
     canvas.restore();
@@ -191,6 +246,8 @@ class _Mh2MarkPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_Mh2MarkPainter oldDelegate) {
-    return oldDelegate.progress != progress || oldDelegate.color != color;
+    return oldDelegate.progress != progress ||
+        oldDelegate.color != color ||
+        oldDelegate.devicePixelRatio != devicePixelRatio;
   }
 }

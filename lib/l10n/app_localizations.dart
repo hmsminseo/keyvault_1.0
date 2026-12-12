@@ -119,18 +119,6 @@ abstract class AppLocalizations {
   /// **'No tracking'**
   String get welcomePrivate;
 
-  /// No description provided for @makerBy.
-  ///
-  /// In en, this message translates to:
-  /// **'by MH_2'**
-  String get makerBy;
-
-  /// No description provided for @makerCredit.
-  ///
-  /// In en, this message translates to:
-  /// **'MH_2'**
-  String get makerCredit;
-
   /// No description provided for @welcomeNew.
   ///
   /// In en, this message translates to:

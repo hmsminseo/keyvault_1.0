@@ -22,12 +22,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get welcomePrivate => '추적 없음';
 
   @override
-  String get makerBy => 'MH_2 제작';
-
-  @override
-  String get makerCredit => 'MH_2';
-
-  @override
   String get welcomeNew => '새로 시작';
 
   @override

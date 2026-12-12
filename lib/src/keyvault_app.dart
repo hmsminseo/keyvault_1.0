@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:keyvault/app_name.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/biometric_store.dart';
@@ -131,14 +132,18 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) {
           final media = MediaQuery.of(context);
-          return MediaQuery(
-            data: media.copyWith(
-              textScaler: TextScaler.linear(widget.textScale),
-            ),
-            child: Directionality(
-              textDirection:
-                  widget.forcedDirection ?? Directionality.of(context),
-              child: child ?? const SizedBox.shrink(),
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            key: const Key('keyvault-system-bars'),
+            value: keyvaultStatusBar(Theme.of(context).brightness),
+            child: MediaQuery(
+              data: media.copyWith(
+                textScaler: TextScaler.linear(widget.textScale),
+              ),
+              child: Directionality(
+                textDirection:
+                    widget.forcedDirection ?? Directionality.of(context),
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           );
         },

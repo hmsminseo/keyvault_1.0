@@ -1,6 +1,25 @@
+import 'package:flutter/services.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// Edge-to-edge bars. The status bar stays transparent so the page colour
+/// shows through, and the icons flip with the theme.
+SystemUiOverlayStyle keyvaultStatusBar(Brightness brightness) {
+  final dark = brightness == Brightness.dark;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarDividerColor: Colors.transparent,
+    statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+    statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+    systemNavigationBarIconBrightness: dark
+        ? Brightness.light
+        : Brightness.dark,
+    systemStatusBarContrastEnforced: false,
+    systemNavigationBarContrastEnforced: false,
+  );
+}
 
 ThemeData keyvaultTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
@@ -55,6 +74,7 @@ ThemeData keyvaultTheme(Brightness brightness) {
       foregroundColor: dark ? Colors.white : null,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
+      systemOverlayStyle: keyvaultStatusBar(brightness),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: dark ? const Color(0xFF141414) : null,
@@ -126,6 +146,7 @@ ThemeData liquidGlassTheme({
       foregroundColor: palette.onSurface,
       elevation: 0,
       surfaceTintColor: Colors.transparent,
+      systemOverlayStyle: keyvaultStatusBar(brightness),
     ),
     dialogTheme: const DialogThemeData(
       backgroundColor: Colors.transparent,

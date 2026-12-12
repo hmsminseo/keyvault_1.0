@@ -67,6 +67,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/mh2_mark.svg
+    - assets/brand/mh2_mark_clean.svg
   fonts:
     - family: KeyvaultSans
       fonts:
