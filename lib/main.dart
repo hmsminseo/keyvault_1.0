@@ -69,6 +69,11 @@ class _BootState extends State<_Boot> {
             : UnavailableBiometric(),
         vaultPath: path,
         screenshot: screenshot,
+        textScale:
+            double.tryParse(
+              Platform.environment['KEYVAULT_TEXT_SCALE'] ?? '',
+            ) ??
+            1,
       );
     });
   }

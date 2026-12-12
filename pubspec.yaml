@@ -43,6 +43,7 @@ dependencies:
   local_auth: ^3.0.3
   flutter_secure_storage: ^11.2.0
   intl: ^0.20.3
+  path_drawing: ^1.0.1
   flutter_localizations:
     sdk: flutter
 
@@ -64,6 +65,8 @@ dev_dependencies:
 flutter:
   generate: true
   uses-material-design: true
+  assets:
+    - assets/brand/mh2_mark.svg
   fonts:
     - family: KeyvaultSans
       fonts:

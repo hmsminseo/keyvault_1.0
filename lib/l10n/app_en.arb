@@ -1,6 +1,11 @@
 {
   "@@locale": "en",
   "welcomeBody": "Your vault stays on this device. Start a new one, or bring back an encrypted backup.",
+  "welcomeLocal": "Stays on this device",
+  "welcomeEncrypt": "Strong encryption",
+  "welcomePrivate": "No tracking",
+  "makerBy": "by MH_2",
+  "makerCredit": "MH_2",
   "welcomeNew": "I'm new",
   "welcomeExisting": "I already have a vault",
   "restoreTitle": "Restore a vault",

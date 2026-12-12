@@ -1,10 +1,11 @@
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:keyvault/app_name.dart';
 import 'package:keyvault/src/biometric_store.dart';
+import 'package:flutter/foundation.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/mh2_mark.dart';
 import 'package:keyvault/src/keyvault_app.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_store.dart';
@@ -13,6 +14,37 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets(
+    'the MH_2 mark draws once and stays still when motion is reduced',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: Center(child: Mh2Mark(height: 32, caption: 'by MH_2'))),
+        ),
+      );
+      expect(find.bySemanticsLabel('MH_2'), findsOneWidget);
+      final moving = tester.state<Mh2MarkState>(find.byType(Mh2Mark));
+      expect(moving.progress, lessThan(1));
+      await tester.pump(const Duration(milliseconds: 1200));
+      expect(moving.progress, 1);
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(moving.progress, 1);
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: Center(child: Mh2Mark(height: 32, caption: 'by MH_2'))),
+        ),
+      );
+      await tester.pump();
+      expect(tester.state<Mh2MarkState>(find.byType(Mh2Mark)).progress, 1);
+    },
+  );
+
   test('launcher name matches the single app-name constant', () {
     final xml = File('android/app/src/main/res/values/strings.xml')
         .readAsStringSync();

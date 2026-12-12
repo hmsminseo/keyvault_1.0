@@ -14,6 +14,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your vault stays on this device. Start a new one, or bring back an encrypted backup.';
 
   @override
+  String get welcomeLocal => 'Stays on this device';
+
+  @override
+  String get welcomeEncrypt => 'Strong encryption';
+
+  @override
+  String get welcomePrivate => 'No tracking';
+
+  @override
+  String get makerBy => 'by MH_2';
+
+  @override
+  String get makerCredit => 'MH_2';
+
+  @override
   String get welcomeNew => 'I\'m new';
 
   @override

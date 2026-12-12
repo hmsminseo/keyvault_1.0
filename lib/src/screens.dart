@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:keyvault/app_name.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
+import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/mh2_mark.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,55 +17,53 @@ class WelcomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final mark = kAppName.isEmpty ? '?' : kAppName.characters.first;
+    final hero = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const _AppMark(),
+        const SizedBox(height: 28),
+        Text(
+          kAppName,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+        const SizedBox(height: 12),
+        Text(l10n.welcomeBody, textAlign: TextAlign.center),
+        const SizedBox(height: 28),
+        _FeatureLine(
+          icon: Icons.phonelink_lock_outlined,
+          label: l10n.welcomeLocal,
+        ),
+        const SizedBox(height: 10),
+        _FeatureLine(
+          icon: Icons.enhanced_encryption_outlined,
+          label: l10n.welcomeEncrypt,
+        ),
+        const SizedBox(height: 10),
+        _FeatureLine(
+          icon: Icons.visibility_off_outlined,
+          label: l10n.welcomePrivate,
+        ),
+      ],
+    );
+    final actions = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _AccentPill(label: l10n.welcomeNew, onPressed: controller.beginCreate),
+        const SizedBox(height: 12),
+        _GlassPill(
+          label: l10n.welcomeExisting,
+          onPressed: controller.beginRestore,
+        ),
+        const SizedBox(height: 18),
+        Mh2Mark(height: 32, caption: l10n.makerBy),
+      ],
+    );
     return Scaffold(
-      body: SafeArea(
-        child: PageFrame(
-          child: ListView(
-            padding: const EdgeInsetsDirectional.fromSTEB(24, 48, 24, 24),
-            children: [
-              Center(
-                child: Semantics(
-                  label: kAppName,
-                  child: ExcludeSemantics(
-                    child: Container(
-                      width: 88,
-                      height: 88,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: scheme.primary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        mark,
-                        style: Theme.of(context).textTheme.headlineLarge
-                            ?.copyWith(color: scheme.onPrimary),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                kAppName,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              const SizedBox(height: 12),
-              Text(l10n.welcomeBody, textAlign: TextAlign.center),
-              const SizedBox(height: 32),
-              FilledButton(
-                onPressed: controller.beginCreate,
-                child: Text(l10n.welcomeNew),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: controller.beginRestore,
-                child: Text(l10n.welcomeExisting),
-              ),
-            ],
-          ),
+      backgroundColor: Colors.transparent,
+      body: _LaunchFrame(
+        child: _RiseIn(
+          child: _SplitBody(hero: hero, actions: actions),
         ),
       ),
     );
@@ -113,27 +113,11 @@ class _RestoreScreenState extends State<RestoreScreen> {
     final controller = widget.controller;
     final ready = controller.pendingRestorePath != null;
     final min = controller.core.minMasterLength;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.restoreTitle),
-        leading: IconButton(
-          tooltip: l10n.back,
-          onPressed: controller.showWelcome,
-          icon: const Icon(Icons.arrow_back),
-        ),
-      ),
-      body: PageFrame(
-        child: ListView(
-          padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
-          children: [
-            ListTile(
-              leading: const Icon(Icons.file_open),
-              title: Text(l10n.restoreFile),
-              subtitle: Text(l10n.restoreFileHelp),
-              onTap: _pick,
-            ),
-            if (ready) ...[
-              const SizedBox(height: 8),
+    final passwordBlock = ready
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 12),
               TextField(
                 controller: _password,
                 obscureText: _obscure,
@@ -156,31 +140,477 @@ class _RestoreScreenState extends State<RestoreScreen> {
                   child: Text(explainToken(l10n, controller.errorToken, min)),
                 ),
               const SizedBox(height: 16),
-              FilledButton(
+              _AccentPill(
+                label: controller.busy ? l10n.working : l10n.restoreButton,
                 onPressed: controller.busy || _password.text.isEmpty
                     ? null
                     : () => controller.restoreFromBackup(_password.text),
-                child: Text(
-                  controller.busy ? l10n.working : l10n.restoreButton,
-                ),
               ),
             ],
-            const SizedBox(height: 8),
-            ListTile(
-              enabled: false,
-              leading: const Icon(Icons.cloud_outlined),
-              title: Text(l10n.restoreDrive),
-              subtitle: Text(l10n.comingSoon),
+          )
+        : const SizedBox.shrink();
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: _LaunchFrame(
+        child: Column(
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: IconButton(
+                tooltip: l10n.back,
+                onPressed: controller.showWelcome,
+                icon: const Icon(Icons.arrow_back),
+              ),
             ),
-            ListTile(
-              enabled: false,
-              leading: const Icon(Icons.wifi),
-              title: Text(l10n.restoreWifi),
-              subtitle: Text(l10n.comingSoon),
+            Expanded(
+              child: _SplitBody(
+                hero: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const _AppMark(compact: true),
+                    const SizedBox(height: 16),
+                    Text(
+                      l10n.restoreTitle,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 20),
+                    _RestoreCard(
+                      icon: Icons.file_open_outlined,
+                      title: l10n.restoreFile,
+                      subtitle: l10n.restoreFileHelp,
+                      onTap: _pick,
+                      footer: passwordBlock,
+                    ),
+                    const SizedBox(height: 12),
+                    _RestoreCard(
+                      icon: Icons.cloud_outlined,
+                      title: l10n.restoreDrive,
+                      subtitle: l10n.comingSoon,
+                      enabled: false,
+                    ),
+                    const SizedBox(height: 12),
+                    _RestoreCard(
+                      icon: Icons.wifi,
+                      title: l10n.restoreWifi,
+                      subtitle: l10n.comingSoon,
+                      enabled: false,
+                    ),
+                  ],
+                ),
+                actions: const SizedBox.shrink(),
+              ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _LaunchFrame extends StatelessWidget {
+  const _LaunchFrame({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: dark
+                  ? const [Color(0xFF000000), Color(0xFF000000)]
+                  : const [Color(0xFFFFFFFF), Color(0xFFF4F6FA)],
+            ),
+          ),
+        ),
+        if (dark)
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment(0, -0.35),
+                radius: 0.72,
+                colors: [Color(0x18FFFFFF), Color(0x00000000)],
+              ),
+            ),
+          ),
+        SafeArea(child: PageFrame(child: child)),
+      ],
+    );
+  }
+}
+
+class _SplitBody extends StatelessWidget {
+  const _SplitBody({required this.hero, required this.actions});
+
+  final Widget hero;
+  final Widget actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final scroll =
+            scale >= 1.4 ||
+            constraints.maxHeight < 620 ||
+            constraints.maxWidth > constraints.maxHeight + 80;
+        final paddedHero = Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(24, 12, 24, 12),
+          child: hero,
+        );
+        final paddedActions = Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 20),
+          child: actions,
+        );
+        if (scroll) {
+          return SingleChildScrollView(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.paddingOf(context).bottom,
+            ),
+            child: Column(
+              children: [
+                const SizedBox(height: 24),
+                paddedHero,
+                const SizedBox(height: 28),
+                paddedActions,
+              ],
+            ),
+          );
+        }
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom,
+          ),
+          child: Column(
+            children: [
+              Expanded(
+                child: Center(child: SingleChildScrollView(child: paddedHero)),
+              ),
+              paddedActions,
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _RiseIn extends StatefulWidget {
+  const _RiseIn({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_RiseIn> createState() => _RiseInState();
+}
+
+class _RiseInState extends State<_RiseIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 300),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 1;
+    } else if (_controller.value == 0 && !_controller.isAnimating) {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
+    return FadeTransition(
+      opacity: motion,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.04),
+          end: Offset.zero,
+        ).animate(motion),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _AppMark extends StatelessWidget {
+  const _AppMark({this.compact = false});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = dark ? Colors.white : const Color(0xFF12141C);
+    final size = compact ? 72.0 : 104.0;
+    final glyph = CustomPaint(
+      size: Size.square(compact ? 32 : 42),
+      painter: _KeyGlyphPainter(ink),
+    );
+    final mark = Semantics(
+      label: kAppName,
+      child: ExcludeSemantics(
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Center(child: glyph),
+        ),
+      ),
+    );
+    if (vaultGlass(context)) {
+      return GlassPanel(blur: true, radius: 28, child: mark);
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        color: dark ? const Color(0xFF141414) : Colors.white,
+        border: Border.all(
+          color: dark ? const Color(0x66FFFFFF) : const Color(0xFFE3E6EC),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: 18,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: mark,
+    );
+  }
+}
+
+class _KeyGlyphPainter extends CustomPainter {
+  const _KeyGlyphPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * 0.08
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final head = Offset(size.width * 0.36, size.height * 0.36);
+    final radius = size.width * 0.18;
+    canvas.drawCircle(head, radius, paint);
+    final shaftStart = Offset(head.dx + radius * 0.7, head.dy + radius * 0.7);
+    final shaftEnd = Offset(size.width * 0.82, size.height * 0.82);
+    canvas.drawLine(shaftStart, shaftEnd, paint);
+    final tooth = size.width * 0.14;
+    canvas.drawLine(
+      Offset(shaftEnd.dx - tooth, shaftEnd.dy),
+      Offset(shaftEnd.dx - tooth, shaftEnd.dy - tooth),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(shaftEnd.dx, shaftEnd.dy - tooth * 0.15),
+      Offset(shaftEnd.dx, shaftEnd.dy - tooth),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_KeyGlyphPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+class _FeatureLine extends StatelessWidget {
+  const _FeatureLine({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, size: 18, color: color),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: color),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AccentPill extends StatelessWidget {
+  const _AccentPill({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return PressScale(
+      child: SizedBox(
+        height: 56,
+        width: double.infinity,
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: scheme.primary,
+            foregroundColor: scheme.onPrimary,
+            disabledBackgroundColor: scheme.primary.withValues(alpha: 0.38),
+            shape: const StadiumBorder(),
+          ),
+          onPressed: onPressed,
+          child: Text(label),
+        ),
+      ),
+    );
+  }
+}
+
+class _GlassPill extends StatelessWidget {
+  const _GlassPill({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final child = SizedBox(
+      height: 56,
+      width: double.infinity,
+      child: TextButton(
+        style: TextButton.styleFrom(
+          foregroundColor: Theme.of(context).colorScheme.onSurface,
+          shape: const StadiumBorder(),
+        ),
+        onPressed: onPressed,
+        child: Text(label),
+      ),
+    );
+    if (vaultGlass(context)) {
+      return PressScale(
+        child: GlassPanel(blur: true, radius: 28, child: child),
+      );
+    }
+    return PressScale(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          color: dark ? const Color(0xFF1A1A1A) : Colors.white,
+          border: Border.all(
+            color: dark ? const Color(0x66FFFFFF) : const Color(0xFFE3E6EC),
+          ),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _RestoreCard extends StatelessWidget {
+  const _RestoreCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.onTap,
+    this.enabled = true,
+    this.footer,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+  final bool enabled;
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final body = Opacity(
+      opacity: enabled ? 1 : 0.45,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              onTap: enabled ? onTap : null,
+              child: Row(
+                children: [
+                  Icon(
+                    icon,
+                    color: enabled ? scheme.onSurface : scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          subtitle,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            ?footer,
+          ],
+        ),
+      ),
+    );
+    final card = vaultGlass(context)
+        ? GlassPanel(blur: enabled, radius: 22, child: body)
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              color: dark ? const Color(0xFF141414) : Colors.white,
+              border: Border.all(
+                color: dark ? const Color(0x33FFFFFF) : const Color(0xFFE3E6EC),
+              ),
+            ),
+            child: body,
+          );
+    return Semantics(
+      enabled: enabled,
+      button: enabled && onTap != null,
+      label: enabled ? null : '$title, $subtitle',
+      child: card,
     );
   }
 }
@@ -386,76 +816,94 @@ class _UnlockScreenState extends State<UnlockScreen> {
     return Scaffold(
       body: SafeArea(
         child: PageFrame(
-          child: ListView(
-            padding: const EdgeInsetsDirectional.fromSTEB(24, 48, 24, 24),
+          child: Column(
             children: [
-              Text(kAppName, style: Theme.of(context).textTheme.headlineMedium),
-              const SizedBox(height: 8),
-              Text(
-                l10n.unlockTitle,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 12),
-              Text(l10n.unlockBody),
-              const SizedBox(height: 24),
-              TextField(
-                controller: _password,
-                focusNode: _focus,
-                obscureText: _obscure,
-                autofocus: !promptFirst,
-                decoration: InputDecoration(
-                  labelText: l10n.masterPassword,
-                  suffixIcon: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (biometricOn && fallback)
-                        IconButton(
-                          tooltip: l10n.retryBiometric,
-                          onPressed: controller.busy
-                              ? null
-                              : () => controller.unlockWithBiometrics(
-                                  title: kAppName,
-                                  reason: l10n.biometricReason(kAppName),
-                                  cancel: l10n.cancel,
-                                ),
-                          icon: const Icon(Icons.fingerprint),
-                        ),
-                      IconButton(
-                        tooltip: _obscure
-                            ? l10n.showPassword
-                            : l10n.hidePassword,
-                        onPressed: () => setState(() => _obscure = !_obscure),
-                        icon: Icon(
-                          _obscure ? Icons.visibility : Icons.visibility_off,
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsetsDirectional.fromSTEB(24, 48, 24, 24),
+                  children: [
+                    Text(
+                      kAppName,
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.unlockTitle,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(l10n.unlockBody),
+                    const SizedBox(height: 24),
+                    TextField(
+                      controller: _password,
+                      focusNode: _focus,
+                      obscureText: _obscure,
+                      autofocus: !promptFirst,
+                      decoration: InputDecoration(
+                        labelText: l10n.masterPassword,
+                        suffixIcon: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (biometricOn && fallback)
+                              IconButton(
+                                tooltip: l10n.retryBiometric,
+                                onPressed: controller.busy
+                                    ? null
+                                    : () => controller.unlockWithBiometrics(
+                                        title: kAppName,
+                                        reason: l10n.biometricReason(kAppName),
+                                        cancel: l10n.cancel,
+                                      ),
+                                icon: const Icon(Icons.fingerprint),
+                              ),
+                            IconButton(
+                              tooltip: _obscure
+                                  ? l10n.showPassword
+                                  : l10n.hidePassword,
+                              onPressed: () =>
+                                  setState(() => _obscure = !_obscure),
+                              icon: Icon(
+                                _obscure
+                                    ? Icons.visibility
+                                    : Icons.visibility_off,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                onSubmitted: (_) => controller.unlock(_password.text),
-              ),
-              if (controller.errorToken != null)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(top: 12),
-                  child: Text(
-                    explainToken(
-                      l10n,
-                      controller.errorToken,
-                      controller.core.minMasterLength,
+                      onSubmitted: (_) => controller.unlock(_password.text),
                     ),
-                  ),
+                    if (controller.errorToken != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(top: 12),
+                        child: Text(
+                          explainToken(
+                            l10n,
+                            controller.errorToken,
+                            controller.core.minMasterLength,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 24),
+                    if (controller.busy)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 16),
+                        child: LinearProgressIndicator(),
+                      ),
+                    FilledButton(
+                      onPressed: controller.busy
+                          ? null
+                          : () => controller.unlock(_password.text),
+                      child: Text(
+                        controller.busy ? l10n.working : l10n.unlockButton,
+                      ),
+                    ),
+                  ],
                 ),
-              const SizedBox(height: 24),
-              if (controller.busy)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 16),
-                  child: LinearProgressIndicator(),
-                ),
-              FilledButton(
-                onPressed: controller.busy
-                    ? null
-                    : () => controller.unlock(_password.text),
-                child: Text(controller.busy ? l10n.working : l10n.unlockButton),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Mh2Mark(height: 32, caption: l10n.makerBy),
               ),
             ],
           ),

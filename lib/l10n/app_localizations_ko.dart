@@ -13,6 +13,21 @@ class AppLocalizationsKo extends AppLocalizations {
   String get welcomeBody => '보관함은 이 기기에 있습니다. 새로 만들거나 암호화된 백업을 가져오세요.';
 
   @override
+  String get welcomeLocal => '이 기기에만 보관';
+
+  @override
+  String get welcomeEncrypt => '강력한 암호화';
+
+  @override
+  String get welcomePrivate => '추적 없음';
+
+  @override
+  String get makerBy => 'MH_2 제작';
+
+  @override
+  String get makerCredit => 'MH_2';
+
+  @override
   String get welcomeNew => '새로 시작';
 
   @override

@@ -903,9 +903,12 @@ class VaultController {
     section = switch (screen) {
       'browse' => VaultSection.browse,
       'audit' => VaultSection.audit,
-      'settings' => VaultSection.settings,
+      'settings' || 'about' => VaultSection.settings,
       _ => VaultSection.items,
     };
+    if (screen == 'about') {
+      settingsPage = SettingsPage.about;
+    }
     await _reload();
     if (screen == 'add') {
       adding = true;

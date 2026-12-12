@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:keyvault/app_name.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/generator_controls.dart';
+import 'package:keyvault/src/mh2_mark.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_store.dart';
@@ -912,13 +913,33 @@ class SettingsPageBody extends StatelessWidget {
       ),
       SettingsPage.advanced => _advanced(context, l10n),
       SettingsPage.help => _textPage(context, l10n.settingsHelp, l10n.helpBody),
-      SettingsPage.about => _textPage(
-        context,
-        kAppName,
-        '${l10n.aboutVersion(kAppVersion)}\n\n${l10n.aboutBody}\n\n${l10n.licencesHeading}\n${l10n.licencesBody}',
-      ),
+      SettingsPage.about => _about(context, l10n),
       null => const SizedBox.shrink(),
     };
+  }
+
+  Widget _about(BuildContext context, AppLocalizations l10n) {
+    return ListView(
+      padding: barClearance(context, const EdgeInsets.all(24)),
+      children: [
+        Text(kAppName, style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 8),
+        Text(l10n.aboutVersion(kAppVersion)),
+        const SizedBox(height: 24),
+        const Center(child: Mh2Mark(height: 64)),
+        const SizedBox(height: 8),
+        Center(child: Text(l10n.makerCredit)),
+        const SizedBox(height: 24),
+        Text(l10n.aboutBody),
+        const SizedBox(height: 16),
+        Text(
+          l10n.licencesHeading,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
+        Text(l10n.licencesBody),
+      ],
+    );
   }
 
   Widget _textPage(BuildContext context, String title, String body) {

@@ -101,6 +101,36 @@ abstract class AppLocalizations {
   /// **'Your vault stays on this device. Start a new one, or bring back an encrypted backup.'**
   String get welcomeBody;
 
+  /// No description provided for @welcomeLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Stays on this device'**
+  String get welcomeLocal;
+
+  /// No description provided for @welcomeEncrypt.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong encryption'**
+  String get welcomeEncrypt;
+
+  /// No description provided for @welcomePrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'No tracking'**
+  String get welcomePrivate;
+
+  /// No description provided for @makerBy.
+  ///
+  /// In en, this message translates to:
+  /// **'by MH_2'**
+  String get makerBy;
+
+  /// No description provided for @makerCredit.
+  ///
+  /// In en, this message translates to:
+  /// **'MH_2'**
+  String get makerCredit;
+
   /// No description provided for @welcomeNew.
   ///
   /// In en, this message translates to:
