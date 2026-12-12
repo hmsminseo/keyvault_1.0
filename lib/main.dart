@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:keyvault/src/biometric_store.dart';
+import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/keyvault_app.dart';
 import 'package:keyvault/src/rust/frb_generated.dart';
 import 'package:keyvault/src/settings_store.dart';
@@ -60,6 +61,11 @@ class _BootState extends State<_Boot> {
         settings.theme = AppThemeChoice.dark;
       }
     }
+    // Design preview switch. Unset and "A" stay on Option A.
+    final glassOption = Platform.environment['KEYVAULT_GLASS_OPTION'];
+    final reducedOption = glassOption == 'B'
+        ? GlassReducedOption.optionB
+        : kGlassReducedOption;
     final path = screenshot == null
         ? await _vaultPath()
         : await _screenshotPath();
@@ -75,6 +81,7 @@ class _BootState extends State<_Boot> {
             : UnavailableBiometric(),
         vaultPath: path,
         screenshot: screenshot,
+        glassReducedOption: reducedOption,
         textScale:
             double.tryParse(
               Platform.environment['KEYVAULT_TEXT_SCALE'] ?? '',

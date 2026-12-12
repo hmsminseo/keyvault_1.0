@@ -510,7 +510,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reduceTransparencyHelp =>
-      'Keep a 70% tint so the background still shows through. List rows skip the blur. High contrast does this too.';
+      'Blur the glass much more (70%) so the background still shows through. List rows skip the blur. High contrast does this too.';
 
   @override
   String get licencesHeading => 'Licences';

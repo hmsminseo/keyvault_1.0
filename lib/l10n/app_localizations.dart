@@ -1052,7 +1052,7 @@ abstract class AppLocalizations {
   /// No description provided for @reduceTransparencyHelp.
   ///
   /// In en, this message translates to:
-  /// **'Keep a 70% tint so the background still shows through. List rows skip the blur. High contrast does this too.'**
+  /// **'Blur the glass much more (70%) so the background still shows through. List rows skip the blur. High contrast does this too.'**
   String get reduceTransparencyHelp;
 
   /// No description provided for @licencesHeading.

@@ -557,7 +557,66 @@ void main() {
   test('glass strength constants stay easy to tune', () {
     expect(kReducedTransparencyOpacity, 0.70);
     expect(kGlassTintOpacity, inInclusiveRange(0.05, 0.15));
-    expect(kGlassBlurSigma, inInclusiveRange(3, 6));
+    expect(kGlassBlurSigmaFull, 30);
+    expect(kGlassBlurPercentNormal, inInclusiveRange(0.10, 0.15));
+    expect(kGlassBlurPercentReduced, 0.70);
+    expect(kGlassBlurSigma, 4);
+    expect(kGlassBlurSigmaReduced, 21);
+    expect(
+      kGlassBlurSigma / kGlassBlurSigmaFull,
+      closeTo(kGlassBlurPercentNormal, 0.0001),
+    );
+    expect(
+      kGlassBlurSigmaReduced / kGlassBlurSigmaFull,
+      closeTo(kGlassBlurPercentReduced, 0.0001),
+    );
+    expect(kGlassReducedOption, GlassReducedOption.optionA);
+    expect(glassBlurSigma(reduced: false), kGlassBlurSigma);
+    expect(glassBlurSigma(reduced: true), kGlassBlurSigmaReduced);
+    expect(
+      glassSurfaceColor(
+        kGlassTint,
+        reduced: true,
+        brightness: Brightness.dark,
+        reducedOption: GlassReducedOption.optionA,
+      ),
+      glassSurfaceColor(
+        kGlassTint,
+        reduced: false,
+        brightness: Brightness.dark,
+      ),
+    );
+    expect(
+      glassSurfaceColor(
+        kGlassTintLight,
+        reduced: true,
+        brightness: Brightness.light,
+        reducedOption: GlassReducedOption.optionA,
+      ),
+      glassSurfaceColor(
+        kGlassTintLight,
+        reduced: false,
+        brightness: Brightness.light,
+      ),
+    );
+    expect(
+      glassSurfaceColor(
+        kGlassTint,
+        reduced: true,
+        brightness: Brightness.dark,
+        reducedOption: GlassReducedOption.optionB,
+      ),
+      kGlassReducedTint.withValues(alpha: kReducedTransparencyOpacity),
+    );
+    expect(
+      glassSurfaceColor(
+        kGlassTintLight,
+        reduced: true,
+        brightness: Brightness.light,
+        reducedOption: GlassReducedOption.optionB,
+      ).a,
+      closeTo(kGlassLightReducedOpacity, 0.001),
+    );
     expect(kGlassTint, const Color(0xFFFFFFFF));
     expect(kGlassReducedTint, const Color(0xFF161616));
     expect(kGlassTintLight, const Color(0xFFFFFFFF));
@@ -595,15 +654,17 @@ void main() {
       kGlassLightReducedOpacity,
     ];
     final blends = <(GlassPalette, Color)>[
-      for (final reduced in [false, true])
-        (
-          kDarkGlass,
-          glassSurfaceColor(
-            kDarkGlass.tint,
-            reduced: reduced,
-            brightness: Brightness.dark,
+      for (final option in GlassReducedOption.values)
+        for (final reduced in [false, true])
+          (
+            kDarkGlass,
+            glassSurfaceColor(
+              kDarkGlass.tint,
+              reduced: reduced,
+              brightness: Brightness.dark,
+              reducedOption: option,
+            ),
           ),
-        ),
       for (final opacity in lightOpacities)
         (kLightGlass, kLightGlass.tint.withValues(alpha: opacity)),
     ];
@@ -624,6 +685,111 @@ void main() {
       }
     }
   });
+
+  testWidgets('reduce transparency defaults to option A', (tester) async {
+    await _pump(
+      tester,
+      screenshot: 'list',
+      lightOnly: false,
+      liquidGlass: true,
+      reduceTransparency: true,
+    );
+    final chrome = Theme.of(
+      tester.element(find.byKey(const Key('vault-glass'))),
+    ).extension<VaultChrome>()!;
+    expect(chrome.glass, isTrue);
+    expect(chrome.reduced, isTrue);
+    expect(chrome.reducedOption, GlassReducedOption.optionA);
+
+    await _pump(
+      tester,
+      screenshot: 'list',
+      lightOnly: false,
+      liquidGlass: true,
+      reduceTransparency: true,
+      glassReducedOption: GlassReducedOption.optionB,
+    );
+    final optionB = Theme.of(
+      tester.element(find.byKey(const Key('vault-glass'))),
+    ).extension<VaultChrome>()!;
+    expect(optionB.reducedOption, GlassReducedOption.optionB);
+  });
+
+  testWidgets(
+    'writes liquid glass blur previews',
+    (tester) async {
+      debugDisableShadows = false;
+      addTearDown(() => debugDisableShadows = true);
+      final dir = Platform.environment['KEYVAULT_GLASS_SHOTS']!;
+      Directory(dir).createSync(recursive: true);
+      await _loadPreviewFonts(tester);
+      await _expectBackdropBlur(tester);
+
+      Future<void> shoot({
+        required String name,
+        required bool light,
+        required bool reduced,
+        required GlassReducedOption option,
+      }) async {
+        await _pump(
+          tester,
+          screenshot: 'list',
+          lightOnly: false,
+          liquidGlass: true,
+          light: light,
+          reduceTransparency: reduced,
+          glassReducedOption: option,
+          previewBackdrop: (context) => _BusyBackdrop(light: light),
+          previewSample: _previewSampleCard,
+        );
+        await tester.pump();
+        await _scrollBehindBar(tester);
+        await tester.pump();
+        await _savePng(tester, '$dir/$name');
+        _expectPngSize(File('$dir/$name'), 412, 915);
+      }
+
+      await shoot(
+        name: 'normal-dark.png',
+        light: false,
+        reduced: false,
+        option: GlassReducedOption.optionA,
+      );
+      await shoot(
+        name: 'normal-light.png',
+        light: true,
+        reduced: false,
+        option: GlassReducedOption.optionA,
+      );
+      await shoot(
+        name: 'optionA-dark.png',
+        light: false,
+        reduced: true,
+        option: GlassReducedOption.optionA,
+      );
+      await shoot(
+        name: 'optionA-light.png',
+        light: true,
+        reduced: true,
+        option: GlassReducedOption.optionA,
+      );
+      await shoot(
+        name: 'optionB-dark.png',
+        light: false,
+        reduced: true,
+        option: GlassReducedOption.optionB,
+      );
+      await shoot(
+        name: 'optionB-light.png',
+        light: true,
+        reduced: true,
+        option: GlassReducedOption.optionB,
+      );
+      await _writeCompareSheet(tester, dir);
+    },
+    skip: (Platform.environment['KEYVAULT_GLASS_SHOTS'] ?? '').isEmpty,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
 }
 
 RenderRepaintBoundary _fullBoundary(WidgetTester tester) {
@@ -795,6 +961,11 @@ Future<void> _pump(
   Size size = const Size(412, 915),
   bool lightOnly = true,
   bool liquidGlass = false,
+  bool light = false,
+  bool reduceTransparency = false,
+  GlassReducedOption glassReducedOption = kGlassReducedOption,
+  WidgetBuilder? previewBackdrop,
+  WidgetBuilder? previewSample,
   String? stagedRestore,
 }) async {
   await tester.binding.setSurfaceSize(size);
@@ -807,7 +978,9 @@ Future<void> _pump(
   });
   final settings = SettingsStore.memory()
     ..languageCode = locale?.languageCode
-    ..liquidGlass = liquidGlass;
+    ..liquidGlass = liquidGlass
+    ..reduceTransparency = reduceTransparency
+    ..theme = light ? AppThemeChoice.light : AppThemeChoice.dark;
   await tester.pumpWidget(
     KeyvaultApp(
       key: UniqueKey(),
@@ -822,6 +995,9 @@ Future<void> _pump(
       textScale: textScale,
       forcedDirection: direction,
       stagedRestore: stagedRestore,
+      glassReducedOption: glassReducedOption,
+      previewBackdrop: previewBackdrop,
+      previewSample: previewSample,
     ),
   );
   await tester.pump();
@@ -1111,3 +1287,412 @@ class _FakeCore implements VaultCore {
 }
 
 final _session = BigInt.one;
+
+Future<void> _loadPreviewFonts(WidgetTester tester) async {
+  await tester.runAsync(() async {
+    final sans = FontLoader('KeyvaultSans')
+      ..addFont(rootBundle.load('assets/fonts/Pretendard-Regular.otf'))
+      ..addFont(rootBundle.load('assets/fonts/Pretendard-Bold.otf'));
+    await sans.load();
+    final icons = File('build/unit_test_assets/fonts/MaterialIcons-Regular.otf')
+        .readAsBytesSync();
+    final material = FontLoader('MaterialIcons')
+      ..addFont(Future.value(ByteData.sublistView(icons)));
+    await material.load();
+  });
+}
+
+/// Fails when [BackdropFilter] is missing from the captured image.
+Future<void> _expectBackdropBlur(WidgetTester tester) async {
+  Future<Color> inside(double sigma) async {
+    await tester.binding.setSurfaceSize(const Size(200, 80));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(200, 80);
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: RepaintBoundary(
+          child: SizedBox(
+            width: 200,
+            height: 80,
+            child: Stack(
+              children: [
+                const CustomPaint(
+                  painter: _StripePainter(),
+                  child: SizedBox.expand(),
+                ),
+                Positioned(
+                  left: 40,
+                  top: 0,
+                  width: 120,
+                  height: 80,
+                  child: ClipRect(
+                    child: BackdropFilter(
+                      filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                      child: const ColoredBox(color: Color(0x01000000)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    return _pixel(tester, 50, 40);
+  }
+
+  final light = await inside(4);
+  final heavy = await inside(21);
+  expect(
+    heavy.b,
+    greaterThan(0.15),
+    reason:
+        'sigma 21 did not mix the stripes (light=$light heavy=$heavy). '
+        'Widget captures are not showing BackdropFilter.',
+  );
+  expect(
+    light.r,
+    greaterThan(heavy.r + 0.08),
+    reason:
+        'sigma 4 and sigma 21 captured the same frost (light=$light heavy=$heavy).',
+  );
+}
+
+class _StripePainter extends CustomPainter {
+  const _StripePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const band = 20.0;
+    const colors = [Color(0xFFFF0000), Color(0xFF0000FF)];
+    for (var x = 0.0; x < size.width; x += band) {
+      final index = (x / band).floor();
+      canvas.drawRect(
+        Rect.fromLTWH(x, 0, band, size.height),
+        Paint()..color = colors[index % 2],
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _StripePainter oldDelegate) => false;
+}
+
+Future<void> _scrollBehindBar(WidgetTester tester) async {
+  final visa = find.widgetWithText(ListTile, 'Visa');
+  for (var step = 0; step < 8 && visa.evaluate().isEmpty; step++) {
+    await tester.dragFrom(const Offset(206, 700), const Offset(0, -240));
+    await tester.pump();
+  }
+  expect(visa, findsOneWidget);
+  for (var step = 0; step < 6; step++) {
+    final dy = tester.getCenter(visa).dy;
+    if (dy > 820 && dy < 900) {
+      return;
+    }
+    final delta = (dy - 860).clamp(-260.0, 260.0);
+    await tester.dragFrom(const Offset(206, 700), Offset(0, -delta));
+    await tester.pump();
+  }
+}
+
+Widget _previewSampleCard(BuildContext context) {
+  final text = Theme.of(context).textTheme;
+  return Positioned(
+    left: 20,
+    right: 20,
+    top: 176,
+    child: GlassPanel(
+      blur: true,
+      radius: 22,
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('Sample card', style: text.titleMedium),
+          const SizedBox(height: 6),
+          Text(
+            'Colour behind this glass shows the frost.',
+            style: text.bodyMedium,
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _BusyBackdrop extends StatelessWidget {
+  const _BusyBackdrop({required this.light});
+
+  final bool light;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _BusyPainter(light: light),
+      child: const SizedBox.expand(),
+    );
+  }
+}
+
+class _BusyPainter extends CustomPainter {
+  const _BusyPainter({required this.light});
+
+  final bool light;
+
+  static const _darkBands = <Color>[
+    Color(0xFFB42318),
+    Color(0xFFDC6803),
+    Color(0xFFEAAA08),
+    Color(0xFF079455),
+    Color(0xFF088AB2),
+    Color(0xFF155EEF),
+    Color(0xFF6938EF),
+    Color(0xFFDD2590),
+  ];
+
+  static const _lightBands = <Color>[
+    Color(0xFFFDA29B),
+    Color(0xFFFEDF89),
+    Color(0xFFFEEE95),
+    Color(0xFFA6F4C5),
+    Color(0xFFA5F0FC),
+    Color(0xFFB2CCFF),
+    Color(0xFFD9D6FE),
+    Color(0xFFFCCEEE),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bands = light ? _lightBands : _darkBands;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..color = light ? const Color(0xFFF4F6FA) : const Color(0xFF000000),
+    );
+    const bandWidth = 28.0;
+    for (var x = 0.0; x < size.width; x += bandWidth) {
+      final color = bands[(x / bandWidth).floor() % bands.length];
+      canvas.drawRect(
+        Rect.fromLTWH(x, 0, bandWidth, size.height),
+        Paint()..color = color,
+      );
+    }
+    final spots = <(Offset, double, Color)>[
+      (const Offset(78, 230), 58, const Color(0xFF12B5CB)),
+      (const Offset(250, 210), 36, const Color(0xFFF04438)),
+      (const Offset(330, 390), 70, const Color(0xFFF79009)),
+      (const Offset(90, 520), 46, const Color(0xFF7A5AF8)),
+      (const Offset(300, 680), 52, const Color(0xFF12B76A)),
+      (const Offset(140, 820), 40, const Color(0xFFEE46BC)),
+    ];
+    for (final (center, radius, color) in spots) {
+      canvas.drawCircle(center, radius, Paint()..color = color);
+    }
+    final ink = light ? const Color(0xFF12141C) : const Color(0xFFFFFFFF);
+    _label(canvas, 'PHOTOS', const Offset(24, 250), ink, 28);
+    _label(canvas, 'MAP', const Offset(250, 360), ink, 26);
+    _label(canvas, 'CHAT', const Offset(36, 500), ink, 26);
+    _label(canvas, '42', const Offset(250, 760), ink, 42);
+  }
+
+  void _label(
+    Canvas canvas,
+    String text,
+    Offset offset,
+    Color color,
+    double size,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          color: color,
+          fontSize: size,
+          fontWeight: FontWeight.w700,
+          fontFamily: 'KeyvaultSans',
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    painter.paint(canvas, offset);
+  }
+
+  @override
+  bool shouldRepaint(covariant _BusyPainter oldDelegate) =>
+      oldDelegate.light != light;
+}
+
+void _expectPngSize(File file, int width, int height) {
+  final bytes = file.readAsBytesSync();
+  final actualWidth =
+      (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
+  final actualHeight =
+      (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
+  expect(actualWidth, width, reason: file.path);
+  expect(actualHeight, height, reason: file.path);
+}
+
+Future<void> _writeCompareSheet(WidgetTester tester, String dir) async {
+  const shots = <(String, String, String)>[
+    ('normal-dark.png', 'Normal · dark', 'Off · sigma 4 · white 10%'),
+    (
+      'optionA-dark.png',
+      'Option A · dark · recommended',
+      'Frost · sigma 21 · white 10%',
+    ),
+    (
+      'optionB-dark.png',
+      'Option B · dark',
+      'Frost + fill · sigma 21 · #161616 70%',
+    ),
+    ('normal-light.png', 'Normal · light', 'Off · sigma 4 · white 65%'),
+    (
+      'optionA-light.png',
+      'Option A · light · recommended',
+      'Frost · sigma 21 · white 65%',
+    ),
+    (
+      'optionB-light.png',
+      'Option B · light',
+      'Frost + fill · sigma 21 · white 85%',
+    ),
+  ];
+  final images = <ui.Image>[];
+  for (final shot in shots) {
+    final bytes = File('$dir/${shot.$1}').readAsBytesSync();
+    final codec = await tester.runAsync(() => ui.instantiateImageCodec(bytes));
+    final frame = await tester.runAsync(() => codec!.getNextFrame());
+    images.add(frame!.image);
+  }
+
+  const phoneW = 412.0;
+  const phoneH = 915.0;
+  const gap = 16.0;
+  const pad = 20.0;
+  const captionH = 64.0;
+  const headerH = 88.0;
+  final width = pad * 2 + phoneW * 3 + gap * 2;
+  final height = pad * 2 + headerH + 12 + (captionH + 8 + phoneH) * 2 + gap;
+  await tester.binding.setSurfaceSize(Size(width, height));
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = Size(width, height);
+
+  const titleStyle = TextStyle(
+    color: Color(0xFFFFFFFF),
+    fontFamily: 'KeyvaultSans',
+    fontSize: 18,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+  );
+  const detailStyle = TextStyle(
+    color: Color(0xFFC8C8C8),
+    fontFamily: 'KeyvaultSans',
+    fontSize: 13,
+    height: 1.25,
+  );
+
+  Widget cell(int index) {
+    final shot = shots[index];
+    return SizedBox(
+      width: phoneW,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: captionH,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  shot.$2,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: titleStyle.copyWith(fontSize: 15),
+                ),
+                const SizedBox(height: 4),
+                Text(shot.$3, maxLines: 2, style: detailStyle),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          RawImage(
+            image: images[index],
+            width: phoneW,
+            height: phoneH,
+            filterQuality: FilterQuality.none,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget row(int start) {
+    return Row(
+      children: [
+        cell(start),
+        const SizedBox(width: gap),
+        cell(start + 1),
+        const SizedBox(width: gap),
+        cell(start + 2),
+      ],
+    );
+  }
+
+  await tester.pumpWidget(
+    Directionality(
+      textDirection: TextDirection.ltr,
+      child: RepaintBoundary(
+        child: SizedBox(
+          width: width,
+          height: height,
+          child: ColoredBox(
+            color: const Color(0xFF141418),
+            child: Padding(
+              padding: const EdgeInsets.all(pad),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    height: headerH,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Liquid Glass · Reduce transparency',
+                          style: titleStyle,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Blur scale: 100% = sigma ${kGlassBlurSigmaFull.toStringAsFixed(0)}. '
+                          'Normal is about ${(kGlassBlurPercentNormal * 100).toStringAsFixed(0)}% '
+                          '(sigma ${kGlassBlurSigma.toStringAsFixed(0)}). '
+                          'On is ${(kGlassBlurPercentReduced * 100).toStringAsFixed(0)}% '
+                          '(sigma ${kGlassBlurSigmaReduced.toStringAsFixed(0)}). '
+                          'Option A is the default.',
+                          style: detailStyle,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  row(0),
+                  const SizedBox(height: gap),
+                  row(3),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await _savePng(tester, '$dir/compare.png');
+  for (final image in images) {
+    image.dispose();
+  }
+}

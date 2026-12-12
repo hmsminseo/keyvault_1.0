@@ -172,7 +172,7 @@
   "themeGlass": "Liquid Glass",
   "themeGlassHelp": "Frosted surfaces. Uses the Light, Dark, or System choice above.",
   "reduceTransparency": "Reduce transparency",
-  "reduceTransparencyHelp": "Keep a 70% tint so the background still shows through. List rows skip the blur. High contrast does this too.",
+  "reduceTransparencyHelp": "Blur the glass much more (70%) so the background still shows through. List rows skip the blur. High contrast does this too.",
   "licencesHeading": "Licences",
   "licencesBody": "Pretendard Regular and Bold are used under the SIL Open Font License 1.1. The EFF large wordlist is CC BY 3.0.",
   "auditAge": "Password age",

@@ -3,12 +3,46 @@ import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 
-/// Opacity of the glass tint when Reduce transparency is on.
-/// Change this one value (for example to 0.6) to retune every reduced surface.
+/// Opacity of the Option B fill when Reduce transparency is on.
+/// Change this one value (for example to 0.6) to retune that fill.
 const double kReducedTransparencyOpacity = 0.70;
 
-/// Default Liquid Glass strength, about 10% of a heavy frost (sigma 40).
-const double kGlassBlurSigma = 4;
+/// Sigma that counts as 100% blur. At this strength, what sits behind the
+/// glass is unrecognisable.
+const double kGlassBlurSigmaFull = 30;
+
+/// Normal glass blur, Reduce transparency off. 4/30 is about 13%, inside
+/// the 10–15% band.
+const double kGlassBlurPercentNormal = 4 / kGlassBlurSigmaFull;
+
+/// Reduce transparency blur, as a share of [kGlassBlurSigmaFull].
+const double kGlassBlurPercentReduced = 0.70;
+
+/// Default Liquid Glass blur. [kGlassBlurPercentNormal] of
+/// [kGlassBlurSigmaFull], which stays at sigma 4.
+const double kGlassBlurSigma = kGlassBlurSigmaFull * kGlassBlurPercentNormal;
+
+/// Reduce transparency blur. [kGlassBlurPercentReduced] of
+/// [kGlassBlurSigmaFull], which is sigma 21.
+const double kGlassBlurSigmaReduced =
+    kGlassBlurSigmaFull * kGlassBlurPercentReduced;
+
+/// The two Reduce transparency treatments. Blur is sigma 21 either way.
+enum GlassReducedOption {
+  /// Heavy frost only, with the same tint as normal glass.
+  optionA,
+
+  /// Heavy frost plus the 70% fill.
+  optionB,
+}
+
+/// Shipping path. Option A until one treatment is chosen.
+const GlassReducedOption kGlassReducedOption = GlassReducedOption.optionA;
+
+/// Blur sigma for the current Reduce transparency state.
+double glassBlurSigma({required bool reduced}) {
+  return reduced ? kGlassBlurSigmaReduced : kGlassBlurSigma;
+}
 
 /// Faint tint used when Reduce transparency is off. Kept inside 5–15%.
 const double kGlassTintOpacity = 0.10;
@@ -104,14 +138,29 @@ GlassPalette glassPalette(Brightness brightness) {
 
 /// Marks a Liquid Glass theme and whether the tint is raised.
 class VaultChrome extends ThemeExtension<VaultChrome> {
-  const VaultChrome({required this.glass, required this.reduced});
+  const VaultChrome({
+    required this.glass,
+    required this.reduced,
+    this.reducedOption = kGlassReducedOption,
+  });
 
   final bool glass;
   final bool reduced;
 
+  /// Which Reduce transparency treatment to draw. Ignored when [reduced]
+  /// is false. The default is Option A.
+  final GlassReducedOption reducedOption;
+
   @override
-  VaultChrome copyWith({bool? glass, bool? reduced}) =>
-      VaultChrome(glass: glass ?? this.glass, reduced: reduced ?? this.reduced);
+  VaultChrome copyWith({
+    bool? glass,
+    bool? reduced,
+    GlassReducedOption? reducedOption,
+  }) => VaultChrome(
+    glass: glass ?? this.glass,
+    reduced: reduced ?? this.reduced,
+    reducedOption: reducedOption ?? this.reducedOption,
+  );
 
   @override
   VaultChrome lerp(ThemeExtension<VaultChrome>? other, double t) => this;
@@ -127,17 +176,24 @@ bool vaultReduced(BuildContext context) {
   return (chrome?.reduced ?? false) || MediaQuery.highContrastOf(context);
 }
 
+GlassReducedOption vaultReducedOption(BuildContext context) {
+  return Theme.of(context).extension<VaultChrome>()?.reducedOption ??
+      kGlassReducedOption;
+}
+
 Color glassSurfaceColor(
   Color tint, {
   required bool reduced,
   Brightness brightness = Brightness.dark,
+  GlassReducedOption reducedOption = kGlassReducedOption,
 }) {
+  final heavyFill = reduced && reducedOption == GlassReducedOption.optionB;
   if (brightness == Brightness.light) {
     return tint.withValues(
-      alpha: reduced ? kGlassLightReducedOpacity : kGlassLightTintOpacity,
+      alpha: heavyFill ? kGlassLightReducedOpacity : kGlassLightTintOpacity,
     );
   }
-  if (reduced) {
+  if (heavyFill) {
     return kGlassReducedTint.withValues(alpha: kReducedTransparencyOpacity);
   }
   return tint.withValues(alpha: kGlassTintOpacity);
@@ -323,8 +379,9 @@ class _PressMark extends InheritedWidget {
 ///
 /// [blur] is only honored for the bar, add button, search, tiles, and dialogs.
 /// List rows pass `blur: false` so scrolling does not run a filter per row.
-/// Reduce transparency keeps that same light blur on those few surfaces so
-/// text behind the bar does not punch through the 70% tint.
+/// Reduce transparency raises that blur from [kGlassBlurSigma] to
+/// [kGlassBlurSigmaReduced]. Option A keeps the normal tint. Option B also
+/// uses the 70% fill.
 class GlassPanel extends StatelessWidget {
   const GlassPanel({
     super.key,
@@ -387,16 +444,19 @@ class _GlassBody extends StatelessWidget {
     final reduced = vaultReduced(context);
     final pressed = _PressMark.read(context);
     final shape = BorderRadius.circular(radius);
+    final sigma = glassBlurSigma(reduced: reduced);
     final fill = glassSurfaceColor(
       palette.tint,
       reduced: reduced,
       brightness: brightness,
+      reducedOption: vaultReducedOption(context),
     );
     if (this.shape != null) {
       return _ShapedGlass(
         shape: this.shape!,
         fill: fill,
         blur: blur,
+        sigma: sigma,
         padding: padding,
         sheen: palette.sheen,
         shadows: pressed ? palette.pressedShadows : palette.shadows,
@@ -421,10 +481,7 @@ class _GlassBody extends StatelessWidget {
       borderRadius: shape,
       child: blur
           ? BackdropFilter(
-              filter: ImageFilter.blur(
-                sigmaX: kGlassBlurSigma,
-                sigmaY: kGlassBlurSigma,
-              ),
+              filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
               child: body,
             )
           : body,
@@ -515,6 +572,7 @@ class _ShapedGlass extends StatelessWidget {
     required this.shape,
     required this.fill,
     required this.blur,
+    required this.sigma,
     required this.padding,
     required this.sheen,
     required this.shadows,
@@ -526,6 +584,7 @@ class _ShapedGlass extends StatelessWidget {
   final ShapeBorder shape;
   final Color fill;
   final bool blur;
+  final double sigma;
   final EdgeInsetsGeometry padding;
   final Color sheen;
   final List<BoxShadow> shadows;
@@ -547,10 +606,7 @@ class _ShapedGlass extends StatelessWidget {
       clipper: _ShapeClipper(shape),
       child: blur
           ? BackdropFilter(
-              filter: ImageFilter.blur(
-                sigmaX: kGlassBlurSigma,
-                sigmaY: kGlassBlurSigma,
-              ),
+              filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
               child: body,
             )
           : body,
@@ -641,27 +697,46 @@ class _ShapeRimPainter extends CustomPainter {
 }
 
 class GlassBackdrop extends StatelessWidget {
-  const GlassBackdrop({super.key, required this.child});
+  const GlassBackdrop({
+    super.key,
+    required this.child,
+    this.previewBackdrop,
+    this.previewSample,
+  });
 
   final Widget child;
+
+  /// Design previews pass a busy background so the frost can be judged.
+  /// Production leaves this null and the flat page fill is used.
+  final WidgetBuilder? previewBackdrop;
+
+  /// Design previews pass a glass card painted over the page. Production
+  /// leaves this null.
+  final WidgetBuilder? previewSample;
 
   @override
   Widget build(BuildContext context) {
     final palette = glassPalette(Theme.of(context).brightness);
+    final preview = previewBackdrop;
+    final sample = previewSample;
     return Stack(
+      key: const Key('vault-glass'),
       fit: StackFit.expand,
       children: [
-        DecoratedBox(
-          key: const Key('vault-glass'),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: palette.backdrop,
+        if (preview != null)
+          preview(context)
+        else
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: palette.backdrop,
+              ),
             ),
           ),
-        ),
         child,
+        if (sample != null) sample(context),
       ],
     );
   }

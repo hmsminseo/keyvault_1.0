@@ -25,6 +25,9 @@ class KeyvaultApp extends StatefulWidget {
     this.forcedDirection,
     this.motion = const Duration(milliseconds: 180),
     this.stagedRestore,
+    this.glassReducedOption = kGlassReducedOption,
+    this.previewBackdrop,
+    this.previewSample,
   });
 
   final VaultCore core;
@@ -40,6 +43,15 @@ class KeyvaultApp extends StatefulWidget {
 
   /// Test hook: open restore with this backup already chosen.
   final String? stagedRestore;
+
+  /// Reduce transparency treatment. Option A unless a preview asks for B.
+  final GlassReducedOption glassReducedOption;
+
+  /// Design-preview background. Production leaves this null.
+  final WidgetBuilder? previewBackdrop;
+
+  /// Design-preview glass card painted over the page. Production leaves this null.
+  final WidgetBuilder? previewSample;
 
   @override
   State<KeyvaultApp> createState() => _KeyvaultAppState();
@@ -118,12 +130,14 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
             ? liquidGlassTheme(
                 reduced: settings.reduceTransparency,
                 brightness: Brightness.light,
+                reducedOption: widget.glassReducedOption,
               )
             : keyvaultTheme(Brightness.light),
         darkTheme: glass
             ? liquidGlassTheme(
                 reduced: settings.reduceTransparency,
                 brightness: Brightness.dark,
+                reducedOption: widget.glassReducedOption,
               )
             : keyvaultTheme(Brightness.dark),
         themeMode: mode,
@@ -147,7 +161,13 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
             ),
           );
         },
-        home: glass ? GlassBackdrop(child: home) : home,
+        home: glass
+            ? GlassBackdrop(
+                previewBackdrop: widget.previewBackdrop,
+                previewSample: widget.previewSample,
+                child: home,
+              )
+            : home,
       ),
     );
   }

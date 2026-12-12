@@ -500,7 +500,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get reduceTransparencyHelp =>
-      '배경이 조금 비치도록 70% 농도로 둡니다. 목록 행은 흐림 없이 색만 씁니다. 고대비에서도 같습니다.';
+      '유리를 훨씬 더 흐리게 합니다(70%). 배경은 그대로 비칩니다. 목록 행은 흐림 없이 색만 씁니다. 고대비에서도 같습니다.';
 
   @override
   String get licencesHeading => '라이선스';
