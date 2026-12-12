@@ -88,13 +88,13 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final language = _controller.settings.languageCode;
     final settings = _controller.settings;
-    final glass = !widget.lightOnly && settings.theme == AppThemeChoice.glass;
+    final glass = !widget.lightOnly && settings.liquidGlass;
     final mode = widget.lightOnly
         ? ThemeMode.light
         : switch (settings.theme) {
             AppThemeChoice.light => ThemeMode.light,
             AppThemeChoice.system => ThemeMode.system,
-            AppThemeChoice.dark || AppThemeChoice.glass => ThemeMode.dark,
+            AppThemeChoice.dark => ThemeMode.dark,
           };
     final home = _Home(controller: _controller, motion: widget.motion);
     return Listener(
@@ -103,10 +103,16 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
         title: kAppName,
         debugShowCheckedModeBanner: false,
         theme: glass
-            ? liquidGlassTheme(reduced: settings.reduceTransparency)
+            ? liquidGlassTheme(
+                reduced: settings.reduceTransparency,
+                brightness: Brightness.light,
+              )
             : keyvaultTheme(Brightness.light),
         darkTheme: glass
-            ? liquidGlassTheme(reduced: settings.reduceTransparency)
+            ? liquidGlassTheme(
+                reduced: settings.reduceTransparency,
+                brightness: Brightness.dark,
+              )
             : keyvaultTheme(Brightness.dark),
         themeMode: mode,
         locale: language == null ? null : Locale(language),
@@ -244,53 +250,48 @@ class _PhoneBar extends StatelessWidget {
     final showLabels = MediaQuery.textScalerOf(context).scale(1) < 1.7;
     final barColor = dark ? const Color(0xFF1E222B) : Colors.white;
     final glass = vaultGlass(context);
-    final destinations = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        children: [
-          _item(
-            context,
-            VaultSection.items,
-            Icons.list_alt,
-            l10n.allItems,
-            showLabels,
-          ),
-          _item(
-            context,
-            VaultSection.browse,
-            Icons.grid_view,
-            l10n.browse,
-            showLabels,
-          ),
-          const SizedBox(width: 72),
-          _item(
-            context,
-            VaultSection.audit,
-            Icons.health_and_safety_outlined,
-            l10n.audit,
-            showLabels,
-          ),
-          _item(
-            context,
-            VaultSection.settings,
-            Icons.settings,
-            l10n.settings,
-            showLabels,
-          ),
-        ],
-      ),
-    );
+    // The circle stays 56dp, centred, and 10dp above the 64dp bar slot.
+    // Two pills leave a gap so the bar does not run behind the circle.
+    const barHeight = 64.0;
+    const addSize = 56.0;
+    const addTop = -10.0;
+    const addGap = 96.0;
+    Widget segment(Key key, List<Widget> items) {
+      final row = Row(children: items);
+      if (glass) {
+        return GlassPanel(
+          key: key,
+          blur: true,
+          radius: 32,
+          child: SizedBox(height: barHeight, child: row),
+        );
+      }
+      return Material(
+        key: key,
+        elevation: 8,
+        shadowColor: Colors.black.withValues(alpha: dark ? 0.45 : 0.18),
+        color: barColor,
+        borderRadius: BorderRadius.circular(32),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(height: barHeight, child: row),
+      );
+    }
+
     final addButton = glass
         ? GlassPanel(
             blur: true,
-            radius: 28,
+            radius: addSize / 2,
+            pressable: true,
             child: SizedBox(
-              width: 56,
-              height: 56,
+              width: addSize,
+              height: addSize,
               child: IconButton(
                 tooltip: l10n.addItem,
                 onPressed: controller.beginAdd,
-                icon: const Icon(Icons.add, color: Color(0xFFF5F7FF)),
+                icon: Icon(
+                  Icons.add,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
               ),
             ),
           )
@@ -304,28 +305,53 @@ class _PhoneBar extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 10, 16, 12 + safeBottom),
       child: SizedBox(
-        height: 64,
+        height: barHeight,
         child: Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: [
-            glass
-                ? GlassPanel(
-                    blur: true,
-                    radius: 32,
-                    child: SizedBox(height: 64, child: destinations),
-                  )
-                : Material(
-                    elevation: 8,
-                    shadowColor: Colors.black.withValues(
-                      alpha: dark ? 0.45 : 0.18,
+            Row(
+              children: [
+                Expanded(
+                  child: segment(const Key('vault-bar-left'), [
+                    _item(
+                      context,
+                      VaultSection.items,
+                      Icons.list_alt,
+                      l10n.allItems,
+                      showLabels,
                     ),
-                    color: barColor,
-                    borderRadius: BorderRadius.circular(32),
-                    clipBehavior: Clip.antiAlias,
-                    child: SizedBox(height: 64, child: destinations),
-                  ),
-            Positioned(top: -10, child: addButton),
+                    _item(
+                      context,
+                      VaultSection.browse,
+                      Icons.grid_view,
+                      l10n.browse,
+                      showLabels,
+                    ),
+                  ]),
+                ),
+                const SizedBox(width: addGap),
+                Expanded(
+                  child: segment(const Key('vault-bar-right'), [
+                    _item(
+                      context,
+                      VaultSection.audit,
+                      Icons.health_and_safety_outlined,
+                      l10n.audit,
+                      showLabels,
+                    ),
+                    _item(
+                      context,
+                      VaultSection.settings,
+                      Icons.settings,
+                      l10n.settings,
+                      showLabels,
+                    ),
+                  ]),
+                ),
+              ],
+            ),
+            Positioned(top: addTop, child: addButton),
           ],
         ),
       ),
@@ -344,28 +370,30 @@ class _PhoneBar extends StatelessWidget {
         ? Theme.of(context).colorScheme.primary
         : Theme.of(context).colorScheme.onSurfaceVariant;
     return Expanded(
-      child: Tooltip(
-        message: label,
-        child: InkWell(
-          onTap: () => controller.showSection(section),
-          child: Semantics(
-            button: true,
-            selected: selected,
-            label: label,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, color: color, applyTextScaling: false),
-                if (showLabel) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: color, fontSize: 11),
-                  ),
+      child: PressScale(
+        child: Tooltip(
+          message: label,
+          child: InkWell(
+            onTap: () => controller.showSection(section),
+            child: Semantics(
+              button: true,
+              selected: selected,
+              label: label,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, color: color, applyTextScaling: false),
+                  if (showLabel) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: color, fontSize: 11),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -388,56 +416,59 @@ class _Rail extends StatelessWidget {
     final short = size.height < 480;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final barColor = dark ? const Color(0xFF1E222B) : Colors.white;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(12, short ? 8 : 12, 0, short ? 8 : 12),
-      child: Material(
-        elevation: 6,
-        shadowColor: Colors.black.withValues(alpha: dark ? 0.45 : 0.16),
-        color: barColor,
-        borderRadius: BorderRadius.circular(28),
-        clipBehavior: Clip.antiAlias,
-        child: NavigationRail(
-          backgroundColor: Colors.transparent,
-          extended: extended,
-          selectedIndex: controller.section.index,
-          onDestinationSelected: (index) =>
-              controller.showSection(VaultSection.values[index]),
-          labelType: extended || short
-              ? NavigationRailLabelType.none
-              : NavigationRailLabelType.all,
-          selectedIconTheme: IconThemeData(color: scheme.primary),
-          unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
-          indicatorColor: scheme.primary.withValues(alpha: 0.16),
-          leading: Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: FloatingActionButton(
-              tooltip: l10n.addItem,
-              onPressed: controller.beginAdd,
-              elevation: 4,
-              shape: const CircleBorder(),
-              child: const Icon(Icons.add),
-            ),
-          ),
-          destinations: [
-            NavigationRailDestination(
-              icon: const Icon(Icons.list_alt),
-              label: Text(l10n.allItems),
-            ),
-            NavigationRailDestination(
-              icon: const Icon(Icons.grid_view),
-              label: Text(l10n.browse),
-            ),
-            NavigationRailDestination(
-              icon: const Icon(Icons.health_and_safety_outlined),
-              label: Text(l10n.audit),
-            ),
-            NavigationRailDestination(
-              icon: const Icon(Icons.settings),
-              label: Text(l10n.settings),
-            ),
-          ],
+    final rail = NavigationRail(
+      backgroundColor: Colors.transparent,
+      extended: extended,
+      selectedIndex: controller.section.index,
+      onDestinationSelected: (index) =>
+          controller.showSection(VaultSection.values[index]),
+      labelType: extended || short
+          ? NavigationRailLabelType.none
+          : NavigationRailLabelType.all,
+      selectedIconTheme: IconThemeData(color: scheme.primary),
+      unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
+      indicatorColor: scheme.primary.withValues(alpha: 0.16),
+      leading: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: FloatingActionButton(
+          tooltip: l10n.addItem,
+          onPressed: controller.beginAdd,
+          elevation: 4,
+          shape: const CircleBorder(),
+          child: const Icon(Icons.add),
         ),
       ),
+      destinations: [
+        NavigationRailDestination(
+          icon: const Icon(Icons.list_alt),
+          label: Text(l10n.allItems),
+        ),
+        NavigationRailDestination(
+          icon: const Icon(Icons.grid_view),
+          label: Text(l10n.browse),
+        ),
+        NavigationRailDestination(
+          icon: const Icon(Icons.health_and_safety_outlined),
+          label: Text(l10n.audit),
+        ),
+        NavigationRailDestination(
+          icon: const Icon(Icons.settings),
+          label: Text(l10n.settings),
+        ),
+      ],
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12, short ? 8 : 12, 0, short ? 8 : 12),
+      child: vaultGlass(context)
+          ? GlassPanel(blur: true, radius: 28, child: rail)
+          : Material(
+              elevation: 6,
+              shadowColor: Colors.black.withValues(alpha: dark ? 0.45 : 0.16),
+              color: barColor,
+              borderRadius: BorderRadius.circular(28),
+              clipBehavior: Clip.antiAlias,
+              child: rail,
+            ),
     );
   }
 }

@@ -953,6 +953,12 @@ abstract class AppLocalizations {
   /// **'Liquid Glass'**
   String get themeGlass;
 
+  /// No description provided for @themeGlassHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Frosted surfaces. Uses the Light, Dark, or System choice above.'**
+  String get themeGlassHelp;
+
   /// No description provided for @reduceTransparency.
   ///
   /// In en, this message translates to:

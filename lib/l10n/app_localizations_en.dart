@@ -458,6 +458,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeGlass => 'Liquid Glass';
 
   @override
+  String get themeGlassHelp =>
+      'Frosted surfaces. Uses the Light, Dark, or System choice above.';
+
+  @override
   String get reduceTransparency => 'Reduce transparency';
 
   @override

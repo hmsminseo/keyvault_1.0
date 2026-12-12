@@ -30,38 +30,46 @@ ThemeData keyvaultTheme(Brightness brightness) {
   );
 }
 
-/// Dark, high-contrast type on a transparent scaffold so the gradient shows through.
-ThemeData liquidGlassTheme({required bool reduced}) {
-  const onSurface = Color(0xFFF5F7FF);
+/// Frosted type on a transparent scaffold so the gradient shows through.
+ThemeData liquidGlassTheme({
+  required bool reduced,
+  required Brightness brightness,
+}) {
+  final palette = glassPalette(brightness);
+  final dark = brightness == Brightness.dark;
   final scheme =
       ColorScheme.fromSeed(
-        seedColor: const Color(0xFF8EB4FF),
-        brightness: Brightness.dark,
+        seedColor: dark ? const Color(0xFF8EB4FF) : palette.primary,
+        brightness: brightness,
       ).copyWith(
-        primary: const Color(0xFFD6E4FF),
-        onPrimary: const Color(0xFF0C1224),
+        primary: palette.primary,
+        onPrimary: dark ? const Color(0xFF0C1224) : Colors.white,
         surface: Colors.transparent,
-        surfaceContainer: kGlassTint,
-        onSurface: onSurface,
-        onSurfaceVariant: const Color(0xFFD5DCEC),
+        surfaceContainer: palette.tint,
+        onSurface: palette.onSurface,
+        onSurfaceVariant: palette.onSurfaceVariant,
       );
   return ThemeData(
     useMaterial3: true,
-    brightness: Brightness.dark,
+    brightness: brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: Colors.transparent,
     canvasColor: Colors.transparent,
     fontFamily: 'KeyvaultSans',
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Color(0xCC14182A),
-      foregroundColor: onSurface,
+    appBarTheme: AppBarTheme(
+      backgroundColor: palette.appBar,
+      foregroundColor: palette.onSurface,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+    ),
+    dialogTheme: const DialogThemeData(
+      backgroundColor: Colors.transparent,
       elevation: 0,
     ),
-    dialogTheme: const DialogThemeData(backgroundColor: Colors.transparent),
     extensions: [VaultChrome(glass: true, reduced: reduced)],
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: Color(0xFFD6E4FF),
-      foregroundColor: Color(0xFF0C1224),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: palette.primary,
+      foregroundColor: dark ? const Color(0xFF0C1224) : Colors.white,
       elevation: 4,
     ),
   );

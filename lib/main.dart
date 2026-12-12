@@ -39,12 +39,20 @@ class _BootState extends State<_Boot> {
     if (screenshot != null && (language == 'en' || language == 'ko')) {
       settings.languageCode = language;
     }
-    if (Platform.environment['KEYVAULT_THEME'] == 'glass') {
-      settings.theme = AppThemeChoice.glass;
+    final themeName = Platform.environment['KEYVAULT_THEME'];
+    if (themeName == 'glass' || themeName == 'glass-dark') {
+      settings.liquidGlass = true;
+      settings.theme = AppThemeChoice.dark;
+    } else if (themeName == 'glass-light') {
+      settings.liquidGlass = true;
+      settings.theme = AppThemeChoice.light;
     }
     if (Platform.environment['KEYVAULT_REDUCE'] == '1') {
-      settings.theme = AppThemeChoice.glass;
+      settings.liquidGlass = true;
       settings.reduceTransparency = true;
+      if (themeName != 'glass-light') {
+        settings.theme = AppThemeChoice.dark;
+      }
     }
     final path = screenshot == null
         ? await _vaultPath()

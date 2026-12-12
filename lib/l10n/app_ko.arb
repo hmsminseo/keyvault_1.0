@@ -156,6 +156,7 @@
   "themeLight": "밝게",
   "themeSystem": "시스템",
   "themeGlass": "리퀴드 글라스",
+  "themeGlassHelp": "서리 유리 표면입니다. 위의 밝게, 어둡게, 시스템 선택을 따릅니다.",
   "reduceTransparency": "투명도 줄이기",
   "reduceTransparencyHelp": "배경이 조금 비치도록 70% 농도로 둡니다. 목록 행은 흐림 없이 색만 씁니다. 고대비에서도 같습니다.",
   "licencesHeading": "라이선스",

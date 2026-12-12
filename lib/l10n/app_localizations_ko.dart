@@ -451,6 +451,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get themeGlass => '리퀴드 글라스';
 
   @override
+  String get themeGlassHelp => '서리 유리 표면입니다. 위의 밝게, 어둡게, 시스템 선택을 따릅니다.';
+
+  @override
   String get reduceTransparency => '투명도 줄이기';
 
   @override

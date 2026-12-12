@@ -253,10 +253,7 @@ void main() {
     await _pump(tester, screenshot: 'settings', lightOnly: false);
     await tester.tap(find.text('General'));
     await tester.pump();
-    await tester.tap(find.text('Dark'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Liquid Glass').last);
+    await tester.tap(find.text('Liquid Glass'));
     await tester.pump();
     expect(find.byKey(const Key('vault-glass')), findsOneWidget);
 
@@ -264,12 +261,69 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('vault-glass')), findsOneWidget);
     expect(find.text('Liquid Glass'), findsWidgets);
+
+    await tester.tap(find.text('Dark'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Light').last);
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 50),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 3),
+    );
+    expect(
+      Theme.of(tester.element(find.byKey(const Key('vault-glass')))).brightness,
+      Brightness.light,
+    );
+  });
+
+  testWidgets('the add button floats in the gap and keeps its place', (
+    tester,
+  ) async {
+    await _pump(tester, screenshot: 'list', lightOnly: false);
+    final add = tester.getRect(find.byTooltip('Add item'));
+    final left = tester.getRect(find.byKey(const Key('vault-bar-left')));
+    final right = tester.getRect(find.byKey(const Key('vault-bar-right')));
+    expect(add.width, closeTo(56, 1));
+    expect(add.height, closeTo(56, 1));
+    expect(add.center.dx, closeTo((left.right + right.left) / 2, 1));
+    expect(add.top, closeTo(left.top - 10, 1));
+    expect(add.left, greaterThan(left.right));
+    expect(add.right, lessThan(right.left));
+    expect(add.left - left.right, greaterThan(8));
+    expect(right.left - add.right, greaterThan(8));
   });
 
   test('glass strength constants stay easy to tune', () {
     expect(kReducedTransparencyOpacity, 0.70);
     expect(kGlassTintOpacity, inInclusiveRange(0.05, 0.15));
     expect(kGlassBlurSigma, inInclusiveRange(3, 6));
+    expect(kGlassTint, const Color(0xFF1A2238));
+    expect(kGlassTintLight, isNot(equals(kGlassTint)));
+  });
+
+  test('glass text stays at WCAG AA in both modes and both strengths', () {
+    for (final palette in [kDarkGlass, kLightGlass]) {
+      for (final opacity in [kGlassTintOpacity, kReducedTransparencyOpacity]) {
+        for (final stop in palette.backdrop) {
+          final surface = Color.alphaBlend(
+            palette.tint.withValues(alpha: opacity),
+            stop,
+          );
+          for (final ink in [
+            palette.onSurface,
+            palette.onSurfaceVariant,
+            palette.primary,
+          ]) {
+            expect(
+              contrastRatio(ink, surface),
+              greaterThanOrEqualTo(4.5),
+              reason: '${ink.toARGB32()} on ${surface.toARGB32()}',
+            );
+          }
+        }
+      }
+    }
   });
 }
 

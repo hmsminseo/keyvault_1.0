@@ -156,6 +156,7 @@
   "themeLight": "Light",
   "themeSystem": "System",
   "themeGlass": "Liquid Glass",
+  "themeGlassHelp": "Frosted surfaces. Uses the Light, Dark, or System choice above.",
   "reduceTransparency": "Reduce transparency",
   "reduceTransparencyHelp": "Keep a 70% tint so the background still shows through. List rows skip the blur. High contrast does this too.",
   "licencesHeading": "Licences",

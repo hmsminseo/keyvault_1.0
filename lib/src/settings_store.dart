@@ -1,12 +1,11 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum AppThemeChoice { dark, light, system, glass }
+enum AppThemeChoice { dark, light, system }
 
 AppThemeChoice themeChoiceFrom(String? raw) {
   return switch (raw) {
     'light' => AppThemeChoice.light,
     'system' => AppThemeChoice.system,
-    'glass' => AppThemeChoice.glass,
     _ => AppThemeChoice.dark,
   };
 }
@@ -58,6 +57,7 @@ class SettingsStore {
     required this.biometricEnabled,
     required this.languageCode,
     required this.theme,
+    required this.liquidGlass,
     required this.reduceTransparency,
     required this.auditMaxAgeDays,
     required this.generator,
@@ -70,6 +70,7 @@ class SettingsStore {
       biometricEnabled = false,
       languageCode = null,
       theme = AppThemeChoice.dark,
+      liquidGlass = false,
       reduceTransparency = false,
       auditMaxAgeDays = 180,
       generator = GeneratorSettings.defaults(),
@@ -81,6 +82,9 @@ class SettingsStore {
   bool biometricEnabled;
   String? languageCode;
   AppThemeChoice theme;
+
+  /// Frosted Liquid Glass, in the brightness chosen by [theme].
+  bool liquidGlass;
   bool reduceTransparency;
   int auditMaxAgeDays;
   final GeneratorSettings generator;
@@ -91,16 +95,19 @@ class SettingsStore {
     final language = prefs.getString('language');
     final defaults = GeneratorSettings.defaults();
     final storedTheme = prefs.getString('theme');
+    // Older builds stored Liquid Glass as the theme value. That look was dark.
+    final legacyGlass = storedTheme == 'glass';
     final theme = storedTheme == null
         ? ((prefs.getBool('theme_light') ?? false)
               ? AppThemeChoice.light
               : AppThemeChoice.dark)
-        : themeChoiceFrom(storedTheme);
+        : themeChoiceFrom(legacyGlass ? 'dark' : storedTheme);
     return SettingsStore(
       autoLockSeconds: prefs.getInt('auto_lock_seconds') ?? 300,
       biometricEnabled: prefs.getBool('biometric_enabled') ?? false,
       languageCode: language == null || language.isEmpty ? null : language,
       theme: theme,
+      liquidGlass: legacyGlass || (prefs.getBool('liquid_glass') ?? false),
       reduceTransparency: prefs.getBool('reduce_transparency') ?? false,
       auditMaxAgeDays: prefs.getInt('audit_max_age_days') ?? 180,
       generator: GeneratorSettings(
@@ -126,6 +133,7 @@ class SettingsStore {
     await prefs.setInt('auto_lock_seconds', autoLockSeconds);
     await prefs.setBool('biometric_enabled', biometricEnabled);
     await prefs.setString('theme', theme.name);
+    await prefs.setBool('liquid_glass', liquidGlass);
     await prefs.setBool('reduce_transparency', reduceTransparency);
     await prefs.setInt('audit_max_age_days', auditMaxAgeDays);
     if (languageCode == null) {

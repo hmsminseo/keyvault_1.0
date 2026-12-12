@@ -709,6 +709,12 @@ class VaultController {
     _notify();
   }
 
+  Future<void> setLiquidGlass(bool value) async {
+    settings.liquidGlass = value;
+    await settings.save();
+    _notify();
+  }
+
   Future<void> setReduceTransparency(bool value) async {
     settings.reduceTransparency = value;
     await settings.save();

@@ -477,15 +477,17 @@ class _ItemRow extends StatelessWidget {
           ),
         ),
       ),
-      child: ListTile(
-        selected: selected,
-        leading: _LetterBadge(title: item.title, category: item.category),
-        title: Text(item.title),
-        subtitle: item.subtitle.isEmpty ? null : Text(item.subtitle),
-        trailing: item.favorite
-            ? const Icon(Icons.star, color: Color(0xFFE2B340))
-            : null,
-        onTap: () => controller.openItem(item.id),
+      child: PressScale(
+        child: ListTile(
+          selected: selected,
+          leading: _LetterBadge(title: item.title, category: item.category),
+          title: Text(item.title),
+          subtitle: item.subtitle.isEmpty ? null : Text(item.subtitle),
+          trailing: item.favorite
+              ? const Icon(Icons.star, color: Color(0xFFE2B340))
+              : null,
+          onTap: () => controller.openItem(item.id),
+        ),
       ),
     );
   }
@@ -836,7 +838,7 @@ class AuditPage extends StatelessWidget {
         ),
       ),
     );
-    return GlassPanel(blur: true, radius: 16, child: tile);
+    return GlassPanel(blur: true, radius: 16, pressable: true, child: tile);
   }
 }
 
@@ -981,16 +983,19 @@ class SettingsPageBody extends StatelessWidget {
               value: AppThemeChoice.system,
               child: Text(l10n.themeSystem),
             ),
-            DropdownMenuItem(
-              value: AppThemeChoice.glass,
-              child: Text(l10n.themeGlass),
-            ),
           ],
           onChanged: (value) {
             if (value != null) {
               controller.setTheme(value);
             }
           },
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.themeGlass),
+          subtitle: Text(l10n.themeGlassHelp),
+          value: settings.liquidGlass,
+          onChanged: controller.setLiquidGlass,
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
