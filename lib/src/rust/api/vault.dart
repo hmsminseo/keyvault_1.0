@@ -159,6 +159,16 @@ void exportVault({required BigInt sessionId, required String dest}) => RustLib
 void importVault({required String src, required String dest}) =>
     RustLib.instance.api.crateApiVaultImportVault(src: src, dest: dest);
 
+void restoreBackup({
+  required String src,
+  required String dest,
+  required String password,
+}) => RustLib.instance.api.crateApiVaultRestoreBackup(
+  src: src,
+  dest: dest,
+  password: password,
+);
+
 int minimumMasterLength() =>
     RustLib.instance.api.crateApiVaultMinimumMasterLength();
 

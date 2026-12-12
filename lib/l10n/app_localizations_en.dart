@@ -10,6 +10,41 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get welcomeBody =>
+      'Your vault stays on this device. Start a new one, or bring back an encrypted backup.';
+
+  @override
+  String get welcomeNew => 'I\'m new';
+
+  @override
+  String get welcomeExisting => 'I already have a vault';
+
+  @override
+  String get restoreTitle => 'Restore a vault';
+
+  @override
+  String get restoreFile => 'Restore from encrypted backup file';
+
+  @override
+  String get restoreFileHelp =>
+      'Choose a backup exported by this app, then enter that backup\'s master password.';
+
+  @override
+  String get restoreDrive => 'Google Drive';
+
+  @override
+  String get restoreWifi => 'Wi-Fi from another device';
+
+  @override
+  String get comingSoon => 'Coming soon';
+
+  @override
+  String get restorePassword => 'Master password of that backup';
+
+  @override
+  String get restoreButton => 'Restore';
+
+  @override
   String get createVaultTitle => 'Create a vault';
 
   @override

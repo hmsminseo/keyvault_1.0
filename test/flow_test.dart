@@ -46,6 +46,8 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.tap(find.text("I'm new"));
+    await tester.pump();
 
     const master = 'Screenshot-demo-password-1';
     await tester.enterText(find.byType(TextField).at(0), master);

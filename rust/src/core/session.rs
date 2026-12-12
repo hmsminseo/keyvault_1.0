@@ -219,6 +219,20 @@ pub(crate) fn import_vault(src: &Path, dest: &Path) -> Result<(), Error> {
     write_private_atomic(dest, &bytes)
 }
 
+/// Checks the backup password in memory, then writes the sealed bytes.
+/// A wrong password or a damaged file leaves [dest] untouched.
+pub(crate) fn restore_backup(src: &Path, dest: &Path, password: SecretString) -> Result<(), Error> {
+    if same_path(src, dest) {
+        return Err(Error::InvalidInput);
+    }
+    let bytes = fs::read(src).map_err(|_| Error::Io)?;
+    let opened = format::unlock_with_password(&bytes, &password)?;
+    drop(opened);
+    write_private_atomic(dest, &bytes)?;
+    clear_lockout(dest)?;
+    Ok(())
+}
+
 fn create_with_kdf(
     path: &Path,
     password: SecretString,
@@ -366,6 +380,24 @@ mod tests {
         let id = unlock_session(&path, pw("correct horse battery staple"), 90_000).unwrap();
         assert!(vault_id(id).is_ok());
         lock_session(id);
+    }
+
+    #[test]
+    fn restore_checks_the_password_before_replacing_the_vault() {
+        let scratch = Scratch::new();
+        let src = scratch.vault();
+        let id = fast_create(&src);
+        lock_session(id);
+        let dest = src.with_file_name("restored.keyvault");
+        let err = restore_backup(&src, &dest, pw("not-the-master-password")).unwrap_err();
+        assert_eq!(err, Error::WrongPassword);
+        assert!(!dest.exists());
+
+        restore_backup(&src, &dest, pw("correct horse battery staple")).unwrap();
+        assert!(dest.exists());
+        let restored = unlock_session(&dest, pw("correct horse battery staple"), 90_000).unwrap();
+        assert!(vault_id(restored).is_ok());
+        lock_session(restored);
     }
 
     #[test]

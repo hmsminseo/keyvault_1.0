@@ -75,7 +75,7 @@ class _BootState extends State<_Boot> {
 
   @override
   Widget build(BuildContext context) {
-    return _app ?? const ColoredBox(color: Color(0xFF0C0D10));
+    return _app ?? const ColoredBox(color: Color(0xFF000000));
   }
 }
 

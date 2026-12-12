@@ -23,6 +23,7 @@ class KeyvaultApp extends StatefulWidget {
     this.textScale = 1,
     this.forcedDirection,
     this.motion = const Duration(milliseconds: 180),
+    this.stagedRestore,
   });
 
   final VaultCore core;
@@ -35,6 +36,9 @@ class KeyvaultApp extends StatefulWidget {
   final double textScale;
   final TextDirection? forcedDirection;
   final Duration motion;
+
+  /// Test hook: open restore with this backup already chosen.
+  final String? stagedRestore;
 
   @override
   State<KeyvaultApp> createState() => _KeyvaultAppState();
@@ -59,7 +63,14 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
         setState(() {});
       }
     });
-    _controller.start(screenshot: widget.screenshot);
+    _controller.start(screenshot: widget.screenshot).then((_) {
+      final staged = widget.stagedRestore;
+      if (!mounted || staged == null) {
+        return;
+      }
+      _controller.beginRestore();
+      _controller.stageRestoreFile(staged);
+    });
   }
 
   @override
@@ -148,7 +159,9 @@ class _Home extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return switch (controller.phase) {
       VaultPhase.loading => Scaffold(body: Center(child: Text(l10n.working))),
+      VaultPhase.welcome => WelcomeScreen(controller: controller),
       VaultPhase.create => CreateVaultScreen(controller: controller),
+      VaultPhase.restore => RestoreScreen(controller: controller),
       VaultPhase.unlock => UnlockScreen(controller: controller),
       VaultPhase.ready => _VaultShell(controller: controller, motion: motion),
     };
@@ -248,7 +261,7 @@ class _PhoneBar extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     final showLabels = MediaQuery.textScalerOf(context).scale(1) < 1.7;
-    final barColor = dark ? const Color(0xFF1E222B) : Colors.white;
+    final barColor = dark ? const Color(0xFF1A1A1A) : Colors.white;
     final glass = vaultGlass(context);
     // The circle stays 56dp, centred, and 10dp above the 64dp bar.
     // One pill has a circular notch so the circle does not sit on the fill.
@@ -405,7 +418,7 @@ class _Rail extends StatelessWidget {
     final extended = size.width >= 1100;
     final short = size.height < 480;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final barColor = dark ? const Color(0xFF1E222B) : Colors.white;
+    final barColor = dark ? const Color(0xFF1A1A1A) : Colors.white;
     final rail = NavigationRail(
       backgroundColor: Colors.transparent,
       extended: extended,

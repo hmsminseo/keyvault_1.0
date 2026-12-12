@@ -95,6 +95,72 @@ abstract class AppLocalizations {
     Locale('ko'),
   ];
 
+  /// No description provided for @welcomeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault stays on this device. Start a new one, or bring back an encrypted backup.'**
+  String get welcomeBody;
+
+  /// No description provided for @welcomeNew.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m new'**
+  String get welcomeNew;
+
+  /// No description provided for @welcomeExisting.
+  ///
+  /// In en, this message translates to:
+  /// **'I already have a vault'**
+  String get welcomeExisting;
+
+  /// No description provided for @restoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore a vault'**
+  String get restoreTitle;
+
+  /// No description provided for @restoreFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from encrypted backup file'**
+  String get restoreFile;
+
+  /// No description provided for @restoreFileHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a backup exported by this app, then enter that backup\'s master password.'**
+  String get restoreFileHelp;
+
+  /// No description provided for @restoreDrive.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Drive'**
+  String get restoreDrive;
+
+  /// No description provided for @restoreWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi from another device'**
+  String get restoreWifi;
+
+  /// No description provided for @comingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Coming soon'**
+  String get comingSoon;
+
+  /// No description provided for @restorePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password of that backup'**
+  String get restorePassword;
+
+  /// No description provided for @restoreButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get restoreButton;
+
   /// No description provided for @createVaultTitle.
   ///
   /// In en, this message translates to:

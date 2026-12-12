@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1783338021;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -688903228;
 
 // Section: executor
 
@@ -669,6 +669,38 @@ fn wire__crate__api__vault__read_secret_impl(
         },
     )
 }
+fn wire__crate__api__vault__restore_backup_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "restore_backup",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_src = <String>::sse_decode(&mut deserializer);
+            let api_dest = <String>::sse_decode(&mut deserializer);
+            let api_password = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::vault::restore_backup(api_src, api_dest, api_password)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__vault__save_item_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -1155,8 +1187,8 @@ fn pde_ffi_dispatcher_primary_impl(
         }
         5 => wire__crate__api__vault__create_vault_impl(port, ptr, rust_vec_len, data_len),
         13 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__vault__unlock_vault_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__vault__unlock_with_key_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__vault__unlock_vault_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__vault__unlock_with_key_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1185,10 +1217,11 @@ fn pde_ffi_dispatcher_sync_impl(
         17 => wire__crate__api__vault__minimum_master_length_impl(ptr, rust_vec_len, data_len),
         18 => wire__crate__api__vault__password_strength_impl(ptr, rust_vec_len, data_len),
         19 => wire__crate__api__vault__read_secret_impl(ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__vault__save_item_impl(ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__vault__set_audit_excluded_impl(ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__vault__set_favorite_impl(ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__vault__totp_now_impl(ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__vault__restore_backup_impl(ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__vault__save_item_impl(ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__vault__set_audit_excluded_impl(ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__vault__set_favorite_impl(ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__vault__totp_now_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

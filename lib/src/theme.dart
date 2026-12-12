@@ -8,23 +8,61 @@ ThemeData keyvaultTheme(Brightness brightness) {
     seedColor: const Color(0xFF2F6FED),
     brightness: brightness,
   );
-  final surface = dark ? const Color(0xFF0C0D10) : const Color(0xFFF5F7FB);
+  const surfaceDark = Color(0xFF000000);
+  final surface = dark ? surfaceDark : const Color(0xFFF5F7FB);
   final primary = dark ? const Color(0xFF4C8DFF) : const Color(0xFF1D5BDB);
+  final neutral = dark
+      ? scheme.copyWith(
+          primary: primary,
+          onPrimary: Colors.black,
+          surface: surfaceDark,
+          surfaceTint: Colors.transparent,
+          surfaceDim: surfaceDark,
+          surfaceBright: const Color(0xFF1A1A1A),
+          surfaceContainerLowest: surfaceDark,
+          surfaceContainerLow: const Color(0xFF0A0A0A),
+          surfaceContainer: const Color(0xFF121212),
+          surfaceContainerHigh: const Color(0xFF1A1A1A),
+          surfaceContainerHighest: const Color(0xFF242424),
+          onSurface: Colors.white,
+          onSurfaceVariant: const Color(0xFFC8C8C8),
+          outline: const Color(0xFF8A8A8A),
+          outlineVariant: const Color(0xFF3A3A3A),
+          secondary: const Color(0xFFC8C8C8),
+          onSecondary: Colors.black,
+          secondaryContainer: const Color(0xFF242424),
+          onSecondaryContainer: Colors.white,
+          tertiary: const Color(0xFFC8C8C8),
+          onTertiary: Colors.black,
+          tertiaryContainer: const Color(0xFF242424),
+          onTertiaryContainer: Colors.white,
+          inverseSurface: Colors.white,
+          onInverseSurface: Colors.black,
+        )
+      : scheme.copyWith(
+          primary: primary,
+          surface: surface,
+          surfaceContainer: const Color(0xFFFFFFFF),
+        );
   return ThemeData(
     useMaterial3: true,
-    colorScheme: scheme.copyWith(
-      primary: primary,
-      surface: surface,
-      surfaceContainer: dark
-          ? const Color(0xFF16181D)
-          : const Color(0xFFFFFFFF),
-    ),
+    colorScheme: neutral,
     scaffoldBackgroundColor: surface,
     fontFamily: 'KeyvaultSans',
     visualDensity: VisualDensity.standard,
+    appBarTheme: AppBarTheme(
+      backgroundColor: dark ? surfaceDark : null,
+      foregroundColor: dark ? Colors.white : null,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: dark ? const Color(0xFF141414) : null,
+      surfaceTintColor: Colors.transparent,
+    ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: primary,
-      foregroundColor: dark ? const Color(0xFF04101F) : Colors.white,
+      foregroundColor: dark ? Colors.black : Colors.white,
       elevation: 6,
     ),
   );
@@ -37,24 +75,45 @@ ThemeData liquidGlassTheme({
 }) {
   final palette = glassPalette(brightness);
   final dark = brightness == Brightness.dark;
-  final scheme =
-      ColorScheme.fromSeed(
-        seedColor: dark ? const Color(0xFF8EB4FF) : palette.primary,
-        brightness: brightness,
-      ).copyWith(
-        primary: palette.primary,
-        onPrimary: dark ? const Color(0xFF0C1224) : Colors.white,
-        surface: Colors.transparent,
-        surfaceTint: Colors.transparent,
-        surfaceContainer: palette.tint,
-        surfaceContainerLow: palette.tint,
-        surfaceContainerHigh: dark ? palette.tint : const Color(0xFFF4F6FA),
-        surfaceContainerHighest: dark
-            ? const Color(0xFF24304A)
-            : const Color(0xFFF4F6FA),
-        onSurface: palette.onSurface,
-        onSurfaceVariant: palette.onSurfaceVariant,
-      );
+  final seeded = ColorScheme.fromSeed(
+    seedColor: dark ? const Color(0xFF9E9E9E) : palette.primary,
+    brightness: brightness,
+  );
+  final scheme = seeded.copyWith(
+    primary: palette.primary,
+    onPrimary: dark ? Colors.black : Colors.white,
+    surface: Colors.transparent,
+    surfaceTint: Colors.transparent,
+    surfaceDim: dark ? Colors.black : seeded.surfaceDim,
+    surfaceBright: dark ? const Color(0xFF1A1A1A) : seeded.surfaceBright,
+    surfaceContainerLowest: dark ? Colors.black : seeded.surfaceContainerLowest,
+    surfaceContainerLow: dark
+        ? const Color(0xFF0A0A0A)
+        : seeded.surfaceContainerLow,
+    surfaceContainer: dark ? const Color(0xFF121212) : palette.tint,
+    surfaceContainerHigh: dark
+        ? const Color(0xFF141414)
+        : const Color(0xFFF4F6FA),
+    surfaceContainerHighest: dark
+        ? const Color(0xFF1A1A1A)
+        : const Color(0xFFF4F6FA),
+    onSurface: palette.onSurface,
+    onSurfaceVariant: palette.onSurfaceVariant,
+    outline: dark ? const Color(0xFF8A8A8A) : seeded.outline,
+    outlineVariant: dark ? const Color(0xFF3A3A3A) : seeded.outlineVariant,
+    secondary: dark ? const Color(0xFFC8C8C8) : seeded.secondary,
+    onSecondary: dark ? Colors.black : seeded.onSecondary,
+    secondaryContainer: dark
+        ? const Color(0xFF242424)
+        : seeded.secondaryContainer,
+    onSecondaryContainer: dark ? Colors.white : seeded.onSecondaryContainer,
+    tertiary: dark ? const Color(0xFFC8C8C8) : seeded.tertiary,
+    onTertiary: dark ? Colors.black : seeded.onTertiary,
+    tertiaryContainer: dark
+        ? const Color(0xFF242424)
+        : seeded.tertiaryContainer,
+    onTertiaryContainer: dark ? Colors.white : seeded.onTertiaryContainer,
+  );
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
@@ -75,7 +134,7 @@ ThemeData liquidGlassTheme({
     extensions: [VaultChrome(glass: true, reduced: reduced)],
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: palette.primary,
-      foregroundColor: dark ? const Color(0xFF0C1224) : Colors.white,
+      foregroundColor: dark ? Colors.black : Colors.white,
       elevation: 4,
     ),
   );

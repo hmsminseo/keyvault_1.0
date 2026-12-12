@@ -23,6 +23,9 @@ void main() {
     tester,
   ) async {
     await _pump(tester, locale: const Locale('en'));
+    expect(find.text("I'm new"), findsOneWidget);
+    await tester.tap(find.text("I'm new"));
+    await tester.pump();
     expect(find.text('Create a vault'), findsOneWidget);
     expect(find.text(kAppName), findsOneWidget);
     await tester.enterText(
@@ -33,8 +36,45 @@ void main() {
     expect(find.text('Strong'), findsOneWidget);
 
     await _pump(tester, locale: const Locale('ko'));
+    await tester.tap(find.text('새로 시작'));
+    await tester.pump();
     expect(find.text('보관함 만들기'), findsWidgets);
     expect(find.text('마스터 비밀번호'), findsOneWidget);
+  });
+
+  testWidgets('welcome is shown when no vault exists', (tester) async {
+    await _pump(tester);
+    expect(find.text("I'm new"), findsOneWidget);
+    expect(find.text('I already have a vault'), findsOneWidget);
+    expect(find.text(kAppName), findsWidgets);
+    await tester.tap(find.text('I already have a vault'));
+    await tester.pump();
+    expect(find.text('Google Drive'), findsOneWidget);
+    expect(find.text('Coming soon'), findsWidgets);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    expect(find.text("I'm new"), findsOneWidget);
+  });
+
+  testWidgets('restore keeps the device empty when the password is wrong', (
+    tester,
+  ) async {
+    final core = _RestoreCore();
+    await _pump(tester, core: core, stagedRestore: '/tmp/backup.keyvault');
+    await tester.enterText(find.byType(TextField).first, 'wrong-password');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+    await tester.pump();
+    expect(find.text('That master password is not correct.'), findsOneWidget);
+    expect(core.wrote, isFalse);
+    expect(find.text('Unlock'), findsNothing);
+
+    await tester.enterText(find.byType(TextField).first, 'right-password-ok');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+    await tester.pump();
+    expect(core.wrote, isTrue);
+    expect(find.text('Unlock'), findsWidgets);
   });
 
   testWidgets('unlocked list, detail, generator, and settings render', (
@@ -112,7 +152,7 @@ void main() {
       size: const Size(412, 915),
     );
     expect(tester.takeException(), isNull);
-    expect(find.text('Create a vault'), findsOneWidget);
+    expect(find.text("I'm new"), findsOneWidget);
 
     await _pump(
       tester,
@@ -312,8 +352,24 @@ void main() {
     expect(kReducedTransparencyOpacity, 0.70);
     expect(kGlassTintOpacity, inInclusiveRange(0.05, 0.15));
     expect(kGlassBlurSigma, inInclusiveRange(3, 6));
-    expect(kGlassTint, const Color(0xFF1A2238));
+    expect(kGlassTint, const Color(0xFFFFFFFF));
+    expect(kGlassReducedTint, const Color(0xFF161616));
     expect(kGlassTintLight, const Color(0xFFFFFFFF));
+    for (final color in [
+      kGlassTint,
+      kGlassReducedTint,
+      kDarkGlass.onSurface,
+      kDarkGlass.onSurfaceVariant,
+      kDarkGlass.rimLight,
+      kDarkGlass.rimShade,
+      ...kDarkGlass.backdrop,
+    ]) {
+      expect(color.r, color.g);
+      expect(color.g, color.b);
+    }
+    for (final stop in kDarkGlass.backdrop) {
+      expect(stop, const Color(0xFF000000));
+    }
     expect(kGlassLightTintOpacity, inInclusiveRange(0.55, 0.75));
     expect(kGlassLightReducedOpacity, closeTo(0.85, 0.001));
     for (final stop in kLightGlass.backdrop) {
@@ -326,36 +382,38 @@ void main() {
   });
 
   test('glass text stays at WCAG AA in both modes and both strengths', () {
-    const cases = <(GlassPalette, List<double>)>[
-      (kDarkGlass, [kGlassTintOpacity, kReducedTransparencyOpacity]),
-      (
-        kLightGlass,
-        [
-          kGlassTintOpacity,
-          kReducedTransparencyOpacity,
-          kGlassLightTintOpacity,
-          kGlassLightReducedOpacity,
-        ],
-      ),
+    const lightOpacities = [
+      kGlassTintOpacity,
+      kReducedTransparencyOpacity,
+      kGlassLightTintOpacity,
+      kGlassLightReducedOpacity,
     ];
-    for (final (palette, opacities) in cases) {
-      for (final opacity in opacities) {
-        for (final stop in palette.backdrop) {
-          final surface = Color.alphaBlend(
-            palette.tint.withValues(alpha: opacity),
-            stop,
+    final blends = <(GlassPalette, Color)>[
+      for (final reduced in [false, true])
+        (
+          kDarkGlass,
+          glassSurfaceColor(
+            kDarkGlass.tint,
+            reduced: reduced,
+            brightness: Brightness.dark,
+          ),
+        ),
+      for (final opacity in lightOpacities)
+        (kLightGlass, kLightGlass.tint.withValues(alpha: opacity)),
+    ];
+    for (final (palette, overlay) in blends) {
+      for (final stop in palette.backdrop) {
+        final surface = Color.alphaBlend(overlay, stop);
+        for (final ink in [
+          palette.onSurface,
+          palette.onSurfaceVariant,
+          palette.primary,
+        ]) {
+          expect(
+            contrastRatio(ink, surface),
+            greaterThanOrEqualTo(4.5),
+            reason: '${ink.toARGB32()} on ${surface.toARGB32()}',
           );
-          for (final ink in [
-            palette.onSurface,
-            palette.onSurfaceVariant,
-            palette.primary,
-          ]) {
-            expect(
-              contrastRatio(ink, surface),
-              greaterThanOrEqualTo(4.5),
-              reason: '${ink.toARGB32()} on ${surface.toARGB32()}',
-            );
-          }
         }
       }
     }
@@ -372,6 +430,7 @@ Future<void> _pump(
   Size size = const Size(412, 915),
   bool lightOnly = true,
   bool liquidGlass = false,
+  String? stagedRestore,
 }) async {
   await tester.binding.setSurfaceSize(size);
   tester.view.devicePixelRatio = 1;
@@ -397,6 +456,7 @@ Future<void> _pump(
       motion: Duration.zero,
       textScale: textScale,
       forcedDirection: direction,
+      stagedRestore: stagedRestore,
     ),
   );
   await tester.pump();
@@ -459,6 +519,18 @@ class _Stored {
   bool auditExcluded;
   List<String> tags;
   List<FieldValue> fields;
+}
+
+class _RestoreCore extends _FakeCore {
+  bool wrote = false;
+
+  @override
+  void restoreBackup(String src, String dest, String password) {
+    if (password != 'right-password-ok') {
+      throw Exception('wrong_password');
+    }
+    wrote = true;
+  }
 }
 
 class _FakeCore implements VaultCore {
@@ -668,6 +740,9 @@ class _FakeCore implements VaultCore {
 
   @override
   void importVault(String src, String dest) {}
+
+  @override
+  void restoreBackup(String src, String dest, String password) {}
 }
 
 final _session = BigInt.one;

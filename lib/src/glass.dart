@@ -13,9 +13,13 @@ const double kGlassBlurSigma = 4;
 /// Faint tint used when Reduce transparency is off. Kept inside 5–15%.
 const double kGlassTintOpacity = 0.10;
 
-/// Dark-mode navy tint. Light text stays above WCAG AA when this is blended
-/// at [kGlassTintOpacity] or [kReducedTransparencyOpacity] over the dark gradient.
-const Color kGlassTint = Color(0xFF1A2238);
+/// Dark-mode frost pigment. Neutral white, drawn at [kGlassTintOpacity]
+/// over true black so the surface is graphite with no hue.
+const Color kGlassTint = Color(0xFFFFFFFF);
+
+/// Neutral graphite used when Reduce transparency is on. Drawn at
+/// [kReducedTransparencyOpacity], so the fill stays dark and not solid.
+const Color kGlassReducedTint = Color(0xFF161616);
 
 /// Light-mode frost. Neutral white.
 const Color kGlassTintLight = Color(0xFFFFFFFF);
@@ -58,12 +62,12 @@ class GlassPalette {
 
 const GlassPalette kDarkGlass = GlassPalette(
   tint: kGlassTint,
-  backdrop: [Color(0xFF14102A), Color(0xFF1A3058), Color(0xFF2A1848)],
-  onSurface: Color(0xFFF5F7FF),
-  onSurfaceVariant: Color(0xFFD5DCEC),
+  backdrop: [Color(0xFF000000), Color(0xFF000000), Color(0xFF000000)],
+  onSurface: Color(0xFFFFFFFF),
+  onSurfaceVariant: Color(0xFFC8C8C8),
   primary: Color(0xFFD6E4FF),
   rimLight: Color(0xD9FFFFFF),
-  rimShade: Color(0x80201840),
+  rimShade: Color(0x66FFFFFF),
   sheen: Color(0x1AFFFFFF),
   shadows: [
     BoxShadow(color: Color(0x59000000), blurRadius: 22, offset: Offset(0, 10)),
@@ -72,7 +76,7 @@ const GlassPalette kDarkGlass = GlassPalette(
   pressedShadows: [
     BoxShadow(color: Color(0x2E000000), blurRadius: 8, offset: Offset(0, 2)),
   ],
-  appBar: Color(0xCC14182A),
+  appBar: Color(0xE6000000),
 );
 
 const GlassPalette kLightGlass = GlassPalette(
@@ -128,10 +132,15 @@ Color glassSurfaceColor(
   required bool reduced,
   Brightness brightness = Brightness.dark,
 }) {
-  final alpha = brightness == Brightness.light
-      ? (reduced ? kGlassLightReducedOpacity : kGlassLightTintOpacity)
-      : (reduced ? kReducedTransparencyOpacity : kGlassTintOpacity);
-  return tint.withValues(alpha: alpha);
+  if (brightness == Brightness.light) {
+    return tint.withValues(
+      alpha: reduced ? kGlassLightReducedOpacity : kGlassLightTintOpacity,
+    );
+  }
+  if (reduced) {
+    return kGlassReducedTint.withValues(alpha: kReducedTransparencyOpacity);
+  }
+  return tint.withValues(alpha: kGlassTintOpacity);
 }
 
 /// WCAG contrast ratio. Both colours are treated as opaque.

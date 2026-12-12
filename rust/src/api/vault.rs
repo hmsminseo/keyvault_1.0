@@ -314,6 +314,12 @@ pub fn import_vault(src: String, dest: String) -> Result<(), String> {
     session::import_vault(Path::new(&src), Path::new(&dest)).map_err(Error::token)
 }
 
+#[flutter_rust_bridge::frb(sync)]
+pub fn restore_backup(src: String, dest: String, password: String) -> Result<(), String> {
+    let password = SecretString::from(password);
+    session::restore_backup(Path::new(&src), Path::new(&dest), password).map_err(Error::token)
+}
+
 fn info(id: u64) -> Result<SessionInfo, Error> {
     Ok(SessionInfo {
         session_id: id,

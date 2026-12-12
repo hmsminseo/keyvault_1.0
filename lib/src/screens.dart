@@ -1,8 +1,189 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:keyvault/app_name.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
+
+class WelcomeScreen extends StatelessWidget {
+  const WelcomeScreen({super.key, required this.controller});
+
+  final VaultController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final mark = kAppName.isEmpty ? '?' : kAppName.characters.first;
+    return Scaffold(
+      body: SafeArea(
+        child: PageFrame(
+          child: ListView(
+            padding: const EdgeInsetsDirectional.fromSTEB(24, 48, 24, 24),
+            children: [
+              Center(
+                child: Semantics(
+                  label: kAppName,
+                  child: ExcludeSemantics(
+                    child: Container(
+                      width: 88,
+                      height: 88,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: scheme.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        mark,
+                        style: Theme.of(context).textTheme.headlineLarge
+                            ?.copyWith(color: scheme.onPrimary),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Text(
+                kAppName,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+              const SizedBox(height: 12),
+              Text(l10n.welcomeBody, textAlign: TextAlign.center),
+              const SizedBox(height: 32),
+              FilledButton(
+                onPressed: controller.beginCreate,
+                child: Text(l10n.welcomeNew),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: controller.beginRestore,
+                child: Text(l10n.welcomeExisting),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class RestoreScreen extends StatefulWidget {
+  const RestoreScreen({super.key, required this.controller});
+
+  final VaultController controller;
+
+  @override
+  State<RestoreScreen> createState() => _RestoreScreenState();
+}
+
+class _RestoreScreenState extends State<RestoreScreen> {
+  final _password = TextEditingController();
+  bool _obscure = true;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pick() async {
+    final l10n = AppLocalizations.of(context);
+    final picked = await FilePicker.pickFile(dialogTitle: l10n.restoreFile);
+    if (picked == null || !mounted) {
+      return;
+    }
+    var path = picked.path;
+    if (path == null || path.isEmpty) {
+      final temp = File(
+        '${Directory.systemTemp.path}${Platform.pathSeparator}keyvault-restore.keyvault',
+      );
+      await temp.writeAsBytes(await picked.readAsBytes());
+      path = temp.path;
+    }
+    widget.controller.stageRestoreFile(path);
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final controller = widget.controller;
+    final ready = controller.pendingRestorePath != null;
+    final min = controller.core.minMasterLength;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.restoreTitle),
+        leading: IconButton(
+          tooltip: l10n.back,
+          onPressed: controller.showWelcome,
+          icon: const Icon(Icons.arrow_back),
+        ),
+      ),
+      body: PageFrame(
+        child: ListView(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
+          children: [
+            ListTile(
+              leading: const Icon(Icons.file_open),
+              title: Text(l10n.restoreFile),
+              subtitle: Text(l10n.restoreFileHelp),
+              onTap: _pick,
+            ),
+            if (ready) ...[
+              const SizedBox(height: 8),
+              TextField(
+                controller: _password,
+                obscureText: _obscure,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: l10n.restorePassword,
+                  suffixIcon: IconButton(
+                    tooltip: _obscure ? l10n.showPassword : l10n.hidePassword,
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                    icon: Icon(
+                      _obscure ? Icons.visibility : Icons.visibility_off,
+                    ),
+                  ),
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              if (controller.errorToken != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(top: 8),
+                  child: Text(explainToken(l10n, controller.errorToken, min)),
+                ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: controller.busy || _password.text.isEmpty
+                    ? null
+                    : () => controller.restoreFromBackup(_password.text),
+                child: Text(
+                  controller.busy ? l10n.working : l10n.restoreButton,
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            ListTile(
+              enabled: false,
+              leading: const Icon(Icons.cloud_outlined),
+              title: Text(l10n.restoreDrive),
+              subtitle: Text(l10n.comingSoon),
+            ),
+            ListTile(
+              enabled: false,
+              leading: const Icon(Icons.wifi),
+              title: Text(l10n.restoreWifi),
+              subtitle: Text(l10n.comingSoon),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class CreateVaultScreen extends StatefulWidget {
   const CreateVaultScreen({super.key, required this.controller});
@@ -47,8 +228,16 @@ class _CreateVaultScreenState extends State<CreateVaultScreen> {
       body: SafeArea(
         child: PageFrame(
           child: ListView(
-            padding: const EdgeInsetsDirectional.fromSTEB(24, 32, 24, 24),
+            padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 24),
             children: [
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: IconButton(
+                  tooltip: l10n.back,
+                  onPressed: controller.showWelcome,
+                  icon: const Icon(Icons.arrow_back),
+                ),
+              ),
               Text(kAppName, style: Theme.of(context).textTheme.headlineMedium),
               const SizedBox(height: 8),
               Text(

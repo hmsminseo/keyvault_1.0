@@ -8,7 +8,7 @@ import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/vault_core.dart';
 
-enum VaultPhase { loading, create, unlock, ready }
+enum VaultPhase { loading, welcome, create, restore, unlock, ready }
 
 enum VaultSection { items, browse, audit, settings }
 
@@ -125,8 +125,49 @@ class VaultController {
     }
     phase = File(vaultPath).existsSync()
         ? VaultPhase.unlock
-        : VaultPhase.create;
+        : VaultPhase.welcome;
     _notify();
+  }
+
+  void showWelcome() {
+    errorToken = null;
+    pendingRestorePath = null;
+    phase = VaultPhase.welcome;
+    _notify();
+  }
+
+  void beginCreate() {
+    errorToken = null;
+    phase = VaultPhase.create;
+    _notify();
+  }
+
+  void beginRestore() {
+    errorToken = null;
+    pendingRestorePath = null;
+    phase = VaultPhase.restore;
+    _notify();
+  }
+
+  /// Backup chosen on the restore screen. Null until a file is picked.
+  String? pendingRestorePath;
+
+  void stageRestoreFile(String path) {
+    pendingRestorePath = path;
+    errorToken = null;
+    _notify();
+  }
+
+  Future<void> restoreFromBackup(String password) async {
+    final src = pendingRestorePath;
+    if (src == null || src.isEmpty) {
+      return;
+    }
+    await _run(() async {
+      core.restoreBackup(src, vaultPath, password);
+      pendingRestorePath = null;
+      phase = VaultPhase.unlock;
+    });
   }
 
   void dispose() {
@@ -278,7 +319,7 @@ class VaultController {
     }
     phase = File(vaultPath).existsSync()
         ? VaultPhase.unlock
-        : VaultPhase.create;
+        : VaultPhase.welcome;
     _notify();
   }
 
@@ -837,8 +878,12 @@ class VaultController {
 
   Future<void> _prepareScreenshot(String screen) async {
     prefillPassword = screen == 'create' ? 'Screenshot-demo-password-1' : null;
-    if (screen == 'create') {
-      phase = VaultPhase.create;
+    if (screen == 'create' || screen == 'welcome' || screen == 'restore') {
+      phase = switch (screen) {
+        'create' => VaultPhase.create,
+        'restore' => VaultPhase.restore,
+        _ => VaultPhase.welcome,
+      };
       _notify();
       return;
     }

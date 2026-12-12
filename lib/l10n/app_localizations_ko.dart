@@ -10,6 +10,39 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get welcomeBody => '보관함은 이 기기에 있습니다. 새로 만들거나 암호화된 백업을 가져오세요.';
+
+  @override
+  String get welcomeNew => '새로 시작';
+
+  @override
+  String get welcomeExisting => '기존 금고 가져오기';
+
+  @override
+  String get restoreTitle => '금고 복원';
+
+  @override
+  String get restoreFile => '암호화된 백업 파일에서 복원';
+
+  @override
+  String get restoreFileHelp => '이 앱에서 내보낸 백업을 고른 다음, 그 백업의 마스터 비밀번호를 입력하세요.';
+
+  @override
+  String get restoreDrive => 'Google Drive';
+
+  @override
+  String get restoreWifi => '다른 기기에서 Wi-Fi로';
+
+  @override
+  String get comingSoon => '준비 중';
+
+  @override
+  String get restorePassword => '그 백업의 마스터 비밀번호';
+
+  @override
+  String get restoreButton => '복원';
+
+  @override
   String get createVaultTitle => '보관함 만들기';
 
   @override
