@@ -359,81 +359,20 @@ class _AppMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final ink = dark ? Colors.white : const Color(0xFF12141C);
     final size = compact ? 72.0 : 104.0;
-    final glyph = CustomPaint(
-      size: Size.square(compact ? 32 : 42),
-      painter: _KeyGlyphPainter(ink),
-    );
-    final mark = Semantics(
+    return Semantics(
       label: kAppName,
       child: ExcludeSemantics(
-        child: SizedBox(
+        child: Image.asset(
+          'assets/brand/c3_key_shield.png',
           width: size,
           height: size,
-          child: Center(child: glyph),
+          filterQuality: FilterQuality.high,
+          gaplessPlayback: true,
         ),
       ),
     );
-    if (vaultGlass(context)) {
-      return GlassPanel(blur: true, radius: 28, child: mark);
-    }
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        color: dark ? const Color(0xFF141414) : Colors.white,
-        border: Border.all(
-          color: dark ? const Color(0x66FFFFFF) : const Color(0xFFE3E6EC),
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x33000000),
-            blurRadius: 18,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
-      child: mark,
-    );
   }
-}
-
-class _KeyGlyphPainter extends CustomPainter {
-  const _KeyGlyphPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * 0.08
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final head = Offset(size.width * 0.36, size.height * 0.36);
-    final radius = size.width * 0.18;
-    canvas.drawCircle(head, radius, paint);
-    final shaftStart = Offset(head.dx + radius * 0.7, head.dy + radius * 0.7);
-    final shaftEnd = Offset(size.width * 0.82, size.height * 0.82);
-    canvas.drawLine(shaftStart, shaftEnd, paint);
-    final tooth = size.width * 0.14;
-    canvas.drawLine(
-      Offset(shaftEnd.dx - tooth, shaftEnd.dy),
-      Offset(shaftEnd.dx - tooth, shaftEnd.dy - tooth),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(shaftEnd.dx, shaftEnd.dy - tooth * 0.15),
-      Offset(shaftEnd.dx, shaftEnd.dy - tooth),
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_KeyGlyphPainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 class _FeatureLine extends StatelessWidget {

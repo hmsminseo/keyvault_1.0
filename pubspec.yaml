@@ -68,6 +68,7 @@ flutter:
   assets:
     - assets/brand/mh2_mark.svg
     - assets/brand/mh2_mark_clean.svg
+    - assets/brand/c3_key_shield.png
   fonts:
     - family: KeyvaultSans
       fonts:

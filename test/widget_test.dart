@@ -171,8 +171,17 @@ void main() {
         await _pump(
           tester,
           screenshot: screen,
-          lightOnly: light,
+          lightOnly: false,
+          liquidGlass: true,
+          light: light,
           locale: const Locale('en'),
+        );
+        final context = tester.element(find.byType(MaterialApp));
+        await tester.runAsync(
+          () => precacheImage(
+            const AssetImage('assets/brand/c3_key_shield.png'),
+            context,
+          ),
         );
         await tester.pump(const Duration(milliseconds: 400));
       }
