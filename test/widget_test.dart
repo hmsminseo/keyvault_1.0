@@ -680,6 +680,106 @@ void main() {
     expect(find.text('All Items'), findsNothing);
   });
 
+  testWidgets('erase deletes the vault even when biometric cleanup fails', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('kv-erase');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/vault.keyvault';
+    final vault = File(path)..writeAsStringSync('present');
+    File('$path.lockout').writeAsStringSync('{"failures":6}');
+    final settings = SettingsStore.memory()
+      ..languageCode = 'en'
+      ..biometricEnabled = true;
+
+    await tester.binding.setSurfaceSize(const Size(412, 915));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.binding.setSurfaceSize(null);
+    });
+    await tester.pumpWidget(
+      KeyvaultApp(
+        key: UniqueKey(),
+        core: _CheckingCore(),
+        settings: settings,
+        biometrics: _ThrowingClearBiometric(),
+        vaultPath: path,
+        lightOnly: true,
+        trackIdle: false,
+        motion: Duration.zero,
+      ),
+    );
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).first, 'right-password-ok');
+    await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
+    await tester.pump();
+    await tester.tap(find.text('Settings'));
+    await tester.pump();
+    await tester.tap(find.text('Advanced'));
+    await tester.pump();
+    final list = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Erase everything'),
+      200,
+      scrollable: list,
+    );
+    await tester.tap(find.text('Erase everything'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).last, 'wrong-password');
+    await tester.tap(find.widgetWithText(TextButton, 'Erase'));
+    await tester.pump();
+    expect(vault.existsSync(), isTrue);
+    expect(File('$path.lockout').existsSync(), isTrue);
+    expect(settings.biometricEnabled, isTrue);
+    expect(find.text("I'm new"), findsNothing);
+
+    await tester.tap(find.text('Erase everything'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).last, 'right-password-ok');
+    await tester.tap(find.widgetWithText(TextButton, 'Erase'));
+    await tester.pump();
+    expect(vault.existsSync(), isFalse);
+    expect(File('$path.lockout').existsSync(), isFalse);
+    expect(settings.biometricEnabled, isFalse);
+    expect(find.text("I'm new"), findsOneWidget);
+  });
+
+  testWidgets('a clipboard read error does not escape the clear timer', (
+    tester,
+  ) async {
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await _pump(
+      tester,
+      screenshot: 'detail',
+      lightOnly: true,
+      clipboardClearSeconds: 1,
+    );
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.getData') {
+          throw PlatformException(code: 'clipboard');
+        }
+        return null;
+      },
+    );
+    await tester.tap(find.byTooltip('Copy password'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byTooltip('Copy password'), findsOneWidget);
+  });
+
   testWidgets('settings switches to liquid glass and can turn the blur off', (
     tester,
   ) async {
@@ -1223,6 +1323,7 @@ Future<void> _pump(
   bool light = false,
   bool reduceTransparency = false,
   String? stagedRestore,
+  int? clipboardClearSeconds,
 }) async {
   await tester.binding.setSurfaceSize(size);
   tester.view.devicePixelRatio = 1;
@@ -1237,6 +1338,9 @@ Future<void> _pump(
     ..liquidGlass = liquidGlass
     ..reduceTransparency = reduceTransparency
     ..theme = light ? AppThemeChoice.light : AppThemeChoice.dark;
+  if (clipboardClearSeconds != null) {
+    settings.clipboardClearSeconds = clipboardClearSeconds;
+  }
   await tester.pumpWidget(
     KeyvaultApp(
       key: UniqueKey(),
@@ -1313,6 +1417,23 @@ class _Stored {
   bool auditExcluded;
   List<String> tags;
   List<FieldValue> fields;
+}
+
+class _CheckingCore extends _FakeCore {
+  @override
+  Future<SessionInfo> unlockVault(String path, String password) async {
+    if (password != 'right-password-ok') {
+      throw Exception('wrong_password');
+    }
+    return super.unlockVault(path, password);
+  }
+}
+
+class _ThrowingClearBiometric extends UnavailableBiometric {
+  @override
+  Future<void> clear() async {
+    throw Exception('storage');
+  }
 }
 
 class _RestoreCore extends _FakeCore {

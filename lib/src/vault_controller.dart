@@ -773,9 +773,13 @@ class VaultController {
         if (generation != _copyGeneration) {
           return;
         }
-        final current = await Clipboard.getData(Clipboard.kTextPlain);
-        if (current?.text == value) {
-          await Clipboard.setData(const ClipboardData(text: ''));
+        try {
+          final current = await Clipboard.getData(Clipboard.kTextPlain);
+          if (current?.text == value) {
+            await Clipboard.setData(const ClipboardData(text: ''));
+          }
+        } catch (_) {
+          // A platform clipboard error must not surface as an unhandled future.
         }
       }),
     );
@@ -855,6 +859,10 @@ class VaultController {
   }
 
   /// Deletes the vault file after the master password opens it.
+  ///
+  /// Once the file is gone, the open session is dropped even if clearing
+  /// biometrics or saving settings fails. Otherwise the next edit would
+  /// write the vault back.
   Future<bool> eraseEverything(String password) async {
     try {
       final info = await core.unlockVault(vaultPath, password);
@@ -866,15 +874,32 @@ class VaultController {
     }
     final vault = File(vaultPath);
     final lockout = File('${vault.path}.lockout');
+    try {
+      if (vault.existsSync()) {
+        vault.deleteSync();
+      }
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      _notify();
+      return false;
+    }
     if (vault.existsSync()) {
-      vault.deleteSync();
+      errorToken = 'generic';
+      _notify();
+      return false;
     }
-    if (lockout.existsSync()) {
-      lockout.deleteSync();
-    }
-    await biometrics.clear();
+    try {
+      if (lockout.existsSync()) {
+        lockout.deleteSync();
+      }
+    } catch (_) {}
+    try {
+      await biometrics.clear();
+    } catch (_) {}
     settings.biometricEnabled = false;
-    await settings.save();
+    try {
+      await settings.save();
+    } catch (_) {}
     lock();
     return true;
   }
