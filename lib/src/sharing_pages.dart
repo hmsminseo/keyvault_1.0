@@ -694,13 +694,12 @@ class _HexBlocks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyLarge
-        ?.copyWith(
-          fontFamily: 'monospace',
-          fontFamilyFallback: const ['KeyvaultSans'],
-          letterSpacing: 0.6,
-          fontWeight: FontWeight.w600,
-        );
+    final style = Theme.of(context).textTheme.bodyLarge?.copyWith(
+      fontFamily: 'monospace',
+      fontFamilyFallback: const ['KeyvaultSans'],
+      letterSpacing: 0.6,
+      fontWeight: FontWeight.w600,
+    );
     final parts = groups.split(RegExp(r'\s+')).where((part) => part.isNotEmpty);
     return SelectionArea(
       child: Wrap(
@@ -1046,23 +1045,48 @@ class _WideButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final child = Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(icon),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            label,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-          ),
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final enabled = onPressed != null;
+    final foreground = !filled
+        ? Theme.of(context).colorScheme.onSurface
+        : enabled
+        ? (dark ? Colors.black : Colors.white)
+        : (dark ? const Color(0xFFBDBDBD) : const Color(0xFF4A4A4A));
+    final background = !filled
+        ? Colors.transparent
+        : enabled
+        ? (dark ? const Color(0xFFE8E8E8) : const Color(0xFF1A1A1A))
+        : (dark ? const Color(0xFF2A2A2A) : const Color(0xFFE4E4E4));
+    final child = IconTheme(
+      data: IconThemeData(color: foreground, size: 20),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: foreground, fontWeight: FontWeight.w600),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: foreground),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: foreground,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
     final style = ButtonStyle(
       minimumSize: const WidgetStatePropertyAll(Size.fromHeight(48)),
+      backgroundColor: WidgetStatePropertyAll(background),
+      foregroundColor: WidgetStatePropertyAll(foreground),
+      overlayColor: WidgetStatePropertyAll(foreground.withValues(alpha: 0.08)),
     );
     return filled
         ? FilledButton(style: style, onPressed: onPressed, child: child)
