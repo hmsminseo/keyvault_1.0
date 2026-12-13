@@ -42,10 +42,9 @@ BiometricOutcome classifyBiometricError(Object error) {
 /// Stores the vault key in Android Keystore-backed storage.
 ///
 /// `flutter_secure_storage` wraps the key with AES-GCM in the Android
-/// Keystore, uses StrongBox when the device has it, and asks for a strong
-/// biometric before a read. `local_auth` checks that biometrics exist and
-/// confirms the user before the key is first stored. The master password
-/// does not go through this path.
+/// Keystore, uses StrongBox when the device has it, and shows the biometric
+/// prompt on the write and on every read. `local_auth` only checks that
+/// biometrics exist. The master password does not go through this path.
 abstract class BiometricStore {
   Future<bool> get isAvailable;
 
@@ -137,14 +136,6 @@ class PlatformBiometric implements BiometricStore {
     required Uint8List vaultKey,
   }) async {
     try {
-      final ok = await _auth.authenticate(
-        localizedReason: reason,
-        biometricOnly: true,
-        persistAcrossBackgrounding: true,
-      );
-      if (!ok) {
-        return false;
-      }
       await _storage.write(
         key: _key,
         value: base64Encode(vaultKey),

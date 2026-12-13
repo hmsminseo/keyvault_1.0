@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:keyvault/app_name.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
+import 'package:keyvault/src/breach_prompt.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/mh2_mark.dart';
 import 'package:keyvault/src/theme.dart';
@@ -587,6 +588,35 @@ class _CreateVaultScreenState extends State<CreateVaultScreen> {
     super.dispose();
   }
 
+  Future<void> _create(BuildContext context) async {
+    final controller = widget.controller;
+    final password = _password.text;
+    final score = controller.strength(password);
+    final acceptable =
+        password.characters.length >= controller.core.minMasterLength &&
+        !repeatedPassword(password) &&
+        score >= 3;
+    if (acceptable) {
+      final choice = await offerBreachCheck(context);
+      if (!context.mounted || choice == null) {
+        return;
+      }
+      if (choice) {
+        try {
+          final count = await controller.core.breachCount(password);
+          if (count > 0) {
+            controller.showError('breached_password');
+            return;
+          }
+        } catch (_) {
+          controller.showError('breach_unavailable');
+          return;
+        }
+      }
+    }
+    await controller.createVault(password, _confirm.text);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -665,13 +695,17 @@ class _CreateVaultScreenState extends State<CreateVaultScreen> {
                 Padding(
                   padding: const EdgeInsetsDirectional.only(top: 8),
                   child: Text(explainToken(l10n, controller.errorToken, min)),
+                )
+              else if (passwordFeedback(l10n, _password.text, score) != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(top: 8),
+                  child: Text(passwordFeedback(l10n, _password.text, score)!),
                 ),
               const SizedBox(height: 24),
               FilledButton(
                 onPressed: controller.busy || !longEnough || !matches
                     ? null
-                    : () =>
-                          controller.createVault(_password.text, _confirm.text),
+                    : () => _create(context),
                 child: Text(
                   controller.busy ? l10n.working : l10n.createVaultButton,
                 ),

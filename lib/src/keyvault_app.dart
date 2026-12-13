@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:keyvault/app_name.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/biometric_store.dart';
+import 'package:keyvault/src/device_status.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/screens.dart';
 import 'package:keyvault/src/secure_screen.dart';
@@ -181,14 +182,24 @@ class _Home extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return switch (controller.phase) {
-      VaultPhase.loading => Scaffold(body: Center(child: Text(l10n.working))),
-      VaultPhase.welcome => WelcomeScreen(controller: controller),
-      VaultPhase.create => CreateVaultScreen(controller: controller),
-      VaultPhase.restore => RestoreScreen(controller: controller),
-      VaultPhase.unlock => UnlockScreen(controller: controller),
-      VaultPhase.ready => _VaultShell(controller: controller, motion: motion),
-    };
+    return Stack(
+      children: [
+        switch (controller.phase) {
+          VaultPhase.loading => Scaffold(
+            body: Center(child: Text(l10n.working)),
+          ),
+          VaultPhase.welcome => WelcomeScreen(controller: controller),
+          VaultPhase.create => CreateVaultScreen(controller: controller),
+          VaultPhase.restore => RestoreScreen(controller: controller),
+          VaultPhase.unlock => UnlockScreen(controller: controller),
+          VaultPhase.ready => _VaultShell(
+            controller: controller,
+            motion: motion,
+          ),
+        },
+        const Positioned(top: 0, left: 0, right: 0, child: TamperBanner()),
+      ],
+    );
   }
 }
 

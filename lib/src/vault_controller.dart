@@ -292,6 +292,11 @@ class VaultController {
     }
   }
 
+  void showError(String token) {
+    errorToken = token;
+    _notify();
+  }
+
   Future<void> createVault(String password, String confirm) async {
     if (password != confirm) {
       errorToken = 'mismatch';
@@ -1447,6 +1452,7 @@ class VaultController {
           'holder': 'Ada Lovelace',
           'number': '4111111111114242',
           'expiry': '12/30',
+          'cvv': '123',
         },
       ),
     );

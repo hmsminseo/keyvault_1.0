@@ -16,6 +16,7 @@ import 'package:keyvault/src/keyvault_app.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_store.dart';
+import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1069,7 +1070,9 @@ void main() {
     expect(picker.saves, 0);
     await tester.enterText(find.byType(TextField).last, 'right-password');
     await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
     await tester.pump();
     expect(picker.saves, 1);
     expect(find.text('Master password'), findsNothing);
@@ -1292,13 +1295,14 @@ void main() {
         isNull,
       );
       await _savePng(tester, '$dir/sharing-share-disabled-light.png');
-      await _reveal(tester, find.text('Example Bank'));
-      await tester.tap(find.text('Example Bank'));
+      await _reveal(tester, find.text('Forum'));
+      await tester.tap(find.text('Forum'));
       await tester.pump();
       await _reveal(tester, find.text('Ada'));
       await tester.tap(find.text('Ada'));
       await tester.pump();
-      await _reveal(tester, find.text('Create share'));
+      await tester.ensureVisible(find.text('Forum'));
+      await tester.pump();
       expect(find.textContaining('Compare the fingerprint'), findsNothing);
       expect(
         tester
@@ -1410,9 +1414,256 @@ void main() {
         _expectPngSize(File('$dir/$name'), 412, 915);
       }
       await _writeSettingsSheet(tester, dir);
+
+      final device = const MethodChannel('app.keyvault/device');
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          device,
+          null,
+        ),
+      );
+
+      await _pump(
+        tester,
+        screenshot: 'create',
+        lightOnly: false,
+        liquidGlass: true,
+        light: false,
+        locale: const Locale('en'),
+      );
+      await tester.enterText(find.byType(TextField).at(0), 'aaaaaaaaaaaa');
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).at(1), 'aaaaaaaaaaaa');
+      await tester.pump();
+      await tester.tap(find.text('Create vault'));
+      await tester.pump();
+      expect(
+        find.text(
+          'This password repeats the same characters. Use a longer mix.',
+        ),
+        findsOneWidget,
+      );
+      await _savePng(tester, '$dir/weak-master-dark.png');
+      _expectPngSize(File('$dir/weak-master-dark.png'), 412, 915);
+
+      await _pump(
+        tester,
+        screenshot: 'create',
+        lightOnly: false,
+        liquidGlass: true,
+        light: false,
+        locale: const Locale('en'),
+      );
+      await tester.tap(find.text('Create vault'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Check for known breaches?'), findsOneWidget);
+      expect(find.text('Not now'), findsOneWidget);
+      await _savePngOf(
+        tester,
+        find.text('Check for known breaches?'),
+        '$dir/breach-offer-dark.png',
+      );
+      _expectPngSize(File('$dir/breach-offer-dark.png'), 412, 915);
+
+      await _pump(
+        tester,
+        screenshot: 'settings',
+        lightOnly: false,
+        liquidGlass: true,
+        light: true,
+        locale: const Locale('en'),
+      );
+      await tester.tap(find.text('Advanced'));
+      await tester.pump();
+      await tester.scrollUntilVisible(
+        find.text('Check compromised passwords'),
+        200,
+        scrollable: find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.tap(find.text('Check compromised passwords'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Example Bank'), findsOneWidget);
+      expect(find.text('Mail'), findsOneWidget);
+      expect(
+        find.text('2 saved passwords appeared in known breaches.'),
+        findsOneWidget,
+      );
+      await _savePngOf(
+        tester,
+        find.text('2 saved passwords appeared in known breaches.'),
+        '$dir/breach-results-light.png',
+      );
+      _expectPngSize(File('$dir/breach-results-light.png'), 412, 915);
+
+      await _pump(
+        tester,
+        screenshot: 'list',
+        lightOnly: false,
+        liquidGlass: true,
+        light: false,
+        locale: const Locale('en'),
+      );
+      final itemScroll = find.descendant(
+        of: find.byType(CustomScrollView),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Visa'),
+        300,
+        scrollable: itemScroll,
+      );
+      await tester.drag(itemScroll, const Offset(0, -360));
+      await tester.pump();
+      await tester.tap(find.text('Visa'));
+      await tester.pump();
+      expect(find.text('Ada Lovelace'), findsOneWidget);
+      expect(find.text('•••• 4242'), findsOneWidget);
+      expect(find.text('•••'), findsOneWidget);
+      await _savePng(tester, '$dir/card-masked-dark.png');
+      _expectPngSize(File('$dir/card-masked-dark.png'), 412, 915);
+
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        device,
+        (call) async => call.method == 'keystore' ? 'strongbox' : null,
+      );
+      await _pump(
+        tester,
+        screenshot: 'settings',
+        lightOnly: false,
+        liquidGlass: true,
+        light: false,
+        locale: const Locale('en'),
+      );
+      await tester.tap(find.text('Advanced'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('StrongBox'), findsOneWidget);
+      await _savePng(tester, '$dir/advanced-strongbox-dark.png');
+      _expectPngSize(File('$dir/advanced-strongbox-dark.png'), 412, 915);
+
+      final unverified = _FakeCore()..previewVerified = false;
+      await _pump(
+        tester,
+        screenshot: 'settings',
+        lightOnly: false,
+        liquidGlass: true,
+        locale: const Locale('en'),
+        core: unverified,
+      );
+      await tester.tap(find.text('Advanced'));
+      await tester.pump();
+      await tester.tap(find.text('Sharing keys'));
+      await tester.pump();
+      await tester.pump();
+      await _scrollTap(tester, 'Import a shared item');
+      await tester.tap(find.text('Add to vault'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        find.text(
+          'This sender is not verified. Read these six words together before you import.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('amber'), findsWidgets);
+      await _savePngOf(
+        tester,
+        find.text(
+          'This sender is not verified. Read these six words together before you import.',
+        ),
+        '$dir/sharing-unverified-import-dark.png',
+      );
+      _expectPngSize(File('$dir/sharing-unverified-import-dark.png'), 412, 915);
+
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(device, (
+        call,
+      ) async {
+        if (call.method == 'integrity') {
+          return {
+            'cert': '00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF',
+            'root': ['test-keys'],
+          };
+        }
+        return null;
+      });
+      await _pump(
+        tester,
+        screenshot: 'list',
+        lightOnly: false,
+        liquidGlass: true,
+        light: false,
+        locale: const Locale('en'),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(
+        find.text('This copy of Keyvault may have been changed'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('The app signature does not match the release build.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('This device shows signs of root access.'),
+        findsOneWidget,
+      );
+      await _savePng(tester, '$dir/tamper-warning-dark.png');
+      _expectPngSize(File('$dir/tamper-warning-dark.png'), 412, 915);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        device,
+        null,
+      );
+
+      await _pump(
+        tester,
+        screenshot: 'settings',
+        lightOnly: false,
+        liquidGlass: true,
+        light: false,
+        locale: const Locale('en'),
+      );
+      await tester.tap(find.text('Advanced'));
+      await tester.pump();
+      await tester.tap(find.text('Sharing keys'));
+      await tester.pump();
+      await tester.pump();
+      await _scrollTap(tester, 'Share an item');
+      await _reveal(tester, find.text('Create share'));
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Create share'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await _savePng(tester, '$dir/sharing-share-disabled-dark.png');
+      await _reveal(tester, find.text('Forum'));
+      await tester.tap(find.text('Forum'));
+      await tester.pump();
+      await _reveal(tester, find.text('Ada'));
+      await tester.tap(find.text('Ada'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Forum'));
+      await tester.pump();
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Create share'),
+            )
+            .onPressed,
+        isNotNull,
+      );
+      await _savePng(tester, '$dir/sharing-share-verified-dark.png');
     },
     skip: (Platform.environment['KEYVAULT_GLASS_SHOTS'] ?? '').isEmpty,
-    timeout: const Timeout(Duration(minutes: 2)),
+    timeout: const Timeout(Duration(minutes: 5)),
   );
 }
 
@@ -1768,6 +2019,7 @@ class _FakeCore implements VaultCore {
   var seals = 0;
   var imports = 0;
   String? previewError;
+  bool previewVerified = true;
   String acceptedPassword = 'right-password';
 
   @override
@@ -1775,17 +2027,39 @@ class _FakeCore implements VaultCore {
 
   @override
   int passwordStrength(String password) {
+    if (password.isEmpty || repeatedPassword(password)) {
+      return 0;
+    }
     if (password.length >= 20) {
       return 4;
+    }
+    if (password.length >= 16) {
+      return 3;
     }
     if (password.length >= 12) {
       return 2;
     }
-    return password.isEmpty ? 0 : 1;
+    return 1;
   }
 
   @override
+  Future<int> breachCount(String password) async =>
+      password.contains('pwned') ? 4 : 0;
+
+  @override
+  Future<List<String>> breachedItemTitles(BigInt sessionId) async => const [
+    'Example Bank',
+    'Mail',
+  ];
+
+  @override
   Future<SessionInfo> createVault(String path, String password) async {
+    if (repeatedPassword(password)) {
+      throw Exception('repeated_password');
+    }
+    if (passwordStrength(password) < 3) {
+      throw Exception('weak_password');
+    }
     return SessionInfo(sessionId: _session, vaultId: 'vault');
   }
 
@@ -2082,7 +2356,7 @@ class _FakeCore implements VaultCore {
     }
     return SharePreview(
       senderName: 'Ada',
-      verified: true,
+      verified: previewVerified,
       known: true,
       alreadyImported: false,
       hexGroups: '1111 2222 3333 4444 5555 6666 7777 8888',
@@ -2137,9 +2411,8 @@ Future<void> _loadPreviewFonts(WidgetTester tester) async {
       ..addFont(
         Future.value(
           ByteData.sublistView(
-            File(
-              '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',
-            ).readAsBytesSync(),
+            File('/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf')
+                .readAsBytesSync(),
           ),
         ),
       );

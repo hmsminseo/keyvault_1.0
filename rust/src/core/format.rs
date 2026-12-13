@@ -157,9 +157,7 @@ pub(crate) fn change_password(
     opened: &mut OpenedVault,
     new_password: &SecretString,
 ) -> Result<(), Error> {
-    if new_password.expose_secret().chars().count() < crypto::MIN_MASTER_CHARS {
-        return Err(Error::WeakPassword);
-    }
+    super::strength::accept_master_password(new_password.expose_secret())?;
     let mut kdf = kdf_from_header(&opened.header)?;
     crypto::fill_random(&mut kdf.salt)?;
     let kek = crypto::derive_kek(new_password, &kdf)?;

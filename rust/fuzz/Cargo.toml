@@ -1,0 +1,69 @@
+# Build with nightly from this directory. libFuzzer needs libstdc++ on the
+# link line: LIBRARY_PATH and `CXX=g++`. AddressSanitizer is not enabled:
+# rustc rejects -Zsanitizer on proc-macro crates such as zeroize_derive.
+# The fuzzing feature on the library crate forces the tiny Argon2 parameters.
+[package]
+name = "keyvault-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+license = "UNLICENSED"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+rust_lib_keyvault = { path = "..", features = ["fuzzing"] }
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "validate_sealed"
+path = "fuzz_targets/validate_sealed.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "unlock_with_password"
+path = "fuzz_targets/unlock_with_password.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "migrate_v1"
+path = "fuzz_targets/migrate_v1.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "open_share"
+path = "fuzz_targets/open_share.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "decode_card"
+path = "fuzz_targets/decode_card.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "decode_qr_luma"
+path = "fuzz_targets/decode_qr_luma.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "totp_code"
+path = "fuzz_targets/totp_code.rs"
+test = false
+doc = false
+bench = false

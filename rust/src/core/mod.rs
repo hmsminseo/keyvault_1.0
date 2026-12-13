@@ -4,6 +4,7 @@ pub(crate) mod crypto;
 pub(crate) mod error;
 pub(crate) mod format;
 pub(crate) mod generator;
+pub(crate) mod hibp;
 pub(crate) mod session;
 pub(crate) mod share;
 pub(crate) mod store;

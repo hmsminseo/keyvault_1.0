@@ -794,7 +794,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyPolicyBody =>
-      'This app does not use the network. The vault and these settings stay on this device.';
+      'The vault and these settings stay on this device. The only network call is an optional check you start yourself: Have I Been Pwned receives the first five characters of a password hash, over HTTPS, and Keyvault compares the rest on this device. Nothing else is sent.';
 
   @override
   String get termsOfUse => 'Terms of use';
@@ -922,4 +922,76 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sharingUnverifiedImport =>
       'This sender is not verified. Read these six words together before you import.';
+
+  @override
+  String get passwordRepeated =>
+      'This password repeats the same characters. Use a longer mix.';
+
+  @override
+  String get passwordWeakScore =>
+      'This password is too easy to guess. A longer phrase is harder to crack.';
+
+  @override
+  String get breachedPassword =>
+      'This password has appeared in known breaches. Choose a different one.';
+
+  @override
+  String get breachUnavailable =>
+      'The breach check could not be reached. Try again, or continue without it.';
+
+  @override
+  String get breachOfferTitle => 'Check for known breaches?';
+
+  @override
+  String get breachOfferBody =>
+      'Keyvault can ask Have I Been Pwned whether this password has appeared in a breach. Only the first five characters of a hash are sent, over HTTPS. Nothing is sent unless you choose Check.';
+
+  @override
+  String get breachCheck => 'Check';
+
+  @override
+  String get breachNotNow => 'Not now';
+
+  @override
+  String get breachResultsTitle => 'Known breaches';
+
+  @override
+  String get breachResultsNone =>
+      'None of the saved passwords appeared in known breaches.';
+
+  @override
+  String breachResultsCount(int count) {
+    return '$count saved passwords appeared in known breaches.';
+  }
+
+  @override
+  String get keystoreTitle => 'Key storage';
+
+  @override
+  String get keystoreStrongbox => 'StrongBox';
+
+  @override
+  String get keystoreTee => 'Hardware (TEE)';
+
+  @override
+  String get keystoreUnknown => 'Not reported by this device';
+
+  @override
+  String get keystoreHelp => 'Where this device keeps keys. Read only.';
+
+  @override
+  String get tamperTitle => 'This copy of Keyvault may have been changed';
+
+  @override
+  String get tamperCert =>
+      'The app signature does not match the release build.';
+
+  @override
+  String get tamperRoot => 'This device shows signs of root access.';
+
+  @override
+  String get done => 'Done';
+
+  @override
+  String get tamperDismiss => 'Dismiss';
 }

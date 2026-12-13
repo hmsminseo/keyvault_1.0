@@ -2,12 +2,17 @@ package app.keyvault.keyvault
 
 import android.content.ClipData
 import android.content.ClipDescription
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
+import android.os.SystemClock
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.core.view.WindowCompat
+import java.io.File
+import java.security.MessageDigest
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -88,6 +93,83 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "app.keyvault/device",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "clock" -> result.success(clockSample())
+                "integrity" -> result.success(integritySample())
+                "keystore" -> result.success(keystoreLevel())
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun clockSample(): Map<String, Any> {
+        val boot = try {
+            Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT)
+        } catch (_: Settings.SettingNotFoundException) {
+            0
+        }
+        return mapOf(
+            "wallMs" to System.currentTimeMillis(),
+            "elapsedMs" to SystemClock.elapsedRealtime().toString(),
+            "bootCount" to boot,
+        )
+    }
+
+    private fun integritySample(): Map<String, Any> {
+        return mapOf(
+            "cert" to signingCertSha256(),
+            "root" to rootSigns(),
+        )
+    }
+
+    private fun signingCertSha256(): String {
+        val info = packageManager.getPackageInfo(
+            packageName,
+            PackageManager.GET_SIGNING_CERTIFICATES,
+        )
+        val cert = info.signingInfo?.apkContentsSigners?.firstOrNull() ?: return ""
+        val digest = MessageDigest.getInstance("SHA-256").digest(cert.toByteArray())
+        return digest.joinToString(":") { byte -> "%02X".format(byte) }
+    }
+
+    private fun rootSigns(): List<String> {
+        val signs = mutableListOf<String>()
+        if (Build.TAGS?.contains("test-keys") == true) {
+            signs.add("test-keys")
+        }
+        val paths = listOf(
+            "/system/bin/su",
+            "/system/xbin/su",
+            "/sbin/su",
+            "/system/su",
+            "/system/bin/.ext/.su",
+            "/system/usr/we-need-root/su",
+            "/sbin/.magisk",
+            "/data/adb/magisk",
+            "/system/app/Superuser.apk",
+            "/system/app/SuperSU.apk",
+        )
+        for (path in paths) {
+            if (File(path).exists()) {
+                signs.add(path)
+            }
+        }
+        return signs
+    }
+
+    private fun keystoreLevel(): String {
+        val features = packageManager
+        if (features.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)) {
+            return "strongbox"
+        }
+        if (features.hasSystemFeature(PackageManager.FEATURE_HARDWARE_KEYSTORE)) {
+            return "tee"
+        }
+        return "unknown"
     }
 
     private fun preferHighestRefreshRate() {

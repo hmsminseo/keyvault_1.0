@@ -771,7 +771,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get privacyPolicy => '개인정보 처리방침';
 
   @override
-  String get privacyPolicyBody => '이 앱은 네트워크를 사용하지 않습니다. 보관함과 이 설정은 기기에만 있습니다.';
+  String get privacyPolicyBody =>
+      '보관함과 이 설정은 기기에만 있습니다. 네트워크를 쓰는 경우는 직접 시작한 선택 확인뿐입니다. Have I Been Pwned에는 비밀번호 해시의 앞 다섯 글자만 HTTPS로 보내지고, 나머지는 이 기기에서 비교합니다. 그 외에는 아무것도 보내지 않습니다.';
 
   @override
   String get termsOfUse => '이용 약관';
@@ -893,4 +894,70 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get sharingUnverifiedImport =>
       '이 보낸 사람은 확인되지 않았습니다. 가져오기 전에 이 단어 여섯 개를 함께 읽으세요.';
+
+  @override
+  String get passwordRepeated => '이 비밀번호는 같은 문자를 반복합니다. 더 길게 섞어 보세요.';
+
+  @override
+  String get passwordWeakScore => '이 비밀번호는 맞히기 쉽습니다. 더 긴 문장이 깨기 어렵습니다.';
+
+  @override
+  String get breachedPassword => '이 비밀번호는 알려진 유출에 있습니다. 다른 비밀번호를 고르세요.';
+
+  @override
+  String get breachUnavailable => '유출 확인에 연결하지 못했습니다. 다시 시도하거나, 확인 없이 계속하세요.';
+
+  @override
+  String get breachOfferTitle => '알려진 유출을 확인할까요?';
+
+  @override
+  String get breachOfferBody =>
+      '이 비밀번호가 유출에 있었는지 Have I Been Pwned에 물어볼 수 있습니다. 해시의 앞 다섯 글자만 HTTPS로 보내집니다. 확인을 고르기 전에는 아무것도 보내지 않습니다.';
+
+  @override
+  String get breachCheck => '확인';
+
+  @override
+  String get breachNotNow => '지금은 안 함';
+
+  @override
+  String get breachResultsTitle => '알려진 유출';
+
+  @override
+  String get breachResultsNone => '저장된 비밀번호 중 알려진 유출에 있는 것은 없습니다.';
+
+  @override
+  String breachResultsCount(int count) {
+    return '저장된 비밀번호 $count개가 알려진 유출에 있습니다.';
+  }
+
+  @override
+  String get keystoreTitle => '키 저장소';
+
+  @override
+  String get keystoreStrongbox => 'StrongBox';
+
+  @override
+  String get keystoreTee => '하드웨어(TEE)';
+
+  @override
+  String get keystoreUnknown => '이 기기가 보고하지 않음';
+
+  @override
+  String get keystoreHelp => '이 기기가 키를 보관하는 곳입니다. 읽기 전용입니다.';
+
+  @override
+  String get tamperTitle => '이 Keyvault 사본이 바뀌었을 수 있습니다';
+
+  @override
+  String get tamperCert => '앱 서명이 출시 빌드와 다릅니다.';
+
+  @override
+  String get tamperRoot => '이 기기에 루팅 흔적이 있습니다.';
+
+  @override
+  String get done => '완료';
+
+  @override
+  String get tamperDismiss => '닫기';
 }

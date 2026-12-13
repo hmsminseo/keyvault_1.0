@@ -20,6 +20,8 @@ pub enum Error {
     SessionExpired,
     #[error("weak_password")]
     WeakPassword,
+    #[error("repeated_password")]
+    RepeatedPassword,
     #[error("invalid_input")]
     InvalidInput,
     #[error("vault_id_mismatch")]

@@ -1580,7 +1580,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyPolicyBody.
   ///
   /// In en, this message translates to:
-  /// **'This app does not use the network. The vault and these settings stay on this device.'**
+  /// **'The vault and these settings stay on this device. The only network call is an optional check you start yourself: Have I Been Pwned receives the first five characters of a password hash, over HTTPS, and Keyvault compares the rest on this device. Nothing else is sent.'**
   String get privacyPolicyBody;
 
   /// No description provided for @termsOfUse.
@@ -1816,6 +1816,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This sender is not verified. Read these six words together before you import.'**
   String get sharingUnverifiedImport;
+
+  /// No description provided for @passwordRepeated.
+  ///
+  /// In en, this message translates to:
+  /// **'This password repeats the same characters. Use a longer mix.'**
+  String get passwordRepeated;
+
+  /// No description provided for @passwordWeakScore.
+  ///
+  /// In en, this message translates to:
+  /// **'This password is too easy to guess. A longer phrase is harder to crack.'**
+  String get passwordWeakScore;
+
+  /// No description provided for @breachedPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'This password has appeared in known breaches. Choose a different one.'**
+  String get breachedPassword;
+
+  /// No description provided for @breachUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The breach check could not be reached. Try again, or continue without it.'**
+  String get breachUnavailable;
+
+  /// No description provided for @breachOfferTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for known breaches?'**
+  String get breachOfferTitle;
+
+  /// No description provided for @breachOfferBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyvault can ask Have I Been Pwned whether this password has appeared in a breach. Only the first five characters of a hash are sent, over HTTPS. Nothing is sent unless you choose Check.'**
+  String get breachOfferBody;
+
+  /// No description provided for @breachCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get breachCheck;
+
+  /// No description provided for @breachNotNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get breachNotNow;
+
+  /// No description provided for @breachResultsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Known breaches'**
+  String get breachResultsTitle;
+
+  /// No description provided for @breachResultsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None of the saved passwords appeared in known breaches.'**
+  String get breachResultsNone;
+
+  /// No description provided for @breachResultsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} saved passwords appeared in known breaches.'**
+  String breachResultsCount(int count);
+
+  /// No description provided for @keystoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Key storage'**
+  String get keystoreTitle;
+
+  /// No description provided for @keystoreStrongbox.
+  ///
+  /// In en, this message translates to:
+  /// **'StrongBox'**
+  String get keystoreStrongbox;
+
+  /// No description provided for @keystoreTee.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware (TEE)'**
+  String get keystoreTee;
+
+  /// No description provided for @keystoreUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Not reported by this device'**
+  String get keystoreUnknown;
+
+  /// No description provided for @keystoreHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Where this device keeps keys. Read only.'**
+  String get keystoreHelp;
+
+  /// No description provided for @tamperTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This copy of Keyvault may have been changed'**
+  String get tamperTitle;
+
+  /// No description provided for @tamperCert.
+  ///
+  /// In en, this message translates to:
+  /// **'The app signature does not match the release build.'**
+  String get tamperCert;
+
+  /// No description provided for @tamperRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'This device shows signs of root access.'**
+  String get tamperRoot;
+
+  /// No description provided for @done.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get done;
+
+  /// No description provided for @tamperDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get tamperDismiss;
 }
 
 class _AppLocalizationsDelegate

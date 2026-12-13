@@ -25,6 +25,9 @@ migrate_working_dir/
 
 # Rust
 /rust/target/
+/rust/fuzz/target/
+/rust/fuzz/artifacts/
+/rust/fuzz/corpus/
 **/*.rs.bk
 
 # Signing material never belongs in the repo.

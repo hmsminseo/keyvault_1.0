@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:keyvault/src/device_status.dart';
 import 'package:keyvault/src/rust/api/vault.dart' as rust;
 
 /// The Dart view of the Rust core. Widget tests use a fake.
@@ -7,6 +8,10 @@ abstract class VaultCore {
   int get minMasterLength;
 
   int passwordStrength(String password);
+
+  Future<int> breachCount(String password);
+
+  Future<List<String>> breachedItemTitles(BigInt sessionId);
 
   Future<rust.SessionInfo> createVault(String path, String password);
 
@@ -97,18 +102,40 @@ class RustVaultCore implements VaultCore {
       rust.passwordStrength(password: password);
 
   @override
+  Future<int> breachCount(String password) =>
+      rust.breachCount(password: password);
+
+  @override
+  Future<List<String>> breachedItemTitles(BigInt sessionId) =>
+      rust.breachedItemTitles(sessionId: sessionId);
+
+  @override
   Future<rust.SessionInfo> createVault(String path, String password) {
     return rust.createVault(path: path, password: password);
   }
 
   @override
-  Future<rust.SessionInfo> unlockVault(String path, String password) {
-    return rust.unlockVault(path: path, password: password);
+  Future<rust.SessionInfo> unlockVault(String path, String password) async {
+    final clock = await AttemptSample.now();
+    return rust.unlockVault(
+      path: path,
+      password: password,
+      wallMs: clock.wallMs,
+      elapsedMs: clock.elapsedMs,
+      bootCount: clock.bootCount,
+    );
   }
 
   @override
-  Future<void> confirmMasterPassword(BigInt sessionId, String password) {
-    return rust.confirmMasterPassword(sessionId: sessionId, password: password);
+  Future<void> confirmMasterPassword(BigInt sessionId, String password) async {
+    final clock = await AttemptSample.now();
+    return rust.confirmMasterPassword(
+      sessionId: sessionId,
+      password: password,
+      wallMs: clock.wallMs,
+      elapsedMs: clock.elapsedMs,
+      bootCount: clock.bootCount,
+    );
   }
 
   @override
@@ -293,6 +320,9 @@ String errorToken(Object error) {
     'tampered',
     'unsupported_version',
     'weak_password',
+    'repeated_password',
+    'breached_password',
+    'breach_unavailable',
     'invalid_input',
     'not_found',
     'session_expired',

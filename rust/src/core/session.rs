@@ -11,12 +11,15 @@ use std::sync::Mutex;
 
 use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroize;
 
-use super::crypto::{KdfParams, VaultKey, MIN_MASTER_CHARS};
+use super::crypto::{KdfParams, VaultKey};
 use super::error::Error;
 use super::format::{self, OpenedVault};
+use super::hibp;
 use super::share::{self, ContactView, Fingerprint, OpenedShare, QrMatrix, ShareField};
 use super::store::{write_private_atomic, FileVaultStore, VaultStore};
+use super::strength;
 use super::vault::{self, ItemDraft, ItemQuery, ItemRow, ItemView};
 
 struct SessionInner {
@@ -34,10 +37,36 @@ static SESSIONS: std::sync::LazyLock<Mutex<HashMap<u64, SessionInner>>> =
     std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
+/// Wall time plus a monotonic sample. A clock set forward shrinks the wall
+/// wait; the elapsed time on the same boot does not move with it. The
+/// longer of the two waits is the one that counts.
+#[derive(Clone, Copy)]
+pub(crate) struct AttemptClock {
+    pub(crate) wall_ms: i64,
+    pub(crate) elapsed_ms: u64,
+    pub(crate) boot_count: u32,
+}
+
+impl AttemptClock {
+    pub(crate) fn wall(wall_ms: i64) -> Self {
+        Self {
+            wall_ms,
+            elapsed_ms: wall_ms.max(0) as u64,
+            boot_count: 1,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Default)]
 struct LockoutState {
     failures: u32,
     locked_until_ms: i64,
+    #[serde(default)]
+    wait_ms: u64,
+    #[serde(default)]
+    elapsed_at_ms: u64,
+    #[serde(default)]
+    boot_count: u32,
 }
 
 fn sessions() -> std::sync::MutexGuard<'static, HashMap<u64, SessionInner>> {
@@ -58,9 +87,9 @@ pub(crate) fn create_session(
 pub(crate) fn unlock_session(
     path: &Path,
     password: SecretString,
-    now_ms: i64,
+    clock: AttemptClock,
 ) -> Result<u64, Error> {
-    enforce_lockout(path, now_ms)?;
+    enforce_lockout(path, clock)?;
     let Some(bytes) = FileVaultStore::new(path).read_sealed()? else {
         return Err(Error::NotFound);
     };
@@ -70,7 +99,7 @@ pub(crate) fn unlock_session(
             Ok(insert(path, opened))
         }
         Err(Error::WrongPassword) => {
-            note_failure(path, now_ms)?;
+            note_failure(path, clock)?;
             Err(Error::WrongPassword)
         }
         Err(error) => Err(error),
@@ -95,13 +124,13 @@ pub(crate) fn lock_session(id: u64) {
 pub(crate) fn confirm_master_password(
     id: u64,
     password: SecretString,
-    now_ms: i64,
+    clock: AttemptClock,
 ) -> Result<(), Error> {
     let path = {
         let map = sessions();
         map.get(&id).ok_or(Error::SessionExpired)?.path.clone()
     };
-    enforce_lockout(&path, now_ms)?;
+    enforce_lockout(&path, clock)?;
     let Some(bytes) = FileVaultStore::new(&path).read_sealed()? else {
         return Err(Error::NotFound);
     };
@@ -112,7 +141,7 @@ pub(crate) fn confirm_master_password(
             Ok(())
         }
         Err(Error::WrongPassword) => {
-            note_failure(&path, now_ms)?;
+            note_failure(&path, clock)?;
             Err(Error::WrongPassword)
         }
         Err(error) => Err(error),
@@ -132,9 +161,7 @@ pub(crate) fn copy_vault_key(id: u64) -> Result<Vec<u8>, Error> {
 }
 
 pub(crate) fn change_master_password(id: u64, new_password: SecretString) -> Result<(), Error> {
-    if new_password.expose_secret().chars().count() < MIN_MASTER_CHARS {
-        return Err(Error::WeakPassword);
-    }
+    strength::accept_master_password(new_password.expose_secret())?;
     let mut map = sessions();
     let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
     format::change_password(&mut session.opened, &new_password)?;
@@ -437,9 +464,48 @@ pub(crate) fn import_share(id: u64, blob: &[u8], now_ms: i64) -> Result<String, 
             .collect(),
     };
     let item_id = session.opened.body.upsert(draft, now_ms)?;
-    session.opened.body.sharing.note_imported(blob);
+    session
+        .opened
+        .body
+        .sharing
+        .note_imported(blob, opened.expires_ms, format::now_ms());
     persist(session)?;
     Ok(item_id)
+}
+
+pub(crate) fn breached_item_titles(id: u64) -> Result<Vec<String>, Error> {
+    let mut secrets = Vec::new();
+    {
+        let map = sessions();
+        let session = map.get(&id).ok_or(Error::SessionExpired)?;
+        for item in session
+            .opened
+            .body
+            .items
+            .iter()
+            .filter(|item| !item.deleted)
+        {
+            let title = item
+                .fields
+                .iter()
+                .find(|field| field.key == "title")
+                .map(|field| field.value.clone())
+                .unwrap_or_default();
+            for field in &item.fields {
+                if field.key == "password" && !field.value.is_empty() {
+                    secrets.push((title.clone(), field.value.clone()));
+                }
+            }
+        }
+    }
+    let mut titles = Vec::new();
+    for (title, mut password) in secrets {
+        if hibp::breach_count(&password)? > 0 && !titles.contains(&title) {
+            titles.push(title);
+        }
+        password.zeroize();
+    }
+    Ok(titles)
 }
 
 fn create_with_kdf(
@@ -448,9 +514,7 @@ fn create_with_kdf(
     kdf: KdfParams,
     now_ms: i64,
 ) -> Result<u64, Error> {
-    if password.expose_secret().chars().count() < MIN_MASTER_CHARS {
-        return Err(Error::WeakPassword);
-    }
+    strength::accept_master_password(password.expose_secret())?;
     let opened = format::create_vault(&password, kdf, now_ms)?;
     let bytes = format::seal(&opened)?;
     FileVaultStore::new(path).write_sealed(&bytes)?;
@@ -504,23 +568,43 @@ fn read_lockout(vault: &Path) -> Result<LockoutState, Error> {
     Ok(serde_json::from_slice(&bytes).unwrap_or_default())
 }
 
-fn enforce_lockout(vault: &Path, now_ms: i64) -> Result<(), Error> {
+fn lockout_remaining(state: &LockoutState, clock: AttemptClock) -> u64 {
+    let wall_left = if clock.wall_ms < state.locked_until_ms {
+        (state.locked_until_ms - clock.wall_ms) as u64
+    } else {
+        0
+    };
+    let elapsed_left = if state.boot_count == 0 || state.wait_ms == 0 {
+        0
+    } else if clock.boot_count == state.boot_count {
+        let passed = clock.elapsed_ms.saturating_sub(state.elapsed_at_ms);
+        state.wait_ms.saturating_sub(passed)
+    } else {
+        // A reboot resets elapsed time. The full wait still applies.
+        state.wait_ms
+    };
+    wall_left.max(elapsed_left)
+}
+
+fn enforce_lockout(vault: &Path, clock: AttemptClock) -> Result<(), Error> {
     let state = read_lockout(vault)?;
-    if now_ms < state.locked_until_ms {
-        let wait_ms = (state.locked_until_ms - now_ms) as u64;
+    let wait_ms = lockout_remaining(&state, clock);
+    if wait_ms > 0 {
         return Err(Error::LockedOut(wait_ms.div_ceil(1000).max(1)));
     }
     Ok(())
 }
 
-fn note_failure(vault: &Path, now_ms: i64) -> Result<(), Error> {
+fn note_failure(vault: &Path, clock: AttemptClock) -> Result<(), Error> {
     let mut state = read_lockout(vault)?;
     state.failures = state.failures.saturating_add(1);
     let delay = delay_secs(state.failures);
-    if delay > 0 {
-        let delay_ms = i64::try_from(delay.saturating_mul(1000)).unwrap_or(i64::MAX);
-        state.locked_until_ms = now_ms.saturating_add(delay_ms);
-    }
+    let delay_ms = delay.saturating_mul(1000);
+    state.wait_ms = delay_ms;
+    state.elapsed_at_ms = clock.elapsed_ms;
+    state.boot_count = clock.boot_count;
+    let delay_i = i64::try_from(delay_ms).unwrap_or(i64::MAX);
+    state.locked_until_ms = clock.wall_ms.saturating_add(delay_i);
     write_private_atomic(
         &lockout_path(vault),
         &serde_json::to_vec(&state).unwrap_or_default(),
@@ -536,11 +620,17 @@ fn clear_lockout(vault: &Path) -> Result<(), Error> {
 }
 
 fn delay_secs(failures: u32) -> u64 {
-    if failures < 5 {
-        return 0;
+    match failures {
+        0 => 0,
+        1 => 1,
+        2 => 2,
+        3 => 4,
+        4 => 8,
+        n => {
+            let shift = (n - 5).min(4);
+            (5u64 << shift).min(60)
+        }
     }
-    let shift = (failures - 5).min(4);
-    (5u64 << shift).min(60)
 }
 
 #[cfg(test)]
@@ -573,20 +663,40 @@ mod tests {
         lock_session(id);
         assert_eq!(vault_id(id).unwrap_err(), Error::SessionExpired);
 
-        for n in 0..4 {
-            let err = unlock_session(&path, pw("not-the-master-password"), 10_000 + i64::from(n))
-                .unwrap_err();
-            assert_eq!(err, Error::WrongPassword);
-        }
         assert_eq!(
-            unlock_session(&path, pw("not-the-master-password"), 20_000).unwrap_err(),
+            unlock_session(
+                &path,
+                pw("not-the-master-password"),
+                AttemptClock::wall(10_000),
+            )
+            .unwrap_err(),
             Error::WrongPassword
         );
         assert!(matches!(
-            unlock_session(&path, pw("correct horse battery staple"), 20_001).unwrap_err(),
+            unlock_session(
+                &path,
+                pw("not-the-master-password"),
+                AttemptClock::wall(10_500),
+            )
+            .unwrap_err(),
             Error::LockedOut(_)
         ));
-        let id = unlock_session(&path, pw("correct horse battery staple"), 90_000).unwrap();
+        // Moving the wall clock forward does not skip the elapsed wait.
+        let skewed = AttemptClock {
+            wall_ms: 1_000_000,
+            elapsed_ms: 10_000,
+            boot_count: 1,
+        };
+        assert!(matches!(
+            unlock_session(&path, pw("correct horse battery staple"), skewed).unwrap_err(),
+            Error::LockedOut(_)
+        ));
+        let id = unlock_session(
+            &path,
+            pw("correct horse battery staple"),
+            AttemptClock::wall(20_000),
+        )
+        .unwrap();
         assert!(vault_id(id).is_ok());
         lock_session(id);
     }
@@ -604,7 +714,12 @@ mod tests {
 
         restore_backup(&src, &dest, pw("correct horse battery staple")).unwrap();
         assert!(dest.exists());
-        let restored = unlock_session(&dest, pw("correct horse battery staple"), 90_000).unwrap();
+        let restored = unlock_session(
+            &dest,
+            pw("correct horse battery staple"),
+            AttemptClock::wall(90_000),
+        )
+        .unwrap();
         assert!(vault_id(restored).is_ok());
         lock_session(restored);
     }
@@ -638,8 +753,12 @@ mod tests {
         std::fs::copy(&path, &backup).unwrap();
         let restored_path = path.with_file_name("restored.keyvault");
         restore_backup(&backup, &restored_path, pw("correct horse battery staple")).unwrap();
-        let again =
-            unlock_session(&restored_path, pw("correct horse battery staple"), 90_000).unwrap();
+        let again = unlock_session(
+            &restored_path,
+            pw("correct horse battery staple"),
+            AttemptClock::wall(90_000),
+        )
+        .unwrap();
         let card_again = sharing_card(again).unwrap();
         assert_eq!(card_again.public_key, card.public_key);
         let contacts = sharing_contacts(again).unwrap();
@@ -658,15 +777,26 @@ mod tests {
         let scratch = Scratch::new();
         let path = scratch.vault();
         let id = fast_create(&path);
-        assert!(confirm_master_password(id, pw("correct horse battery staple"), 2_000).is_ok());
+        assert!(confirm_master_password(
+            id,
+            pw("correct horse battery staple"),
+            AttemptClock::wall(2_000)
+        )
+        .is_ok());
         assert_eq!(
-            confirm_master_password(id, pw("not-the-master-password"), 2_001).unwrap_err(),
+            confirm_master_password(id, pw("not-the-master-password"), AttemptClock::wall(4_000),)
+                .unwrap_err(),
             Error::WrongPassword
         );
         assert!(vault_id(id).is_ok());
         lock_session(id);
         assert_eq!(
-            confirm_master_password(id, pw("correct horse battery staple"), 3_000).unwrap_err(),
+            confirm_master_password(
+                id,
+                pw("correct horse battery staple"),
+                AttemptClock::wall(5_000)
+            )
+            .unwrap_err(),
             Error::SessionExpired
         );
     }

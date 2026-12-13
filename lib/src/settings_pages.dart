@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:keyvault/app_name.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
+import 'package:keyvault/src/breach_prompt.dart';
+import 'package:keyvault/src/device_status.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/mh2_mark.dart';
 import 'package:keyvault/src/settings_store.dart';
@@ -308,13 +310,20 @@ class SettingsPageBody extends StatelessWidget {
           trailing: Icon(_settingsForward(context)),
           onTap: controller.openSharing,
         ),
+        const KeystoreLine(),
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(l10n.lockNow),
           trailing: Icon(_settingsForward(context)),
           onTap: controller.lock,
         ),
-        _soon(context, l10n, l10n.checkCompromised, l10n.checkCompromisedHelp),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.checkCompromised),
+          subtitle: Text(l10n.checkCompromisedHelp),
+          trailing: Icon(_settingsForward(context)),
+          onTap: () => _checkBreaches(context),
+        ),
         _soon(context, l10n, l10n.desktopApp, l10n.desktopAppHelp),
         _soon(context, l10n, l10n.browserExtension, l10n.browserExtensionHelp),
         SwitchListTile(
@@ -511,11 +520,86 @@ class SettingsPageBody extends StatelessWidget {
         ],
       ),
     );
-    if (ok == true) {
-      await controller.changeMasterPassword(next.text, confirm.text);
+    if (ok == true && context.mounted) {
+      final password = next.text;
+      final acceptable =
+          password == confirm.text &&
+          password.characters.length >= controller.core.minMasterLength &&
+          !repeatedPassword(password) &&
+          controller.strength(password) >= 3;
+      if (acceptable) {
+        final choice = await offerBreachCheck(context);
+        if (!context.mounted || choice == null) {
+          next.dispose();
+          confirm.dispose();
+          return;
+        }
+        if (choice) {
+          try {
+            final count = await controller.core.breachCount(password);
+            if (count > 0) {
+              controller.showError('breached_password');
+              next.dispose();
+              confirm.dispose();
+              return;
+            }
+          } catch (_) {
+            controller.showError('breach_unavailable');
+            next.dispose();
+            confirm.dispose();
+            return;
+          }
+        }
+      }
+      await controller.changeMasterPassword(password, confirm.text);
     }
     next.dispose();
     confirm.dispose();
+  }
+
+  Future<void> _checkBreaches(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final id = controller.sessionId;
+    if (id == null) {
+      return;
+    }
+    List<String> titles;
+    try {
+      titles = await controller.core.breachedItemTitles(id);
+    } catch (_) {
+      controller.showError('breach_unavailable');
+      return;
+    }
+    if (!context.mounted) {
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (context) => GlassDialog(
+        title: Text(l10n.breachResultsTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              titles.isEmpty
+                  ? l10n.breachResultsNone
+                  : l10n.breachResultsCount(titles.length),
+            ),
+            for (final title in titles) ...[
+              const SizedBox(height: 8),
+              Text(title),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l10n.done),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _erase(BuildContext context) async {

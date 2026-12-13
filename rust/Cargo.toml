@@ -9,7 +9,7 @@ description = "Local-first vault core for the Keyvault password manager."
 
 [lib]
 name = "rust_lib_keyvault"
-crate-type = ["cdylib", "staticlib"]
+crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
 flutter_rust_bridge = "=2.13.0"
@@ -30,12 +30,16 @@ x25519-dalek = { version = "=3.0.0", features = ["static_secrets", "zeroize"] }
 blake3 = "=1.5.5"
 qrcode = "=0.14.1"
 rqrr = "=0.11.0"
+zxcvbn = "=3.1.0"
+sha1 = { version = "=0.10.6", features = ["std"] }
+ureq = { version = "=2.12.1", default-features = false, features = ["tls"] }
 
 [features]
 fast-kdf = []
+fuzzing = []
 
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)', 'cfg(feature, values("fast-kdf"))'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)', 'cfg(feature, values("fast-kdf", "fuzzing"))'] }
 
 [profile.release]
 opt-level = 3

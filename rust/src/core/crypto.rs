@@ -61,12 +61,17 @@ impl KdfParams {
     }
 
     pub(crate) fn validate(&self) -> Result<(), Error> {
-        let mobile =
-            self.m_kib == DEFAULT_M_KIB && self.t == DEFAULT_T_COST && self.p == DEFAULT_P_COST;
+        // The fuzzer must not be able to request the mobile memory cost.
+        let mobile = !cfg!(feature = "fuzzing")
+            && self.m_kib == DEFAULT_M_KIB
+            && self.t == DEFAULT_T_COST
+            && self.p == DEFAULT_P_COST;
         // Tests and the fuzzer use a tiny parameter set. A vault file may
         // not ask for 256 MiB or ten passes.
-        let fast =
-            cfg!(any(test, feature = "fast-kdf")) && self.m_kib == 32 && self.t == 1 && self.p == 1;
+        let fast = cfg!(any(test, feature = "fast-kdf", feature = "fuzzing"))
+            && self.m_kib == 32
+            && self.t == 1
+            && self.p == 1;
         if mobile || fast {
             Ok(())
         } else {

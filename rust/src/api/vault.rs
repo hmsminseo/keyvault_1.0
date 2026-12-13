@@ -10,6 +10,7 @@ use crate::core::crypto::{self, VaultKey};
 use crate::core::error::Error;
 use crate::core::format::now_ms;
 use crate::core::generator::{self, PasswordOptions};
+use crate::core::hibp;
 use crate::core::session;
 use crate::core::strength;
 use crate::core::totp;
@@ -88,16 +89,41 @@ pub async fn create_vault(path: String, password: String) -> Result<SessionInfo,
         .map_err(Error::token)
 }
 
-pub async fn unlock_vault(path: String, password: String) -> Result<SessionInfo, String> {
+pub async fn unlock_vault(
+    path: String,
+    password: String,
+    wall_ms: i64,
+    elapsed_ms: u64,
+    boot_count: u32,
+) -> Result<SessionInfo, String> {
     let password = SecretString::from(password);
-    session::unlock_session(Path::new(&path), password, now_ms())
+    let clock = attempt_clock(wall_ms, elapsed_ms, boot_count);
+    session::unlock_session(Path::new(&path), password, clock)
         .and_then(info)
         .map_err(Error::token)
 }
 
-pub async fn confirm_master_password(session_id: u64, password: String) -> Result<(), String> {
+pub async fn confirm_master_password(
+    session_id: u64,
+    password: String,
+    wall_ms: i64,
+    elapsed_ms: u64,
+    boot_count: u32,
+) -> Result<(), String> {
     let password = SecretString::from(password);
-    session::confirm_master_password(session_id, password, now_ms()).map_err(Error::token)
+    let clock = attempt_clock(wall_ms, elapsed_ms, boot_count);
+    session::confirm_master_password(session_id, password, clock).map_err(Error::token)
+}
+
+fn attempt_clock(wall_ms: i64, elapsed_ms: u64, boot_count: u32) -> session::AttemptClock {
+    if wall_ms == 0 && elapsed_ms == 0 && boot_count == 0 {
+        return session::AttemptClock::wall(now_ms());
+    }
+    session::AttemptClock {
+        wall_ms: if wall_ms == 0 { now_ms() } else { wall_ms },
+        elapsed_ms,
+        boot_count,
+    }
 }
 
 pub fn unlock_with_key(path: String, mut vault_key: Vec<u8>) -> Result<SessionInfo, String> {
@@ -296,6 +322,16 @@ pub fn password_strength(mut password: String) -> u8 {
     let score = strength::password_strength(&password);
     password.zeroize();
     score
+}
+
+pub fn breach_count(mut password: String) -> Result<u32, String> {
+    let count = hibp::breach_count(&password).map_err(Error::token);
+    password.zeroize();
+    count
+}
+
+pub fn breached_item_titles(session_id: u64) -> Result<Vec<String>, String> {
+    session::breached_item_titles(session_id).map_err(Error::token)
 }
 
 #[flutter_rust_bridge::frb(sync)]

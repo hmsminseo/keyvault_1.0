@@ -55,6 +55,8 @@ void main() {
     await tester.enterText(find.byType(TextField).at(1), master);
     await tester.pump();
     await tester.tap(find.text('Create vault'));
+    await tester.pump();
+    await tester.tap(find.text('Not now'));
     await _until(tester, find.text('All Items'));
     expect(find.text('All Items'), findsWidgets);
 

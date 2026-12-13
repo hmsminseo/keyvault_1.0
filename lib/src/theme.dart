@@ -254,6 +254,49 @@ class StrengthMeter extends StatelessWidget {
   }
 }
 
+bool repeatedPassword(String password) {
+  final chars = password.characters.toList();
+  if (chars.isEmpty) {
+    return false;
+  }
+  if (chars.every((char) => char == chars.first)) {
+    return true;
+  }
+  for (var size = 1; size <= 4; size++) {
+    if (chars.length < size * 2 || chars.length % size != 0) {
+      continue;
+    }
+    final block = chars.sublist(0, size).join();
+    var same = true;
+    for (var index = 0; index < chars.length; index += size) {
+      if (chars.sublist(index, index + size).join() != block) {
+        same = false;
+        break;
+      }
+    }
+    if (same) {
+      return true;
+    }
+  }
+  return false;
+}
+
+String? passwordFeedback(AppLocalizations l10n, String password, int score) {
+  if (password.isEmpty) {
+    return null;
+  }
+  if (password.characters.length < 12) {
+    return l10n.passwordTooShort(12);
+  }
+  if (repeatedPassword(password)) {
+    return l10n.passwordRepeated;
+  }
+  if (score < 3) {
+    return l10n.passwordWeakScore;
+  }
+  return null;
+}
+
 String strengthLabel(AppLocalizations l10n, String password, int score) {
   if (password.isEmpty) {
     return l10n.strengthEmpty;
@@ -279,7 +322,10 @@ String explainToken(AppLocalizations l10n, String? token, int minLength) {
     'damaged' => l10n.damagedVault,
     'tampered' => l10n.tamperedVault,
     'unsupported_version' => l10n.unsupportedVersion,
-    'weak_password' => l10n.passwordTooShort(minLength),
+    'weak_password' => l10n.passwordWeakScore,
+    'repeated_password' => l10n.passwordRepeated,
+    'breached_password' => l10n.breachedPassword,
+    'breach_unavailable' => l10n.breachUnavailable,
     'mismatch' => l10n.passwordsDoNotMatch,
     'totp_invalid' => l10n.totpInvalid,
     'title_required' => l10n.titleRequired,

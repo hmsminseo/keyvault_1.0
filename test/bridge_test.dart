@@ -70,7 +70,13 @@ void main() {
     );
     expect(counts.totp, 1);
     lockVault(sessionId: created.sessionId);
-    final opened = await unlockVault(path: path, password: master);
+    final opened = await unlockVault(
+      path: path,
+      password: master,
+      wallMs: 0,
+      elapsedMs: BigInt.zero,
+      bootCount: 0,
+    );
     final detail = getItem(sessionId: opened.sessionId, id: id);
     expect(detail.category, 'login');
     expect(

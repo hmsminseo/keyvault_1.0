@@ -64,7 +64,6 @@ pub(crate) const MAX_PLAIN_BYTES: usize = 32 * 1024;
 pub(crate) const MAX_QR_BYTES: usize = 1400;
 pub(crate) const MAX_CONTACTS: usize = 128;
 pub(crate) const MAX_CONTACT_NAME: usize = 64;
-const MAX_IMPORTED: usize = 512;
 const MAX_FIELDS: usize = 32;
 const MAX_FIELD_KEY: usize = 32;
 const MAX_FIELD_VALUE: usize = 8 * 1024;
@@ -79,6 +78,11 @@ impl SharingSecret {
     #[cfg(test)]
     pub(crate) fn public_bytes(&self) -> &[u8; KEY_LEN] {
         &self.public
+    }
+
+    #[cfg(feature = "fuzzing")]
+    pub(crate) fn secret_bytes(&self) -> [u8; KEY_LEN] {
+        self.secret
     }
 }
 
@@ -100,14 +104,56 @@ pub(crate) struct Fingerprint {
     pub(crate) words: [String; FINGERPRINT_WORDS],
 }
 
+/// An imported share id. `expires_ms` of `u64::MAX` is a legacy id that is
+/// kept until the vault is erased, because the old file did not store when
+/// the share expired.
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+struct ImportedShare {
+    id: String,
+    #[serde(default = "legacy_expiry")]
+    expires_ms: u64,
+}
+
+fn legacy_expiry() -> u64 {
+    u64::MAX
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ImportedEntry {
+    Id(String),
+    Record(ImportedShare),
+}
+
+fn deserialize_imported<'de, D>(deserializer: D) -> Result<Vec<ImportedShare>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let entries = Vec::<ImportedEntry>::deserialize(deserializer)?;
+    Ok(entries
+        .into_iter()
+        .map(|entry| match entry {
+            ImportedEntry::Id(id) => ImportedShare {
+                id,
+                expires_ms: u64::MAX,
+            },
+            ImportedEntry::Record(record) => record,
+        })
+        .collect())
+}
+
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub(crate) struct SharingRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     secret: Option<Vec<u8>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     contacts: Vec<StoredContact>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    imported: Vec<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "deserialize_imported"
+    )]
+    imported: Vec<ImportedShare>,
 }
 
 impl Drop for SharingRecord {
@@ -157,6 +203,7 @@ pub(crate) struct OpenedShare {
     pub(crate) category: String,
     pub(crate) fields: Vec<ShareField>,
     pub(crate) blob_id: String,
+    pub(crate) expires_ms: i64,
 }
 
 #[derive(Clone, Debug)]
@@ -351,7 +398,19 @@ impl SharingRecord {
 
     pub(crate) fn already_imported(&self, blob: &[u8]) -> bool {
         let id = blob_id(blob);
-        self.imported.iter().any(|known| known == &id)
+        self.imported.iter().any(|known| known.id == id)
+    }
+
+    /// Drops ids whose share window, including clock skew, has passed.
+    /// Legacy ids (`expires_ms == u64::MAX`) stay.
+    pub(crate) fn prune_imported(&mut self, now_ms: i64) {
+        if now_ms < 0 {
+            return;
+        }
+        let now = now_ms as u64;
+        self.imported.retain(|share| {
+            share.expires_ms == u64::MAX || now <= share.expires_ms.saturating_add(SHARE_SKEW_MS)
+        });
     }
 
     pub(crate) fn wipe(&mut self) {
@@ -393,9 +452,11 @@ impl SharingRecord {
             }
         }
         let mut imported = self.imported.clone();
-        for id in &other.imported {
-            if !imported.iter().any(|known| known == id) {
-                imported.push(id.clone());
+        for incoming in &other.imported {
+            if let Some(existing) = imported.iter_mut().find(|known| known.id == incoming.id) {
+                existing.expires_ms = later_expiry(existing.expires_ms, incoming.expires_ms);
+            } else {
+                imported.push(incoming.clone());
             }
         }
         Self {
@@ -405,15 +466,26 @@ impl SharingRecord {
         }
     }
 
-    pub(crate) fn note_imported(&mut self, blob: &[u8]) {
+    pub(crate) fn note_imported(&mut self, blob: &[u8], expires_ms: i64, now_ms: i64) {
+        self.prune_imported(now_ms);
         let id = blob_id(blob);
-        if self.imported.iter().any(|known| known == &id) {
+        let expires = u64::try_from(expires_ms).unwrap_or(u64::MAX);
+        if let Some(existing) = self.imported.iter_mut().find(|known| known.id == id) {
+            existing.expires_ms = later_expiry(existing.expires_ms, expires);
             return;
         }
-        if self.imported.len() >= MAX_IMPORTED {
-            self.imported.remove(0);
-        }
-        self.imported.push(id);
+        self.imported.push(ImportedShare {
+            id,
+            expires_ms: expires,
+        });
+    }
+}
+
+fn later_expiry(left: u64, right: u64) -> u64 {
+    if left == u64::MAX || right == u64::MAX {
+        u64::MAX
+    } else {
+        left.max(right)
     }
 }
 
@@ -547,6 +619,7 @@ pub(crate) fn open_share(
         category: payload.category,
         fields,
         blob_id: blob_id(blob),
+        expires_ms: i64::try_from(expires).unwrap_or(i64::MAX),
     })
 }
 
@@ -1153,5 +1226,25 @@ mod tests {
         let rendered = format!("{key:?}");
         assert!(!rendered.contains(&hex_encode(&key.secret)));
         assert!(rendered.contains("redacted"));
+    }
+
+    #[test]
+    fn imported_ids_prune_after_expiry_and_keep_legacy_strings() {
+        let json = r#"{"imported":["legacy-id"]}"#;
+        let mut record: SharingRecord = serde_json::from_str(json).unwrap();
+        assert_eq!(record.imported[0].id, "legacy-id");
+        assert_eq!(record.imported[0].expires_ms, u64::MAX);
+        record.prune_imported(i64::MAX / 2);
+        assert_eq!(record.imported.len(), 1);
+
+        let blob = b"share-bytes";
+        record.note_imported(blob, 1_000, 0);
+        assert!(record.already_imported(blob));
+        record.prune_imported(1_000 + SHARE_SKEW_MS as i64);
+        assert!(record.already_imported(blob));
+        record.prune_imported(1_000 + SHARE_SKEW_MS as i64 + 1);
+        assert!(!record.already_imported(blob));
+        assert_eq!(record.imported.len(), 1);
+        assert_eq!(record.imported[0].id, "legacy-id");
     }
 }

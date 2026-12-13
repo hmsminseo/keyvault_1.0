@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `contact_out`, `field_out`, `info`, `summary_out`
+// These functions are ignored because they are not marked as `pub`: `attempt_clock`, `contact_out`, `field_out`, `info`, `summary_out`
 
 Future<SessionInfo> createVault({
   required String path,
@@ -20,17 +20,29 @@ Future<SessionInfo> createVault({
 Future<SessionInfo> unlockVault({
   required String path,
   required String password,
+  required PlatformInt64 wallMs,
+  required BigInt elapsedMs,
+  required int bootCount,
 }) => RustLib.instance.api.crateApiVaultUnlockVault(
   path: path,
   password: password,
+  wallMs: wallMs,
+  elapsedMs: elapsedMs,
+  bootCount: bootCount,
 );
 
 Future<void> confirmMasterPassword({
   required BigInt sessionId,
   required String password,
+  required PlatformInt64 wallMs,
+  required BigInt elapsedMs,
+  required int bootCount,
 }) => RustLib.instance.api.crateApiVaultConfirmMasterPassword(
   sessionId: sessionId,
   password: password,
+  wallMs: wallMs,
+  elapsedMs: elapsedMs,
+  bootCount: bootCount,
 );
 
 Future<SessionInfo> unlockWithKey({
@@ -150,6 +162,12 @@ String generatePassphrase({required int words, required String separator}) =>
 
 int passwordStrength({required String password}) =>
     RustLib.instance.api.crateApiVaultPasswordStrength(password: password);
+
+Future<int> breachCount({required String password}) =>
+    RustLib.instance.api.crateApiVaultBreachCount(password: password);
+
+Future<List<String>> breachedItemTitles({required BigInt sessionId}) =>
+    RustLib.instance.api.crateApiVaultBreachedItemTitles(sessionId: sessionId);
 
 TotpView totpNow({
   required String secret,
