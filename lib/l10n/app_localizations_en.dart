@@ -1085,4 +1085,93 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autofillHistory => 'History';
+
+  @override
+  String get autoSync => 'Auto sync';
+
+  @override
+  String get autoSyncHelp =>
+      'Sync after you unlock, when you come back, after a change, and when the app locks.';
+
+  @override
+  String get icloudSync => 'iCloud';
+
+  @override
+  String get icloudSyncHelp => 'Keep an encrypted copy in iCloud.';
+
+  @override
+  String get folderSync => 'Folder sync';
+
+  @override
+  String get folderSyncHelp => 'Keep an encrypted copy in a folder you choose.';
+
+  @override
+  String get folderChooseTitle => 'Choose a folder';
+
+  @override
+  String get folderChooseBody =>
+      'Pick a folder on this phone, a card, or a drive. Keyvault stores only the encrypted vault there. Another app can sync that folder.';
+
+  @override
+  String get folderChooseButton => 'Choose folder';
+
+  @override
+  String get folderSampleName => 'Documents / Keyvault';
+
+  @override
+  String get lastSynced => 'Last synced';
+
+  @override
+  String get lastSyncedSample => 'Today, 2:14';
+
+  @override
+  String get syncNow => 'Sync now';
+
+  @override
+  String get backupsKept => 'Encrypted backups kept';
+
+  @override
+  String get followsAutoSync => 'Follows Auto sync';
+
+  @override
+  String get stopSyncing => 'Stop syncing';
+
+  @override
+  String get syncResultTitle => 'Sync finished';
+
+  @override
+  String get syncAdded => 'Added';
+
+  @override
+  String get syncUpdated => 'Updated';
+
+  @override
+  String get syncConflicts => 'Conflicts';
+
+  @override
+  String get syncDifferentVaultTitle => 'This copy is a different vault';
+
+  @override
+  String get syncDifferentVaultBody =>
+      'The folder file does not belong to this vault. Nothing was replaced. Your items on this phone are unchanged.';
+
+  @override
+  String get folderUnavailableTitle => 'Folder unavailable';
+
+  @override
+  String get folderUnavailableBody =>
+      'Keyvault can no longer read that folder. The vault on this phone is unchanged. Choose the folder again to resume.';
+
+  @override
+  String get chooseAgain => 'Choose again';
+
+  @override
+  String get restoreFolder => 'Restore from folder';
+
+  @override
+  String get restoreFolderHelp =>
+      'Open the encrypted vault file from the folder, then enter its master password.';
+
+  @override
+  String get syncStatusSynced => 'Synced';
 }

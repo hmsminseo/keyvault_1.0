@@ -2104,6 +2104,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'History'**
   String get autofillHistory;
+
+  /// No description provided for @autoSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto sync'**
+  String get autoSync;
+
+  /// No description provided for @autoSyncHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync after you unlock, when you come back, after a change, and when the app locks.'**
+  String get autoSyncHelp;
+
+  /// No description provided for @icloudSync.
+  ///
+  /// In en, this message translates to:
+  /// **'iCloud'**
+  String get icloudSync;
+
+  /// No description provided for @icloudSyncHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep an encrypted copy in iCloud.'**
+  String get icloudSyncHelp;
+
+  /// No description provided for @folderSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder sync'**
+  String get folderSync;
+
+  /// No description provided for @folderSyncHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep an encrypted copy in a folder you choose.'**
+  String get folderSyncHelp;
+
+  /// No description provided for @folderChooseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a folder'**
+  String get folderChooseTitle;
+
+  /// No description provided for @folderChooseBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a folder on this phone, a card, or a drive. Keyvault stores only the encrypted vault there. Another app can sync that folder.'**
+  String get folderChooseBody;
+
+  /// No description provided for @folderChooseButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose folder'**
+  String get folderChooseButton;
+
+  /// No description provided for @folderSampleName.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents / Keyvault'**
+  String get folderSampleName;
+
+  /// No description provided for @lastSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Last synced'**
+  String get lastSynced;
+
+  /// No description provided for @lastSyncedSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Today, 2:14'**
+  String get lastSyncedSample;
+
+  /// No description provided for @syncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get syncNow;
+
+  /// No description provided for @backupsKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted backups kept'**
+  String get backupsKept;
+
+  /// No description provided for @followsAutoSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Follows Auto sync'**
+  String get followsAutoSync;
+
+  /// No description provided for @stopSyncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop syncing'**
+  String get stopSyncing;
+
+  /// No description provided for @syncResultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync finished'**
+  String get syncResultTitle;
+
+  /// No description provided for @syncAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get syncAdded;
+
+  /// No description provided for @syncUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated'**
+  String get syncUpdated;
+
+  /// No description provided for @syncConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflicts'**
+  String get syncConflicts;
+
+  /// No description provided for @syncDifferentVaultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This copy is a different vault'**
+  String get syncDifferentVaultTitle;
+
+  /// No description provided for @syncDifferentVaultBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The folder file does not belong to this vault. Nothing was replaced. Your items on this phone are unchanged.'**
+  String get syncDifferentVaultBody;
+
+  /// No description provided for @folderUnavailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder unavailable'**
+  String get folderUnavailableTitle;
+
+  /// No description provided for @folderUnavailableBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyvault can no longer read that folder. The vault on this phone is unchanged. Choose the folder again to resume.'**
+  String get folderUnavailableBody;
+
+  /// No description provided for @chooseAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose again'**
+  String get chooseAgain;
+
+  /// No description provided for @restoreFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from folder'**
+  String get restoreFolder;
+
+  /// No description provided for @restoreFolderHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the encrypted vault file from the folder, then enter its master password.'**
+  String get restoreFolderHelp;
+
+  /// No description provided for @syncStatusSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced'**
+  String get syncStatusSynced;
 }
 
 class _AppLocalizationsDelegate

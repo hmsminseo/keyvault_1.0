@@ -100,7 +100,7 @@ Tests include the RFC 9106 Argon2id vector, the draft-irtf-cfrg-xchacha-03 A.3.1
 
 ## Vault model and the Phase 2 sync boundary
 
-Phase 2 will sync the **already encrypted** vault two ways: the user's own Google Drive, and local sync between the user's devices on the same Wi-Fi (mDNS discovery, a one-time short pairing code, then an authenticated encrypted channel). Phase 1 does not open a socket and does not request the internet permission.
+The next sync step is a folder the user picks (a phone folder, a card, or a folder another app already syncs). Google Drive, iCloud, and Wi-Fi are later targets on the same engine. This build does not add those transports and does not add network permissions. The internet permission stays limited to the optional breach check.
 
 The model is merge-friendly now:
 
@@ -110,7 +110,7 @@ The model is merge-friendly now:
 
 Merge rules, in order: higher revision wins; if the revision ties, the later timestamp wins; if that ties, the lexicographically greater canonical JSON wins, so two devices compute the same result. A winning tombstone stays in the file and is hidden from the list. Two bodies with different vault ids are not merged.
 
-`VaultStore` is how sealed bytes are read and written. Phase 1 ships `FileVaultStore`. `VaultSync` is the Phase 2 transport boundary (`pull_sealed` / `push_sealed`). `sync_once` merges two sealed blobs with the local vault key and writes the result back. Tests cover that with in-memory fakes. No Drive client and no LAN stack exist yet.
+`VaultStore` is how sealed bytes are read and written. Phase 1 ships `FileVaultStore`. `SyncTarget` is the shared boundary for a folder, and later for Drive, iCloud, and Wi-Fi: list, read, write, and verify a sealed blob, plus a revision. `sync_once` merges two sealed blobs with the local vault key and writes the result back. Tests cover that with in-memory fakes. No Drive client and no network sync exist yet. The plan is `docs/plans/folder-sync.md`.
 
 ## Phase 1 features
 

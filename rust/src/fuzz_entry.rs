@@ -74,6 +74,16 @@ pub fn match_host(data: &[u8]) {
     let _ = crate::core::autofill::match_app(host, other, &[]);
 }
 
+pub fn sync_manifest(data: &[u8]) {
+    let Ok(manifest) = crate::core::sync::parse_manifest(data) else {
+        return;
+    };
+    let _ = crate::core::sync::classify_copy("vault", &manifest.clocks, &manifest);
+    if let Ok(encoded) = crate::core::sync::encode_manifest(&manifest) {
+        let _ = crate::core::sync::parse_manifest(&encoded);
+    }
+}
+
 pub fn totp_code(data: &[u8]) {
     if data.len() < 8 {
         return;

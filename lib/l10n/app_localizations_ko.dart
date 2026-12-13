@@ -1047,4 +1047,92 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get autofillHistory => '기록';
+
+  @override
+  String get autoSync => '자동 동기화';
+
+  @override
+  String get autoSyncHelp =>
+      '잠금을 풀 때, 앱으로 돌아올 때, 내용을 바꾼 뒤, 그리고 앱이 잠길 때 동기화합니다.';
+
+  @override
+  String get icloudSync => 'iCloud';
+
+  @override
+  String get icloudSyncHelp => '암호화된 사본을 iCloud에 둡니다.';
+
+  @override
+  String get folderSync => '폴더 동기화';
+
+  @override
+  String get folderSyncHelp => '고른 폴더에 암호화된 사본을 둡니다.';
+
+  @override
+  String get folderChooseTitle => '폴더 고르기';
+
+  @override
+  String get folderChooseBody =>
+      '이 휴대폰, 카드, 또는 드라이브의 폴더를 고르세요. Keyvault는 그 폴더에 암호화된 보관함만 저장합니다. 다른 앱이 그 폴더를 동기화할 수 있습니다.';
+
+  @override
+  String get folderChooseButton => '폴더 고르기';
+
+  @override
+  String get folderSampleName => '문서 / Keyvault';
+
+  @override
+  String get lastSynced => '마지막 동기화';
+
+  @override
+  String get lastSyncedSample => '오늘, 2:14';
+
+  @override
+  String get syncNow => '지금 동기화';
+
+  @override
+  String get backupsKept => '보관 중인 암호화 백업';
+
+  @override
+  String get followsAutoSync => '자동 동기화를 따름';
+
+  @override
+  String get stopSyncing => '동기화 중지';
+
+  @override
+  String get syncResultTitle => '동기화가 끝났습니다';
+
+  @override
+  String get syncAdded => '추가';
+
+  @override
+  String get syncUpdated => '업데이트';
+
+  @override
+  String get syncConflicts => '충돌';
+
+  @override
+  String get syncDifferentVaultTitle => '이 사본은 다른 보관함입니다';
+
+  @override
+  String get syncDifferentVaultBody =>
+      '폴더의 파일은 이 보관함의 것이 아닙니다. 바꾸지 않았습니다. 이 휴대폰의 항목은 그대로입니다.';
+
+  @override
+  String get folderUnavailableTitle => '폴더를 사용할 수 없습니다';
+
+  @override
+  String get folderUnavailableBody =>
+      'Keyvault가 그 폴더를 더 이상 읽을 수 없습니다. 이 휴대폰의 보관함은 그대로입니다. 다시 폴더를 고르면 이어집니다.';
+
+  @override
+  String get chooseAgain => '다시 고르기';
+
+  @override
+  String get restoreFolder => '폴더에서 복원';
+
+  @override
+  String get restoreFolderHelp => '폴더에서 암호화된 보관함 파일을 연 다음, 마스터 비밀번호를 입력하세요.';
+
+  @override
+  String get syncStatusSynced => '동기화됨';
 }
