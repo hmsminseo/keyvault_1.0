@@ -25,6 +25,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  AppFill dco_decode_app_fill(dynamic raw);
+
+  @protected
   AuditCounts dco_decode_audit_counts(dynamic raw);
 
   @protected
@@ -113,6 +116,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   String sse_decode_String(SseDeserializer deserializer);
+
+  @protected
+  AppFill sse_decode_app_fill(SseDeserializer deserializer);
 
   @protected
   AuditCounts sse_decode_audit_counts(SseDeserializer deserializer);
@@ -210,6 +216,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_String(String self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_app_fill(AppFill self, SseSerializer serializer);
 
   @protected
   void sse_encode_audit_counts(AuditCounts self, SseSerializer serializer);

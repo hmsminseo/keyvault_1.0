@@ -324,5 +324,27 @@
   "tamperCert": "The app signature does not match the release build.",
   "tamperRoot": "This device shows signs of root access.",
   "done": "Done",
-  "tamperDismiss": "Dismiss"
+  "tamperDismiss": "Dismiss",
+  "autofillSetService": "Set as autofill service",
+  "autofillSetServiceHelp": "Opens Android's list so you can choose Keyvault.",
+  "autofillStatusOff": "Off",
+  "autofillStatusOn": "On",
+  "autofillOnboardingTitle": "Use Keyvault to fill logins",
+  "autofillOnboardingBody": "Choose Keyvault in Android's autofill settings. Filling stays on this device. A password is used only after you unlock.",
+  "autofillOnboardingStep": "Settings, then Passwords and accounts, then Autofill service.",
+  "autofillUnlockTitle": "Unlock to fill",
+  "autofillUnlockBody": "Confirm it is you. Nothing from the vault is offered until this succeeds.",
+  "autofillUseFingerprint": "Use fingerprint",
+  "autofillUsePassword": "Use master password",
+  "autofillPickTitle": "Choose a login",
+  "autofillSaveTitle": "Save to Keyvault?",
+  "autofillSaveBody": "Keep this sign-in on this device. Nothing is sent.",
+  "autofillSaveFor": "For {app}",
+  "@autofillSaveFor": {
+    "placeholders": {"app": {"type": "String"}}
+  },
+  "autofillSignerTitle": "This app's signature changed",
+  "autofillSignerBody": "The app asking to be filled is not the one you linked. Keyvault will not offer that login.",
+  "autofillDontFill": "Don't fill",
+  "autofillSuggestion": "Example Bank"
 }

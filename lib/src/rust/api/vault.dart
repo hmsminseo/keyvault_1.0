@@ -274,8 +274,65 @@ Uint8List decodeQrBitmap({
   pixels: pixels,
 );
 
+/// Empty when [host] is not a name with a registrable domain.
+String registrableDomain({required String host}) =>
+    RustLib.instance.api.crateApiVaultRegistrableDomain(host: host);
+
+List<String> matchWebLogins({
+  required String host,
+  required List<String> ids,
+  required List<String> domains,
+}) => RustLib.instance.api.crateApiVaultMatchWebLogins(
+  host: host,
+  ids: ids,
+  domains: domains,
+);
+
+AppFill matchAppLogins({
+  required String package,
+  required String certSha256,
+  required List<String> ids,
+  required List<String> packages,
+  required List<String> certs,
+}) => RustLib.instance.api.crateApiVaultMatchAppLogins(
+  package: package,
+  certSha256: certSha256,
+  ids: ids,
+  packages: packages,
+  certs: certs,
+);
+
 int minimumMasterLength() =>
     RustLib.instance.api.crateApiVaultMinimumMasterLength();
+
+class AppFill {
+  /// `none`, `offers`, or `signer_changed`.
+  final String status;
+  final List<String> ids;
+  final String savedCert;
+  final String seenCert;
+
+  const AppFill({
+    required this.status,
+    required this.ids,
+    required this.savedCert,
+    required this.seenCert,
+  });
+
+  @override
+  int get hashCode =>
+      status.hashCode ^ ids.hashCode ^ savedCert.hashCode ^ seenCert.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AppFill &&
+          runtimeType == other.runtimeType &&
+          status == other.status &&
+          ids == other.ids &&
+          savedCert == other.savedCert &&
+          seenCert == other.seenCert;
+}
 
 class AuditCounts {
   final int weak;

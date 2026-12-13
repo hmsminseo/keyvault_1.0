@@ -74,3 +74,10 @@ path = "fuzz_targets/password_strength.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "match_host"
+path = "fuzz_targets/match_host.rs"
+test = false
+doc = false
+bench = false

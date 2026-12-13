@@ -960,4 +960,65 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get tamperDismiss => '닫기';
+
+  @override
+  String get autofillSetService => '자동 입력 서비스로 설정';
+
+  @override
+  String get autofillSetServiceHelp => 'Android 목록을 열어 Keyvault를 고릅니다.';
+
+  @override
+  String get autofillStatusOff => '꺼짐';
+
+  @override
+  String get autofillStatusOn => '켜짐';
+
+  @override
+  String get autofillOnboardingTitle => '로그인 채우기에 Keyvault 사용';
+
+  @override
+  String get autofillOnboardingBody =>
+      'Android 자동 입력 설정에서 Keyvault를 고르세요. 채우기는 이 기기에서만 이루어지고, 잠금을 푼 뒤에만 비밀번호를 씁니다.';
+
+  @override
+  String get autofillOnboardingStep => '설정, 비밀번호 및 계정, 자동 입력 서비스 순입니다.';
+
+  @override
+  String get autofillUnlockTitle => '채우려면 잠금 해제';
+
+  @override
+  String get autofillUnlockBody => '본인인지 확인하세요. 성공할 때까지 보관함의 내용은 제안되지 않습니다.';
+
+  @override
+  String get autofillUseFingerprint => '지문 사용';
+
+  @override
+  String get autofillUsePassword => '마스터 비밀번호 사용';
+
+  @override
+  String get autofillPickTitle => '로그인 선택';
+
+  @override
+  String get autofillSaveTitle => 'Keyvault에 저장할까요?';
+
+  @override
+  String get autofillSaveBody => '이 로그인을 이 기기에 보관합니다. 아무것도 보내지 않습니다.';
+
+  @override
+  String autofillSaveFor(String app) {
+    return '$app용';
+  }
+
+  @override
+  String get autofillSignerTitle => '이 앱의 서명이 바뀌었습니다';
+
+  @override
+  String get autofillSignerBody =>
+      '채우기를 요청한 앱은 연결해 둔 앱이 아닙니다. Keyvault는 그 로그인을 제안하지 않습니다.';
+
+  @override
+  String get autofillDontFill => '채우지 않음';
+
+  @override
+  String get autofillSuggestion => '예시 은행';
 }

@@ -55,6 +55,25 @@ pub fn password_strength(data: &[u8]) {
     crate::core::strength::assess_bytes(data);
 }
 
+pub fn match_host(data: &[u8]) {
+    let data = if data.len() > 2048 {
+        &data[..2048]
+    } else {
+        data
+    };
+    let text = String::from_utf8_lossy(data);
+    let mut parts = text.split('\n');
+    let host = parts.next().unwrap_or("");
+    let other = parts.next().unwrap_or("");
+    let saved = [crate::core::autofill::SavedWeb {
+        id: "saved".to_string(),
+        registrable: crate::core::autofill::registrable_domain(other).unwrap_or_default(),
+    }];
+    let _ = crate::core::autofill::registrable_domain(host);
+    let _ = crate::core::autofill::match_web(host, &saved);
+    let _ = crate::core::autofill::match_app(host, other, &[]);
+}
+
 pub fn totp_code(data: &[u8]) {
     if data.len() < 8 {
         return;

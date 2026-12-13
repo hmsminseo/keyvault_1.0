@@ -1791,6 +1791,44 @@ void main() {
     skip: (Platform.environment['KEYVAULT_PHONE_SHOTS'] ?? '').isEmpty,
     timeout: const Timeout(Duration(minutes: 3)),
   );
+
+  testWidgets(
+    'writes the welcome and about logo screenshots',
+    (tester) async {
+      final dir = Platform.environment['KEYVAULT_AUTOFILL_SHOTS']!;
+      Directory(dir).createSync(recursive: true);
+      await _loadPreviewFonts(tester);
+      const logical = Size(412, 893);
+      const ratio = 1080 / 412;
+      await _pump(
+        tester,
+        screenshot: 'welcome',
+        lightOnly: false,
+        liquidGlass: true,
+        light: false,
+        locale: const Locale('en'),
+        size: logical,
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(Mh2Mark), findsOneWidget);
+      await _savePng(tester, '$dir/welcome-dark.png', pixelRatio: ratio);
+      await _pump(
+        tester,
+        screenshot: 'about',
+        lightOnly: false,
+        liquidGlass: true,
+        light: true,
+        locale: const Locale('en'),
+        size: logical,
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(Mh2Mark), findsOneWidget);
+      expect(find.text('Privacy policy'), findsOneWidget);
+      await _savePng(tester, '$dir/about-light.png', pixelRatio: ratio);
+    },
+    skip: (Platform.environment['KEYVAULT_AUTOFILL_SHOTS'] ?? '').isEmpty,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 }
 
 RenderRepaintBoundary _fullBoundary(WidgetTester tester) {

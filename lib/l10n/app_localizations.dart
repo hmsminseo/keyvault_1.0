@@ -1942,6 +1942,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dismiss'**
   String get tamperDismiss;
+
+  /// No description provided for @autofillSetService.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as autofill service'**
+  String get autofillSetService;
+
+  /// No description provided for @autofillSetServiceHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens Android\'s list so you can choose Keyvault.'**
+  String get autofillSetServiceHelp;
+
+  /// No description provided for @autofillStatusOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get autofillStatusOff;
+
+  /// No description provided for @autofillStatusOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get autofillStatusOn;
+
+  /// No description provided for @autofillOnboardingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Keyvault to fill logins'**
+  String get autofillOnboardingTitle;
+
+  /// No description provided for @autofillOnboardingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Keyvault in Android\'s autofill settings. Filling stays on this device. A password is used only after you unlock.'**
+  String get autofillOnboardingBody;
+
+  /// No description provided for @autofillOnboardingStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings, then Passwords and accounts, then Autofill service.'**
+  String get autofillOnboardingStep;
+
+  /// No description provided for @autofillUnlockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock to fill'**
+  String get autofillUnlockTitle;
+
+  /// No description provided for @autofillUnlockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm it is you. Nothing from the vault is offered until this succeeds.'**
+  String get autofillUnlockBody;
+
+  /// No description provided for @autofillUseFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use fingerprint'**
+  String get autofillUseFingerprint;
+
+  /// No description provided for @autofillUsePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Use master password'**
+  String get autofillUsePassword;
+
+  /// No description provided for @autofillPickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a login'**
+  String get autofillPickTitle;
+
+  /// No description provided for @autofillSaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Keyvault?'**
+  String get autofillSaveTitle;
+
+  /// No description provided for @autofillSaveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this sign-in on this device. Nothing is sent.'**
+  String get autofillSaveBody;
+
+  /// No description provided for @autofillSaveFor.
+  ///
+  /// In en, this message translates to:
+  /// **'For {app}'**
+  String autofillSaveFor(String app);
+
+  /// No description provided for @autofillSignerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This app\'s signature changed'**
+  String get autofillSignerTitle;
+
+  /// No description provided for @autofillSignerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The app asking to be filled is not the one you linked. Keyvault will not offer that login.'**
+  String get autofillSignerBody;
+
+  /// No description provided for @autofillDontFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t fill'**
+  String get autofillDontFill;
+
+  /// No description provided for @autofillSuggestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Example Bank'**
+  String get autofillSuggestion;
 }
 
 class _AppLocalizationsDelegate

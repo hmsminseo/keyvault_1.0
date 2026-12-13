@@ -994,4 +994,69 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tamperDismiss => 'Dismiss';
+
+  @override
+  String get autofillSetService => 'Set as autofill service';
+
+  @override
+  String get autofillSetServiceHelp =>
+      'Opens Android\'s list so you can choose Keyvault.';
+
+  @override
+  String get autofillStatusOff => 'Off';
+
+  @override
+  String get autofillStatusOn => 'On';
+
+  @override
+  String get autofillOnboardingTitle => 'Use Keyvault to fill logins';
+
+  @override
+  String get autofillOnboardingBody =>
+      'Choose Keyvault in Android\'s autofill settings. Filling stays on this device. A password is used only after you unlock.';
+
+  @override
+  String get autofillOnboardingStep =>
+      'Settings, then Passwords and accounts, then Autofill service.';
+
+  @override
+  String get autofillUnlockTitle => 'Unlock to fill';
+
+  @override
+  String get autofillUnlockBody =>
+      'Confirm it is you. Nothing from the vault is offered until this succeeds.';
+
+  @override
+  String get autofillUseFingerprint => 'Use fingerprint';
+
+  @override
+  String get autofillUsePassword => 'Use master password';
+
+  @override
+  String get autofillPickTitle => 'Choose a login';
+
+  @override
+  String get autofillSaveTitle => 'Save to Keyvault?';
+
+  @override
+  String get autofillSaveBody =>
+      'Keep this sign-in on this device. Nothing is sent.';
+
+  @override
+  String autofillSaveFor(String app) {
+    return 'For $app';
+  }
+
+  @override
+  String get autofillSignerTitle => 'This app\'s signature changed';
+
+  @override
+  String get autofillSignerBody =>
+      'The app asking to be filled is not the one you linked. Keyvault will not offer that login.';
+
+  @override
+  String get autofillDontFill => 'Don\'t fill';
+
+  @override
+  String get autofillSuggestion => 'Example Bank';
 }

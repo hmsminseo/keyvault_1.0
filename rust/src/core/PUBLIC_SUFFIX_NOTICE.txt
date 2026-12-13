@@ -1,0 +1,14 @@
+Public suffix list
+===================
+
+File: public_suffix_list.dat
+
+Source: https://publicsuffix.org/list/public_suffix_list.dat
+Snapshot header in the file: VERSION 2026-12-12_19-33-27_UTC
+
+Licence: Mozilla Public License 2.0. The list's own header says so, and
+the full licence is at https://mozilla.org/MPL/2.0/.
+
+This is data, not a crate. Keyvault uses it only to find the registrable
+domain (eTLD+1) of a site before offering a saved login. A login is never
+offered for a different registrable domain.

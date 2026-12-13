@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub(crate) mod autofill;
 pub(crate) mod crypto;
 pub(crate) mod error;
 pub(crate) mod format;

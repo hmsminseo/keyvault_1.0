@@ -2,8 +2,8 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:keyvault/src/svg_path.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_drawing/path_drawing.dart';
 
 /// Harris's clean redraw of the maker's mark. View box is 405.5 by 468.
 /// One filled polygon. The traced outline in `assets/brand/mh2_mark.svg` is

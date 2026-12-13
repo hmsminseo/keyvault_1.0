@@ -6,6 +6,7 @@ use std::path::Path;
 use secrecy::SecretString;
 use zeroize::Zeroize;
 
+use crate::core::autofill::{self, SavedApp, SavedWeb};
 use crate::core::crypto::{self, VaultKey};
 use crate::core::error::Error;
 use crate::core::format::now_ms;
@@ -537,6 +538,70 @@ fn info(id: u64) -> Result<SessionInfo, Error> {
         session_id: id,
         vault_id: session::vault_id(id)?,
     })
+}
+
+/// Empty when [host] is not a name with a registrable domain.
+#[flutter_rust_bridge::frb(sync)]
+pub fn registrable_domain(host: String) -> String {
+    autofill::registrable_domain(&host).unwrap_or_default()
+}
+
+pub struct AppFill {
+    /// `none`, `offers`, or `signer_changed`.
+    pub status: String,
+    pub ids: Vec<String>,
+    pub saved_cert: String,
+    pub seen_cert: String,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn match_web_logins(host: String, ids: Vec<String>, domains: Vec<String>) -> Vec<String> {
+    let saved: Vec<SavedWeb> = ids
+        .into_iter()
+        .zip(domains)
+        .map(|(id, registrable)| SavedWeb { id, registrable })
+        .collect();
+    autofill::match_web(&host, &saved)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn match_app_logins(
+    package: String,
+    cert_sha256: String,
+    ids: Vec<String>,
+    packages: Vec<String>,
+    certs: Vec<String>,
+) -> AppFill {
+    let saved: Vec<SavedApp> = ids
+        .into_iter()
+        .zip(packages)
+        .zip(certs)
+        .map(|((id, package), cert_sha256)| SavedApp {
+            id,
+            package,
+            cert_sha256,
+        })
+        .collect();
+    match autofill::match_app(&package, &cert_sha256, &saved) {
+        autofill::AppMatch::None => AppFill {
+            status: "none".to_string(),
+            ids: Vec::new(),
+            saved_cert: String::new(),
+            seen_cert: String::new(),
+        },
+        autofill::AppMatch::Offers(ids) => AppFill {
+            status: "offers".to_string(),
+            ids,
+            saved_cert: String::new(),
+            seen_cert: String::new(),
+        },
+        autofill::AppMatch::SignerChanged { saved, seen } => AppFill {
+            status: "signer_changed".to_string(),
+            ids: Vec::new(),
+            saved_cert: saved,
+            seen_cert: seen,
+        },
+    }
 }
 
 // Silence a warning if a future edit stops calling the crypto module from
