@@ -773,4 +773,77 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get termsBody =>
       '이것은 기기에만 있는 비밀번호 관리자입니다. 마스터 비밀번호는 직접 보관합니다. 계정과 복구 서비스는 없습니다.';
+
+  @override
+  String get sharingMineTitle => '내 공유 키';
+
+  @override
+  String get sharingFingerprint => '지문';
+
+  @override
+  String get sharingWords => '소리 내어 읽을 단어';
+
+  @override
+  String get sharingExport => '파일로 내보내기';
+
+  @override
+  String get sharingAddContact => '연락처 추가';
+
+  @override
+  String get sharingScan => 'QR 스캔';
+
+  @override
+  String get sharingImportFile => '파일 가져오기';
+
+  @override
+  String get sharingName => '이름';
+
+  @override
+  String get sharingMarkVerified => '확인됨으로 표시';
+
+  @override
+  String get sharingVerified => '확인됨';
+
+  @override
+  String get sharingNotVerified => '확인 안 됨';
+
+  @override
+  String get sharingUnverifiedWarning =>
+      '이 연락처는 확인되지 않았습니다. 공유하기 전에 직접 지문을 비교하세요.';
+
+  @override
+  String get sharingCopyWarning => '상대는 사본을 갖습니다. 되돌릴 수 없고, 이후 변경은 전달되지 않습니다.';
+
+  @override
+  String get sharingOmitTotp => '일회용 코드는 빼기';
+
+  @override
+  String get sharingShareItem => '항목 공유';
+
+  @override
+  String get sharingImportItem => '공유 항목 가져오기';
+
+  @override
+  String get sharingTooBig => '이 항목은 QR 코드에 담기엔 너무 큽니다. 파일로 저장하세요.';
+
+  @override
+  String get sharingSaveFile => '파일로 저장';
+
+  @override
+  String get sharingSender => '보낸 사람';
+
+  @override
+  String get sharingUnknownSender => '알 수 없는 보낸 사람';
+
+  @override
+  String get sharingAddToVault => '보관함에 추가';
+
+  @override
+  String get sharingAlreadyImported => '이 공유는 이미 보관함에 있습니다.';
+
+  @override
+  String get sharingCompare => '확인됨으로 표시하기 전에 이 지문을 직접 비교하세요.';
+
+  @override
+  String get sharingContacts => '연락처';
 }

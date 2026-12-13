@@ -1112,6 +1112,44 @@ void main() {
         findsOneWidget,
       );
       await _savePng(tester, '$dir/advanced-dark.png');
+      await tester.tap(find.text('Sharing keys'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('river  stone  cedar  maple'), findsOneWidget);
+      await _savePng(tester, '$dir/sharing-mine-dark.png');
+      await tester.tap(find.text('Add a contact'));
+      await tester.pump();
+      await _savePng(tester, '$dir/sharing-add-dark.png');
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pump();
+      await tester.tap(find.text('Share an item'));
+      await tester.pump();
+      await tester.tap(find.text('Bo'));
+      await tester.pump();
+      expect(find.text('Not verified'), findsWidgets);
+      expect(find.textContaining('Compare the fingerprint'), findsOneWidget);
+      await _savePng(tester, '$dir/sharing-share-dark.png');
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pump();
+      await tester.tap(find.text('Import a shared item'));
+      await tester.pump();
+      expect(find.text('Ada'), findsOneWidget);
+      expect(find.text('Verified'), findsWidgets);
+      await _savePng(tester, '$dir/sharing-import-dark.png');
+      await _pump(
+        tester,
+        screenshot: 'settings',
+        lightOnly: false,
+        liquidGlass: true,
+        light: true,
+        locale: const Locale('en'),
+      );
+      await tester.tap(find.text('Advanced'));
+      await tester.pump();
+      await tester.tap(find.text('Sharing keys'));
+      await tester.pump();
+      await tester.pump();
+      await _savePng(tester, '$dir/sharing-mine-light.png');
       await _pump(
         tester,
         screenshot: 'settings',
@@ -1705,6 +1743,88 @@ class _FakeCore implements VaultCore {
 
   @override
   void restoreBackup(String src, String dest, String password) {}
+
+  @override
+  SharingKeyView sharingKey(BigInt sessionId) {
+    final dark = List<bool>.generate(21 * 21, (i) {
+      final x = i % 21;
+      final y = i ~/ 21;
+      return x < 7 && y < 7 ||
+          x > 13 && y < 7 ||
+          x < 7 && y > 13 ||
+          (x + y).isEven;
+    });
+    return SharingKeyView(
+      publicKey: Uint8List(32),
+      card: Uint8List.fromList(const [75, 86, 80, 75, 1]),
+      hexGroups: 'A1B2 C3D4 E5F6 7890 ABCD EF01 2345 6789',
+      words: const ['river', 'stone', 'cedar', 'maple'],
+      qrSize: 21,
+      qrDark: dark,
+    );
+  }
+
+  @override
+  List<ContactSummary> listSharingContacts(BigInt sessionId) {
+    return const [
+      ContactSummary(
+        id: 'ada',
+        name: 'Ada',
+        verified: true,
+        hexGroups: '1111 2222 3333 4444 5555 6666 7777 8888',
+        words: ['amber', 'brook', 'cedar', 'dune'],
+      ),
+      ContactSummary(
+        id: 'bo',
+        name: 'Bo',
+        verified: false,
+        hexGroups: '9999 AAAA BBBB CCCC DDDD EEEE FFFF 0000',
+        words: ['ember', 'flint', 'grove', 'haze'],
+      ),
+    ];
+  }
+
+  @override
+  String addSharingContact(BigInt sessionId, String name, Uint8List bytes) =>
+      'new-contact';
+
+  @override
+  void setContactVerified(BigInt sessionId, String contactId, bool verified) {}
+
+  @override
+  SharePackage sealItemForContact(
+    BigInt sessionId,
+    String itemId,
+    String contactId,
+    bool omitTotp,
+  ) {
+    if (itemId == 'huge') {
+      return SharePackage(bytes: Uint8List(20), qrSize: 0, qrDark: const []);
+    }
+    final dark = List<bool>.generate(21 * 21, (i) => i.isEven);
+    return SharePackage(bytes: Uint8List(16), qrSize: 21, qrDark: dark);
+  }
+
+  @override
+  SharePreview previewSharedItem(BigInt sessionId, Uint8List bytes) {
+    return SharePreview(
+      senderName: 'Ada',
+      verified: true,
+      known: true,
+      alreadyImported: false,
+      hexGroups: '1111 2222 3333 4444 5555 6666 7777 8888',
+      words: const ['amber', 'brook', 'cedar', 'dune'],
+      category: 'login',
+      fields: const [
+        FieldValue(key: 'title', value: 'Example Bank', sensitive: false),
+        FieldValue(key: 'username', value: 'ada@example.com', sensitive: false),
+        FieldValue(key: 'password', value: 'secret', sensitive: true),
+      ],
+    );
+  }
+
+  @override
+  String importSharedItem(BigInt sessionId, Uint8List bytes) => 'imported';
 }
 
 final _session = BigInt.one;

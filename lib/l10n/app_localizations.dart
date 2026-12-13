@@ -1582,6 +1582,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This is a local password manager. You keep the master password. There is no account and no recovery service.'**
   String get termsBody;
+
+  /// No description provided for @sharingMineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My sharing key'**
+  String get sharingMineTitle;
+
+  /// No description provided for @sharingFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Fingerprint'**
+  String get sharingFingerprint;
+
+  /// No description provided for @sharingWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Words to read aloud'**
+  String get sharingWords;
+
+  /// No description provided for @sharingExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export as file'**
+  String get sharingExport;
+
+  /// No description provided for @sharingAddContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a contact'**
+  String get sharingAddContact;
+
+  /// No description provided for @sharingScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR'**
+  String get sharingScan;
+
+  /// No description provided for @sharingImportFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a file'**
+  String get sharingImportFile;
+
+  /// No description provided for @sharingName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get sharingName;
+
+  /// No description provided for @sharingMarkVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as verified'**
+  String get sharingMarkVerified;
+
+  /// No description provided for @sharingVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get sharingVerified;
+
+  /// No description provided for @sharingNotVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Not verified'**
+  String get sharingNotVerified;
+
+  /// No description provided for @sharingUnverifiedWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This contact is not verified. Compare the fingerprint in person before you share.'**
+  String get sharingUnverifiedWarning;
+
+  /// No description provided for @sharingCopyWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'They keep a copy. You cannot take it back, and later changes are not sent.'**
+  String get sharingCopyWarning;
+
+  /// No description provided for @sharingOmitTotp.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave out the one-time code'**
+  String get sharingOmitTotp;
+
+  /// No description provided for @sharingShareItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Share an item'**
+  String get sharingShareItem;
+
+  /// No description provided for @sharingImportItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a shared item'**
+  String get sharingImportItem;
+
+  /// No description provided for @sharingTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'This item is too big for a QR code. Save it as a file.'**
+  String get sharingTooBig;
+
+  /// No description provided for @sharingSaveFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as file'**
+  String get sharingSaveFile;
+
+  /// No description provided for @sharingSender.
+  ///
+  /// In en, this message translates to:
+  /// **'Sender'**
+  String get sharingSender;
+
+  /// No description provided for @sharingUnknownSender.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown sender'**
+  String get sharingUnknownSender;
+
+  /// No description provided for @sharingAddToVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to vault'**
+  String get sharingAddToVault;
+
+  /// No description provided for @sharingAlreadyImported.
+  ///
+  /// In en, this message translates to:
+  /// **'This share is already in the vault.'**
+  String get sharingAlreadyImported;
+
+  /// No description provided for @sharingCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare this fingerprint in person before you mark it verified.'**
+  String get sharingCompare;
+
+  /// No description provided for @sharingContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacts'**
+  String get sharingContacts;
 }
 
 class _AppLocalizationsDelegate

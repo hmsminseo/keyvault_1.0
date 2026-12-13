@@ -121,6 +121,7 @@ String settingsLabel(AppLocalizations l10n, SettingsPage page) {
     SettingsPage.sync => l10n.settingsSync,
     SettingsPage.advanced => l10n.settingsAdvanced,
     SettingsPage.about => l10n.settingsAbout,
+    SettingsPage.sharing => l10n.sharingMineTitle,
   };
 }
 

@@ -13,7 +13,17 @@ enum VaultPhase { loading, welcome, create, restore, unlock, ready }
 
 enum VaultSection { items, browse, audit, settings }
 
-enum SettingsPage { general, security, autofill, sync, advanced, about }
+enum SettingsPage {
+  general,
+  security,
+  autofill,
+  sync,
+  advanced,
+  about,
+  sharing,
+}
+
+enum SharingPane { mine, add, share, import }
 
 const knownCategories = ['login', 'card', 'identity', 'note', 'password'];
 const countedAudits = ['weak', 'identical', 'old', 'totp', 'excluded'];
@@ -42,6 +52,16 @@ class VaultController {
   VaultPhase phase = VaultPhase.loading;
   VaultSection section = VaultSection.items;
   SettingsPage? settingsPage;
+  SharingPane sharingPane = SharingPane.mine;
+  SharingKeyView? sharingKeyView;
+  List<ContactSummary> sharingContacts = [];
+  SharePackage? sharePackage;
+  SharePreview? sharePreview;
+  Uint8List? stagedCard;
+  bool omitTotp = true;
+  bool seedSharingPreview = false;
+  String? shareItemId;
+  String? shareContactId;
   BigInt? sessionId;
   List<ItemSummary> items = [];
   List<ItemSummary>? searchHits;
@@ -519,10 +539,164 @@ class VaultController {
       _notify();
       return;
     }
+    if (settingsPage == SettingsPage.sharing &&
+        sharingPane != SharingPane.mine) {
+      sharingPane = SharingPane.mine;
+      sharePackage = null;
+      sharePreview = null;
+      stagedCard = null;
+      _notify();
+      return;
+    }
     if (settingsPage != null) {
       settingsPage = null;
       _notify();
     }
+  }
+
+  void openSharing() {
+    settingsPage = SettingsPage.sharing;
+    sharingPane = SharingPane.mine;
+    sharePackage = null;
+    sharePreview = null;
+    _refreshSharing();
+    _notify();
+  }
+
+  void showSharing(SharingPane pane) {
+    sharingPane = pane;
+    final id = sessionId;
+    if (pane == SharingPane.import &&
+        sharePreview == null &&
+        seedSharingPreview &&
+        id != null) {
+      try {
+        sharePreview = core.previewSharedItem(id, Uint8List(0));
+        stagedCard ??= Uint8List(1);
+      } catch (_) {
+        sharePreview = null;
+      }
+    }
+    if (pane == SharingPane.add && stagedCard == null && seedSharingPreview) {
+      stagedCard = Uint8List(32);
+    }
+    _notify();
+  }
+
+  void _refreshSharing() {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    try {
+      sharingKeyView = core.sharingKey(id);
+      sharingContacts = core.listSharingContacts(id);
+      errorToken = null;
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+  }
+
+  void stageSharingCard(Uint8List bytes) {
+    stagedCard = bytes;
+    _notify();
+  }
+
+  void addSharingContact(String name) {
+    final id = sessionId;
+    final card = stagedCard;
+    if (id == null || card == null) {
+      return;
+    }
+    try {
+      core.addSharingContact(id, name, card);
+      stagedCard = null;
+      _refreshSharing();
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
+  void verifySharingContact(String contactId) {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    try {
+      core.setContactVerified(id, contactId, true);
+      _refreshSharing();
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
+  void chooseShareItem(String itemId) {
+    shareItemId = itemId;
+    sharePackage = null;
+    _notify();
+  }
+
+  void chooseShareContact(String contactId) {
+    shareContactId = contactId;
+    sharePackage = null;
+    _notify();
+  }
+
+  void setOmitTotp(bool value) {
+    omitTotp = value;
+    sharePackage = null;
+    _notify();
+  }
+
+  void sealShare() {
+    final id = sessionId;
+    final itemId = shareItemId;
+    final contactId = shareContactId;
+    if (id == null || itemId == null || contactId == null) {
+      return;
+    }
+    try {
+      sharePackage = core.sealItemForContact(id, itemId, contactId, omitTotp);
+      errorToken = null;
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
+  void previewShare(Uint8List bytes) {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    try {
+      sharePreview = core.previewSharedItem(id, bytes);
+      errorToken = null;
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      sharePreview = null;
+    }
+    _notify();
+  }
+
+  Future<void> importShare(Uint8List bytes) async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    try {
+      final itemId = core.importSharedItem(id, bytes);
+      openItemId = itemId;
+      settingsPage = null;
+      sharingPane = SharingPane.mine;
+      await _reload();
+      errorToken = null;
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
   }
 
   void openCategory(String category) {
@@ -1019,6 +1193,7 @@ class VaultController {
   }
 
   Future<void> _prepareScreenshot(String screen) async {
+    seedSharingPreview = true;
     prefillPassword = screen == 'create' ? 'Screenshot-demo-password-1' : null;
     if (screen == 'create' || screen == 'welcome' || screen == 'restore') {
       phase = switch (screen) {

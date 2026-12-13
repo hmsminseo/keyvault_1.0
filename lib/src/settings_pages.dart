@@ -6,6 +6,7 @@ import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/mh2_mark.dart';
 import 'package:keyvault/src/settings_store.dart';
+import 'package:keyvault/src/sharing_pages.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,6 +59,7 @@ class SettingsPageBody extends StatelessWidget {
       SettingsPage.sync => _sync(context, l10n),
       SettingsPage.advanced => _advanced(context, l10n),
       SettingsPage.about => _about(context, l10n),
+      SettingsPage.sharing => SharingPage(controller: controller),
       null => const SizedBox.shrink(),
     };
   }
@@ -299,7 +301,13 @@ class SettingsPageBody extends StatelessWidget {
           trailing: Icon(_settingsForward(context)),
           onTap: () => _export(context),
         ),
-        _soon(context, l10n, l10n.sharingKeys, l10n.sharingKeysHelp),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.sharingKeys),
+          subtitle: Text(l10n.sharingKeysHelp),
+          trailing: Icon(_settingsForward(context)),
+          onTap: controller.openSharing,
+        ),
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(l10n.lockNow),

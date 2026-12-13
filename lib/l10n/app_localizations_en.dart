@@ -796,4 +796,80 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get termsBody =>
       'This is a local password manager. You keep the master password. There is no account and no recovery service.';
+
+  @override
+  String get sharingMineTitle => 'My sharing key';
+
+  @override
+  String get sharingFingerprint => 'Fingerprint';
+
+  @override
+  String get sharingWords => 'Words to read aloud';
+
+  @override
+  String get sharingExport => 'Export as file';
+
+  @override
+  String get sharingAddContact => 'Add a contact';
+
+  @override
+  String get sharingScan => 'Scan QR';
+
+  @override
+  String get sharingImportFile => 'Import a file';
+
+  @override
+  String get sharingName => 'Name';
+
+  @override
+  String get sharingMarkVerified => 'Mark as verified';
+
+  @override
+  String get sharingVerified => 'Verified';
+
+  @override
+  String get sharingNotVerified => 'Not verified';
+
+  @override
+  String get sharingUnverifiedWarning =>
+      'This contact is not verified. Compare the fingerprint in person before you share.';
+
+  @override
+  String get sharingCopyWarning =>
+      'They keep a copy. You cannot take it back, and later changes are not sent.';
+
+  @override
+  String get sharingOmitTotp => 'Leave out the one-time code';
+
+  @override
+  String get sharingShareItem => 'Share an item';
+
+  @override
+  String get sharingImportItem => 'Import a shared item';
+
+  @override
+  String get sharingTooBig =>
+      'This item is too big for a QR code. Save it as a file.';
+
+  @override
+  String get sharingSaveFile => 'Save as file';
+
+  @override
+  String get sharingSender => 'Sender';
+
+  @override
+  String get sharingUnknownSender => 'Unknown sender';
+
+  @override
+  String get sharingAddToVault => 'Add to vault';
+
+  @override
+  String get sharingAlreadyImported => 'This share is already in the vault.';
+
+  @override
+  String get sharingCompare =>
+      'Compare this fingerprint in person before you mark it verified.';
+
+  @override
+  String get sharingContacts => 'Contacts';
 }

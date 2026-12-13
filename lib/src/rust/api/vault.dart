@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `field_out`, `info`, `summary_out`
+// These functions are ignored because they are not marked as `pub`: `contact_out`, `field_out`, `info`, `summary_out`
 
 Future<SessionInfo> createVault({
   required String path,
@@ -169,6 +169,70 @@ void restoreBackup({
   password: password,
 );
 
+SharingKeyView sharingKey({required BigInt sessionId}) =>
+    RustLib.instance.api.crateApiVaultSharingKey(sessionId: sessionId);
+
+List<ContactSummary> listSharingContacts({required BigInt sessionId}) =>
+    RustLib.instance.api.crateApiVaultListSharingContacts(sessionId: sessionId);
+
+String addSharingContact({
+  required BigInt sessionId,
+  required String name,
+  required List<int> bytes,
+}) => RustLib.instance.api.crateApiVaultAddSharingContact(
+  sessionId: sessionId,
+  name: name,
+  bytes: bytes,
+);
+
+void setContactVerified({
+  required BigInt sessionId,
+  required String contactId,
+  required bool verified,
+}) => RustLib.instance.api.crateApiVaultSetContactVerified(
+  sessionId: sessionId,
+  contactId: contactId,
+  verified: verified,
+);
+
+SharePackage sealItemForContact({
+  required BigInt sessionId,
+  required String itemId,
+  required String contactId,
+  required bool omitTotp,
+}) => RustLib.instance.api.crateApiVaultSealItemForContact(
+  sessionId: sessionId,
+  itemId: itemId,
+  contactId: contactId,
+  omitTotp: omitTotp,
+);
+
+SharePreview previewSharedItem({
+  required BigInt sessionId,
+  required List<int> bytes,
+}) => RustLib.instance.api.crateApiVaultPreviewSharedItem(
+  sessionId: sessionId,
+  bytes: bytes,
+);
+
+String importSharedItem({
+  required BigInt sessionId,
+  required List<int> bytes,
+}) => RustLib.instance.api.crateApiVaultImportSharedItem(
+  sessionId: sessionId,
+  bytes: bytes,
+);
+
+Uint8List decodeQrBitmap({
+  required int width,
+  required int height,
+  required List<int> pixels,
+}) => RustLib.instance.api.crateApiVaultDecodeQrBitmap(
+  width: width,
+  height: height,
+  pixels: pixels,
+);
+
 int minimumMasterLength() =>
     RustLib.instance.api.crateApiVaultMinimumMasterLength();
 
@@ -205,6 +269,41 @@ class AuditCounts {
           old == other.old &&
           totp == other.totp &&
           excluded == other.excluded;
+}
+
+class ContactSummary {
+  final String id;
+  final String name;
+  final bool verified;
+  final String hexGroups;
+  final List<String> words;
+
+  const ContactSummary({
+    required this.id,
+    required this.name,
+    required this.verified,
+    required this.hexGroups,
+    required this.words,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      name.hashCode ^
+      verified.hashCode ^
+      hexGroups.hashCode ^
+      words.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ContactSummary &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          verified == other.verified &&
+          hexGroups == other.hexGroups &&
+          words == other.words;
 }
 
 class FieldValue {
@@ -423,6 +522,116 @@ class SessionInfo {
           runtimeType == other.runtimeType &&
           sessionId == other.sessionId &&
           vaultId == other.vaultId;
+}
+
+class SharePackage {
+  final Uint8List bytes;
+  final int qrSize;
+  final List<bool> qrDark;
+
+  const SharePackage({
+    required this.bytes,
+    required this.qrSize,
+    required this.qrDark,
+  });
+
+  @override
+  int get hashCode => bytes.hashCode ^ qrSize.hashCode ^ qrDark.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SharePackage &&
+          runtimeType == other.runtimeType &&
+          bytes == other.bytes &&
+          qrSize == other.qrSize &&
+          qrDark == other.qrDark;
+}
+
+class SharePreview {
+  final String senderName;
+  final bool verified;
+  final bool known;
+  final bool alreadyImported;
+  final String hexGroups;
+  final List<String> words;
+  final String category;
+  final List<FieldValue> fields;
+
+  const SharePreview({
+    required this.senderName,
+    required this.verified,
+    required this.known,
+    required this.alreadyImported,
+    required this.hexGroups,
+    required this.words,
+    required this.category,
+    required this.fields,
+  });
+
+  @override
+  int get hashCode =>
+      senderName.hashCode ^
+      verified.hashCode ^
+      known.hashCode ^
+      alreadyImported.hashCode ^
+      hexGroups.hashCode ^
+      words.hashCode ^
+      category.hashCode ^
+      fields.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SharePreview &&
+          runtimeType == other.runtimeType &&
+          senderName == other.senderName &&
+          verified == other.verified &&
+          known == other.known &&
+          alreadyImported == other.alreadyImported &&
+          hexGroups == other.hexGroups &&
+          words == other.words &&
+          category == other.category &&
+          fields == other.fields;
+}
+
+class SharingKeyView {
+  final Uint8List publicKey;
+  final Uint8List card;
+  final String hexGroups;
+  final List<String> words;
+  final int qrSize;
+  final List<bool> qrDark;
+
+  const SharingKeyView({
+    required this.publicKey,
+    required this.card,
+    required this.hexGroups,
+    required this.words,
+    required this.qrSize,
+    required this.qrDark,
+  });
+
+  @override
+  int get hashCode =>
+      publicKey.hashCode ^
+      card.hashCode ^
+      hexGroups.hashCode ^
+      words.hashCode ^
+      qrSize.hashCode ^
+      qrDark.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SharingKeyView &&
+          runtimeType == other.runtimeType &&
+          publicKey == other.publicKey &&
+          card == other.card &&
+          hexGroups == other.hexGroups &&
+          words == other.words &&
+          qrSize == other.qrSize &&
+          qrDark == other.qrDark;
 }
 
 class TotpView {

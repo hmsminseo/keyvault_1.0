@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -688903228;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1187124073;
 
 // Section: executor
 
@@ -47,6 +47,39 @@ flutter_rust_bridge::frb_generated_default_handler!();
 
 // Section: wire_funcs
 
+fn wire__crate__api__vault__add_sharing_contact_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "add_sharing_contact",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_id = <u64>::sse_decode(&mut deserializer);
+            let api_name = <String>::sse_decode(&mut deserializer);
+            let api_bytes = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok =
+                    crate::api::vault::add_sharing_contact(api_session_id, api_name, api_bytes)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__vault__audit_counts_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -224,6 +257,39 @@ fn wire__crate__api__vault__create_vault_impl(
                     .await,
                 )
             }
+        },
+    )
+}
+fn wire__crate__api__vault__decode_qr_bitmap_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "decode_qr_bitmap",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_width = <u32>::sse_decode(&mut deserializer);
+            let api_height = <u32>::sse_decode(&mut deserializer);
+            let api_pixels = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok =
+                    crate::api::vault::decode_qr_bitmap(api_width, api_height, api_pixels)?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -411,6 +477,37 @@ fn wire__crate__api__vault__get_item_impl(
         },
     )
 }
+fn wire__crate__api__vault__import_shared_item_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "import_shared_item",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_id = <u64>::sse_decode(&mut deserializer);
+            let api_bytes = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::vault::import_shared_item(api_session_id, api_bytes)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__vault__import_vault_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -511,6 +608,36 @@ fn wire__crate__api__vault__list_items_impl(
                     api_category,
                     api_tag,
                 )?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__vault__list_sharing_contacts_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "list_sharing_contacts",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_id = <u64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::vault::list_sharing_contacts(api_session_id)?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -637,6 +764,37 @@ fn wire__crate__api__vault__password_strength_impl(
         },
     )
 }
+fn wire__crate__api__vault__preview_shared_item_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "preview_shared_item",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_id = <u64>::sse_decode(&mut deserializer);
+            let api_bytes = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::vault::preview_shared_item(api_session_id, api_bytes)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__vault__read_secret_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -732,6 +890,44 @@ fn wire__crate__api__vault__save_item_impl(
         },
     )
 }
+fn wire__crate__api__vault__seal_item_for_contact_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "seal_item_for_contact",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_id = <u64>::sse_decode(&mut deserializer);
+            let api_item_id = <String>::sse_decode(&mut deserializer);
+            let api_contact_id = <String>::sse_decode(&mut deserializer);
+            let api_omit_totp = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::vault::seal_item_for_contact(
+                    api_session_id,
+                    api_item_id,
+                    api_contact_id,
+                    api_omit_totp,
+                )?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__vault__set_audit_excluded_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -765,6 +961,42 @@ fn wire__crate__api__vault__set_audit_excluded_impl(
         },
     )
 }
+fn wire__crate__api__vault__set_contact_verified_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "set_contact_verified",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_id = <u64>::sse_decode(&mut deserializer);
+            let api_contact_id = <String>::sse_decode(&mut deserializer);
+            let api_verified = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::vault::set_contact_verified(
+                    api_session_id,
+                    api_contact_id,
+                    api_verified,
+                )?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__vault__set_favorite_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -793,6 +1025,36 @@ fn wire__crate__api__vault__set_favorite_impl(
             transform_result_sse::<_, String>((move || {
                 let output_ok =
                     crate::api::vault::set_favorite(api_session_id, api_id, api_favorite)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__vault__sharing_key_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "sharing_key",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session_id = <u64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::vault::sharing_key(api_session_id)?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -937,6 +1199,24 @@ impl SseDecode for bool {
     }
 }
 
+impl SseDecode for crate::api::vault::ContactSummary {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_verified = <bool>::sse_decode(deserializer);
+        let mut var_hexGroups = <String>::sse_decode(deserializer);
+        let mut var_words = <Vec<String>>::sse_decode(deserializer);
+        return crate::api::vault::ContactSummary {
+            id: var_id,
+            name: var_name,
+            verified: var_verified,
+            hex_groups: var_hexGroups,
+            words: var_words,
+        };
+    }
+}
+
 impl SseDecode for crate::api::vault::FieldValue {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1040,6 +1320,32 @@ impl SseDecode for Vec<String> {
     }
 }
 
+impl SseDecode for Vec<bool> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<bool>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::vault::ContactSummary> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::vault::ContactSummary>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::vault::FieldValue> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1119,6 +1425,64 @@ impl SseDecode for crate::api::vault::SessionInfo {
     }
 }
 
+impl SseDecode for crate::api::vault::SharePackage {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_bytes = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_qrSize = <u16>::sse_decode(deserializer);
+        let mut var_qrDark = <Vec<bool>>::sse_decode(deserializer);
+        return crate::api::vault::SharePackage {
+            bytes: var_bytes,
+            qr_size: var_qrSize,
+            qr_dark: var_qrDark,
+        };
+    }
+}
+
+impl SseDecode for crate::api::vault::SharePreview {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_senderName = <String>::sse_decode(deserializer);
+        let mut var_verified = <bool>::sse_decode(deserializer);
+        let mut var_known = <bool>::sse_decode(deserializer);
+        let mut var_alreadyImported = <bool>::sse_decode(deserializer);
+        let mut var_hexGroups = <String>::sse_decode(deserializer);
+        let mut var_words = <Vec<String>>::sse_decode(deserializer);
+        let mut var_category = <String>::sse_decode(deserializer);
+        let mut var_fields = <Vec<crate::api::vault::FieldValue>>::sse_decode(deserializer);
+        return crate::api::vault::SharePreview {
+            sender_name: var_senderName,
+            verified: var_verified,
+            known: var_known,
+            already_imported: var_alreadyImported,
+            hex_groups: var_hexGroups,
+            words: var_words,
+            category: var_category,
+            fields: var_fields,
+        };
+    }
+}
+
+impl SseDecode for crate::api::vault::SharingKeyView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_publicKey = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_card = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_hexGroups = <String>::sse_decode(deserializer);
+        let mut var_words = <Vec<String>>::sse_decode(deserializer);
+        let mut var_qrSize = <u16>::sse_decode(deserializer);
+        let mut var_qrDark = <Vec<bool>>::sse_decode(deserializer);
+        return crate::api::vault::SharingKeyView {
+            public_key: var_publicKey,
+            card: var_card,
+            hex_groups: var_hexGroups,
+            words: var_words,
+            qr_size: var_qrSize,
+            qr_dark: var_qrDark,
+        };
+    }
+}
+
 impl SseDecode for crate::api::vault::TotpView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1182,13 +1546,13 @@ fn pde_ffi_dispatcher_primary_impl(
 ) {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        3 => {
+        4 => {
             wire__crate__api__vault__change_master_password_impl(port, ptr, rust_vec_len, data_len)
         }
-        5 => wire__crate__api__vault__create_vault_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__vault__unlock_vault_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__vault__unlock_with_key_impl(port, ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__vault__create_vault_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__vault__unlock_vault_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__vault__unlock_with_key_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1201,27 +1565,35 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        1 => wire__crate__api__vault__audit_counts_impl(ptr, rust_vec_len, data_len),
-        2 => wire__crate__api__vault__audit_items_impl(ptr, rust_vec_len, data_len),
-        4 => wire__crate__api__vault__copy_vault_key_impl(ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__vault__delete_item_impl(ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__vault__export_vault_impl(ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__vault__field_template_impl(ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__vault__generate_passphrase_impl(ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__vault__generate_password_impl(ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__vault__get_item_impl(ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__vault__import_vault_impl(ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__vault__list_items_impl(ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__vault__list_tags_impl(ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__vault__lock_vault_impl(ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__vault__minimum_master_length_impl(ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__vault__password_strength_impl(ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__vault__read_secret_impl(ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__vault__restore_backup_impl(ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__vault__save_item_impl(ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__vault__set_audit_excluded_impl(ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__vault__set_favorite_impl(ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__vault__totp_now_impl(ptr, rust_vec_len, data_len),
+        1 => wire__crate__api__vault__add_sharing_contact_impl(ptr, rust_vec_len, data_len),
+        2 => wire__crate__api__vault__audit_counts_impl(ptr, rust_vec_len, data_len),
+        3 => wire__crate__api__vault__audit_items_impl(ptr, rust_vec_len, data_len),
+        5 => wire__crate__api__vault__copy_vault_key_impl(ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__vault__decode_qr_bitmap_impl(ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__vault__delete_item_impl(ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__vault__export_vault_impl(ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__vault__field_template_impl(ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__vault__generate_passphrase_impl(ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__vault__generate_password_impl(ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__vault__get_item_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__vault__import_shared_item_impl(ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__vault__import_vault_impl(ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__vault__list_items_impl(ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__vault__list_sharing_contacts_impl(ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__vault__list_tags_impl(ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__vault__lock_vault_impl(ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__vault__minimum_master_length_impl(ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__vault__password_strength_impl(ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__vault__preview_shared_item_impl(ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__vault__read_secret_impl(ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__vault__restore_backup_impl(ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__vault__save_item_impl(ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__vault__seal_item_for_contact_impl(ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__vault__set_audit_excluded_impl(ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__vault__set_contact_verified_impl(ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__vault__set_favorite_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__vault__sharing_key_impl(ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__vault__totp_now_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1249,6 +1621,30 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::vault::AuditCounts>
     for crate::api::vault::AuditCounts
 {
     fn into_into_dart(self) -> crate::api::vault::AuditCounts {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::vault::ContactSummary {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.verified.into_into_dart().into_dart(),
+            self.hex_groups.into_into_dart().into_dart(),
+            self.words.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::vault::ContactSummary
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::vault::ContactSummary>
+    for crate::api::vault::ContactSummary
+{
+    fn into_into_dart(self) -> crate::api::vault::ContactSummary {
         self
     }
 }
@@ -1392,6 +1788,80 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::vault::SessionInfo>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::vault::SharePackage {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.bytes.into_into_dart().into_dart(),
+            self.qr_size.into_into_dart().into_dart(),
+            self.qr_dark.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::vault::SharePackage
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::vault::SharePackage>
+    for crate::api::vault::SharePackage
+{
+    fn into_into_dart(self) -> crate::api::vault::SharePackage {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::vault::SharePreview {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.sender_name.into_into_dart().into_dart(),
+            self.verified.into_into_dart().into_dart(),
+            self.known.into_into_dart().into_dart(),
+            self.already_imported.into_into_dart().into_dart(),
+            self.hex_groups.into_into_dart().into_dart(),
+            self.words.into_into_dart().into_dart(),
+            self.category.into_into_dart().into_dart(),
+            self.fields.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::vault::SharePreview
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::vault::SharePreview>
+    for crate::api::vault::SharePreview
+{
+    fn into_into_dart(self) -> crate::api::vault::SharePreview {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::vault::SharingKeyView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.public_key.into_into_dart().into_dart(),
+            self.card.into_into_dart().into_dart(),
+            self.hex_groups.into_into_dart().into_dart(),
+            self.words.into_into_dart().into_dart(),
+            self.qr_size.into_into_dart().into_dart(),
+            self.qr_dark.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::vault::SharingKeyView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::vault::SharingKeyView>
+    for crate::api::vault::SharingKeyView
+{
+    fn into_into_dart(self) -> crate::api::vault::SharingKeyView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::vault::TotpView {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -1433,6 +1903,17 @@ impl SseEncode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_u8(self as _).unwrap();
+    }
+}
+
+impl SseEncode for crate::api::vault::ContactSummary {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <bool>::sse_encode(self.verified, serializer);
+        <String>::sse_encode(self.hex_groups, serializer);
+        <Vec<String>>::sse_encode(self.words, serializer);
     }
 }
 
@@ -1503,6 +1984,26 @@ impl SseEncode for Vec<String> {
     }
 }
 
+impl SseEncode for Vec<bool> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <bool>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::vault::ContactSummary> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::vault::ContactSummary>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::vault::FieldValue> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1560,6 +2061,41 @@ impl SseEncode for crate::api::vault::SessionInfo {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <u64>::sse_encode(self.session_id, serializer);
         <String>::sse_encode(self.vault_id, serializer);
+    }
+}
+
+impl SseEncode for crate::api::vault::SharePackage {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<u8>>::sse_encode(self.bytes, serializer);
+        <u16>::sse_encode(self.qr_size, serializer);
+        <Vec<bool>>::sse_encode(self.qr_dark, serializer);
+    }
+}
+
+impl SseEncode for crate::api::vault::SharePreview {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.sender_name, serializer);
+        <bool>::sse_encode(self.verified, serializer);
+        <bool>::sse_encode(self.known, serializer);
+        <bool>::sse_encode(self.already_imported, serializer);
+        <String>::sse_encode(self.hex_groups, serializer);
+        <Vec<String>>::sse_encode(self.words, serializer);
+        <String>::sse_encode(self.category, serializer);
+        <Vec<crate::api::vault::FieldValue>>::sse_encode(self.fields, serializer);
+    }
+}
+
+impl SseEncode for crate::api::vault::SharingKeyView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<u8>>::sse_encode(self.public_key, serializer);
+        <Vec<u8>>::sse_encode(self.card, serializer);
+        <String>::sse_encode(self.hex_groups, serializer);
+        <Vec<String>>::sse_encode(self.words, serializer);
+        <u16>::sse_encode(self.qr_size, serializer);
+        <Vec<bool>>::sse_encode(self.qr_dark, serializer);
     }
 }
 

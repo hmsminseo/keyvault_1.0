@@ -39,6 +39,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PasswordRequest dco_decode_box_autoadd_password_request(dynamic raw);
 
   @protected
+  ContactSummary dco_decode_contact_summary(dynamic raw);
+
+  @protected
   FieldValue dco_decode_field_value(dynamic raw);
 
   @protected
@@ -55,6 +58,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<bool> dco_decode_list_bool(dynamic raw);
+
+  @protected
+  List<ContactSummary> dco_decode_list_contact_summary(dynamic raw);
 
   @protected
   List<FieldValue> dco_decode_list_field_value(dynamic raw);
@@ -76,6 +85,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SessionInfo dco_decode_session_info(dynamic raw);
+
+  @protected
+  SharePackage dco_decode_share_package(dynamic raw);
+
+  @protected
+  SharePreview dco_decode_share_preview(dynamic raw);
+
+  @protected
+  SharingKeyView dco_decode_sharing_key_view(dynamic raw);
 
   @protected
   TotpView dco_decode_totp_view(dynamic raw);
@@ -113,6 +131,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ContactSummary sse_decode_contact_summary(SseDeserializer deserializer);
+
+  @protected
   FieldValue sse_decode_field_value(SseDeserializer deserializer);
 
   @protected
@@ -129,6 +150,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<bool> sse_decode_list_bool(SseDeserializer deserializer);
+
+  @protected
+  List<ContactSummary> sse_decode_list_contact_summary(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<FieldValue> sse_decode_list_field_value(SseDeserializer deserializer);
@@ -150,6 +179,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SessionInfo sse_decode_session_info(SseDeserializer deserializer);
+
+  @protected
+  SharePackage sse_decode_share_package(SseDeserializer deserializer);
+
+  @protected
+  SharePreview sse_decode_share_preview(SseDeserializer deserializer);
+
+  @protected
+  SharingKeyView sse_decode_sharing_key_view(SseDeserializer deserializer);
 
   @protected
   TotpView sse_decode_totp_view(SseDeserializer deserializer);
@@ -194,6 +232,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_contact_summary(
+    ContactSummary self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_field_value(FieldValue self, SseSerializer serializer);
 
   @protected
@@ -210,6 +254,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_bool(List<bool> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_contact_summary(
+    List<ContactSummary> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_field_value(
@@ -243,6 +296,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_session_info(SessionInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_share_package(SharePackage self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_share_preview(SharePreview self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sharing_key_view(
+    SharingKeyView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_totp_view(TotpView self, SseSerializer serializer);

@@ -65,6 +65,25 @@ abstract class VaultCore {
 
   /// Verifies [password] against the backup, then atomically replaces [dest].
   void restoreBackup(String src, String dest, String password);
+
+  rust.SharingKeyView sharingKey(BigInt sessionId);
+
+  List<rust.ContactSummary> listSharingContacts(BigInt sessionId);
+
+  String addSharingContact(BigInt sessionId, String name, Uint8List bytes);
+
+  void setContactVerified(BigInt sessionId, String contactId, bool verified);
+
+  rust.SharePackage sealItemForContact(
+    BigInt sessionId,
+    String itemId,
+    String contactId,
+    bool omitTotp,
+  );
+
+  rust.SharePreview previewSharedItem(BigInt sessionId, Uint8List bytes);
+
+  String importSharedItem(BigInt sessionId, Uint8List bytes);
 }
 
 class RustVaultCore implements VaultCore {
@@ -214,6 +233,48 @@ class RustVaultCore implements VaultCore {
   void restoreBackup(String src, String dest, String password) {
     rust.restoreBackup(src: src, dest: dest, password: password);
   }
+
+  @override
+  rust.SharingKeyView sharingKey(BigInt sessionId) =>
+      rust.sharingKey(sessionId: sessionId);
+
+  @override
+  List<rust.ContactSummary> listSharingContacts(BigInt sessionId) =>
+      rust.listSharingContacts(sessionId: sessionId);
+
+  @override
+  String addSharingContact(BigInt sessionId, String name, Uint8List bytes) =>
+      rust.addSharingContact(sessionId: sessionId, name: name, bytes: bytes);
+
+  @override
+  void setContactVerified(BigInt sessionId, String contactId, bool verified) {
+    rust.setContactVerified(
+      sessionId: sessionId,
+      contactId: contactId,
+      verified: verified,
+    );
+  }
+
+  @override
+  rust.SharePackage sealItemForContact(
+    BigInt sessionId,
+    String itemId,
+    String contactId,
+    bool omitTotp,
+  ) => rust.sealItemForContact(
+    sessionId: sessionId,
+    itemId: itemId,
+    contactId: contactId,
+    omitTotp: omitTotp,
+  );
+
+  @override
+  rust.SharePreview previewSharedItem(BigInt sessionId, Uint8List bytes) =>
+      rust.previewSharedItem(sessionId: sessionId, bytes: bytes);
+
+  @override
+  String importSharedItem(BigInt sessionId, Uint8List bytes) =>
+      rust.importSharedItem(sessionId: sessionId, bytes: bytes);
 }
 
 String errorToken(Object error) {
@@ -228,6 +289,8 @@ String errorToken(Object error) {
     'invalid_input',
     'not_found',
     'session_expired',
+    'too_large',
+    'already_imported',
   ];
   for (final token in tokens) {
     final index = text.indexOf(token);
