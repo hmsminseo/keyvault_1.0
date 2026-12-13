@@ -79,7 +79,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Settings'));
     await tester.pump();
-    await tester.tap(find.text('Vaults'));
+    await tester.tap(find.text('Advanced'));
     await tester.pump();
     await tester.tap(find.text('Lock now'));
     await tester.pump();

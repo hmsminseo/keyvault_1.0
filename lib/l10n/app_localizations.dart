@@ -1240,6 +1240,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not in this version.'**
   String get phase2Placeholder;
+
+  /// No description provided for @unlockSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock sound'**
+  String get unlockSound;
+
+  /// No description provided for @showItemCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Show item counts on Browse'**
+  String get showItemCounts;
+
+  /// No description provided for @showSubtitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Show subtitles'**
+  String get showSubtitles;
+
+  /// No description provided for @changeMasterPasswordHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the password that opens this vault.'**
+  String get changeMasterPasswordHelp;
+
+  /// No description provided for @lockAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock after'**
+  String get lockAfter;
+
+  /// No description provided for @lockImmediately.
+  ///
+  /// In en, this message translates to:
+  /// **'Immediately'**
+  String get lockImmediately;
+
+  /// No description provided for @lockOnLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock when leaving the app'**
+  String get lockOnLeave;
+
+  /// No description provided for @pinUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'PIN'**
+  String get pinUnlock;
+
+  /// No description provided for @changePin.
+  ///
+  /// In en, this message translates to:
+  /// **'Change PIN'**
+  String get changePin;
+
+  /// No description provided for @pinStub.
+  ///
+  /// In en, this message translates to:
+  /// **'PIN unlock is not in this version. The switch is saved, and the master password still opens the vault.'**
+  String get pinStub;
+
+  /// No description provided for @autoLockNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometrics can open the vault after it locks itself. After a restart, the master password is required.'**
+  String get autoLockNote;
+
+  /// No description provided for @displayHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Display'**
+  String get displayHeading;
+
+  /// No description provided for @hideSensitive.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide sensitive fields'**
+  String get hideSensitive;
+
+  /// No description provided for @clipboardHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Clipboard'**
+  String get clipboardHeading;
+
+  /// No description provided for @clearClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear clipboard after'**
+  String get clearClipboard;
+
+  /// No description provided for @seconds15.
+  ///
+  /// In en, this message translates to:
+  /// **'15 seconds'**
+  String get seconds15;
+
+  /// No description provided for @clipboardNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get clipboardNever;
+
+  /// No description provided for @autofillIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Autofill would fill logins in other apps. It is not in this version.'**
+  String get autofillIntro;
+
+  /// No description provided for @autofillService.
+  ///
+  /// In en, this message translates to:
+  /// **'Android autofill service'**
+  String get autofillService;
+
+  /// No description provided for @passkeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkeys'**
+  String get passkeys;
+
+  /// No description provided for @autoCopyTotp.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-copy one-time codes'**
+  String get autoCopyTotp;
+
+  /// No description provided for @backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get backup;
+
+  /// No description provided for @backupHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Create an encrypted backup file.'**
+  String get backupHelp;
+
+  /// No description provided for @checkCompromised.
+  ///
+  /// In en, this message translates to:
+  /// **'Check compromised passwords'**
+  String get checkCompromised;
+
+  /// No description provided for @allowScreenshots.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow screenshots'**
+  String get allowScreenshots;
+
+  /// No description provided for @eraseEverything.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase everything'**
+  String get eraseEverything;
+
+  /// No description provided for @eraseConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase everything?'**
+  String get eraseConfirmTitle;
+
+  /// No description provided for @eraseConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes the vault on this device. Enter the master password to confirm.'**
+  String get eraseConfirmBody;
+
+  /// No description provided for @erasePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password'**
+  String get erasePassword;
+
+  /// No description provided for @eraseAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase'**
+  String get eraseAction;
+
+  /// No description provided for @releaseNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Release notes'**
+  String get releaseNotes;
+
+  /// No description provided for @releaseNotesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Liquid Glass, a heavier frost when transparency is reduced, and this settings layout.'**
+  String get releaseNotesBody;
+
+  /// No description provided for @openSourceLicences.
+  ///
+  /// In en, this message translates to:
+  /// **'Open source licences'**
+  String get openSourceLicences;
+
+  /// No description provided for @privacyPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy policy'**
+  String get privacyPolicy;
+
+  /// No description provided for @privacyPolicyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This app does not use the network. The vault and these settings stay on this device.'**
+  String get privacyPolicyBody;
+
+  /// No description provided for @termsOfUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms of use'**
+  String get termsOfUse;
+
+  /// No description provided for @termsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a local password manager. You keep the master password. There is no account and no recovery service.'**
+  String get termsBody;
 }
 
 class _AppLocalizationsDelegate

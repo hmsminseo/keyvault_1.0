@@ -1,15 +1,11 @@
 import 'dart:async';
-import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
-import 'package:keyvault/app_name.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/generator_controls.dart';
-import 'package:keyvault/src/mh2_mark.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
-import 'package:keyvault/src/settings_store.dart';
+import 'package:keyvault/src/settings_pages.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -119,12 +115,10 @@ String auditLabel(AppLocalizations l10n, String kind) {
 
 String settingsLabel(AppLocalizations l10n, SettingsPage page) {
   return switch (page) {
-    SettingsPage.vaults => l10n.settingsVaults,
     SettingsPage.general => l10n.settingsGeneral,
     SettingsPage.security => l10n.settingsSecurity,
     SettingsPage.autofill => l10n.settingsAutofill,
     SettingsPage.advanced => l10n.settingsAdvanced,
-    SettingsPage.help => l10n.settingsHelp,
     SettingsPage.about => l10n.settingsAbout,
   };
 }
@@ -483,7 +477,10 @@ class _ItemRow extends StatelessWidget {
           selected: selected,
           leading: _LetterBadge(title: item.title, category: item.category),
           title: Text(item.title),
-          subtitle: item.subtitle.isEmpty ? null : Text(item.subtitle),
+          subtitle:
+              controller.settings.showSubtitles && item.subtitle.isNotEmpty
+              ? Text(item.subtitle)
+              : null,
           trailing: item.favorite
               ? const Icon(Icons.star, color: Color(0xFFE2B340))
               : null,
@@ -591,7 +588,9 @@ class BrowsePage extends StatelessWidget {
                   ),
                   title: Text(categoryLabel(l10n, id)),
                   subtitle: id == 'more' ? Text(l10n.moreTypesLater) : null,
-                  trailing: _CountChevron(count: controller.countCategory(id)),
+                  trailing: controller.settings.showItemCounts
+                      ? _CountChevron(count: controller.countCategory(id))
+                      : Icon(_forward(context)),
                   onTap: () => controller.openCategory(id),
                 ),
               _heading(context, l10n.tags),
@@ -605,7 +604,9 @@ class BrowsePage extends StatelessWidget {
                       color: Color(0xFF8B909A),
                     ),
                     title: Text(tag.tag),
-                    trailing: _CountChevron(count: tag.count),
+                    trailing: controller.settings.showItemCounts
+                        ? _CountChevron(count: tag.count)
+                        : Icon(_forward(context)),
                     onTap: () => controller.openTag(tag.tag),
                   ),
             ],
@@ -840,412 +841,6 @@ class AuditPage extends StatelessWidget {
       ),
     );
     return GlassPanel(blur: true, radius: 16, pressable: true, child: tile);
-  }
-}
-
-class SettingsMenu extends StatelessWidget {
-  const SettingsMenu({super.key, required this.controller});
-
-  final VaultController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final rows = [
-      (SettingsPage.vaults, l10n.settingsVaults, Icons.folder_outlined, null),
-      (SettingsPage.general, l10n.settingsGeneral, Icons.tune, null),
-      (SettingsPage.security, l10n.settingsSecurity, Icons.lock_outline, null),
-      (
-        SettingsPage.autofill,
-        l10n.settingsAutofill,
-        Icons.password,
-        l10n.phase2Placeholder,
-      ),
-      (
-        SettingsPage.advanced,
-        l10n.settingsAdvanced,
-        Icons.build_outlined,
-        null,
-      ),
-      (SettingsPage.help, l10n.settingsHelp, Icons.help_outline, null),
-      (
-        SettingsPage.about,
-        l10n.settingsAbout,
-        Icons.info_outline,
-        l10n.aboutVersion(kAppVersion),
-      ),
-    ];
-    return GlassPanel(
-      blur: false,
-      child: ListView(
-        children: [
-          for (final row in rows)
-            ListTile(
-              leading: Icon(row.$3),
-              title: Text(row.$2),
-              subtitle: row.$4 == null ? null : Text(row.$4!),
-              trailing: Icon(_forward(context)),
-              onTap: () => controller.openSettings(row.$1),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class SettingsPageBody extends StatelessWidget {
-  const SettingsPageBody({super.key, required this.controller});
-
-  final VaultController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final page = controller.settingsPage;
-    return switch (page) {
-      SettingsPage.vaults => _vaults(context, l10n),
-      SettingsPage.general => _general(context, l10n),
-      SettingsPage.security => _security(context, l10n),
-      SettingsPage.autofill => _textPage(
-        context,
-        l10n.settingsAutofill,
-        l10n.autofillLater,
-      ),
-      SettingsPage.advanced => _advanced(context, l10n),
-      SettingsPage.help => _textPage(context, l10n.settingsHelp, l10n.helpBody),
-      SettingsPage.about => _about(context, l10n),
-      null => const SizedBox.shrink(),
-    };
-  }
-
-  Widget _about(BuildContext context, AppLocalizations l10n) {
-    return ListView(
-      padding: barClearance(context, const EdgeInsets.all(24)),
-      children: [
-        Text(kAppName, style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 8),
-        Text(l10n.aboutVersion(kAppVersion)),
-        const SizedBox(height: 24),
-        const Center(child: Mh2Mark(height: 64)),
-        const SizedBox(height: 24),
-        Text(l10n.aboutBody),
-        const SizedBox(height: 16),
-        Text(
-          l10n.licencesHeading,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 8),
-        Text(l10n.licencesBody),
-      ],
-    );
-  }
-
-  Widget _textPage(BuildContext context, String title, String body) {
-    return ListView(
-      padding: barClearance(context, const EdgeInsets.all(24)),
-      children: [
-        Text(title, style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 12),
-        Text(body),
-      ],
-    );
-  }
-
-  Widget _vaults(BuildContext context, AppLocalizations l10n) {
-    return ListView(
-      padding: barClearance(context, const EdgeInsets.all(16)),
-      children: [
-        ListTile(
-          leading: const Icon(Icons.phone_android),
-          title: Text(l10n.thisDevice),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          onPressed: () => _export(context),
-          child: Text(l10n.exportBackup),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          onPressed: () => _import(context),
-          child: Text(l10n.importBackup),
-        ),
-        const SizedBox(height: 8),
-        FilledButton.tonal(
-          onPressed: controller.lock,
-          child: Text(l10n.lockNow),
-        ),
-      ],
-    );
-  }
-
-  Widget _general(BuildContext context, AppLocalizations l10n) {
-    final settings = controller.settings;
-    return ListView(
-      padding: barClearance(context, const EdgeInsets.all(16)),
-      children: [
-        Text(l10n.theme, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<AppThemeChoice>(
-          initialValue: settings.theme,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: l10n.theme),
-          items: [
-            DropdownMenuItem(
-              value: AppThemeChoice.dark,
-              child: Text(l10n.themeDark),
-            ),
-            DropdownMenuItem(
-              value: AppThemeChoice.light,
-              child: Text(l10n.themeLight),
-            ),
-            DropdownMenuItem(
-              value: AppThemeChoice.system,
-              child: Text(l10n.themeSystem),
-            ),
-          ],
-          onChanged: (value) {
-            if (value != null) {
-              controller.setTheme(value);
-            }
-          },
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.themeGlass),
-          subtitle: Text(l10n.themeGlassHelp),
-          value: settings.liquidGlass,
-          onChanged: controller.setLiquidGlass,
-        ),
-        Semantics(
-          label: l10n.reduceTransparency,
-          hint: l10n.reduceTransparencyHelp,
-          toggled: settings.reduceTransparency,
-          enabled: true,
-          onTap: () =>
-              controller.setReduceTransparency(!settings.reduceTransparency),
-          child: ExcludeSemantics(
-            child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.reduceTransparency),
-              value: settings.reduceTransparency,
-              onChanged: controller.setReduceTransparency,
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        DropdownButtonFormField<String?>(
-          initialValue: settings.languageCode,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: l10n.language),
-          items: [
-            DropdownMenuItem(value: null, child: Text(l10n.languageSystem)),
-            DropdownMenuItem(value: 'en', child: Text(l10n.languageEnglish)),
-            DropdownMenuItem(value: 'ko', child: Text(l10n.languageKorean)),
-          ],
-          onChanged: controller.setLanguage,
-        ),
-      ],
-    );
-  }
-
-  Widget _security(BuildContext context, AppLocalizations l10n) {
-    final settings = controller.settings;
-    return ListView(
-      padding: barClearance(context, const EdgeInsets.all(16)),
-      children: [
-        DropdownButtonFormField<int>(
-          initialValue: settings.autoLockSeconds,
-          isExpanded: true,
-          decoration: InputDecoration(
-            labelText: l10n.autoLock,
-            helperText: l10n.autoLockHelp,
-            helperMaxLines: 4,
-          ),
-          items: [
-            for (final seconds in SettingsStore.timeouts)
-              DropdownMenuItem(
-                value: seconds,
-                child: Text(_timeoutLabel(l10n, seconds)),
-              ),
-          ],
-          onChanged: (value) {
-            if (value != null) {
-              controller.setAutoLock(value);
-            }
-          },
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.biometric),
-          subtitle: Text(l10n.biometricHelp),
-          value: settings.biometricEnabled,
-          onChanged: (value) => controller.setBiometric(
-            enabled: value,
-            title: kAppName,
-            reason: l10n.biometricReason(kAppName),
-            cancel: l10n.cancel,
-          ),
-        ),
-        OutlinedButton(
-          onPressed: () => _changePassword(context),
-          child: Text(l10n.changeMasterPassword),
-        ),
-        if (controller.errorToken != null)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(top: 12),
-            child: Text(
-              explainToken(
-                l10n,
-                controller.errorToken,
-                controller.core.minMasterLength,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _advanced(BuildContext context, AppLocalizations l10n) {
-    final age = controller.settings.auditMaxAgeDays;
-    final chosen = [90, 180, 365].contains(age) ? age : 180;
-    return ListView(
-      padding: barClearance(context, const EdgeInsets.all(16)),
-      children: [
-        DropdownButtonFormField<int>(
-          initialValue: chosen,
-          isExpanded: true,
-          decoration: InputDecoration(
-            labelText: l10n.auditAge,
-            helperText: l10n.auditAgeHelp,
-            helperMaxLines: 3,
-          ),
-          items: [
-            for (final days in [90, 180, 365])
-              DropdownMenuItem(
-                value: days,
-                child: Text(l10n.auditAgeDays(days)),
-              ),
-          ],
-          onChanged: (value) {
-            if (value != null) {
-              controller.setAuditAge(value);
-            }
-          },
-        ),
-      ],
-    );
-  }
-
-  String _timeoutLabel(AppLocalizations l10n, int seconds) {
-    return switch (seconds) {
-      30 => l10n.seconds30,
-      60 => l10n.minute1,
-      300 => l10n.minutes5,
-      900 => l10n.minutes15,
-      1800 => l10n.minutes30,
-      _ => l10n.hour1,
-    };
-  }
-
-  Future<void> _changePassword(BuildContext context) async {
-    final l10n = AppLocalizations.of(context);
-    final next = TextEditingController();
-    final confirm = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => GlassDialog(
-        title: Text(l10n.changeMasterPassword),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: next,
-              obscureText: true,
-              decoration: InputDecoration(labelText: l10n.newMasterPassword),
-            ),
-            TextField(
-              controller: confirm,
-              obscureText: true,
-              decoration: InputDecoration(labelText: l10n.confirmPassword),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.save),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) {
-      await controller.changeMasterPassword(next.text, confirm.text);
-    }
-    next.dispose();
-    confirm.dispose();
-  }
-
-  Future<void> _export(BuildContext context) async {
-    final l10n = AppLocalizations.of(context);
-    final tmp = File('${Directory.systemTemp.path}/keyvault-export.keyvault');
-    await controller.exportTo(tmp.path);
-    if (!tmp.existsSync()) {
-      return;
-    }
-    final bytes = await tmp.readAsBytes();
-    await FilePicker.saveFile(
-      dialogTitle: l10n.exportBackup,
-      fileName: 'keyvault-backup.keyvault',
-      bytes: bytes,
-    );
-    if (tmp.existsSync()) {
-      await tmp.delete();
-    }
-  }
-
-  Future<void> _import(BuildContext context) async {
-    final l10n = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => GlassDialog(
-        content: Text(l10n.importConfirm),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.replace),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !context.mounted) {
-      return;
-    }
-    final picked = await FilePicker.pickFile(dialogTitle: l10n.importBackup);
-    if (picked == null) {
-      return;
-    }
-    var path = picked.path;
-    File? temp;
-    if (path == null || path.isEmpty) {
-      temp = File('${Directory.systemTemp.path}/keyvault-import.keyvault');
-      await temp.writeAsBytes(await picked.readAsBytes());
-      path = temp.path;
-    }
-    if (path.isEmpty) {
-      return;
-    }
-    await controller.importFrom(path);
-    if (temp != null && temp.existsSync()) {
-      await temp.delete();
-    }
   }
 }
 
@@ -1512,6 +1107,13 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   @override
   void initState() {
     super.initState();
+    if (!widget.controller.settings.hideSensitiveFields) {
+      _reveal = true;
+      _password = widget.controller.readSecret(
+        widget.controller.openItemId ?? '',
+        'password',
+      );
+    }
     final item = widget.controller.readOpenItem();
     if (item != null && fieldValue(item, 'totp').isNotEmpty) {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -1607,10 +1209,15 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     AppLocalizations l10n,
     FieldValue field,
   ) {
-    final hidden = field.key == 'password' && !_reveal;
-    final shown = field.key == 'password'
-        ? (hidden ? field.value : (_password ?? field.value))
-        : field.value;
+    final mask =
+        widget.controller.settings.hideSensitiveFields &&
+        (field.key == 'password' || field.key == 'cvv');
+    final hidden = mask && (field.key != 'password' || !_reveal);
+    final shown = switch (field.key) {
+      'password' => hidden ? field.value : (_password ?? field.value),
+      'cvv' when hidden => '•••',
+      _ => field.value,
+    };
     return Padding(
       padding: const EdgeInsetsDirectional.only(bottom: 8),
       child: Row(

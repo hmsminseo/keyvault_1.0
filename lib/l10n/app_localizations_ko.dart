@@ -599,4 +599,119 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get phase2Placeholder => '이 버전에는 없습니다.';
+
+  @override
+  String get unlockSound => '잠금 해제 소리';
+
+  @override
+  String get showItemCounts => '둘러보기에서 개수 표시';
+
+  @override
+  String get showSubtitles => '부제 표시';
+
+  @override
+  String get changeMasterPasswordHelp => '이 보관함을 여는 비밀번호를 바꿉니다.';
+
+  @override
+  String get lockAfter => '잠그기까지';
+
+  @override
+  String get lockImmediately => '즉시';
+
+  @override
+  String get lockOnLeave => '앱을 벗어나면 잠그기';
+
+  @override
+  String get pinUnlock => 'PIN';
+
+  @override
+  String get changePin => 'PIN 변경';
+
+  @override
+  String get pinStub =>
+      'PIN 잠금 해제는 이 버전에 없습니다. 스위치는 저장되고, 보관함은 여전히 마스터 비밀번호로 엽니다.';
+
+  @override
+  String get autoLockNote =>
+      '자동으로 잠긴 뒤에는 생체 인증으로 열 수 있습니다. 다시 시작하면 마스터 비밀번호가 필요합니다.';
+
+  @override
+  String get displayHeading => '표시';
+
+  @override
+  String get hideSensitive => '민감한 항목 숨기기';
+
+  @override
+  String get clipboardHeading => '클립보드';
+
+  @override
+  String get clearClipboard => '클립보드 지우기';
+
+  @override
+  String get seconds15 => '15초';
+
+  @override
+  String get clipboardNever => '안 함';
+
+  @override
+  String get autofillIntro => '자동 입력은 다른 앱의 로그인 칸을 채웁니다. 이 버전에는 없습니다.';
+
+  @override
+  String get autofillService => 'Android 자동 입력 서비스';
+
+  @override
+  String get passkeys => '패스키';
+
+  @override
+  String get autoCopyTotp => '일회용 코드 자동 복사';
+
+  @override
+  String get backup => '백업';
+
+  @override
+  String get backupHelp => '암호화된 백업 파일을 만듭니다.';
+
+  @override
+  String get checkCompromised => '유출된 비밀번호 확인';
+
+  @override
+  String get allowScreenshots => '스크린샷 허용';
+
+  @override
+  String get eraseEverything => '모두 지우기';
+
+  @override
+  String get eraseConfirmTitle => '모두 지울까요?';
+
+  @override
+  String get eraseConfirmBody => '이 기기의 보관함을 삭제합니다. 확인하려면 마스터 비밀번호를 입력하세요.';
+
+  @override
+  String get erasePassword => '마스터 비밀번호';
+
+  @override
+  String get eraseAction => '지우기';
+
+  @override
+  String get releaseNotes => '릴리스 노트';
+
+  @override
+  String get releaseNotesBody =>
+      '리퀴드 글라스, 투명도를 줄였을 때의 더 강한 서리, 그리고 이 설정 화면입니다.';
+
+  @override
+  String get openSourceLicences => '오픈 소스 라이선스';
+
+  @override
+  String get privacyPolicy => '개인정보 처리방침';
+
+  @override
+  String get privacyPolicyBody => '이 앱은 네트워크를 사용하지 않습니다. 보관함과 이 설정은 기기에만 있습니다.';
+
+  @override
+  String get termsOfUse => '이용 약관';
+
+  @override
+  String get termsBody =>
+      '이것은 기기에만 있는 비밀번호 관리자입니다. 마스터 비밀번호는 직접 보관합니다. 계정과 복구 서비스는 없습니다.';
 }

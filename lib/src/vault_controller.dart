@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:keyvault/src/biometric_store.dart';
+import 'package:keyvault/src/secure_screen.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/vault_core.dart';
@@ -12,7 +13,7 @@ enum VaultPhase { loading, welcome, create, restore, unlock, ready }
 
 enum VaultSection { items, browse, audit, settings }
 
-enum SettingsPage { vaults, general, security, autofill, advanced, help, about }
+enum SettingsPage { general, security, autofill, advanced, about }
 
 const knownCategories = ['login', 'card', 'identity', 'note', 'password'];
 const countedAudits = ['weak', 'identical', 'old', 'totp', 'excluded'];
@@ -188,7 +189,8 @@ class VaultController {
       return;
     }
     final idle = DateTime.now().difference(_active);
-    if (idle >= Duration(seconds: settings.autoLockSeconds)) {
+    final limit = Duration(seconds: settings.autoLockSeconds);
+    if (idle >= limit) {
       lock();
     }
   }
@@ -206,7 +208,7 @@ class VaultController {
       await _reload();
     });
     if (phase == VaultPhase.ready && errorToken == null) {
-      HapticFeedback.lightImpact();
+      _unlockFeedback(sound: false);
     }
   }
 
@@ -220,7 +222,14 @@ class VaultController {
       await _reload();
     });
     if (phase == VaultPhase.ready && errorToken == null) {
-      HapticFeedback.lightImpact();
+      _unlockFeedback(sound: true);
+    }
+  }
+
+  void _unlockFeedback({required bool sound}) {
+    HapticFeedback.lightImpact();
+    if (sound && settings.unlockSound) {
+      SystemSound.play(SystemSoundType.click);
     }
   }
 
@@ -257,7 +266,9 @@ class VaultController {
               biometricNeedsPassword = false;
               await _reload();
             });
-            if (phase != VaultPhase.ready) {
+            if (phase == VaultPhase.ready) {
+              _unlockFeedback(sound: true);
+            } else {
               biometricNeedsPassword = true;
             }
           } finally {
@@ -718,9 +729,13 @@ class VaultController {
     HapticFeedback.selectionClick();
     copyNotice++;
     _notify();
+    final seconds = settings.clipboardClearSeconds;
+    if (seconds <= 0) {
+      return;
+    }
     final generation = ++_copyGeneration;
     unawaited(
-      Future<void>.delayed(const Duration(seconds: 30), () async {
+      Future<void>.delayed(Duration(seconds: seconds), () async {
         if (generation != _copyGeneration) {
           return;
         }
@@ -760,6 +775,82 @@ class VaultController {
     settings.reduceTransparency = value;
     await settings.save();
     _notify();
+  }
+
+  Future<void> setUnlockSound(bool value) async {
+    settings.unlockSound = value;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setShowItemCounts(bool value) async {
+    settings.showItemCounts = value;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setShowSubtitles(bool value) async {
+    settings.showSubtitles = value;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setLockOnLeave(bool value) async {
+    settings.lockOnLeave = value;
+    await settings.save();
+    _notify();
+  }
+
+  /// Saves the preference. Entering a PIN does not unlock the vault yet.
+  Future<void> setPinEnabled(bool value) async {
+    settings.pinEnabled = value;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setHideSensitiveFields(bool value) async {
+    settings.hideSensitiveFields = value;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setClipboardClear(int seconds) async {
+    settings.clipboardClearSeconds = seconds;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setAllowScreenshots(bool value) async {
+    settings.allowScreenshots = value;
+    await settings.save();
+    await SecureWindow.setSecure(!value);
+    _notify();
+  }
+
+  /// Deletes the vault file after the master password opens it.
+  Future<bool> eraseEverything(String password) async {
+    try {
+      final info = await core.unlockVault(vaultPath, password);
+      core.lock(info.sessionId);
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      _notify();
+      return false;
+    }
+    final vault = File(vaultPath);
+    final lockout = File('${vault.path}.lockout');
+    if (vault.existsSync()) {
+      vault.deleteSync();
+    }
+    if (lockout.existsSync()) {
+      lockout.deleteSync();
+    }
+    await biometrics.clear();
+    settings.biometricEnabled = false;
+    settings.pinEnabled = false;
+    await settings.save();
+    lock();
+    return true;
   }
 
   String? readSecret(String itemId, String key) {

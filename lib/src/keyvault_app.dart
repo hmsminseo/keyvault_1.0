@@ -4,6 +4,7 @@ import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/biometric_store.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/screens.dart';
+import 'package:keyvault/src/secure_screen.dart';
 import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
@@ -64,6 +65,7 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
         setState(() {});
       }
     });
+    SecureWindow.setSecure(!widget.settings.allowScreenshots);
     _controller.start(screenshot: widget.screenshot).then((_) {
       final staged = widget.stagedRestore;
       if (!mounted || staged == null) {
@@ -88,7 +90,10 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
     _controller.setForeground(
       !background && state != AppLifecycleState.inactive,
     );
-    if (background && _controller.autoLock && !_controller.suppressLock) {
+    if (background &&
+        _controller.autoLock &&
+        _controller.settings.lockOnLeave &&
+        !_controller.suppressLock) {
       _controller.lock();
     }
     if (state == AppLifecycleState.resumed) {

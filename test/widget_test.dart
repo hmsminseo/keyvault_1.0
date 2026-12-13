@@ -342,9 +342,9 @@ void main() {
     expect(find.text('Biometric unlock'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pump();
-    await tester.tap(find.text('Vaults'));
+    await tester.tap(find.text('Advanced'));
     await tester.pump();
-    expect(find.text('Export encrypted backup'), findsOneWidget);
+    expect(find.text('Backup'), findsOneWidget);
   });
 
   testWidgets('large text and right-to-left layout do not overflow', (
@@ -710,19 +710,97 @@ void main() {
         reduced: true,
       );
 
-      await _pump(
-        tester,
-        screenshot: 'settings',
-        lightOnly: false,
-        liquidGlass: true,
-        locale: const Locale('en'),
-      );
-      await tester.tap(find.text('General'));
-      await tester.pump();
+      Future<void> shootSettings({
+        required String name,
+        bool light = false,
+      }) async {
+        await _pump(
+          tester,
+          screenshot: 'settings',
+          lightOnly: false,
+          liquidGlass: true,
+          light: light,
+          locale: const Locale('en'),
+        );
+        await tester.pump();
+        await _savePng(tester, '$dir/$name');
+        _expectPngSize(File('$dir/$name'), 412, 915);
+      }
+
+      await shootSettings(name: 'settings-home-dark.png');
+      await shootSettings(name: 'settings-home-light.png', light: true);
+
+      Future<void> openPage(String title) async {
+        await _pump(
+          tester,
+          screenshot: 'settings',
+          lightOnly: false,
+          liquidGlass: true,
+          locale: const Locale('en'),
+        );
+        await tester.tap(find.text(title));
+        await tester.pump();
+      }
+
+      await openPage('General');
       expect(find.text('Reduce transparency'), findsOneWidget);
       expect(find.textContaining('70%'), findsNothing);
-      await _savePng(tester, '$dir/settings-dark.png');
-      _expectPngSize(File('$dir/settings-dark.png'), 412, 915);
+      await _savePng(tester, '$dir/general-dark.png');
+      _expectPngSize(File('$dir/general-dark.png'), 412, 915);
+
+      await openPage('Security');
+      final securityList = find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Display'),
+        120,
+        scrollable: securityList,
+      );
+      await tester.drag(securityList, const Offset(0, 80));
+      await tester.pump();
+      await _savePng(tester, '$dir/security-dark.png');
+      await tester.scrollUntilVisible(
+        find.text('Clear clipboard after'),
+        200,
+        scrollable: securityList,
+      );
+      await tester.pump();
+      await _savePng(tester, '$dir/security-dark-2.png');
+
+      await openPage('Autofill');
+      await _savePng(tester, '$dir/autofill-dark.png');
+      await openPage('Advanced');
+      await _savePng(tester, '$dir/advanced-dark.png');
+      await tester.tap(find.text('Erase everything'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Erase everything?'), findsOneWidget);
+      await _savePngOf(
+        tester,
+        find.text('Erase everything?'),
+        '$dir/erase-confirm-dark.png',
+      );
+
+      await openPage('About');
+      expect(find.byType(Mh2Mark), findsOneWidget);
+      expect(find.text('by MH_2'), findsNothing);
+      await _savePng(tester, '$dir/about-dark.png');
+      for (final name in [
+        'settings-home-dark.png',
+        'settings-home-light.png',
+        'general-dark.png',
+        'security-dark.png',
+        'security-dark-2.png',
+        'autofill-dark.png',
+        'advanced-dark.png',
+        'about-dark.png',
+        'erase-confirm-dark.png',
+      ]) {
+        _expectPngSize(File('$dir/$name'), 412, 915);
+      }
+      await _writeSettingsSheet(tester, dir);
     },
     skip: (Platform.environment['KEYVAULT_GLASS_SHOTS'] ?? '').isEmpty,
     timeout: const Timeout(Duration(minutes: 2)),
@@ -848,6 +926,21 @@ Uint8List _cropRgba({
 
 Future<void> _savePng(WidgetTester tester, String path) async {
   final shot = await _rgba(tester, _fullBoundary(tester));
+  File(path).writeAsBytesSync(_encodePng(shot.width, shot.height, shot.rgba));
+}
+
+/// Captures the outermost repaint boundary that contains [finder], so a
+/// dialog drawn above the page is included.
+Future<void> _savePngOf(WidgetTester tester, Finder finder, String path) async {
+  var node = tester.renderObject(finder).parent;
+  RenderRepaintBoundary? boundary;
+  while (node != null) {
+    if (node is RenderRepaintBoundary) {
+      boundary = node;
+    }
+    node = node.parent;
+  }
+  final shot = await _rgba(tester, boundary ?? _fullBoundary(tester));
   File(path).writeAsBytesSync(_encodePng(shot.width, shot.height, shot.rgba));
 }
 
@@ -1241,4 +1334,106 @@ void _expectPngSize(File file, int width, int height) {
       (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
   expect(actualWidth, width, reason: file.path);
   expect(actualHeight, height, reason: file.path);
+}
+
+Future<void> _writeSettingsSheet(WidgetTester tester, String dir) async {
+  const shots = <(String, String)>[
+    ('settings-home-dark.png', 'Home · dark'),
+    ('general-dark.png', 'General'),
+    ('security-dark.png', 'Security · auto-lock'),
+    ('security-dark-2.png', 'Security · clipboard'),
+    ('autofill-dark.png', 'Autofill'),
+    ('advanced-dark.png', 'Advanced'),
+    ('about-dark.png', 'About'),
+    ('erase-confirm-dark.png', 'Erase confirm'),
+    ('settings-home-light.png', 'Home · light'),
+  ];
+  final images = <ui.Image>[];
+  for (final shot in shots) {
+    final bytes = File('$dir/${shot.$1}').readAsBytesSync();
+    final codec = await tester.runAsync(() => ui.instantiateImageCodec(bytes));
+    final frame = await tester.runAsync(() => codec!.getNextFrame());
+    images.add(frame!.image);
+  }
+  const phoneW = 280.0;
+  const phoneH = 622.0;
+  const gap = 12.0;
+  const pad = 16.0;
+  const caption = 28.0;
+  final width = pad * 2 + phoneW * 3 + gap * 2;
+  final height = pad * 2 + (caption + phoneH) * 3 + gap * 2;
+  await tester.binding.setSurfaceSize(Size(width, height));
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = Size(width, height);
+  const titleStyle = TextStyle(
+    color: Color(0xFFFFFFFF),
+    fontFamily: 'KeyvaultSans',
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
+  );
+
+  Widget cell(int index) {
+    return SizedBox(
+      width: phoneW,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: caption,
+            child: Text(shots[index].$2, maxLines: 1, style: titleStyle),
+          ),
+          RawImage(
+            image: images[index],
+            width: phoneW,
+            height: phoneH,
+            fit: BoxFit.fill,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget row(int start) {
+    return Row(
+      children: [
+        cell(start),
+        const SizedBox(width: gap),
+        cell(start + 1),
+        const SizedBox(width: gap),
+        cell(start + 2),
+      ],
+    );
+  }
+
+  await tester.pumpWidget(
+    Directionality(
+      textDirection: TextDirection.ltr,
+      child: RepaintBoundary(
+        child: SizedBox(
+          width: width,
+          height: height,
+          child: ColoredBox(
+            color: const Color(0xFF141418),
+            child: Padding(
+              padding: const EdgeInsets.all(pad),
+              child: Column(
+                children: [
+                  row(0),
+                  const SizedBox(height: gap),
+                  row(3),
+                  const SizedBox(height: gap),
+                  row(6),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await _savePng(tester, '$dir/settings-sheet.png');
+  for (final image in images) {
+    image.dispose();
+  }
 }

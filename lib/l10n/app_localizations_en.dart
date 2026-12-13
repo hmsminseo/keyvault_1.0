@@ -609,4 +609,123 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phase2Placeholder => 'Not in this version.';
+
+  @override
+  String get unlockSound => 'Unlock sound';
+
+  @override
+  String get showItemCounts => 'Show item counts on Browse';
+
+  @override
+  String get showSubtitles => 'Show subtitles';
+
+  @override
+  String get changeMasterPasswordHelp =>
+      'Replace the password that opens this vault.';
+
+  @override
+  String get lockAfter => 'Lock after';
+
+  @override
+  String get lockImmediately => 'Immediately';
+
+  @override
+  String get lockOnLeave => 'Lock when leaving the app';
+
+  @override
+  String get pinUnlock => 'PIN';
+
+  @override
+  String get changePin => 'Change PIN';
+
+  @override
+  String get pinStub =>
+      'PIN unlock is not in this version. The switch is saved, and the master password still opens the vault.';
+
+  @override
+  String get autoLockNote =>
+      'Biometrics can open the vault after it locks itself. After a restart, the master password is required.';
+
+  @override
+  String get displayHeading => 'Display';
+
+  @override
+  String get hideSensitive => 'Hide sensitive fields';
+
+  @override
+  String get clipboardHeading => 'Clipboard';
+
+  @override
+  String get clearClipboard => 'Clear clipboard after';
+
+  @override
+  String get seconds15 => '15 seconds';
+
+  @override
+  String get clipboardNever => 'Never';
+
+  @override
+  String get autofillIntro =>
+      'Autofill would fill logins in other apps. It is not in this version.';
+
+  @override
+  String get autofillService => 'Android autofill service';
+
+  @override
+  String get passkeys => 'Passkeys';
+
+  @override
+  String get autoCopyTotp => 'Auto-copy one-time codes';
+
+  @override
+  String get backup => 'Backup';
+
+  @override
+  String get backupHelp => 'Create an encrypted backup file.';
+
+  @override
+  String get checkCompromised => 'Check compromised passwords';
+
+  @override
+  String get allowScreenshots => 'Allow screenshots';
+
+  @override
+  String get eraseEverything => 'Erase everything';
+
+  @override
+  String get eraseConfirmTitle => 'Erase everything?';
+
+  @override
+  String get eraseConfirmBody =>
+      'This deletes the vault on this device. Enter the master password to confirm.';
+
+  @override
+  String get erasePassword => 'Master password';
+
+  @override
+  String get eraseAction => 'Erase';
+
+  @override
+  String get releaseNotes => 'Release notes';
+
+  @override
+  String get releaseNotesBody =>
+      'Liquid Glass, a heavier frost when transparency is reduced, and this settings layout.';
+
+  @override
+  String get openSourceLicences => 'Open source licences';
+
+  @override
+  String get privacyPolicy => 'Privacy policy';
+
+  @override
+  String get privacyPolicyBody =>
+      'This app does not use the network. The vault and these settings stay on this device.';
+
+  @override
+  String get termsOfUse => 'Terms of use';
+
+  @override
+  String get termsBody =>
+      'This is a local password manager. You keep the master password. There is no account and no recovery service.';
 }
