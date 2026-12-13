@@ -118,6 +118,7 @@ String settingsLabel(AppLocalizations l10n, SettingsPage page) {
     SettingsPage.general => l10n.settingsGeneral,
     SettingsPage.security => l10n.settingsSecurity,
     SettingsPage.autofill => l10n.settingsAutofill,
+    SettingsPage.sync => l10n.settingsSync,
     SettingsPage.advanced => l10n.settingsAdvanced,
     SettingsPage.about => l10n.settingsAbout,
   };

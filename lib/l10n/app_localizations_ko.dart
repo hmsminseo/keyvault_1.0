@@ -650,10 +650,70 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autofillService => 'Android 자동 입력 서비스';
 
   @override
+  String get autofillServiceHelp => 'Android가 다른 앱에서 저장된 로그인을 제안하게 합니다.';
+
+  @override
   String get passkeys => '패스키';
 
   @override
+  String get passkeysHelp => '이 보관함의 패스키로 로그인합니다.';
+
+  @override
   String get autoCopyTotp => '일회용 코드 자동 복사';
+
+  @override
+  String get autoCopyTotpHelp => '항목을 열면 현재 코드를 복사합니다.';
+
+  @override
+  String get autofillKeyboard => 'Keyvault 키보드';
+
+  @override
+  String get autofillKeyboardHelp => '다른 앱의 로그인 칸을 채우는 키보드입니다.';
+
+  @override
+  String get autofillAccessibility => '접근성으로 자동 입력';
+
+  @override
+  String get autofillAccessibilityHelp => '시스템 자동 입력 없이 화면을 읽어 로그인을 채웁니다.';
+
+  @override
+  String get autofillExactMatch => '웹사이트 주소를 정확히 맞추기';
+
+  @override
+  String get autofillExactMatchHelp => '주소가 완전히 같을 때만 로그인을 제안합니다.';
+
+  @override
+  String get clearKeyboardSuggestions => '키보드 제안 지우기';
+
+  @override
+  String get clearKeyboardSuggestionsHelp => '채운 로그인이 키보드에 남는 시간입니다.';
+
+  @override
+  String get fillTotpAutomatically => '일회용 코드 자동 입력';
+
+  @override
+  String get fillTotpAutomaticallyHelp => '사이트가 코드를 요청하면 현재 코드를 칸에 넣습니다.';
+
+  @override
+  String get settingsSync => '동기화 및 백업';
+
+  @override
+  String get driveSync => 'Google Drive 동기화';
+
+  @override
+  String get driveSyncHelp => '보관함의 암호화된 사본을 Google Drive에 둡니다.';
+
+  @override
+  String get wifiSync => '기기 사이 Wi-Fi 동기화';
+
+  @override
+  String get wifiSyncHelp => '같은 Wi-Fi의 다른 기기로 보관함을 보냅니다.';
+
+  @override
+  String get driveRestore => 'Google Drive에서 복원';
+
+  @override
+  String get driveRestoreHelp => 'Google Drive에 저장된 보관함을 되돌립니다.';
 
   @override
   String get backup => '백업';
@@ -662,7 +722,28 @@ class AppLocalizationsKo extends AppLocalizations {
   String get backupHelp => '암호화된 백업 파일을 만듭니다.';
 
   @override
+  String get sharingKeys => '공유 키';
+
+  @override
+  String get sharingKeysHelp => '함께 쓰는 키로 항목을 암호화해, 어떤 앱으로든 안전하게 보냅니다.';
+
+  @override
   String get checkCompromised => '유출된 비밀번호 확인';
+
+  @override
+  String get checkCompromisedHelp => '비밀번호가 알려진 유출에 있는지 확인합니다.';
+
+  @override
+  String get desktopApp => '데스크톱 앱';
+
+  @override
+  String get desktopAppHelp => '컴퓨터에서 이 보관함을 엽니다.';
+
+  @override
+  String get browserExtension => '브라우저 확장';
+
+  @override
+  String get browserExtensionHelp => '브라우저에서 로그인을 채웁니다.';
 
   @override
   String get allowScreenshots => '스크린샷 허용';

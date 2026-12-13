@@ -1337,17 +1337,137 @@ abstract class AppLocalizations {
   /// **'Android autofill service'**
   String get autofillService;
 
+  /// No description provided for @autofillServiceHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Let Android offer saved logins in other apps.'**
+  String get autofillServiceHelp;
+
   /// No description provided for @passkeys.
   ///
   /// In en, this message translates to:
   /// **'Passkeys'**
   String get passkeys;
 
+  /// No description provided for @passkeysHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with a passkey stored in this vault.'**
+  String get passkeysHelp;
+
   /// No description provided for @autoCopyTotp.
   ///
   /// In en, this message translates to:
   /// **'Auto-copy one-time codes'**
   String get autoCopyTotp;
+
+  /// No description provided for @autoCopyTotpHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the current code when you open an item.'**
+  String get autoCopyTotpHelp;
+
+  /// No description provided for @autofillKeyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyvault keyboard'**
+  String get autofillKeyboard;
+
+  /// No description provided for @autofillKeyboardHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'A keyboard that can fill logins in other apps.'**
+  String get autofillKeyboardHelp;
+
+  /// No description provided for @autofillAccessibility.
+  ///
+  /// In en, this message translates to:
+  /// **'Autofill using accessibility'**
+  String get autofillAccessibility;
+
+  /// No description provided for @autofillAccessibilityHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill logins by reading the screen, without the system autofill service.'**
+  String get autofillAccessibilityHelp;
+
+  /// No description provided for @autofillExactMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Match exact website address'**
+  String get autofillExactMatch;
+
+  /// No description provided for @autofillExactMatchHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer a login only when the address matches exactly.'**
+  String get autofillExactMatchHelp;
+
+  /// No description provided for @clearKeyboardSuggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear keyboard suggestions after'**
+  String get clearKeyboardSuggestions;
+
+  /// No description provided for @clearKeyboardSuggestionsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'How long a filled login stays in the keyboard.'**
+  String get clearKeyboardSuggestionsHelp;
+
+  /// No description provided for @fillTotpAutomatically.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill one-time codes automatically'**
+  String get fillTotpAutomatically;
+
+  /// No description provided for @fillTotpAutomaticallyHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Put the current code into the field when a site asks for it.'**
+  String get fillTotpAutomaticallyHelp;
+
+  /// No description provided for @settingsSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync & Backup'**
+  String get settingsSync;
+
+  /// No description provided for @driveSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Drive sync'**
+  String get driveSync;
+
+  /// No description provided for @driveSyncHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep an encrypted copy of the vault in Google Drive.'**
+  String get driveSyncHelp;
+
+  /// No description provided for @wifiSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi sync between your devices'**
+  String get wifiSync;
+
+  /// No description provided for @wifiSyncHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the vault to another device on the same Wi-Fi network.'**
+  String get wifiSyncHelp;
+
+  /// No description provided for @driveRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from Google Drive'**
+  String get driveRestore;
+
+  /// No description provided for @driveRestoreHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring back a vault that was saved in Google Drive.'**
+  String get driveRestoreHelp;
 
   /// No description provided for @backup.
   ///
@@ -1361,11 +1481,53 @@ abstract class AppLocalizations {
   /// **'Create an encrypted backup file.'**
   String get backupHelp;
 
+  /// No description provided for @sharingKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing keys'**
+  String get sharingKeys;
+
+  /// No description provided for @sharingKeysHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypt items with a key you share, to send them safely through any app.'**
+  String get sharingKeysHelp;
+
   /// No description provided for @checkCompromised.
   ///
   /// In en, this message translates to:
   /// **'Check compromised passwords'**
   String get checkCompromised;
+
+  /// No description provided for @checkCompromisedHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'See if a password has appeared in a known breach.'**
+  String get checkCompromisedHelp;
+
+  /// No description provided for @desktopApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Desktop app'**
+  String get desktopApp;
+
+  /// No description provided for @desktopAppHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this vault on a computer.'**
+  String get desktopAppHelp;
+
+  /// No description provided for @browserExtension.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser extension'**
+  String get browserExtension;
+
+  /// No description provided for @browserExtensionHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill logins from a browser.'**
+  String get browserExtensionHelp;
 
   /// No description provided for @allowScreenshots.
   ///

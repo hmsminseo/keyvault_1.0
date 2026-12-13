@@ -22,6 +22,7 @@ class SettingsMenu extends StatelessWidget {
       (SettingsPage.general, l10n.settingsGeneral, Icons.tune),
       (SettingsPage.security, l10n.settingsSecurity, Icons.lock_outline),
       (SettingsPage.autofill, l10n.settingsAutofill, Icons.password),
+      (SettingsPage.sync, l10n.settingsSync, Icons.sync),
       (SettingsPage.advanced, l10n.settingsAdvanced, Icons.build_outlined),
       (SettingsPage.about, l10n.settingsAbout, Icons.info_outline),
     ];
@@ -54,6 +55,7 @@ class SettingsPageBody extends StatelessWidget {
       SettingsPage.general => _general(context, l10n),
       SettingsPage.security => _security(context, l10n),
       SettingsPage.autofill => _autofill(context, l10n),
+      SettingsPage.sync => _sync(context, l10n),
       SettingsPage.advanced => _advanced(context, l10n),
       SettingsPage.about => _about(context, l10n),
       null => const SizedBox.shrink(),
@@ -247,9 +249,40 @@ class SettingsPageBody extends StatelessWidget {
       children: [
         Text(l10n.autofillIntro),
         const SizedBox(height: 12),
-        _soon(context, l10n, l10n.autofillService),
-        _soon(context, l10n, l10n.passkeys),
-        _soon(context, l10n, l10n.autoCopyTotp),
+        _soon(context, l10n, l10n.autofillService, l10n.autofillServiceHelp),
+        _soon(context, l10n, l10n.passkeys, l10n.passkeysHelp),
+        _soon(context, l10n, l10n.autoCopyTotp, l10n.autoCopyTotpHelp),
+        _soon(context, l10n, l10n.autofillKeyboard, l10n.autofillKeyboardHelp),
+        _soon(
+          context,
+          l10n,
+          l10n.autofillAccessibility,
+          l10n.autofillAccessibilityHelp,
+        ),
+        _soon(
+          context,
+          l10n,
+          l10n.autofillExactMatch,
+          l10n.autofillExactMatchHelp,
+        ),
+        _soonPicker(context, l10n),
+        _soon(
+          context,
+          l10n,
+          l10n.fillTotpAutomatically,
+          l10n.fillTotpAutomaticallyHelp,
+        ),
+      ],
+    );
+  }
+
+  Widget _sync(BuildContext context, AppLocalizations l10n) {
+    return ListView(
+      padding: _pagePadding(context),
+      children: [
+        _soon(context, l10n, l10n.driveSync, l10n.driveSyncHelp),
+        _soon(context, l10n, l10n.wifiSync, l10n.wifiSyncHelp),
+        _soon(context, l10n, l10n.driveRestore, l10n.driveRestoreHelp),
       ],
     );
   }
@@ -268,13 +301,16 @@ class SettingsPageBody extends StatelessWidget {
           trailing: Icon(_settingsForward(context)),
           onTap: () => _export(context),
         ),
+        _soon(context, l10n, l10n.sharingKeys, l10n.sharingKeysHelp),
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(l10n.lockNow),
           trailing: Icon(_settingsForward(context)),
           onTap: controller.lock,
         ),
-        _soon(context, l10n, l10n.checkCompromised),
+        _soon(context, l10n, l10n.checkCompromised, l10n.checkCompromisedHelp),
+        _soon(context, l10n, l10n.desktopApp, l10n.desktopAppHelp),
+        _soon(context, l10n, l10n.browserExtension, l10n.browserExtensionHelp),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(l10n.allowScreenshots),
@@ -357,12 +393,50 @@ class SettingsPageBody extends StatelessWidget {
     );
   }
 
-  Widget _soon(BuildContext context, AppLocalizations l10n, String title) {
+  Widget _soon(
+    BuildContext context,
+    AppLocalizations l10n,
+    String title,
+    String help,
+  ) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       enabled: false,
+      onTap: null,
       title: Text(title),
+      subtitle: Text(help),
       trailing: Text(l10n.comingSoon),
+    );
+  }
+
+  /// Greyed picker. [onChanged] is null, so it cannot change.
+  Widget _soonPicker(BuildContext context, AppLocalizations l10n) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _soon(
+          context,
+          l10n,
+          l10n.clearKeyboardSuggestions,
+          l10n.clearKeyboardSuggestionsHelp,
+        ),
+        IgnorePointer(
+          child: DropdownButtonFormField<int>(
+            initialValue: 30,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: l10n.clearKeyboardSuggestions,
+            ),
+            items: [
+              DropdownMenuItem(value: 15, child: Text(l10n.seconds15)),
+              DropdownMenuItem(value: 30, child: Text(l10n.seconds30)),
+              DropdownMenuItem(value: 60, child: Text(l10n.minute1)),
+              DropdownMenuItem(value: 0, child: Text(l10n.clipboardNever)),
+            ],
+            onChanged: null,
+          ),
+        ),
+      ],
     );
   }
 

@@ -662,10 +662,79 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autofillService => 'Android autofill service';
 
   @override
+  String get autofillServiceHelp =>
+      'Let Android offer saved logins in other apps.';
+
+  @override
   String get passkeys => 'Passkeys';
 
   @override
+  String get passkeysHelp => 'Sign in with a passkey stored in this vault.';
+
+  @override
   String get autoCopyTotp => 'Auto-copy one-time codes';
+
+  @override
+  String get autoCopyTotpHelp => 'Copy the current code when you open an item.';
+
+  @override
+  String get autofillKeyboard => 'Keyvault keyboard';
+
+  @override
+  String get autofillKeyboardHelp =>
+      'A keyboard that can fill logins in other apps.';
+
+  @override
+  String get autofillAccessibility => 'Autofill using accessibility';
+
+  @override
+  String get autofillAccessibilityHelp =>
+      'Fill logins by reading the screen, without the system autofill service.';
+
+  @override
+  String get autofillExactMatch => 'Match exact website address';
+
+  @override
+  String get autofillExactMatchHelp =>
+      'Offer a login only when the address matches exactly.';
+
+  @override
+  String get clearKeyboardSuggestions => 'Clear keyboard suggestions after';
+
+  @override
+  String get clearKeyboardSuggestionsHelp =>
+      'How long a filled login stays in the keyboard.';
+
+  @override
+  String get fillTotpAutomatically => 'Fill one-time codes automatically';
+
+  @override
+  String get fillTotpAutomaticallyHelp =>
+      'Put the current code into the field when a site asks for it.';
+
+  @override
+  String get settingsSync => 'Sync & Backup';
+
+  @override
+  String get driveSync => 'Google Drive sync';
+
+  @override
+  String get driveSyncHelp =>
+      'Keep an encrypted copy of the vault in Google Drive.';
+
+  @override
+  String get wifiSync => 'Wi-Fi sync between your devices';
+
+  @override
+  String get wifiSyncHelp =>
+      'Send the vault to another device on the same Wi-Fi network.';
+
+  @override
+  String get driveRestore => 'Restore from Google Drive';
+
+  @override
+  String get driveRestoreHelp =>
+      'Bring back a vault that was saved in Google Drive.';
 
   @override
   String get backup => 'Backup';
@@ -674,7 +743,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupHelp => 'Create an encrypted backup file.';
 
   @override
+  String get sharingKeys => 'Sharing keys';
+
+  @override
+  String get sharingKeysHelp =>
+      'Encrypt items with a key you share, to send them safely through any app.';
+
+  @override
   String get checkCompromised => 'Check compromised passwords';
+
+  @override
+  String get checkCompromisedHelp =>
+      'See if a password has appeared in a known breach.';
+
+  @override
+  String get desktopApp => 'Desktop app';
+
+  @override
+  String get desktopAppHelp => 'Open this vault on a computer.';
+
+  @override
+  String get browserExtension => 'Browser extension';
+
+  @override
+  String get browserExtensionHelp => 'Fill logins from a browser.';
 
   @override
   String get allowScreenshots => 'Allow screenshots';

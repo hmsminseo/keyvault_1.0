@@ -13,7 +13,7 @@ enum VaultPhase { loading, welcome, create, restore, unlock, ready }
 
 enum VaultSection { items, browse, audit, settings }
 
-enum SettingsPage { general, security, autofill, advanced, about }
+enum SettingsPage { general, security, autofill, sync, advanced, about }
 
 const knownCategories = ['login', 'card', 'identity', 'note', 'password'];
 const countedAudits = ['weak', 'identical', 'old', 'totp', 'excluded'];

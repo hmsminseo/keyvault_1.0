@@ -785,8 +785,34 @@ void main() {
       await _savePng(tester, '$dir/security-dark-2.png');
 
       await openPage('Autofill');
+      expect(find.text('Keyvault keyboard'), findsOneWidget);
       await _savePng(tester, '$dir/autofill-dark.png');
+      await _pump(
+        tester,
+        screenshot: 'settings',
+        lightOnly: false,
+        liquidGlass: true,
+        light: true,
+        locale: const Locale('en'),
+      );
+      await tester.tap(find.text('Autofill'));
+      await tester.pump();
+      await _savePng(tester, '$dir/autofill-light.png');
+      _expectPngSize(File('$dir/autofill-light.png'), 412, 915);
+
+      await openPage('Sync & Backup');
+      expect(find.text('Google Drive sync'), findsOneWidget);
+      await _savePng(tester, '$dir/sync-dark.png');
+      _expectPngSize(File('$dir/sync-dark.png'), 412, 915);
+
       await openPage('Advanced');
+      expect(find.text('Sharing keys'), findsOneWidget);
+      expect(
+        find.text(
+          'Encrypt items with a key you share, to send them safely through any app.',
+        ),
+        findsOneWidget,
+      );
       await _savePng(tester, '$dir/advanced-dark.png');
       await tester.tap(find.text('Erase everything'));
       await tester.pump();
