@@ -63,6 +63,8 @@
   "notes": "메모",
   "totpSecret": "TOTP 비밀 키",
   "showPassword": "비밀번호 표시",
+  "showField": "보기",
+  "hideField": "숨기기",
   "hidePassword": "비밀번호 숨기기",
   "copyUsername": "사용자 이름 복사",
   "copyPassword": "비밀번호 복사",

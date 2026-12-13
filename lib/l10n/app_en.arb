@@ -63,6 +63,8 @@
   "notes": "Notes",
   "totpSecret": "TOTP secret",
   "showPassword": "Show password",
+  "showField": "Show",
+  "hideField": "Hide",
   "hidePassword": "Hide password",
   "copyUsername": "Copy username",
   "copyPassword": "Copy password",

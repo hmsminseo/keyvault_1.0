@@ -81,10 +81,18 @@ void main() {
     expect(
       listItems(
         sessionId: opened.sessionId,
-        query: 's3cret',
+        query: 'Bank',
         favoritesOnly: false,
       ).length,
       1,
+    );
+    expect(
+      listItems(
+        sessionId: opened.sessionId,
+        query: 's3cret',
+        favoritesOnly: false,
+      ).length,
+      0,
     );
     lockVault(sessionId: opened.sessionId);
     await dir.delete(recursive: true);

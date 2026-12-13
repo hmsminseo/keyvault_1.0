@@ -1101,7 +1101,10 @@ mod tests {
         }
         assert_eq!(decode_qr_luma(side, side, &pixels).unwrap(), card);
         assert!(matrix.size >= 21);
-        assert_eq!(matrix.dark.len(), (matrix.size as usize) * (matrix.size as usize));
+        assert_eq!(
+            matrix.dark.len(),
+            (matrix.size as usize) * (matrix.size as usize)
+        );
     }
 
     #[test]

@@ -437,6 +437,18 @@ abstract class AppLocalizations {
   /// **'Show password'**
   String get showPassword;
 
+  /// No description provided for @showField.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get showField;
+
+  /// No description provided for @hideField.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get hideField;
+
   /// No description provided for @hidePassword.
   ///
   /// In en, this message translates to:

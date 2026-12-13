@@ -1043,9 +1043,13 @@ class _ItemFormState extends State<ItemForm> {
                             icon: const Icon(Icons.shuffle),
                           ),
                         IconButton(
-                          tooltip: _visible(entry.key)
-                              ? l10n.hidePassword
-                              : l10n.showPassword,
+                          tooltip: entry.key == 'password'
+                              ? (_visible(entry.key)
+                                    ? l10n.hidePassword
+                                    : l10n.showPassword)
+                              : (_visible(entry.key)
+                                    ? l10n.hideField
+                                    : l10n.showField),
                           onPressed: () => setState(() {
                             if (entry.key == 'password') {
                               _reveal = !_reveal;

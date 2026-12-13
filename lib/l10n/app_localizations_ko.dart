@@ -186,6 +186,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get showPassword => '비밀번호 표시';
 
   @override
+  String get showField => '보기';
+
+  @override
+  String get hideField => '숨기기';
+
+  @override
   String get hidePassword => '비밀번호 숨기기';
 
   @override

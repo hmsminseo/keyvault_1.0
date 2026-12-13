@@ -189,6 +189,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get showPassword => 'Show password';
 
   @override
+  String get showField => 'Show';
+
+  @override
+  String get hideField => 'Hide';
+
+  @override
   String get hidePassword => 'Hide password';
 
   @override
