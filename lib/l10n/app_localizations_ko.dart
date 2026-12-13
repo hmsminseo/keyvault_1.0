@@ -1135,4 +1135,31 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get syncStatusSynced => '동기화됨';
+
+  @override
+  String get categorySecureNote => '보안 메모';
+
+  @override
+  String get websiteOrApp => '웹사이트 또는 앱';
+
+  @override
+  String get moreFields => '더 많은 항목';
+
+  @override
+  String get fewerFields => '간단히 보기';
+
+  @override
+  String get discardItemTitle => '이 항목을 버릴까요?';
+
+  @override
+  String get discardItemBody => '입력한 내용은 저장되지 않습니다.';
+
+  @override
+  String get discard => '버리기';
+
+  @override
+  String get keepEditing => '계속 편집';
+
+  @override
+  String get sheetHandle => '시트 손잡이';
 }

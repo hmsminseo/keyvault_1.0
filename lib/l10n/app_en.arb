@@ -382,5 +382,14 @@
   "chooseAgain": "Choose again",
   "restoreFolder": "Restore from folder",
   "restoreFolderHelp": "Open the encrypted vault file from the folder, then enter its master password.",
-  "syncStatusSynced": "Synced"
+  "syncStatusSynced": "Synced",
+  "categorySecureNote": "Secure note",
+  "websiteOrApp": "Website or app",
+  "moreFields": "More fields",
+  "fewerFields": "Fewer fields",
+  "discardItemTitle": "Discard this item?",
+  "discardItemBody": "What you typed will not be saved.",
+  "discard": "Discard",
+  "keepEditing": "Keep editing",
+  "sheetHandle": "Sheet handle"
 }

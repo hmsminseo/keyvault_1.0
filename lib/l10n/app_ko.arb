@@ -382,5 +382,14 @@
   "chooseAgain": "다시 고르기",
   "restoreFolder": "폴더에서 복원",
   "restoreFolderHelp": "폴더에서 암호화된 보관함 파일을 연 다음, 마스터 비밀번호를 입력하세요.",
-  "syncStatusSynced": "동기화됨"
+  "syncStatusSynced": "동기화됨",
+  "categorySecureNote": "보안 메모",
+  "websiteOrApp": "웹사이트 또는 앱",
+  "moreFields": "더 많은 항목",
+  "fewerFields": "간단히 보기",
+  "discardItemTitle": "이 항목을 버릴까요?",
+  "discardItemBody": "입력한 내용은 저장되지 않습니다.",
+  "discard": "버리기",
+  "keepEditing": "계속 편집",
+  "sheetHandle": "시트 손잡이"
 }

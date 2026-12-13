@@ -14,6 +14,7 @@ import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/mh2_mark.dart';
 import 'package:keyvault/src/keyvault_app.dart';
 import 'package:keyvault/src/vault_controller.dart';
+import 'package:keyvault/src/vault_pages.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/theme.dart';
@@ -1885,6 +1886,144 @@ void main() {
     },
     skip: (Platform.environment['KEYVAULT_V17_SHOTS'] ?? '').isEmpty,
     timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  testWidgets('the add sheet keeps notes behind more fields', (tester) async {
+    await _pump(tester, screenshot: 'list', size: const Size(412, 900));
+    final controller = tester
+        .widget<VaultBody>(find.byType(VaultBody))
+        .controller;
+    showModalBottomSheet<void>(
+      context: tester.element(find.byType(VaultBody)),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) =>
+          AddItemSheet(controller: controller, initialCategory: 'login'),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Website or app'), findsOneWidget);
+    expect(find.text('Notes'), findsNothing);
+    expect(find.text('Save'), findsOneWidget);
+    await tester.tap(find.text('More fields'));
+    await tester.pump();
+    expect(find.text('Notes'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the add sheet fits large text', (tester) async {
+    await _pump(
+      tester,
+      screenshot: 'list',
+      textScale: 2,
+      size: const Size(412, 900),
+    );
+    final controller = tester
+        .widget<VaultBody>(find.byType(VaultBody))
+        .controller;
+    showModalBottomSheet<void>(
+      context: tester.element(find.byType(VaultBody)),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => AddItemSheet(controller: controller),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Secure note'), findsOneWidget);
+    expect(find.text('Login'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'writes the add sheet screenshots',
+    (tester) async {
+      final dir = Platform.environment['KEYVAULT_ADD_SHEET']!;
+      Directory(dir).createSync(recursive: true);
+      await _loadPreviewFonts(tester);
+      const logical = Size(412, 893);
+      const ratio = 1080 / 412;
+
+      Future<void> shoot(
+        String name, {
+        required bool light,
+        String? category,
+        bool more = false,
+        bool discard = false,
+        bool keyboard = false,
+        bool generator = false,
+      }) async {
+        await _pump(
+          tester,
+          screenshot: 'list',
+          lightOnly: false,
+          liquidGlass: true,
+          light: light,
+          locale: const Locale('en'),
+          size: logical,
+        );
+        final controller = tester
+            .widget<VaultBody>(find.byType(VaultBody))
+            .controller;
+        if (generator) {
+          controller.showGeneratorOptions = true;
+          controller.revealPassword = true;
+          controller.generatedDraft = controller.generateUsingSettings();
+        }
+        await _savePng(
+          tester,
+          '$dir/.bg-${light ? 'light' : 'dark'}.png',
+          pixelRatio: ratio,
+        );
+        showModalBottomSheet<void>(
+          context: tester.element(find.byType(VaultBody)),
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          barrierColor: const Color(0x8A000000),
+          builder: (_) => AddItemSheet(
+            controller: controller,
+            initialCategory: category,
+            startWithMore: more,
+            showDiscard: discard,
+            previewKeyboard: keyboard,
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await _savePngOf(
+          tester,
+          find.byType(AddItemSheet),
+          '$dir/.sheet-$name',
+          pixelRatio: ratio,
+        );
+      }
+
+      await shoot('types-light.png', light: true);
+      await shoot('types-dark.png', light: false);
+      await shoot('login-light.png', light: true, category: 'login');
+      await shoot('login-dark.png', light: false, category: 'login');
+      await shoot(
+        'login-keyboard-dark.png',
+        light: false,
+        category: 'login',
+        keyboard: true,
+        generator: true,
+      );
+      await shoot(
+        'login-more-dark.png',
+        light: false,
+        category: 'login',
+        more: true,
+      );
+      await shoot(
+        'discard-dark.png',
+        light: false,
+        category: 'login',
+        discard: true,
+      );
+      await shoot('card-dark.png', light: false, category: 'card');
+    },
+    skip: (Platform.environment['KEYVAULT_ADD_SHEET'] ?? '').isEmpty,
+    timeout: const Timeout(Duration(minutes: 3)),
   );
 }
 

@@ -1174,4 +1174,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncStatusSynced => 'Synced';
+
+  @override
+  String get categorySecureNote => 'Secure note';
+
+  @override
+  String get websiteOrApp => 'Website or app';
+
+  @override
+  String get moreFields => 'More fields';
+
+  @override
+  String get fewerFields => 'Fewer fields';
+
+  @override
+  String get discardItemTitle => 'Discard this item?';
+
+  @override
+  String get discardItemBody => 'What you typed will not be saved.';
+
+  @override
+  String get discard => 'Discard';
+
+  @override
+  String get keepEditing => 'Keep editing';
+
+  @override
+  String get sheetHandle => 'Sheet handle';
 }

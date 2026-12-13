@@ -2272,6 +2272,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Synced'**
   String get syncStatusSynced;
+
+  /// No description provided for @categorySecureNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Secure note'**
+  String get categorySecureNote;
+
+  /// No description provided for @websiteOrApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Website or app'**
+  String get websiteOrApp;
+
+  /// No description provided for @moreFields.
+  ///
+  /// In en, this message translates to:
+  /// **'More fields'**
+  String get moreFields;
+
+  /// No description provided for @fewerFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Fewer fields'**
+  String get fewerFields;
+
+  /// No description provided for @discardItemTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard this item?'**
+  String get discardItemTitle;
+
+  /// No description provided for @discardItemBody.
+  ///
+  /// In en, this message translates to:
+  /// **'What you typed will not be saved.'**
+  String get discardItemBody;
+
+  /// No description provided for @discard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get discard;
+
+  /// No description provided for @keepEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get keepEditing;
+
+  /// No description provided for @sheetHandle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sheet handle'**
+  String get sheetHandle;
 }
 
 class _AppLocalizationsDelegate

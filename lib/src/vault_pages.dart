@@ -887,10 +887,28 @@ class CategoryPicker extends StatelessWidget {
 }
 
 class ItemForm extends StatefulWidget {
-  const ItemForm({super.key, required this.controller, required this.category});
+  const ItemForm({
+    super.key,
+    required this.controller,
+    required this.category,
+    this.quick = false,
+    this.startExpanded = false,
+    this.scrollController,
+    this.header,
+    this.onCancel,
+    this.onDirty,
+  });
 
   final VaultController controller;
   final String category;
+
+  /// Short add-sheet form. The edit page leaves this false and shows every field.
+  final bool quick;
+  final bool startExpanded;
+  final ScrollController? scrollController;
+  final Widget? header;
+  final VoidCallback? onCancel;
+  final ValueChanged<bool>? onDirty;
 
   @override
   State<ItemForm> createState() => _ItemFormState();
@@ -903,8 +921,43 @@ class _ItemFormState extends State<ItemForm> {
   bool _excluded = false;
   bool _showOptions = false;
   bool _reveal = false;
+  bool _more = false;
   final Set<String> _shown = {};
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _more = widget.startExpanded || !widget.quick;
+    _loadFields();
+  }
+
+  static List<String> quickFields(String category) {
+    return switch (category) {
+      'login' => const ['title', 'username', 'password', 'url'],
+      'card' => const ['title', 'holder', 'number', 'expiry'],
+      'note' => const ['title', 'body'],
+      'identity' => const ['title', 'first_name', 'last_name', 'email'],
+      'password' => const ['title', 'password'],
+      _ => const ['title'],
+    };
+  }
+
+  bool get _dirty {
+    if (_tags.text.trim().isNotEmpty || _favorite || _excluded) {
+      return true;
+    }
+    for (final controller in _fields.values) {
+      if (controller.text.trim().isNotEmpty) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void _noteDirty() {
+    widget.onDirty?.call(_dirty);
+  }
 
   bool _secret(String key) {
     return key == 'password' ||
@@ -928,9 +981,7 @@ class _ItemFormState extends State<ItemForm> {
     };
   }
 
-  @override
-  void initState() {
-    super.initState();
+  void _loadFields() {
     final controller = widget.controller;
     final existing = controller.editing
         ? controller.readOpenItem(includeSecrets: true)
@@ -1021,17 +1072,28 @@ class _ItemFormState extends State<ItemForm> {
     final score = password.isEmpty
         ? 0
         : controller.strength(password, hints: hints);
+    final primary = quickFields(widget.category);
+    final showAll = !widget.quick || _more;
     return ListView(
-      padding: barClearance(
-        context,
-        const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
-      ),
+      controller: widget.scrollController,
+      padding: widget.quick
+          ? EdgeInsets.fromLTRB(
+              16,
+              4,
+              16,
+              16 + MediaQuery.viewInsetsOf(context).bottom,
+            )
+          : barClearance(
+              context,
+              const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
+            ),
       children: [
-        for (final entry in _fields.entries) ...[
-          if (autofillHiddenFields.contains(entry.key))
-            const SizedBox.shrink()
-          else
+        if (widget.header != null) widget.header!,
+        for (final entry in _fields.entries)
+          if (!autofillHiddenFields.contains(entry.key) &&
+              (showAll || primary.contains(entry.key))) ...[
             TextField(
+              autofocus: widget.quick && entry.key == primary.first,
               controller: entry.value,
               obscureText: _secret(entry.key) && !_visible(entry.key),
               enableIMEPersonalizedLearning: false,
@@ -1043,7 +1105,9 @@ class _ItemFormState extends State<ItemForm> {
                   ? 1
                   : (entry.key == 'notes' || entry.key == 'body' ? 4 : 1),
               decoration: InputDecoration(
-                labelText: fieldLabel(l10n, entry.key),
+                labelText: widget.quick && entry.key == 'url'
+                    ? l10n.websiteOrApp
+                    : fieldLabel(l10n, entry.key),
                 suffixIcon: entry.key == 'password' || _secret(entry.key)
                     ? Row(
                         mainAxisSize: MainAxisSize.min,
@@ -1081,64 +1145,87 @@ class _ItemFormState extends State<ItemForm> {
                       )
                     : null,
               ),
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) {
+                setState(() {});
+                _noteDirty();
+              },
             ),
-          if (entry.key == 'password' && password.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            StrengthMeter(
-              score: score,
-              label: strengthLabel(l10n, password, score),
-            ),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
-                onPressed: () => setState(() => _showOptions = !_showOptions),
-                child: Text(
-                  _showOptions
-                      ? l10n.hideGeneratorOptions
-                      : l10n.generatorOptions,
-                ),
-              ),
-            ),
-            if (_showOptions) ...[
-              GeneratorControls(
-                settings: controller.generator,
-                onEdited: () => setState(() {}),
-                onCommit: () {
-                  controller.saveGenerator();
-                  _fill();
-                },
+            if (entry.key == 'password' &&
+                password.isNotEmpty &&
+                (showAll || primary.contains('password'))) ...[
+              const SizedBox(height: 8),
+              StrengthMeter(
+                score: score,
+                label: strengthLabel(l10n, password, score),
               ),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton(
-                  onPressed: _fill,
-                  child: Text(l10n.regenerate),
+                  onPressed: () => setState(() => _showOptions = !_showOptions),
+                  child: Text(
+                    _showOptions
+                        ? l10n.hideGeneratorOptions
+                        : l10n.generatorOptions,
+                  ),
                 ),
               ),
+              if (_showOptions) ...[
+                GeneratorControls(
+                  settings: controller.generator,
+                  onEdited: () => setState(() {}),
+                  onCommit: () {
+                    controller.saveGenerator();
+                    _fill();
+                  },
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: _fill,
+                    child: Text(l10n.regenerate),
+                  ),
+                ),
+              ],
             ],
+            const SizedBox(height: 12),
           ],
-          const SizedBox(height: 12),
-        ],
-        TextField(
-          controller: _tags,
-          decoration: InputDecoration(
-            labelText: l10n.tagsField,
-            hintText: l10n.tagsHint,
+        if (widget.quick)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: () => setState(() => _more = !_more),
+              icon: Icon(_more ? Icons.expand_less : Icons.expand_more),
+              label: Text(_more ? l10n.fewerFields : l10n.moreFields),
+            ),
           ),
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.favorite),
-          value: _favorite,
-          onChanged: (value) => setState(() => _favorite = value),
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.excludeFromAudit),
-          value: _excluded,
-          onChanged: (value) => setState(() => _excluded = value),
-        ),
+        if (showAll) ...[
+          TextField(
+            controller: _tags,
+            onChanged: (_) => _noteDirty(),
+            decoration: InputDecoration(
+              labelText: l10n.tagsField,
+              hintText: l10n.tagsHint,
+            ),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(l10n.favorite),
+            value: _favorite,
+            onChanged: (value) {
+              setState(() => _favorite = value);
+              _noteDirty();
+            },
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(l10n.excludeFromAudit),
+            value: _excluded,
+            onChanged: (value) {
+              setState(() => _excluded = value);
+              _noteDirty();
+            },
+          ),
+        ],
         if (_error != null) Text(_error!),
         if (controller.errorToken != null)
           Text(
@@ -1149,11 +1236,299 @@ class _ItemFormState extends State<ItemForm> {
             ),
           ),
         const SizedBox(height: 12),
-        FilledButton(
-          onPressed: controller.busy ? null : _save,
-          child: Text(l10n.save),
+        if (widget.quick)
+          Row(
+            children: [
+              TextButton(onPressed: widget.onCancel, child: Text(l10n.cancel)),
+              const Spacer(),
+              FilledButton(
+                onPressed: controller.busy ? null : _save,
+                child: Text(l10n.save),
+              ),
+            ],
+          )
+        else
+          FilledButton(
+            onPressed: controller.busy ? null : _save,
+            child: Text(l10n.save),
+          ),
+      ],
+    );
+  }
+}
+
+/// Add flow that stays on the current screen. Edit keeps [ItemForm] full page.
+class AddItemSheet extends StatefulWidget {
+  const AddItemSheet({
+    super.key,
+    required this.controller,
+    this.initialCategory,
+    this.startWithMore = false,
+    this.showDiscard = false,
+    this.previewKeyboard = false,
+  });
+
+  final VaultController controller;
+  final String? initialCategory;
+  final bool startWithMore;
+  final bool showDiscard;
+  final bool previewKeyboard;
+
+  @override
+  State<AddItemSheet> createState() => _AddItemSheetState();
+}
+
+class _AddItemSheetState extends State<AddItemSheet> {
+  String? _category;
+  var _dirty = false;
+
+  static const _types = ['login', 'card', 'note', 'identity', 'password'];
+
+  @override
+  void initState() {
+    super.initState();
+    _category = widget.initialCategory;
+  }
+
+  void _close() {
+    Navigator.of(context).maybePop();
+  }
+
+  void _askDiscard() {
+    if (!_dirty && !widget.showDiscard) {
+      _close();
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      builder: (context) => _DiscardDialog(onDiscard: _close),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final light = Theme.of(context).brightness == Brightness.light;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final category = _category;
+    if (widget.previewKeyboard) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.46,
+            child: _panel(context, l10n, light, category, null),
+          ),
+          const _PreviewKeyboard(),
+        ],
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard > 0 ? keyboard : 88),
+      child: DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: category == null ? 0.46 : 0.74,
+        minChildSize: 0.32,
+        maxChildSize: 0.9,
+        builder: (context, scroll) {
+          return _panel(context, l10n, light, category, scroll);
+        },
+      ),
+    );
+  }
+
+  Widget _panel(
+    BuildContext context,
+    AppLocalizations l10n,
+    bool light,
+    String? category,
+    ScrollController? scroll,
+  ) {
+    final sheet = GlassPanel(
+      radius: 28,
+      blur: true,
+      fill: light ? const Color(0xF7FFFFFF) : null,
+      padding: EdgeInsets.zero,
+      child: category == null
+          ? _typeList(context, l10n, scroll)
+          : ItemForm(
+              controller: widget.controller,
+              category: category,
+              quick: true,
+              startExpanded: widget.startWithMore,
+              scrollController: scroll,
+              onDirty: (dirty) => _dirty = dirty,
+              onCancel: _askDiscard,
+              header: _handle(
+                context,
+                title: category == 'note'
+                    ? l10n.categorySecureNote
+                    : categoryLabel(l10n, category),
+              ),
+            ),
+    );
+    if (!widget.showDiscard) {
+      return sheet;
+    }
+    return Stack(
+      children: [
+        sheet,
+        Positioned.fill(
+          child: ColoredBox(
+            color: const Color(0x99000000),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: _DiscardDialog(onDiscard: _close, embedded: true),
+              ),
+            ),
+          ),
         ),
       ],
+    );
+  }
+
+  Widget _typeList(
+    BuildContext context,
+    AppLocalizations l10n,
+    ScrollController? scroll,
+  ) {
+    return ListView(
+      controller: scroll,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      children: [
+        _handle(context, title: l10n.addItem),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: 2.3,
+          children: [
+            for (final id in _types)
+              Semantics(
+                button: true,
+                label: id == 'note'
+                    ? l10n.categorySecureNote
+                    : categoryLabel(l10n, id),
+                child: GlassPanel(
+                  radius: 16,
+                  pressable: true,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: InkWell(
+                    autofocus: id == 'login',
+                    onTap: () => setState(() => _category = id),
+                    child: Row(
+                      children: [
+                        Icon(categoryIcon(id), color: categoryColor(id)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            id == 'note'
+                                ? l10n.categorySecureNote
+                                : categoryLabel(l10n, id),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _handle(BuildContext context, {required String title}) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      children: [
+        const SizedBox(height: 8),
+        Semantics(
+          label: l10n.sheetHandle,
+          child: Center(
+            child: Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
+}
+
+class _DiscardDialog extends StatelessWidget {
+  const _DiscardDialog({required this.onDiscard, this.embedded = false});
+
+  final VoidCallback onDiscard;
+  final bool embedded;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final panel = GlassPanel(
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.discardItemTitle,
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 12),
+          Text(l10n.discardItemBody),
+          const SizedBox(height: 8),
+          OverflowBar(
+            alignment: MainAxisAlignment.end,
+            spacing: 8,
+            children: [
+              TextButton(onPressed: onDiscard, child: Text(l10n.discard)),
+              FilledButton(
+                onPressed: embedded ? () {} : () => Navigator.of(context).pop(),
+                child: Text(l10n.keepEditing),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (embedded) {
+      return panel;
+    }
+    return Dialog(backgroundColor: Colors.transparent, child: panel);
+  }
+}
+
+class _PreviewKeyboard extends StatelessWidget {
+  const _PreviewKeyboard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 260,
+      width: double.infinity,
+      color: const Color(0xFFE8EAEE),
+      alignment: Alignment.center,
+      child: Text(
+        'ABC',
+        style: Theme.of(context).textTheme.headlineSmall
+            ?.copyWith(color: const Color(0xFF1A1A1A)),
+      ),
     );
   }
 }
