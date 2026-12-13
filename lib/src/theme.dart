@@ -29,7 +29,7 @@ ThemeData keyvaultTheme(Brightness brightness) {
   );
   const surfaceDark = Color(0xFF000000);
   final surface = dark ? surfaceDark : const Color(0xFFF5F7FB);
-  final primary = dark ? const Color(0xFF4C8DFF) : const Color(0xFF1D5BDB);
+  final primary = dark ? const Color(0xFFE8E8E8) : const Color(0xFF1A1A1A);
   final neutral = dark
       ? scheme.copyWith(
           primary: primary,
@@ -60,8 +60,11 @@ ThemeData keyvaultTheme(Brightness brightness) {
         )
       : scheme.copyWith(
           primary: primary,
+          onPrimary: Colors.white,
           surface: surface,
           surfaceContainer: const Color(0xFFFFFFFF),
+          secondary: const Color(0xFF3A3A3A),
+          tertiary: const Color(0xFF3A3A3A),
         );
   return ThemeData(
     useMaterial3: true,
@@ -84,6 +87,30 @@ ThemeData keyvaultTheme(Brightness brightness) {
       backgroundColor: primary,
       foregroundColor: dark ? Colors.black : Colors.white,
       elevation: 6,
+    ),
+    filledButtonTheme: _neutralButtons(dark: dark),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: dark ? Colors.white : const Color(0xFF1A1A1A),
+        side: BorderSide(
+          color: dark ? const Color(0xFF8A8A8A) : const Color(0xFF1A1A1A),
+        ),
+      ),
+    ),
+  );
+}
+
+FilledButtonThemeData _neutralButtons({required bool dark}) {
+  return FilledButtonThemeData(
+    style: FilledButton.styleFrom(
+      backgroundColor: dark ? const Color(0xFFE8E8E8) : const Color(0xFF1A1A1A),
+      foregroundColor: dark ? Colors.black : Colors.white,
+      disabledBackgroundColor: dark
+          ? const Color(0xFF2A2A2A)
+          : const Color(0xFFE4E4E4),
+      disabledForegroundColor: dark
+          ? const Color(0xFFBDBDBD)
+          : const Color(0xFF4A4A4A),
     ),
   );
 }
@@ -157,6 +184,13 @@ ThemeData liquidGlassTheme({
       backgroundColor: palette.primary,
       foregroundColor: dark ? Colors.black : Colors.white,
       elevation: 4,
+    ),
+    filledButtonTheme: _neutralButtons(dark: dark),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: palette.onSurface,
+        side: BorderSide(color: palette.onSurface.withValues(alpha: 0.45)),
+      ),
     ),
   );
 }
