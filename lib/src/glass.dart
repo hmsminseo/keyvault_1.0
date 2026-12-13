@@ -336,6 +336,7 @@ class GlassPanel extends StatelessWidget {
     this.radius = 22,
     this.padding = EdgeInsets.zero,
     this.blur = false,
+    this.blurSigma,
     this.pressable = false,
     this.shape,
     this.fill,
@@ -345,6 +346,10 @@ class GlassPanel extends StatelessWidget {
   final double radius;
   final EdgeInsetsGeometry padding;
   final bool blur;
+
+  /// Backdrop blur for this panel only. Bars and cards leave this unset
+  /// and stay on the normal 10–15% blur.
+  final double? blurSigma;
   final bool pressable;
 
   /// Overrides the frost colour. Light dialogs use an almost-opaque white
@@ -364,6 +369,7 @@ class GlassPanel extends StatelessWidget {
       radius: radius,
       padding: padding,
       blur: blur,
+      blurSigma: blurSigma,
       shape: shape,
       fill: fill,
       child: child,
@@ -381,6 +387,7 @@ class _GlassBody extends StatelessWidget {
     required this.radius,
     required this.padding,
     required this.blur,
+    this.blurSigma,
     this.shape,
     this.fill,
   });
@@ -389,6 +396,7 @@ class _GlassBody extends StatelessWidget {
   final double radius;
   final EdgeInsetsGeometry padding;
   final bool blur;
+  final double? blurSigma;
   final ShapeBorder? shape;
   final Color? fill;
 
@@ -399,7 +407,7 @@ class _GlassBody extends StatelessWidget {
     final reduced = vaultReduced(context);
     final pressed = _PressMark.read(context);
     final shape = BorderRadius.circular(radius);
-    final sigma = glassBlurSigma(reduced: reduced);
+    final sigma = blurSigma ?? glassBlurSigma(reduced: reduced);
     final fill =
         this.fill ?? glassSurfaceColor(palette.tint, brightness: brightness);
     if (this.shape != null) {

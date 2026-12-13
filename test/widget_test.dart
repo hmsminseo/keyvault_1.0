@@ -1904,6 +1904,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Website or app'), findsOneWidget);
     expect(find.text('Notes'), findsNothing);
+    expect(find.byTooltip('Generate password'), findsOneWidget);
     expect(find.text('Save'), findsOneWidget);
     await tester.tap(find.text('More fields'));
     await tester.pump();
@@ -1969,16 +1970,11 @@ void main() {
           controller.revealPassword = true;
           controller.generatedDraft = controller.generateUsingSettings();
         }
-        await _savePng(
-          tester,
-          '$dir/.bg-${light ? 'light' : 'dark'}.png',
-          pixelRatio: ratio,
-        );
         showModalBottomSheet<void>(
           context: tester.element(find.byType(VaultBody)),
           isScrollControlled: true,
           backgroundColor: Colors.transparent,
-          barrierColor: const Color(0x8A000000),
+          barrierColor: const Color(0xA6000000),
           builder: (_) => AddItemSheet(
             controller: controller,
             initialCategory: category,
@@ -1989,12 +1985,7 @@ void main() {
         );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
-        await _savePngOf(
-          tester,
-          find.byType(AddItemSheet),
-          '$dir/.sheet-$name',
-          pixelRatio: ratio,
-        );
+        await _saveView(tester, '$dir/$name', ratio);
       }
 
       await shoot('types-light.png', light: true);
@@ -2142,6 +2133,26 @@ Uint8List _cropRgba({
     out.setRange(dst, dst + cropWidth * 4, rgba, src);
   }
   return out;
+}
+
+Future<void> _saveView(
+  WidgetTester tester,
+  String path,
+  double pixelRatio,
+) async {
+  final view = tester.binding.renderViews.single;
+  final layer = view.debugLayer;
+  if (layer is! OffsetLayer) {
+    throw StateError('render view has no layer');
+  }
+  final image = await tester.runAsync(
+    () => layer.toImage(Offset.zero & view.size, pixelRatio: pixelRatio),
+  );
+  final data = await tester.runAsync(
+    () => image!.toByteData(format: ui.ImageByteFormat.png),
+  );
+  File(path).writeAsBytesSync(data!.buffer.asUint8List());
+  image!.dispose();
 }
 
 Future<void> _savePng(

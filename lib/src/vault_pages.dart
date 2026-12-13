@@ -1093,7 +1093,6 @@ class _ItemFormState extends State<ItemForm> {
           if (!autofillHiddenFields.contains(entry.key) &&
               (showAll || primary.contains(entry.key))) ...[
             TextField(
-              autofocus: widget.quick && entry.key == primary.first,
               controller: entry.value,
               obscureText: _secret(entry.key) && !_visible(entry.key),
               enableIMEPersonalizedLearning: false,
@@ -1116,7 +1115,10 @@ class _ItemFormState extends State<ItemForm> {
                             IconButton(
                               tooltip: l10n.generatePassword,
                               onPressed: _fill,
-                              icon: const Icon(Icons.shuffle),
+                              icon: Icon(
+                                Icons.shuffle,
+                                semanticLabel: l10n.generatePassword,
+                              ),
                             ),
                           IconButton(
                             tooltip: entry.key == 'password'
@@ -1347,7 +1349,8 @@ class _AddItemSheetState extends State<AddItemSheet> {
     final sheet = GlassPanel(
       radius: 28,
       blur: true,
-      fill: light ? const Color(0xF7FFFFFF) : null,
+      blurSigma: 24,
+      fill: light ? const Color(0xFAFFFFFF) : const Color(0xF5000000),
       padding: EdgeInsets.zero,
       child: category == null
           ? _typeList(context, l10n, scroll)
@@ -1359,11 +1362,14 @@ class _AddItemSheetState extends State<AddItemSheet> {
               scrollController: scroll,
               onDirty: (dirty) => _dirty = dirty,
               onCancel: _askDiscard,
-              header: _handle(
-                context,
-                title: category == 'note'
-                    ? l10n.categorySecureNote
-                    : categoryLabel(l10n, category),
+              header: Focus(
+                autofocus: true,
+                child: _handle(
+                  context,
+                  title: category == 'note'
+                      ? l10n.categorySecureNote
+                      : categoryLabel(l10n, category),
+                ),
               ),
             ),
     );
@@ -1415,6 +1421,11 @@ class _AddItemSheetState extends State<AddItemSheet> {
                 child: GlassPanel(
                   radius: 16,
                   pressable: true,
+                  blur: true,
+                  blurSigma: 16,
+                  fill: Theme.of(context).brightness == Brightness.light
+                      ? const Color(0xF7FFFFFF)
+                      : const Color(0xF21A1A1A),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: InkWell(
                     autofocus: id == 'login',
@@ -1479,8 +1490,12 @@ class _DiscardDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final light = Theme.of(context).brightness == Brightness.light;
     final panel = GlassPanel(
       radius: 24,
+      blur: true,
+      blurSigma: 24,
+      fill: light ? const Color(0xFAFFFFFF) : const Color(0xF5000000),
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
