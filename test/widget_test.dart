@@ -1282,6 +1282,17 @@ void main() {
       await tester.pump();
       await _savePng(tester, '$dir/sharing-mine-light.png');
       await _scrollTap(tester, 'Share an item');
+      await _reveal(tester, find.text('Create share'));
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Create share'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await _savePng(tester, '$dir/sharing-share-disabled-light.png');
+      await _reveal(tester, find.text('Example Bank'));
       await tester.tap(find.text('Example Bank'));
       await tester.pump();
       await _reveal(tester, find.text('Ada'));
