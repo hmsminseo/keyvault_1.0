@@ -804,7 +804,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sharingFingerprint => 'Fingerprint';
 
   @override
-  String get sharingWords => 'Words to read aloud';
+  String get sharingWords => 'Six words to read aloud';
 
   @override
   String get sharingExport => 'Export as file';
@@ -816,7 +816,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sharingScan => 'Scan QR';
 
   @override
-  String get sharingImportFile => 'Import a file';
+  String get sharingImportFile => 'Open file';
 
   @override
   String get sharingName => 'Name';
@@ -840,6 +840,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sharingOmitTotp => 'Leave out the one-time code';
+
+  @override
+  String get sharingOmitTotpHelp =>
+      'The code changes often, so it stays out of the share.';
 
   @override
   String get sharingShareItem => 'Share an item';
@@ -872,4 +876,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sharingContacts => 'Contacts';
+
+  @override
+  String get sharingChooseItem => 'Choose an item';
+
+  @override
+  String get sharingChooseContact => 'Choose a contact';
+
+  @override
+  String get sharingCreateShare => 'Create share';
+
+  @override
+  String get sharingEmptyKey => 'Scan a QR code or open a key file.';
+
+  @override
+  String get sharingEmptyShare => 'Scan a QR code or open a share file.';
+
+  @override
+  String get sharingCouldNotRead => 'That file could not be read.';
+
+  @override
+  String get sharingNoContacts => 'No contacts yet.';
+
+  @override
+  String get sharingNoItems => 'No items to share.';
+
+  @override
+  String get sharingConfirmBody =>
+      'Confirm it is you before this key or item leaves the vault.';
+
+  @override
+  String get sharingExpired =>
+      'This share has expired. Ask the sender for a new one.';
+
+  @override
+  String get sharingNotYetValid =>
+      'This share is dated too far in the future. Check the clock, or ask the sender for a new one.';
 }

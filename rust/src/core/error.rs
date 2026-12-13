@@ -30,6 +30,12 @@ pub enum Error {
     TooLarge,
     #[error("already_imported")]
     AlreadyImported,
+    /// The share's authenticated expiry is past, even with clock skew.
+    #[error("share_expired")]
+    ShareExpired,
+    /// The share's authenticated creation time is too far ahead of this clock.
+    #[error("share_not_yet_valid")]
+    ShareNotYetValid,
 }
 
 impl Error {

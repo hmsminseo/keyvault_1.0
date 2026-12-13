@@ -1598,7 +1598,7 @@ abstract class AppLocalizations {
   /// No description provided for @sharingWords.
   ///
   /// In en, this message translates to:
-  /// **'Words to read aloud'**
+  /// **'Six words to read aloud'**
   String get sharingWords;
 
   /// No description provided for @sharingExport.
@@ -1622,7 +1622,7 @@ abstract class AppLocalizations {
   /// No description provided for @sharingImportFile.
   ///
   /// In en, this message translates to:
-  /// **'Import a file'**
+  /// **'Open file'**
   String get sharingImportFile;
 
   /// No description provided for @sharingName.
@@ -1666,6 +1666,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Leave out the one-time code'**
   String get sharingOmitTotp;
+
+  /// No description provided for @sharingOmitTotpHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The code changes often, so it stays out of the share.'**
+  String get sharingOmitTotpHelp;
 
   /// No description provided for @sharingShareItem.
   ///
@@ -1726,6 +1732,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Contacts'**
   String get sharingContacts;
+
+  /// No description provided for @sharingChooseItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an item'**
+  String get sharingChooseItem;
+
+  /// No description provided for @sharingChooseContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a contact'**
+  String get sharingChooseContact;
+
+  /// No description provided for @sharingCreateShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Create share'**
+  String get sharingCreateShare;
+
+  /// No description provided for @sharingEmptyKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan a QR code or open a key file.'**
+  String get sharingEmptyKey;
+
+  /// No description provided for @sharingEmptyShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan a QR code or open a share file.'**
+  String get sharingEmptyShare;
+
+  /// No description provided for @sharingCouldNotRead.
+  ///
+  /// In en, this message translates to:
+  /// **'That file could not be read.'**
+  String get sharingCouldNotRead;
+
+  /// No description provided for @sharingNoContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'No contacts yet.'**
+  String get sharingNoContacts;
+
+  /// No description provided for @sharingNoItems.
+  ///
+  /// In en, this message translates to:
+  /// **'No items to share.'**
+  String get sharingNoItems;
+
+  /// No description provided for @sharingConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm it is you before this key or item leaves the vault.'**
+  String get sharingConfirmBody;
+
+  /// No description provided for @sharingExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This share has expired. Ask the sender for a new one.'**
+  String get sharingExpired;
+
+  /// No description provided for @sharingNotYetValid.
+  ///
+  /// In en, this message translates to:
+  /// **'This share is dated too far in the future. Check the clock, or ask the sender for a new one.'**
+  String get sharingNotYetValid;
 }
 
 class _AppLocalizationsDelegate

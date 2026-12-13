@@ -227,8 +227,8 @@ class _VaultShell extends StatelessWidget {
             key: ValueKey(
               '${controller.section.name}-${controller.canBack}-'
               '${controller.openItemId}-${controller.adding}-'
-              '${controller.settingsPage}-${controller.auditKind}-'
-              '${controller.showingGenerator}',
+              '${controller.settingsPage}-${controller.sharingPane.name}-'
+              '${controller.auditKind}-${controller.showingGenerator}',
             ),
             child: compact
                 ? VaultBody(

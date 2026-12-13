@@ -781,7 +781,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sharingFingerprint => '지문';
 
   @override
-  String get sharingWords => '소리 내어 읽을 단어';
+  String get sharingWords => '소리 내어 읽을 단어 여섯 개';
 
   @override
   String get sharingExport => '파일로 내보내기';
@@ -793,7 +793,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sharingScan => 'QR 스캔';
 
   @override
-  String get sharingImportFile => '파일 가져오기';
+  String get sharingImportFile => '파일 열기';
 
   @override
   String get sharingName => '이름';
@@ -816,6 +816,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get sharingOmitTotp => '일회용 코드는 빼기';
+
+  @override
+  String get sharingOmitTotpHelp => '코드는 자주 바뀌므로 공유에 넣지 않습니다.';
 
   @override
   String get sharingShareItem => '항목 공유';
@@ -846,4 +849,38 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get sharingContacts => '연락처';
+
+  @override
+  String get sharingChooseItem => '항목 선택';
+
+  @override
+  String get sharingChooseContact => '연락처 선택';
+
+  @override
+  String get sharingCreateShare => '공유 만들기';
+
+  @override
+  String get sharingEmptyKey => 'QR 코드를 스캔하거나 키 파일을 여세요.';
+
+  @override
+  String get sharingEmptyShare => 'QR 코드를 스캔하거나 공유 파일을 여세요.';
+
+  @override
+  String get sharingCouldNotRead => '이 파일을 읽을 수 없습니다.';
+
+  @override
+  String get sharingNoContacts => '아직 연락처가 없습니다.';
+
+  @override
+  String get sharingNoItems => '공유할 항목이 없습니다.';
+
+  @override
+  String get sharingConfirmBody => '키나 항목이 보관함을 떠나기 전에 본인인지 확인하세요.';
+
+  @override
+  String get sharingExpired => '이 공유는 만료되었습니다. 보낸 사람에게 새로 요청하세요.';
+
+  @override
+  String get sharingNotYetValid =>
+      '이 공유의 시각이 너무 미래입니다. 시계를 확인하거나 보낸 사람에게 새로 요청하세요.';
 }

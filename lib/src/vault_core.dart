@@ -12,6 +12,8 @@ abstract class VaultCore {
 
   Future<rust.SessionInfo> unlockVault(String path, String password);
 
+  Future<void> confirmMasterPassword(BigInt sessionId, String password);
+
   Future<rust.SessionInfo> unlockWithKey(String path, Uint8List vaultKey);
 
   void lock(BigInt sessionId);
@@ -102,6 +104,11 @@ class RustVaultCore implements VaultCore {
   @override
   Future<rust.SessionInfo> unlockVault(String path, String password) {
     return rust.unlockVault(path: path, password: password);
+  }
+
+  @override
+  Future<void> confirmMasterPassword(BigInt sessionId, String password) {
+    return rust.confirmMasterPassword(sessionId: sessionId, password: password);
   }
 
   @override
@@ -291,6 +298,8 @@ String errorToken(Object error) {
     'session_expired',
     'too_large',
     'already_imported',
+    'share_expired',
+    'share_not_yet_valid',
   ];
   for (final token in tokens) {
     final index = text.indexOf(token);

@@ -2,8 +2,17 @@
 //!
 //! Each vault has one X25519 sharing key. A contact is someone else's public
 //! key. An item is sealed to that key with HPKE Auth mode (RFC 9180), so the
-//! recipient can check who sent it. The header is the seal's associated data.
-//! The private key stays inside the encrypted vault body.
+//! recipient can check who sent it. The header, including the creation and
+//! expiry times, is the seal's associated data, so those times cannot be
+//! edited without breaking the sender's authentication. A share lasts 24
+//! hours. The private key stays inside the encrypted vault body.
+//!
+//! The fingerprint is BLAKE3 of the public key, read as an XOF. The first
+//! 16 bytes are eight hex groups (128 bits, shown so two people can compare
+//! a short code). The following bits are taken 13 at a time. A sample in
+//! `7776..8192` is discarded and the next sample is used, which is rejection
+//! sampling: every word in the 7776-word EFF list is equally likely, with no
+//! modulo bias. Six accepted samples are `6 * log2(7776) ≈ 77.5` bits.
 
 use core::convert::Infallible;
 use hpke::aead::ChaCha20Poly1305;
@@ -28,13 +37,27 @@ type Kdf = HkdfSha256;
 
 const KEY_LEN: usize = 32;
 const ENC_LEN: usize = 32;
-/// `KVSH` | version | sender | recipient | enc | ciphertext
+/// `KVSH` | version | sender | recipient | created_ms | expires_ms | enc | ciphertext.
+/// Version 1 never shipped. Readers accept version 2 only.
 pub(crate) const SHARE_MAGIC: &[u8; 4] = b"KVSH";
-pub(crate) const SHARE_VERSION: u8 = 1;
+pub(crate) const SHARE_VERSION: u8 = 2;
+/// A share is valid for one day from the authenticated creation time.
+pub(crate) const SHARE_TTL_MS: u64 = 24 * 60 * 60 * 1000;
+/// How far the two clocks may disagree and still accept a share.
+pub(crate) const SHARE_SKEW_MS: u64 = 5 * 60 * 1000;
+const TS_LEN: usize = 8;
 /// `KVPK` | version | public key. Small enough for one QR code.
 pub(crate) const CARD_MAGIC: &[u8; 4] = b"KVPK";
 pub(crate) const CARD_VERSION: u8 = 1;
-const INFO: &[u8] = b"keyvault-share-v1";
+const INFO: &[u8] = b"keyvault-share-v2";
+/// 13-bit samples cover 8192 values. The EFF list has 7776, so the top 416
+/// values are rejected and the rest map one-to-one onto the list.
+const SAMPLE_BITS: u32 = 13;
+const SAMPLE_SPAN: u16 = 1 << SAMPLE_BITS;
+const WORD_LIST_LEN: u16 = 7776;
+pub(crate) const FINGERPRINT_WORDS: usize = 6;
+/// Enough rejected samples that six accepts is a certainty for a real hash.
+const MAX_WORD_SAMPLES: usize = 64;
 pub(crate) const MAX_SHARE_BYTES: usize = 48 * 1024;
 pub(crate) const MAX_PLAIN_BYTES: usize = 32 * 1024;
 /// Binary QR codes past this size are offered as a file instead.
@@ -74,7 +97,7 @@ impl std::fmt::Debug for SharingSecret {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Fingerprint {
     pub(crate) hex_groups: String,
-    pub(crate) words: [String; 4],
+    pub(crate) words: [String; FINGERPRINT_WORDS],
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -179,32 +202,89 @@ pub(crate) fn generate_sharing_key() -> Result<SharingSecret, Error> {
     })
 }
 
+/// A 13-bit sample from the fingerprint XOF.
+///
+/// `0..7776` is that index in the EFF list. `7776..8192` is rejected so the
+/// accepted indexes are uniform. Anything outside 13 bits is not a sample.
+pub(crate) fn fingerprint_word_index(sample: u16) -> Option<u16> {
+    if sample >= SAMPLE_SPAN || sample >= WORD_LIST_LEN {
+        None
+    } else {
+        Some(sample)
+    }
+}
+
 pub(crate) fn fingerprint(public_key: &[u8]) -> Result<Fingerprint, Error> {
     if public_key.len() != KEY_LEN {
         return Err(Error::InvalidInput);
     }
-    let hash = blake3::hash(public_key);
-    let bytes = hash.as_bytes();
+    if eff_len() != usize::from(WORD_LIST_LEN) {
+        return Err(Error::Damaged);
+    }
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(public_key);
+    let mut reader = hasher.finalize_xof();
+    let mut prefix = [0u8; 16];
+    reader.fill(&mut prefix);
     let mut hex_groups = String::new();
     for group in 0..8 {
         if group > 0 {
             hex_groups.push(' ');
         }
-        for byte in &bytes[group * 2..group * 2 + 2] {
+        for byte in &prefix[group * 2..group * 2 + 2] {
             hex_groups.push_str(&format!("{byte:02X}"));
         }
     }
-    let list = eff_len();
-    if list < 1000 {
-        return Err(Error::Damaged);
+    let mut acc = 0u32;
+    let mut bits = 0u32;
+    let mut words = std::array::from_fn(|_| String::new());
+    let mut filled = 0usize;
+    for _ in 0..MAX_WORD_SAMPLES {
+        while bits < SAMPLE_BITS {
+            let mut byte = [0u8; 1];
+            reader.fill(&mut byte);
+            acc = (acc << 8) | u32::from(byte[0]);
+            bits += 8;
+        }
+        bits -= SAMPLE_BITS;
+        let sample = ((acc >> bits) & (u32::from(SAMPLE_SPAN) - 1)) as u16;
+        acc &= (1u32 << bits) - 1;
+        let Some(index) = fingerprint_word_index(sample) else {
+            continue;
+        };
+        words[filled] = eff_word(usize::from(index))
+            .ok_or(Error::Damaged)?
+            .to_string();
+        filled += 1;
+        if filled == FINGERPRINT_WORDS {
+            return Ok(Fingerprint { hex_groups, words });
+        }
     }
-    let mut words = [String::new(), String::new(), String::new(), String::new()];
-    for (i, word) in words.iter_mut().enumerate() {
-        let offset = 16 + i * 2;
-        let index = u16::from_be_bytes([bytes[offset], bytes[offset + 1]]) as usize % list;
-        *word = eff_word(index).ok_or(Error::Damaged)?.to_string();
+    Err(Error::Damaged)
+}
+
+/// Reads every complete 13-bit sample and maps it with [fingerprint_word_index].
+/// Used to prove the bit extraction is uniform and reversible.
+#[cfg(test)]
+fn take_word_indexes(bytes: &[u8]) -> Vec<Option<u16>> {
+    let mut index = 0usize;
+    let mut acc = 0u32;
+    let mut bits = 0u32;
+    let mut out = Vec::new();
+    loop {
+        while bits < SAMPLE_BITS {
+            if index >= bytes.len() {
+                return out;
+            }
+            acc = (acc << 8) | u32::from(bytes[index]);
+            index += 1;
+            bits += 8;
+        }
+        bits -= SAMPLE_BITS;
+        let sample = ((acc >> bits) & (u32::from(SAMPLE_SPAN) - 1)) as u16;
+        acc &= (1u32 << bits) - 1;
+        out.push(fingerprint_word_index(sample));
     }
-    Ok(Fingerprint { hex_groups, words })
 }
 
 impl SharingRecord {
@@ -343,6 +423,7 @@ pub(crate) fn seal_for(
     category: &str,
     fields: &[ShareField],
     omit_totp: bool,
+    now_ms: i64,
 ) -> Result<Vec<u8>, Error> {
     let sender_public = public_from_secret(sender_secret)?;
     let recipient = fixed_key(recipient)?;
@@ -370,18 +451,34 @@ pub(crate) fn seal_for(
         plaintext.zeroize();
         return Err(Error::TooLarge);
     }
+    if now_ms < 0 {
+        plaintext.zeroize();
+        return Err(Error::InvalidInput);
+    }
+    let created = now_ms as u64;
+    let Some(expires) = created.checked_add(SHARE_TTL_MS) else {
+        plaintext.zeroize();
+        return Err(Error::InvalidInput);
+    };
     let sealed = seal_bytes(
         &sender_secret_array(sender_secret)?,
         &sender_public,
         &recipient,
+        created,
+        expires,
         &plaintext,
     );
     plaintext.zeroize();
     sealed
 }
 
-pub(crate) fn open_share(recipient_secret: &[u8], blob: &[u8]) -> Result<OpenedShare, Error> {
-    if blob.len() < 4 + 1 + KEY_LEN + KEY_LEN + ENC_LEN + 16 || blob.len() > MAX_SHARE_BYTES {
+pub(crate) fn open_share(
+    recipient_secret: &[u8],
+    blob: &[u8],
+    now_ms: i64,
+) -> Result<OpenedShare, Error> {
+    let enc_at = 5 + KEY_LEN * 2 + TS_LEN * 2;
+    if blob.len() < enc_at + ENC_LEN + 16 || blob.len() > MAX_SHARE_BYTES {
         return Err(Error::TooLarge);
     }
     if &blob[..4] != SHARE_MAGIC {
@@ -398,12 +495,28 @@ pub(crate) fn open_share(recipient_secret: &[u8], blob: &[u8]) -> Result<OpenedS
     if recipient != mine {
         return Err(Error::InvalidInput);
     }
-    let enc_at = 5 + KEY_LEN * 2;
+    let ts_at = 5 + KEY_LEN * 2;
+    let created = u64::from_be_bytes(
+        blob[ts_at..ts_at + TS_LEN]
+            .try_into()
+            .map_err(|_| Error::Damaged)?,
+    );
+    let expires = u64::from_be_bytes(
+        blob[ts_at + TS_LEN..enc_at]
+            .try_into()
+            .map_err(|_| Error::Damaged)?,
+    );
     let mut enc = [0u8; ENC_LEN];
     enc.copy_from_slice(&blob[enc_at..enc_at + ENC_LEN]);
     let ciphertext = &blob[enc_at + ENC_LEN..];
     let aad = &blob[..enc_at];
+    // The times sit in the header, so a flipped byte fails authentication
+    // here. The window is checked only after that succeeds.
     let mut plaintext = open_bytes(recipient_secret, &sender, &enc, ciphertext, aad)?;
+    if let Err(error) = share_window(created, expires, now_ms) {
+        plaintext.zeroize();
+        return Err(error);
+    }
     let payload: Payload = match serde_json::from_slice(&plaintext) {
         Ok(payload) => payload,
         Err(_) => {
@@ -494,10 +607,32 @@ pub(crate) fn decode_qr_luma(width: usize, height: usize, pixels: &[u8]) -> Resu
     Ok(content)
 }
 
+/// Accepts a share when `expires_at` is exactly 24 hours after `created_at`,
+/// `created_at` is not more than [SHARE_SKEW_MS] ahead of `now_ms`, and
+/// `now_ms` is not more than [SHARE_SKEW_MS] past `expires_at`.
+pub(crate) fn share_window(created: u64, expires: u64, now_ms: i64) -> Result<(), Error> {
+    let Some(expected) = created.checked_add(SHARE_TTL_MS) else {
+        return Err(Error::InvalidInput);
+    };
+    if expires != expected || now_ms < 0 {
+        return Err(Error::InvalidInput);
+    }
+    let now = now_ms as u64;
+    if created > now.saturating_add(SHARE_SKEW_MS) {
+        return Err(Error::ShareNotYetValid);
+    }
+    if now > expires.saturating_add(SHARE_SKEW_MS) {
+        return Err(Error::ShareExpired);
+    }
+    Ok(())
+}
+
 fn seal_bytes(
     sender_secret: &[u8; KEY_LEN],
     sender_public: &[u8; KEY_LEN],
     recipient: &[u8; KEY_LEN],
+    created: u64,
+    expires: u64,
     plaintext: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let sk = <Kem as KemTrait>::PrivateKey::from_bytes(sender_secret)
@@ -513,19 +648,15 @@ fn seal_bytes(
         setup_sender_with_rng::<Aead, Kdf, Kem>(&OpModeS::Auth((sk, pk_s)), &pk_r, INFO, &mut rng)
             .map_err(|_| Error::InvalidInput)?;
     ikm.zeroize();
-    let mut ciphertext = ctx
-        .seal(plaintext, &header(sender_public, recipient))
-        .map_err(|_| Error::Io)?;
+    let aad = header(sender_public, recipient, created, expires);
+    let mut ciphertext = ctx.seal(plaintext, &aad).map_err(|_| Error::Io)?;
     let enc_bytes = enc.to_bytes();
     if enc_bytes.len() != ENC_LEN {
         ciphertext.zeroize();
         return Err(Error::Damaged);
     }
-    let mut out = Vec::with_capacity(5 + KEY_LEN * 2 + ENC_LEN + ciphertext.len());
-    out.extend_from_slice(SHARE_MAGIC);
-    out.push(SHARE_VERSION);
-    out.extend_from_slice(sender_public);
-    out.extend_from_slice(recipient);
+    let mut out = Vec::with_capacity(aad.len() + ENC_LEN + ciphertext.len());
+    out.extend_from_slice(&aad);
     out.extend_from_slice(enc_bytes.as_slice());
     out.extend_from_slice(&ciphertext);
     ciphertext.zeroize();
@@ -552,12 +683,19 @@ fn open_bytes(
     ctx.open(ciphertext, aad).map_err(|_| Error::Tampered)
 }
 
-fn header(sender: &[u8; KEY_LEN], recipient: &[u8; KEY_LEN]) -> Vec<u8> {
-    let mut aad = Vec::with_capacity(5 + KEY_LEN * 2);
+fn header(
+    sender: &[u8; KEY_LEN],
+    recipient: &[u8; KEY_LEN],
+    created: u64,
+    expires: u64,
+) -> Vec<u8> {
+    let mut aad = Vec::with_capacity(5 + KEY_LEN * 2 + TS_LEN * 2);
     aad.extend_from_slice(SHARE_MAGIC);
     aad.push(SHARE_VERSION);
     aad.extend_from_slice(sender);
     aad.extend_from_slice(recipient);
+    aad.extend_from_slice(&created.to_be_bytes());
+    aad.extend_from_slice(&expires.to_be_bytes());
     aad
 }
 
@@ -657,6 +795,20 @@ mod tests {
             .collect()
     }
 
+    const NOW: i64 = 1_700_000_000_000;
+
+    fn seal(sender: &SharingSecret, recipient: &[u8], omit_totp: bool) -> Vec<u8> {
+        seal_for(
+            &sender.secret,
+            recipient,
+            "login",
+            &sample_fields(),
+            omit_totp,
+            NOW,
+        )
+        .unwrap()
+    }
+
     fn sample_fields() -> Vec<ShareField> {
         vec![
             ShareField {
@@ -724,8 +876,8 @@ mod tests {
         let alice = generate_sharing_key().unwrap();
         let bob = generate_sharing_key().unwrap();
         let cara = generate_sharing_key().unwrap();
-        let blob = seal_for(&alice.secret, &bob.public, "login", &sample_fields(), true).unwrap();
-        let opened = open_share(&bob.secret, &blob).unwrap();
+        let blob = seal(&alice, &bob.public, true);
+        let opened = open_share(&bob.secret, &blob, NOW).unwrap();
         assert_eq!(opened.sender, alice.public);
         assert!(opened.fields.iter().all(|field| field.key != "totp"));
         assert_eq!(opened.fields[1].value, "correct horse");
@@ -733,10 +885,10 @@ mod tests {
         for index in [0usize, 6, blob.len() / 2, blob.len() - 1] {
             let mut bad = blob.clone();
             bad[index] ^= 0x01;
-            assert!(open_share(&bob.secret, &bad).is_err(), "index {index}");
+            assert!(open_share(&bob.secret, &bad, NOW).is_err(), "index {index}");
         }
         assert_eq!(
-            open_share(&cara.secret, &blob).unwrap_err(),
+            open_share(&cara.secret, &blob, NOW).unwrap_err(),
             Error::InvalidInput
         );
 
@@ -744,16 +896,143 @@ mod tests {
         let sender_at = 5;
         swapped[sender_at..sender_at + KEY_LEN].copy_from_slice(&cara.public);
         assert_eq!(
-            open_share(&bob.secret, &swapped).unwrap_err(),
+            open_share(&bob.secret, &swapped, NOW).unwrap_err(),
             Error::Tampered
         );
+    }
+
+    #[test]
+    fn share_window_accepts_a_fresh_share_and_rejects_the_edges() {
+        let alice = generate_sharing_key().unwrap();
+        let bob = generate_sharing_key().unwrap();
+        let blob = seal(&alice, &bob.public, false);
+        let opened = open_share(&bob.secret, &blob, NOW).unwrap();
+        assert_eq!(opened.fields[1].value, "correct horse");
+        assert_eq!(blob[4], SHARE_VERSION);
+
+        let mut version_one = blob.clone();
+        version_one[4] = 1;
+        assert_eq!(
+            open_share(&bob.secret, &version_one, NOW).unwrap_err(),
+            Error::UnsupportedVersion
+        );
+
+        let ts_at = 5 + 32 * 2;
+        let mut stamped = blob.clone();
+        stamped[ts_at] ^= 0x01;
+        assert_eq!(
+            open_share(&bob.secret, &stamped, NOW).unwrap_err(),
+            Error::Tampered
+        );
+
+        let skew = SHARE_SKEW_MS as i64;
+        let ttl = SHARE_TTL_MS as i64;
+        let ahead = seal_for(
+            &alice.secret,
+            &bob.public,
+            "login",
+            &sample_fields(),
+            false,
+            NOW + skew - 1,
+        )
+        .unwrap();
+        assert!(open_share(&bob.secret, &ahead, NOW).is_ok());
+        let far = seal_for(
+            &alice.secret,
+            &bob.public,
+            "login",
+            &sample_fields(),
+            false,
+            NOW + skew + 60_000,
+        )
+        .unwrap();
+        assert_eq!(
+            open_share(&bob.secret, &far, NOW).unwrap_err(),
+            Error::ShareNotYetValid
+        );
+
+        let almost = seal_for(
+            &alice.secret,
+            &bob.public,
+            "login",
+            &sample_fields(),
+            false,
+            NOW - ttl - skew + 1,
+        )
+        .unwrap();
+        assert!(open_share(&bob.secret, &almost, NOW).is_ok());
+        let expired = seal_for(
+            &alice.secret,
+            &bob.public,
+            "login",
+            &sample_fields(),
+            false,
+            NOW - ttl - skew - 1,
+        )
+        .unwrap();
+        assert_eq!(
+            open_share(&bob.secret, &expired, NOW).unwrap_err(),
+            Error::ShareExpired
+        );
+        assert_eq!(
+            share_window(10, 10 + SHARE_TTL_MS + 1, 10).unwrap_err(),
+            Error::InvalidInput
+        );
+    }
+
+    #[test]
+    fn fingerprint_words_are_deterministic_and_indexes_are_uniform() {
+        let key = [0x11u8; 32];
+        let first = fingerprint(&key).unwrap();
+        let second = fingerprint(&key).unwrap();
+        assert_eq!(first.words, second.words);
+        assert_eq!(first.words.len(), FINGERPRINT_WORDS);
+        assert!(first.words.iter().all(|word| !word.is_empty()));
+        let mut other = key;
+        other[0] ^= 0x01;
+        assert_ne!(fingerprint(&other).unwrap().words, first.words);
+
+        for sample in 0..SAMPLE_SPAN {
+            let index = fingerprint_word_index(sample);
+            if sample < WORD_LIST_LEN {
+                assert_eq!(index, Some(sample));
+            } else {
+                assert_eq!(index, None);
+            }
+        }
+
+        let samples: Vec<u16> = (0..SAMPLE_SPAN).collect();
+        let packed = pack_13(&samples);
+        let got = take_word_indexes(&packed);
+        assert_eq!(got.len(), usize::from(SAMPLE_SPAN));
+        for sample in 0..SAMPLE_SPAN {
+            let index = fingerprint_word_index(sample);
+            assert_eq!(got[usize::from(sample)], index);
+        }
+    }
+
+    fn pack_13(samples: &[u16]) -> Vec<u8> {
+        let mut bits: u64 = 0;
+        let mut n = 0u32;
+        let mut out = Vec::new();
+        for sample in samples {
+            bits = (bits << 13) | u64::from(*sample & 0x1FFF);
+            n += 13;
+            while n >= 8 {
+                n -= 8;
+                out.push((bits >> n) as u8);
+                bits &= (1u64 << n) - 1;
+            }
+        }
+        assert_eq!(n, 0, "13-bit samples should fill whole bytes");
+        out
     }
 
     #[test]
     fn garbage_unknown_version_and_oversize_are_rejected() {
         let bob = generate_sharing_key().unwrap();
         assert_eq!(
-            open_share(&bob.secret, b"nope").unwrap_err(),
+            open_share(&bob.secret, b"nope", NOW).unwrap_err(),
             Error::TooLarge
         );
         assert_eq!(decode_card(b"not-a-card").unwrap_err(), Error::Damaged);
@@ -762,15 +1041,18 @@ mod tests {
         assert_eq!(decode_card(&card).unwrap_err(), Error::UnsupportedVersion);
 
         let alice = generate_sharing_key().unwrap();
-        let blob = seal_for(&alice.secret, &bob.public, "note", &sample_fields(), false).unwrap();
+        let blob = seal(&alice, &bob.public, false);
         let mut unknown = blob.clone();
         unknown[4] = 9;
         assert_eq!(
-            open_share(&bob.secret, &unknown).unwrap_err(),
+            open_share(&bob.secret, &unknown, NOW).unwrap_err(),
             Error::UnsupportedVersion
         );
         let huge = vec![0u8; MAX_SHARE_BYTES + 1];
-        assert_eq!(open_share(&bob.secret, &huge).unwrap_err(), Error::TooLarge);
+        assert_eq!(
+            open_share(&bob.secret, &huge, NOW).unwrap_err(),
+            Error::TooLarge
+        );
         assert!(qr_matrix(&vec![7u8; MAX_QR_BYTES + 1]).is_err());
     }
 
@@ -805,7 +1087,7 @@ mod tests {
         let groups: Vec<&str> = print.hex_groups.split(' ').collect();
         assert_eq!(groups.len(), 8);
         assert!(groups.iter().all(|group| group.len() == 4));
-        assert_eq!(print.words.len(), 4);
+        assert_eq!(print.words.len(), FINGERPRINT_WORDS);
         let rendered = format!("{print:?}");
         assert!(!rendered.contains(&hex_encode(&key.secret)));
     }

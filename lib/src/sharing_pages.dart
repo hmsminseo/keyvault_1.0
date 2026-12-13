@@ -1,8 +1,10 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:keyvault/app_name.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
+import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,11 +37,17 @@ class QrMark extends StatelessWidget {
     if (size <= 0 || dark.length != size * size) {
       return const SizedBox.shrink();
     }
-    return ColoredBox(
-      color: Colors.white,
-      child: CustomPaint(
-        size: const Size.square(220),
-        painter: _QrPainter(size, dark),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: ColoredBox(
+        color: Colors.white,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: CustomPaint(
+            size: const Size.square(196),
+            painter: _QrPainter(size, dark),
+          ),
+        ),
       ),
     );
   }
@@ -77,82 +85,88 @@ class _Mine extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final card = controller.sharingKeyView;
+    final contacts = controller.sharingContacts;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      padding: _pagePad(context),
       children: [
-        Text(
-          l10n.sharingMineTitle,
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
+        if (card != null)
+          _GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Semantics(
+                    label: l10n.sharingMineTitle,
+                    child: QrMark(size: card.qrSize, dark: card.qrDark),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  l10n.sharingFingerprint,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                _HexBlocks(groups: card.hexGroups),
+                const SizedBox(height: 16),
+                Text(
+                  l10n.sharingWords,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                _WordChips(words: card.words),
+                const SizedBox(height: 16),
+                _WideButton(
+                  filled: true,
+                  icon: Icons.file_download_outlined,
+                  label: l10n.sharingExport,
+                  onPressed: () {
+                    _confirmed(context, controller, () {
+                      return _save(card.card, 'keyvault-sharing-key.kvpk');
+                    });
+                  },
+                ),
+              ],
+            ),
+          ),
+        _section(context, l10n.sharingContacts),
+        if (contacts.isEmpty)
+          _EmptyNote(text: l10n.sharingNoContacts)
+        else
+          _GlassCard(
+            child: Column(
+              children: [
+                for (var i = 0; i < contacts.length; i++) ...[
+                  if (i > 0) const _Hairline(),
+                  _PersonRow(contact: contacts[i]),
+                ],
+              ],
+            ),
+          ),
         const SizedBox(height: 16),
-        if (card != null) ...[
-          Center(
-            child: Semantics(
-              label: l10n.sharingMineTitle,
-              child: QrMark(size: card.qrSize, dark: card.qrDark),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            l10n.sharingFingerprint,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 4),
-          SelectableText(card.hexGroups),
-          const SizedBox(height: 12),
-          Text(
-            l10n.sharingWords,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 4),
-          SelectableText(card.words.join('  ')),
-          const SizedBox(height: 16),
-          OutlinedButton(
-            onPressed: () =>
-                _save(context, card.card, 'keyvault-sharing-key.kvpk'),
-            child: Text(l10n.sharingExport),
-          ),
-        ],
-        const SizedBox(height: 24),
-        Text(
-          l10n.sharingContacts,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        for (final contact in controller.sharingContacts)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(contact.name),
-            subtitle: Text(contact.words.join('  ')),
-            trailing: Text(
-              contact.verified ? l10n.sharingVerified : l10n.sharingNotVerified,
-            ),
-          ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.sharingAddContact),
-          onTap: () => controller.showSharing(SharingPane.add),
-        ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.sharingShareItem),
-          onTap: () => controller.showSharing(SharingPane.share),
-        ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.sharingImportItem),
-          onTap: () => controller.showSharing(SharingPane.import),
-        ),
-        if (controller.errorToken != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(
-              explainToken(
-                l10n,
-                controller.errorToken,
-                controller.core.minMasterLength,
+        _GlassCard(
+          child: Column(
+            children: [
+              _NavRow(
+                icon: Icons.person_add_alt_outlined,
+                label: l10n.sharingAddContact,
+                onTap: () => controller.showSharing(SharingPane.add),
               ),
-            ),
+              const _Hairline(),
+              _NavRow(
+                icon: Icons.ios_share,
+                label: l10n.sharingShareItem,
+                onTap: () => controller.showSharing(SharingPane.share),
+              ),
+              const _Hairline(),
+              _NavRow(
+                icon: Icons.move_to_inbox_outlined,
+                label: l10n.sharingImportItem,
+                onTap: () => controller.showSharing(SharingPane.import),
+              ),
+            ],
           ),
+        ),
+        _ErrorNote(controller: controller),
       ],
     );
   }
@@ -169,6 +183,7 @@ class _AddContact extends StatefulWidget {
 
 class _AddContactState extends State<_AddContact> {
   final _name = TextEditingController();
+  bool _unreadable = false;
 
   @override
   void dispose() {
@@ -193,51 +208,77 @@ class _AddContactState extends State<_AddContact> {
                   .where((contact) => !contact.verified)
                   .firstOrNull
             : null);
+    final waiting = staged == null && shown == null && !_unreadable;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      padding: _pagePad(context),
       children: [
-        Text(
-          l10n.sharingAddContact,
-          style: Theme.of(context).textTheme.titleLarge,
+        _GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: _name,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(labelText: l10n.sharingName),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 12),
+              _WideButton(
+                icon: Icons.qr_code_scanner,
+                label: l10n.sharingScan,
+                onPressed: () => _scan(context),
+              ),
+              const SizedBox(height: 8),
+              _WideButton(
+                icon: Icons.folder_open_outlined,
+                label: l10n.sharingImportFile,
+                onPressed: () => _open(context),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _name,
-          decoration: InputDecoration(labelText: l10n.sharingName),
-          onChanged: (_) => setState(() {}),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton(
-          onPressed: () => _scan(context),
-          child: Text(l10n.sharingScan),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          onPressed: () => _open(context),
-          child: Text(l10n.sharingImportFile),
-        ),
+        if (waiting) ...[
+          const SizedBox(height: 12),
+          _EmptyNote(text: l10n.sharingEmptyKey),
+        ],
+        if (_unreadable) ...[
+          const SizedBox(height: 12),
+          _Notice(text: l10n.sharingCouldNotRead),
+        ],
+        _ErrorNote(controller: controller),
         if (shown != null) ...[
           const SizedBox(height: 16),
-          Text(l10n.sharingCompare),
-          const SizedBox(height: 8),
-          SelectableText(shown.hexGroups),
-          const SizedBox(height: 8),
-          SelectableText(shown.words.join('  ')),
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: shown.verified
-                ? null
-                : () => controller.verifySharingContact(shown.id),
-            child: Text(l10n.sharingMarkVerified),
+          _GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l10n.sharingCompare),
+                const SizedBox(height: 12),
+                _HexBlocks(groups: shown.hexGroups),
+                const SizedBox(height: 12),
+                _WordChips(words: shown.words),
+                const SizedBox(height: 16),
+                _WideButton(
+                  filled: true,
+                  icon: Icons.check,
+                  label: l10n.sharingMarkVerified,
+                  onPressed: shown.verified
+                      ? null
+                      : () => controller.verifySharingContact(shown.id),
+                ),
+              ],
+            ),
           ),
         ],
         if (staged != null && match == null) ...[
           const SizedBox(height: 12),
-          FilledButton(
+          _WideButton(
+            filled: true,
+            icon: Icons.person_add_alt_outlined,
+            label: l10n.sharingAddContact,
             onPressed: _name.text.trim().isEmpty
                 ? null
                 : () => controller.addSharingContact(_name.text),
-            child: Text(l10n.sharingAddContact),
           ),
         ],
       ],
@@ -249,17 +290,28 @@ class _AddContactState extends State<_AddContact> {
       context,
     ).push<Uint8List>(MaterialPageRoute(builder: (_) => const _QrScanPage()));
     if (bytes != null) {
+      setState(() => _unreadable = false);
       widget.controller.stageSharingCard(bytes);
     }
   }
 
   Future<void> _open(BuildContext context) async {
-    final picked = await FilePicker.pickFile();
-    if (picked == null) {
-      return;
+    try {
+      final picked = await FilePicker.pickFile();
+      if (picked == null) {
+        return;
+      }
+      final bytes = await picked.readAsBytes();
+      if (!mounted) {
+        return;
+      }
+      setState(() => _unreadable = false);
+      widget.controller.stageSharingCard(bytes);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _unreadable = true);
+      }
     }
-    final bytes = await picked.readAsBytes();
-    widget.controller.stageSharingCard(bytes);
   }
 }
 
@@ -271,137 +323,216 @@ class _ShareItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final contact = controller.sharingContacts
+    final items = controller.items;
+    final contacts = controller.sharingContacts;
+    final contact = contacts
         .where((row) => row.id == controller.shareContactId)
         .firstOrNull;
+    final ready =
+        controller.shareItemId != null && controller.shareContactId != null;
     final packaged = controller.sharePackage;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      padding: _pagePad(context),
       children: [
-        Text(
-          l10n.sharingShareItem,
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: 8),
-        Text(l10n.sharingCopyWarning),
-        const SizedBox(height: 12),
-        for (final item in controller.items)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(item.title),
-            selected: item.id == controller.shareItemId,
-            onTap: () => controller.chooseShareItem(item.id),
-          ),
-        for (final row in controller.sharingContacts)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(row.name),
-            trailing: Text(
-              row.verified ? l10n.sharingVerified : l10n.sharingNotVerified,
+        _Notice(icon: Icons.info_outline, text: l10n.sharingCopyWarning),
+        _section(context, l10n.sharingChooseItem),
+        if (items.isEmpty)
+          _EmptyNote(text: l10n.sharingNoItems)
+        else
+          _GlassCard(
+            child: Column(
+              children: [
+                for (var i = 0; i < items.length; i++) ...[
+                  if (i > 0) const _Hairline(),
+                  _ItemChoice(
+                    item: items[i],
+                    selected: items[i].id == controller.shareItemId,
+                    onTap: () => controller.chooseShareItem(items[i].id),
+                  ),
+                ],
+              ],
             ),
-            selected: row.id == controller.shareContactId,
-            onTap: () => controller.chooseShareContact(row.id),
           ),
-        if (contact != null && !contact.verified)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(l10n.sharingUnverifiedWarning),
+        _section(context, l10n.sharingChooseContact),
+        if (contacts.isEmpty)
+          _EmptyNote(text: l10n.sharingNoContacts)
+        else
+          _GlassCard(
+            child: Column(
+              children: [
+                for (var i = 0; i < contacts.length; i++) ...[
+                  if (i > 0) const _Hairline(),
+                  _PersonRow(
+                    contact: contacts[i],
+                    selected: contacts[i].id == controller.shareContactId,
+                    onTap: () => controller.chooseShareContact(contacts[i].id),
+                  ),
+                ],
+              ],
+            ),
           ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.sharingOmitTotp),
-          value: controller.omitTotp,
-          onChanged: controller.setOmitTotp,
+        if (contact != null && !contact.verified) ...[
+          const SizedBox(height: 12),
+          _Notice(
+            icon: Icons.info_outline,
+            text: l10n.sharingUnverifiedWarning,
+          ),
+        ],
+        const SizedBox(height: 12),
+        _GlassCard(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            title: Text(l10n.sharingOmitTotp),
+            subtitle: Text(l10n.sharingOmitTotpHelp),
+            value: controller.omitTotp,
+            onChanged: controller.setOmitTotp,
+          ),
         ),
-        FilledButton(
-          onPressed:
-              controller.shareItemId == null ||
-                  controller.shareContactId == null
-              ? null
-              : controller.sealShare,
-          child: Text(l10n.sharingShareItem),
+        const SizedBox(height: 16),
+        _WideButton(
+          filled: true,
+          icon: Icons.ios_share,
+          label: l10n.sharingCreateShare,
+          onPressed: ready
+              ? () {
+                  _confirmed(context, controller, () async {
+                    controller.sealShare();
+                  });
+                }
+              : null,
         ),
         if (packaged != null) ...[
           const SizedBox(height: 16),
-          if (packaged.qrSize == 0)
-            Text(l10n.sharingTooBig)
-          else
-            Center(
-              child: QrMark(size: packaged.qrSize, dark: packaged.qrDark),
+          _GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (packaged.qrSize == 0)
+                  Text(l10n.sharingTooBig)
+                else
+                  Center(
+                    child: QrMark(size: packaged.qrSize, dark: packaged.qrDark),
+                  ),
+                const SizedBox(height: 12),
+                _WideButton(
+                  icon: Icons.file_download_outlined,
+                  label: l10n.sharingSaveFile,
+                  onPressed: () =>
+                      _save(packaged.bytes, 'keyvault-share.kvshare'),
+                ),
+              ],
             ),
-          const SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: () =>
-                _save(context, packaged.bytes, 'keyvault-share.kvshare'),
-            child: Text(l10n.sharingSaveFile),
           ),
         ],
+        _ErrorNote(controller: controller),
       ],
     );
   }
 }
 
-class _ImportItem extends StatelessWidget {
+class _ImportItem extends StatefulWidget {
   const _ImportItem({required this.controller});
 
   final VaultController controller;
 
   @override
+  State<_ImportItem> createState() => _ImportItemState();
+}
+
+class _ImportItemState extends State<_ImportItem> {
+  bool _unreadable = false;
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final controller = widget.controller;
     final preview = controller.sharePreview;
+    final sender = preview == null
+        ? ''
+        : (preview.senderName.isEmpty
+              ? l10n.sharingUnknownSender
+              : preview.senderName);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      padding: _pagePad(context),
       children: [
-        Text(
-          l10n.sharingImportItem,
-          style: Theme.of(context).textTheme.titleLarge,
+        _GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _WideButton(
+                icon: Icons.qr_code_scanner,
+                label: l10n.sharingScan,
+                onPressed: () => _scan(context),
+              ),
+              const SizedBox(height: 8),
+              _WideButton(
+                icon: Icons.folder_open_outlined,
+                label: l10n.sharingImportFile,
+                onPressed: () => _open(context),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 12),
-        OutlinedButton(
-          onPressed: () => _scan(context),
-          child: Text(l10n.sharingScan),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          onPressed: () => _open(context),
-          child: Text(l10n.sharingImportFile),
-        ),
+        if (preview == null &&
+            !_unreadable &&
+            controller.errorToken == null) ...[
+          const SizedBox(height: 12),
+          _EmptyNote(text: l10n.sharingEmptyShare),
+        ],
+        if (_unreadable) ...[
+          const SizedBox(height: 12),
+          _Notice(text: l10n.sharingCouldNotRead),
+        ],
+        _ErrorNote(controller: controller),
         if (preview != null) ...[
           const SizedBox(height: 16),
-          Text(
-            l10n.sharingSender,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          Text(
-            preview.senderName.isEmpty
-                ? l10n.sharingUnknownSender
-                : preview.senderName,
-          ),
-          Text(
-            preview.verified ? l10n.sharingVerified : l10n.sharingNotVerified,
-          ),
-          const SizedBox(height: 8),
-          SelectableText(preview.hexGroups),
-          SelectableText(preview.words.join('  ')),
-          const SizedBox(height: 12),
-          for (final field in preview.fields)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(field.key),
-              subtitle: Text(field.sensitive ? '••••••••' : field.value),
+          _GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l10n.sharingSender,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                _PersonRow(
+                  name: sender,
+                  words: preview.words,
+                  verified: preview.verified,
+                ),
+                const SizedBox(height: 12),
+                _HexBlocks(groups: preview.hexGroups),
+              ],
             ),
+          ),
+          const SizedBox(height: 12),
+          _GlassCard(
+            child: Column(
+              children: [
+                for (var i = 0; i < preview.fields.length; i++) ...[
+                  if (i > 0) const _Hairline(),
+                  _FieldRow(field: preview.fields[i]),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
           if (preview.alreadyImported)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(l10n.sharingAlreadyImported),
-            )
+            _Notice(text: l10n.sharingAlreadyImported)
           else
-            FilledButton(
+            _WideButton(
+              filled: true,
+              icon: Icons.add,
+              label: l10n.sharingAddToVault,
               onPressed: controller.stagedCard == null
                   ? null
-                  : () => controller.importShare(controller.stagedCard!),
-              child: Text(l10n.sharingAddToVault),
+                  : () {
+                      final bytes = controller.stagedCard!;
+                      _confirmed(context, controller, () async {
+                        controller.importShare(bytes);
+                      });
+                    },
             ),
         ],
       ],
@@ -413,19 +544,30 @@ class _ImportItem extends StatelessWidget {
       context,
     ).push<Uint8List>(MaterialPageRoute(builder: (_) => const _QrScanPage()));
     if (bytes != null) {
-      controller.stageSharingCard(bytes);
-      controller.previewShare(bytes);
+      setState(() => _unreadable = false);
+      widget.controller.stageSharingCard(bytes);
+      widget.controller.previewShare(bytes);
     }
   }
 
   Future<void> _open(BuildContext context) async {
-    final picked = await FilePicker.pickFile();
-    if (picked == null) {
-      return;
+    try {
+      final picked = await FilePicker.pickFile();
+      if (picked == null) {
+        return;
+      }
+      final bytes = await picked.readAsBytes();
+      if (!mounted) {
+        return;
+      }
+      setState(() => _unreadable = false);
+      widget.controller.stageSharingCard(bytes);
+      widget.controller.previewShare(bytes);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _unreadable = true);
+      }
     }
-    final bytes = await picked.readAsBytes();
-    controller.stageSharingCard(bytes);
-    controller.previewShare(bytes);
   }
 }
 
@@ -434,8 +576,9 @@ class _QrScanPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(title: Text(l10n.sharingScan)),
       body: MobileScanner(
         onDetect: (capture) {
           final code = capture.barcodes.isEmpty ? null : capture.barcodes.first;
@@ -450,11 +593,576 @@ class _QrScanPage extends StatelessWidget {
   }
 }
 
-Future<void> _save(BuildContext context, Uint8List bytes, String name) async {
-  final tmp = File('${Directory.systemTemp.path}/$name');
-  await tmp.writeAsBytes(bytes, flush: true);
-  await FilePicker.saveFile(dialogTitle: name, fileName: name, bytes: bytes);
-  if (tmp.existsSync()) {
-    await tmp.delete();
+class _GlassCard extends StatelessWidget {
+  const _GlassCard({
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassPanel(blur: true, radius: 16, padding: padding, child: child);
   }
+}
+
+class _Notice extends StatelessWidget {
+  const _Notice({required this.text, this.icon = Icons.info_outline});
+
+  final String text;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.onSurface;
+    return _GlassCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color),
+          const SizedBox(width: 12),
+          Expanded(child: Text(text)),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyNote extends StatelessWidget {
+  const _EmptyNote({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(top: 4, bottom: 4),
+      child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
+    );
+  }
+}
+
+class _ErrorNote extends StatelessWidget {
+  const _ErrorNote({required this.controller});
+
+  final VaultController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final token = controller.errorToken;
+    if (token == null) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(top: 12),
+      child: _Notice(
+        text: explainToken(
+          AppLocalizations.of(context),
+          token,
+          controller.core.minMasterLength,
+        ),
+      ),
+    );
+  }
+}
+
+class _HexBlocks extends StatelessWidget {
+  const _HexBlocks({required this.groups});
+
+  final String groups;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyLarge
+        ?.copyWith(
+          fontFamily: 'monospace',
+          fontFamilyFallback: const ['KeyvaultSans'],
+          letterSpacing: 0.6,
+          fontWeight: FontWeight.w600,
+        );
+    final parts = groups.split(RegExp(r'\s+')).where((part) => part.isNotEmpty);
+    return SelectionArea(
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: [for (final part in parts) Text(part, style: style)],
+      ),
+    );
+  }
+}
+
+class _WordChips extends StatelessWidget {
+  const _WordChips({required this.words});
+
+  final List<String> words;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const columns = 3;
+        const gap = 8.0;
+        final width = constraints.maxWidth.isFinite
+            ? (constraints.maxWidth - gap * (columns - 1)) / columns
+            : 96.0;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final word in words)
+              SizedBox(
+                width: width,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: scheme.outlineVariant),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      word,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      softWrap: true,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _LetterAvatar extends StatelessWidget {
+  const _LetterAvatar({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final letter = name.isEmpty ? '?' : name.characters.first.toUpperCase();
+    return Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        letter,
+        style: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+class _VerifyBadge extends StatelessWidget {
+  const _VerifyBadge({required this.verified});
+
+  final bool verified;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: verified ? scheme.outlineVariant : scheme.outline,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            verified ? Icons.check : Icons.info_outline,
+            size: 14,
+            color: scheme.onSurface,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            verified ? l10n.sharingVerified : l10n.sharingNotVerified,
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(color: scheme.onSurface),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PersonRow extends StatelessWidget {
+  const _PersonRow({
+    this.contact,
+    this.name,
+    this.words = const [],
+    this.verified = false,
+    this.selected = false,
+    this.onTap,
+  });
+
+  final ContactSummary? contact;
+  final String? name;
+  final List<String> words;
+  final bool verified;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final label = contact?.name ?? name ?? '';
+    final spoken = contact?.words ?? words;
+    final isVerified = contact?.verified ?? verified;
+    return Material(
+      color: selected
+          ? scheme.onSurface.withValues(alpha: 0.08)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: 4,
+            vertical: 10,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  _LetterAvatar(name: label),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  if (selected) ...[
+                    const SizedBox(width: 8),
+                    Icon(Icons.check, color: scheme.onSurface),
+                  ],
+                  const SizedBox(width: 8),
+                  _VerifyBadge(verified: isVerified),
+                ],
+              ),
+              if (spoken.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                _WordChips(words: spoken),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ItemChoice extends StatelessWidget {
+  const _ItemChoice({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ItemSummary item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: selected
+          ? scheme.onSurface.withValues(alpha: 0.08)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: 4,
+            vertical: 10,
+          ),
+          child: Row(
+            children: [
+              Icon(_itemIcon(item.category), color: scheme.onSurface),
+              const SizedBox(width: 12),
+              _LetterAvatar(name: item.title),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  item.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              if (selected) Icon(Icons.check, color: scheme.onSurface),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FieldRow extends StatelessWidget {
+  const _FieldRow({required this.field});
+
+  final FieldValue field;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(field.key, style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 2),
+          Text(
+            field.sensitive ? '••••••••' : field.value,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NavRow extends StatelessWidget {
+  const _NavRow({required this.icon, required this.label, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.onSurface;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+      leading: Icon(icon, color: color),
+      title: Text(label),
+      trailing: Icon(
+        Directionality.of(context) == TextDirection.rtl
+            ? Icons.chevron_left
+            : Icons.chevron_right,
+        color: color,
+      ),
+      onTap: onTap,
+    );
+  }
+}
+
+class _WideButton extends StatelessWidget {
+  const _WideButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.filled = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ],
+    );
+    final style = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size.fromHeight(48)),
+    );
+    return filled
+        ? FilledButton(style: style, onPressed: onPressed, child: child)
+        : OutlinedButton(style: style, onPressed: onPressed, child: child);
+  }
+}
+
+class _Hairline extends StatelessWidget {
+  const _Hairline();
+
+  @override
+  Widget build(BuildContext context) {
+    return Divider(
+      height: 1,
+      color: Theme.of(context).colorScheme.outlineVariant,
+    );
+  }
+}
+
+Widget _section(BuildContext context, String text) {
+  return Padding(
+    padding: const EdgeInsetsDirectional.only(top: 20, bottom: 8),
+    child: Text(text, style: Theme.of(context).textTheme.titleSmall),
+  );
+}
+
+EdgeInsets _pagePad(BuildContext context) {
+  final media = MediaQuery.of(context);
+  return EdgeInsetsDirectional.fromSTEB(
+    16,
+    8,
+    16,
+    16 + media.padding.bottom + media.viewInsets.bottom,
+  ).resolve(Directionality.of(context));
+}
+
+IconData _itemIcon(String category) {
+  return switch (category) {
+    'login' => Icons.key,
+    'card' => Icons.credit_card,
+    'identity' => Icons.badge_outlined,
+    'note' => Icons.sticky_note_2_outlined,
+    'password' => Icons.password,
+    _ => Icons.more_horiz,
+  };
+}
+
+Future<void> _confirmed(
+  BuildContext context,
+  VaultController controller,
+  Future<void> Function() action,
+) async {
+  final l10n = AppLocalizations.of(context);
+  final ok = await controller.confirmSharing(
+    title: kAppName,
+    reason: l10n.sharingConfirmBody,
+    cancel: l10n.cancel,
+    askPassword: (token) {
+      if (!context.mounted) {
+        return Future<String?>.value();
+      }
+      return _askPassword(context, controller, token);
+    },
+  );
+  if (!ok) {
+    return;
+  }
+  await action();
+}
+
+Future<String?> _askPassword(
+  BuildContext context,
+  VaultController controller,
+  String? token,
+) {
+  final l10n = AppLocalizations.of(context);
+  final message = token == null
+      ? null
+      : explainToken(l10n, token, controller.core.minMasterLength);
+  return showDialog<String>(
+    context: context,
+    builder: (context) => _PasswordPrompt(
+      title: l10n.unlockTitle,
+      body: l10n.sharingConfirmBody,
+      label: l10n.masterPassword,
+      cancel: l10n.cancel,
+      confirm: l10n.unlockButton,
+      error: message,
+    ),
+  );
+}
+
+class _PasswordPrompt extends StatefulWidget {
+  const _PasswordPrompt({
+    required this.title,
+    required this.body,
+    required this.label,
+    required this.cancel,
+    required this.confirm,
+    required this.error,
+  });
+
+  final String title;
+  final String body;
+  final String label;
+  final String cancel;
+  final String confirm;
+  final String? error;
+
+  @override
+  State<_PasswordPrompt> createState() => _PasswordPromptState();
+}
+
+class _PasswordPromptState extends State<_PasswordPrompt> {
+  final _password = TextEditingController();
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  void _submit() => Navigator.pop(context, _password.text);
+
+  @override
+  Widget build(BuildContext context) {
+    final error = widget.error;
+    return GlassDialog(
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(widget.body),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _password,
+            obscureText: true,
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(labelText: widget.label),
+            onSubmitted: (_) => _submit(),
+          ),
+          if (error != null && error.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(error),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(widget.cancel),
+        ),
+        TextButton(onPressed: _submit, child: Text(widget.confirm)),
+      ],
+    );
+  }
+}
+
+Future<void> _save(Uint8List bytes, String name) {
+  return FilePicker.saveFile(dialogTitle: name, fileName: name, bytes: bytes);
 }

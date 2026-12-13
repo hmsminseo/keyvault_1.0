@@ -49,6 +49,9 @@ String vaultTitle(AppLocalizations l10n, VaultController controller) {
   if (controller.auditKind != null) {
     return auditLabel(l10n, controller.auditKind!);
   }
+  if (controller.settingsPage == SettingsPage.sharing) {
+    return sharingScreenTitle(l10n, controller.sharingPane);
+  }
   if (controller.settingsPage != null) {
     return settingsLabel(l10n, controller.settingsPage!);
   }
@@ -122,6 +125,15 @@ String settingsLabel(AppLocalizations l10n, SettingsPage page) {
     SettingsPage.advanced => l10n.settingsAdvanced,
     SettingsPage.about => l10n.settingsAbout,
     SettingsPage.sharing => l10n.sharingMineTitle,
+  };
+}
+
+String sharingScreenTitle(AppLocalizations l10n, SharingPane pane) {
+  return switch (pane) {
+    SharingPane.mine => l10n.sharingMineTitle,
+    SharingPane.add => l10n.sharingAddContact,
+    SharingPane.share => l10n.sharingShareItem,
+    SharingPane.import => l10n.sharingImportItem,
   };
 }
 

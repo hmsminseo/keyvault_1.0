@@ -95,6 +95,11 @@ pub async fn unlock_vault(path: String, password: String) -> Result<SessionInfo,
         .map_err(Error::token)
 }
 
+pub async fn confirm_master_password(session_id: u64, password: String) -> Result<(), String> {
+    let password = SecretString::from(password);
+    session::confirm_master_password(session_id, password, now_ms()).map_err(Error::token)
+}
+
 pub fn unlock_with_key(path: String, mut vault_key: Vec<u8>) -> Result<SessionInfo, String> {
     let key = VaultKey::from_bytes(&vault_key).map_err(Error::token)?;
     vault_key.zeroize();

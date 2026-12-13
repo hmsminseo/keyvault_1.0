@@ -25,6 +25,14 @@ Future<SessionInfo> unlockVault({
   password: password,
 );
 
+Future<void> confirmMasterPassword({
+  required BigInt sessionId,
+  required String password,
+}) => RustLib.instance.api.crateApiVaultConfirmMasterPassword(
+  sessionId: sessionId,
+  password: password,
+);
+
 Future<SessionInfo> unlockWithKey({
   required String path,
   required List<int> vaultKey,

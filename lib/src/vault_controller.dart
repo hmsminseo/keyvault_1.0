@@ -101,6 +101,7 @@ class VaultController {
   int _lockSerial = 0;
   int? _promptedSerial;
   bool _promptInFlight = false;
+  bool _confirming = false;
 
   /// Pause events the biometric dialog still delivers after it closes.
   DateTime? _suppressLeaveUntil;
@@ -573,8 +574,10 @@ class VaultController {
       try {
         sharePreview = core.previewSharedItem(id, Uint8List(0));
         stagedCard ??= Uint8List(1);
-      } catch (_) {
+        errorToken = null;
+      } catch (error) {
         sharePreview = null;
+        errorToken = errorTokenOf(error);
       }
     }
     if (pane == SharingPane.add && stagedCard == null && seedSharingPreview) {
@@ -648,6 +651,99 @@ class VaultController {
     omitTotp = value;
     sharePackage = null;
     _notify();
+  }
+
+  /// Fingerprint when it is turned on, otherwise the master password.
+  /// Cancel returns false and does not run the action. A failed fingerprint
+  /// falls through to the password, which is the same fallback as unlock.
+  Future<bool> confirmSharing({
+    required String title,
+    required String reason,
+    required String cancel,
+    required Future<String?> Function(String? errorToken) askPassword,
+  }) async {
+    if (_confirming) {
+      return false;
+    }
+    _confirming = true;
+    try {
+      if (settings.biometricEnabled) {
+        final accepted = await _confirmBiometric(
+          title: title,
+          reason: reason,
+          cancel: cancel,
+        );
+        if (accepted != null) {
+          return accepted;
+        }
+      }
+      String? error;
+      while (true) {
+        final password = await askPassword(error);
+        if (password == null) {
+          return false;
+        }
+        final id = sessionId;
+        if (id == null) {
+          return false;
+        }
+        try {
+          await core.confirmMasterPassword(id, password);
+          return true;
+        } catch (caught) {
+          error = errorTokenOf(caught);
+        }
+      }
+    } finally {
+      _confirming = false;
+    }
+  }
+
+  /// `true` when the fingerprint was accepted, `false` when it was cancelled,
+  /// and null when the master password should be asked instead.
+  Future<bool?> _confirmBiometric({
+    required String title,
+    required String reason,
+    required String cancel,
+  }) async {
+    _promptInFlight = true;
+    suppressLock = true;
+    try {
+      final attempt = await biometrics.reveal(
+        title: title,
+        reason: reason,
+        cancel: cancel,
+      );
+      final key = attempt.key;
+      switch (attempt.outcome) {
+        case BiometricOutcome.success:
+          if (key == null) {
+            await _disableBiometric('biometric_invalidated');
+            return null;
+          }
+          wipeBytes(key);
+          return true;
+        case BiometricOutcome.cancelled:
+          if (key != null) {
+            wipeBytes(key);
+          }
+          return false;
+        case BiometricOutcome.invalidated:
+          if (key != null) {
+            wipeBytes(key);
+          }
+          await _disableBiometric('biometric_invalidated');
+          return null;
+        case BiometricOutcome.failed:
+        case BiometricOutcome.lockout:
+          if (key != null) {
+            wipeBytes(key);
+          }
+          return null;
+      }
+    } finally {
+      _releaseBiometricDialog();
+    }
   }
 
   void sealShare() {

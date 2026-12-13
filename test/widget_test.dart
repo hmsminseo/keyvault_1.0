@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:keyvault/app_name.dart';
@@ -965,6 +966,84 @@ void main() {
     expect(glassBlurSigma(reduced: false), kGlassBlurSigma);
   });
 
+  testWidgets('sharing asks for a fingerprint or the master password', (
+    tester,
+  ) async {
+    final core = _FakeCore();
+    final bio = _ScriptedBiometric([
+      BiometricOutcome.cancelled,
+      BiometricOutcome.success,
+      BiometricOutcome.cancelled,
+    ]);
+    await _pump(
+      tester,
+      screenshot: 'settings',
+      lightOnly: false,
+      liquidGlass: true,
+      locale: const Locale('en'),
+      core: core,
+      biometrics: bio,
+      biometric: true,
+    );
+    await tester.tap(find.text('Advanced'));
+    await tester.pump();
+    await tester.tap(find.text('Sharing keys'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await _scrollTap(tester, 'Share an item');
+    await tester.tap(find.text('Example Bank'));
+    await tester.pump();
+    await _reveal(tester, find.text('Bo'));
+    await tester.tap(find.text('Bo'));
+    await tester.pump();
+    await _reveal(tester, find.text('Create share'));
+    await tester.tap(find.text('Create share'));
+    await tester.pump();
+    expect(core.seals, 0);
+    expect(find.text('Master password'), findsNothing);
+
+    await tester.tap(find.text('Create share'));
+    await tester.pump();
+    expect(core.seals, 1);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    await _scrollTap(tester, 'Import a shared item');
+    await tester.tap(find.text('Add to vault'));
+    await tester.pump();
+    expect(core.imports, 0);
+
+    final picker = _SavePicker();
+    final previous = FilePickerPlatform.instance;
+    FilePickerPlatform.instance = picker;
+    addTearDown(() => FilePickerPlatform.instance = previous);
+    await _pump(
+      tester,
+      screenshot: 'settings',
+      lightOnly: false,
+      liquidGlass: true,
+      locale: const Locale('en'),
+      core: core,
+    );
+    await tester.tap(find.text('Advanced'));
+    await tester.pump();
+    await tester.tap(find.text('Sharing keys'));
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.text('Export as file'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.enterText(find.byType(TextField).last, 'nope');
+    await tester.tap(find.widgetWithText(TextButton, 'Unlock').last);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('That master password is not correct.'), findsOneWidget);
+    expect(picker.saves, 0);
+    await tester.enterText(find.byType(TextField).last, 'right-password');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
+    expect(picker.saves, 1);
+    expect(find.text('Master password'), findsNothing);
+  });
+
   testWidgets(
     'writes the product glass screenshots',
     (tester) async {
@@ -1115,24 +1194,45 @@ void main() {
       await tester.tap(find.text('Sharing keys'));
       await tester.pump();
       await tester.pump();
-      expect(find.text('river  stone  cedar  maple'), findsOneWidget);
+      expect(find.text('My sharing key'), findsOneWidget);
+      _expectSixWordRows(tester);
       await _savePng(tester, '$dir/sharing-mine-dark.png');
-      await tester.tap(find.text('Add a contact'));
+      await _scrollTap(tester, 'Export as file');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Master password'), findsOneWidget);
+      expect(find.text('Unlock'), findsWidgets);
+      await _savePngOf(
+        tester,
+        find.text('Master password'),
+        '$dir/sharing-confirm-dark.png',
+      );
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
       await tester.pump();
+      await _scrollTap(tester, 'Add a contact');
+      await tester.pump();
+      expect(find.text('Add a contact'), findsWidgets);
       await _savePng(tester, '$dir/sharing-add-dark.png');
       await tester.tap(find.byTooltip('Back'));
       await tester.pump();
-      await tester.tap(find.text('Share an item'));
-      await tester.pump();
+      await _scrollTap(tester, 'Share an item');
+      await _reveal(tester, find.text('Bo'));
       await tester.tap(find.text('Bo'));
       await tester.pump();
+      await _reveal(tester, find.text('Create share'));
       expect(find.text('Not verified'), findsWidgets);
       expect(find.textContaining('Compare the fingerprint'), findsOneWidget);
-      await _savePng(tester, '$dir/sharing-share-dark.png');
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Create share'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await _savePng(tester, '$dir/sharing-share-unverified-dark.png');
       await tester.tap(find.byTooltip('Back'));
       await tester.pump();
-      await tester.tap(find.text('Import a shared item'));
-      await tester.pump();
+      await _scrollTap(tester, 'Import a shared item');
       expect(find.text('Ada'), findsOneWidget);
       expect(find.text('Verified'), findsWidgets);
       await _savePng(tester, '$dir/sharing-import-dark.png');
@@ -1150,6 +1250,59 @@ void main() {
       await tester.pump();
       await tester.pump();
       await _savePng(tester, '$dir/sharing-mine-light.png');
+      await _scrollTap(tester, 'Share an item');
+      await tester.tap(find.text('Example Bank'));
+      await tester.pump();
+      await _reveal(tester, find.text('Ada'));
+      await tester.tap(find.text('Ada'));
+      await tester.pump();
+      await _reveal(tester, find.text('Create share'));
+      expect(find.textContaining('Compare the fingerprint'), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Create share'),
+            )
+            .onPressed,
+        isNotNull,
+      );
+      await _savePng(tester, '$dir/sharing-share-verified-light.png');
+      await _pump(
+        tester,
+        screenshot: 'settings',
+        lightOnly: false,
+        liquidGlass: true,
+        locale: const Locale('en'),
+        textScale: 1.3,
+      );
+      await tester.tap(find.text('Advanced'));
+      await tester.pump();
+      await tester.tap(find.text('Sharing keys'));
+      await tester.pump();
+      await tester.pump();
+      _expectSixWordRows(tester);
+      expect(tester.takeException(), isNull);
+      await _savePng(tester, '$dir/sharing-mine-1_3-dark.png');
+      final expired = _FakeCore()..previewError = 'share_expired';
+      await _pump(
+        tester,
+        screenshot: 'settings',
+        lightOnly: false,
+        liquidGlass: true,
+        locale: const Locale('en'),
+        core: expired,
+      );
+      await tester.tap(find.text('Advanced'));
+      await tester.pump();
+      await tester.tap(find.text('Sharing keys'));
+      await tester.pump();
+      await tester.pump();
+      await _scrollTap(tester, 'Import a shared item');
+      expect(
+        find.text('This share has expired. Ask the sender for a new one.'),
+        findsOneWidget,
+      );
+      await _savePng(tester, '$dir/sharing-expired-dark.png');
       await _pump(
         tester,
         screenshot: 'settings',
@@ -1395,6 +1548,37 @@ Future<void> _saveLogoCrop(WidgetTester tester, String path) async {
   File(path).writeAsBytesSync(_encodePng(cropWidth, cropHeight, cropped));
 }
 
+Future<void> _reveal(WidgetTester tester, Finder finder) async {
+  final list = find.descendant(
+    of: find.byType(ListView),
+    matching: find.byType(Scrollable),
+  );
+  if (finder.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(finder, 400, scrollable: list);
+  }
+  await tester.ensureVisible(finder);
+  await tester.pump();
+}
+
+Future<void> _scrollTap(WidgetTester tester, String text) async {
+  final finder = find.text(text);
+  await _reveal(tester, finder);
+  await tester.tap(finder);
+  await tester.pump();
+}
+
+void _expectSixWordRows(WidgetTester tester) {
+  const words = ['river', 'stone', 'cedar', 'maple', 'brook', 'dune'];
+  final rects = [for (final word in words) tester.getRect(find.text(word))];
+  for (var i = 1; i < 3; i++) {
+    expect(rects[i].top, closeTo(rects[0].top, 1));
+  }
+  for (var i = 4; i < 6; i++) {
+    expect(rects[i].top, closeTo(rects[3].top, 1));
+  }
+  expect(rects[3].top, greaterThan(rects[0].bottom - 1));
+}
+
 Future<void> _pump(
   WidgetTester tester, {
   Locale? locale,
@@ -1409,6 +1593,8 @@ Future<void> _pump(
   bool reduceTransparency = false,
   String? stagedRestore,
   int? clipboardClearSeconds,
+  BiometricStore? biometrics,
+  bool biometric = false,
 }) async {
   await tester.binding.setSurfaceSize(size);
   tester.view.devicePixelRatio = 1;
@@ -1422,7 +1608,8 @@ Future<void> _pump(
     ..languageCode = locale?.languageCode
     ..liquidGlass = liquidGlass
     ..reduceTransparency = reduceTransparency
-    ..theme = light ? AppThemeChoice.light : AppThemeChoice.dark;
+    ..theme = light ? AppThemeChoice.light : AppThemeChoice.dark
+    ..biometricEnabled = biometric;
   if (clipboardClearSeconds != null) {
     settings.clipboardClearSeconds = clipboardClearSeconds;
   }
@@ -1431,7 +1618,7 @@ Future<void> _pump(
       key: UniqueKey(),
       core: core ?? _FakeCore(),
       settings: settings,
-      biometrics: UnavailableBiometric(),
+      biometrics: biometrics ?? UnavailableBiometric(),
       vaultPath: '/tmp/keyvault-widget-test-missing.keyvault',
       screenshot: screenshot,
       lightOnly: lightOnly,
@@ -1536,6 +1723,10 @@ class _RestoreCore extends _FakeCore {
 class _FakeCore implements VaultCore {
   final Map<String, _Stored> _items = {};
   var _seq = 0;
+  var seals = 0;
+  var imports = 0;
+  String? previewError;
+  String acceptedPassword = 'right-password';
 
   @override
   int get minMasterLength => 12;
@@ -1758,7 +1949,7 @@ class _FakeCore implements VaultCore {
       publicKey: Uint8List(32),
       card: Uint8List.fromList(const [75, 86, 80, 75, 1]),
       hexGroups: 'A1B2 C3D4 E5F6 7890 ABCD EF01 2345 6789',
-      words: const ['river', 'stone', 'cedar', 'maple'],
+      words: const ['river', 'stone', 'cedar', 'maple', 'brook', 'dune'],
       qrSize: 21,
       qrDark: dark,
     );
@@ -1772,14 +1963,14 @@ class _FakeCore implements VaultCore {
         name: 'Ada',
         verified: true,
         hexGroups: '1111 2222 3333 4444 5555 6666 7777 8888',
-        words: ['amber', 'brook', 'cedar', 'dune'],
+        words: ['amber', 'iris', 'kelp', 'lotus', 'mango', 'nectar'],
       ),
       ContactSummary(
         id: 'bo',
         name: 'Bo',
         verified: false,
         hexGroups: '9999 AAAA BBBB CCCC DDDD EEEE FFFF 0000',
-        words: ['ember', 'flint', 'grove', 'haze'],
+        words: ['ember', 'flint', 'grove', 'haze', 'quartz', 'willow'],
       ),
     ];
   }
@@ -1792,12 +1983,20 @@ class _FakeCore implements VaultCore {
   void setContactVerified(BigInt sessionId, String contactId, bool verified) {}
 
   @override
+  Future<void> confirmMasterPassword(BigInt sessionId, String password) async {
+    if (password != acceptedPassword) {
+      throw Exception('wrong_password');
+    }
+  }
+
+  @override
   SharePackage sealItemForContact(
     BigInt sessionId,
     String itemId,
     String contactId,
     bool omitTotp,
   ) {
+    seals++;
     if (itemId == 'huge') {
       return SharePackage(bytes: Uint8List(20), qrSize: 0, qrDark: const []);
     }
@@ -1807,13 +2006,16 @@ class _FakeCore implements VaultCore {
 
   @override
   SharePreview previewSharedItem(BigInt sessionId, Uint8List bytes) {
+    if (previewError != null) {
+      throw Exception(previewError);
+    }
     return SharePreview(
       senderName: 'Ada',
       verified: true,
       known: true,
       alreadyImported: false,
       hexGroups: '1111 2222 3333 4444 5555 6666 7777 8888',
-      words: const ['amber', 'brook', 'cedar', 'dune'],
+      words: const ['amber', 'iris', 'kelp', 'lotus', 'mango', 'nectar'],
       category: 'login',
       fields: const [
         FieldValue(key: 'title', value: 'Example Bank', sensitive: false),
@@ -1824,7 +2026,32 @@ class _FakeCore implements VaultCore {
   }
 
   @override
-  String importSharedItem(BigInt sessionId, Uint8List bytes) => 'imported';
+  String importSharedItem(BigInt sessionId, Uint8List bytes) {
+    imports++;
+    return 'imported';
+  }
+}
+
+class _SavePicker extends FilePickerPlatform {
+  int saves = 0;
+
+  @override
+  Future<Uri?> saveFile({
+    required String fileName,
+    required Uint8List bytes,
+    required String mimeType,
+    String? dialogTitle,
+    String? initialDirectory,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileSaving,
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async {
+    saves++;
+    return Uri.parse('file:///tmp/keyvault-sharing-key.kvpk');
+  }
 }
 
 final _session = BigInt.one;
@@ -1835,6 +2062,17 @@ Future<void> _loadPreviewFonts(WidgetTester tester) async {
       ..addFont(rootBundle.load('assets/fonts/Pretendard-Regular.otf'))
       ..addFont(rootBundle.load('assets/fonts/Pretendard-Bold.otf'));
     await sans.load();
+    final mono = FontLoader('monospace')
+      ..addFont(
+        Future.value(
+          ByteData.sublistView(
+            File(
+              '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',
+            ).readAsBytesSync(),
+          ),
+        ),
+      );
+    await mono.load();
     final icons = File('build/unit_test_assets/fonts/MaterialIcons-Regular.otf')
         .readAsBytesSync();
     final material = FontLoader('MaterialIcons')

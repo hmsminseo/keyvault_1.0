@@ -90,6 +90,35 @@ pub(crate) fn lock_session(id: u64) {
     sessions().remove(&id);
 }
 
+/// Checks the master password against the vault file without opening another
+/// session. A wrong password uses the same lockout counter as unlock.
+pub(crate) fn confirm_master_password(
+    id: u64,
+    password: SecretString,
+    now_ms: i64,
+) -> Result<(), Error> {
+    let path = {
+        let map = sessions();
+        map.get(&id).ok_or(Error::SessionExpired)?.path.clone()
+    };
+    enforce_lockout(&path, now_ms)?;
+    let Some(bytes) = FileVaultStore::new(&path).read_sealed()? else {
+        return Err(Error::NotFound);
+    };
+    match format::unlock_with_password(&bytes, &password) {
+        Ok(mut opened) => {
+            vault::wipe_secrets(&mut opened.body);
+            clear_lockout(&path)?;
+            Ok(())
+        }
+        Err(Error::WrongPassword) => {
+            note_failure(&path, now_ms)?;
+            Err(Error::WrongPassword)
+        }
+        Err(error) => Err(error),
+    }
+}
+
 pub(crate) fn vault_id(id: u64) -> Result<String, Error> {
     let map = sessions();
     let session = map.get(&id).ok_or(Error::SessionExpired)?;
@@ -348,6 +377,7 @@ pub(crate) fn seal_item_for_contact(
         &item.category,
         &fields,
         omit_totp,
+        format::now_ms(),
     )?;
     let qr = share::qr_matrix(&bytes).ok();
     Ok(SealedItem { bytes, qr })
@@ -360,7 +390,7 @@ pub(crate) fn preview_share(
     let map = sessions();
     let session = map.get(&id).ok_or(Error::SessionExpired)?;
     let secret = session.opened.body.sharing.secret_bytes()?;
-    let opened = share::open_share(&secret, blob)?;
+    let opened = share::open_share(&secret, blob, format::now_ms())?;
     let already = session.opened.body.sharing.already_imported(blob);
     let contact = session
         .opened
@@ -605,6 +635,28 @@ mod tests {
         assert_eq!(contacts.len(), 1);
         assert!(contacts[0].verified);
         assert_eq!(contacts[0].name, "Ada");
+        assert_eq!(
+            contacts[0].fingerprint.words.len(),
+            share::FINGERPRINT_WORDS
+        );
         lock_session(again);
+    }
+
+    #[test]
+    fn confirm_checks_the_master_password_without_replacing_the_session() {
+        let scratch = Scratch::new();
+        let path = scratch.vault();
+        let id = fast_create(&path);
+        assert!(confirm_master_password(id, pw("correct horse battery staple"), 2_000).is_ok());
+        assert_eq!(
+            confirm_master_password(id, pw("not-the-master-password"), 2_001).unwrap_err(),
+            Error::WrongPassword
+        );
+        assert!(vault_id(id).is_ok());
+        lock_session(id);
+        assert_eq!(
+            confirm_master_password(id, pw("correct horse battery staple"), 3_000).unwrap_err(),
+            Error::SessionExpired
+        );
     }
 }

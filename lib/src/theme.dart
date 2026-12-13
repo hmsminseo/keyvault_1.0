@@ -254,6 +254,8 @@ String explainToken(AppLocalizations l10n, String? token, int minLength) {
     'biometric_invalidated' => l10n.biometricInvalidated,
     'too_large' => l10n.sharingTooBig,
     'already_imported' => l10n.sharingAlreadyImported,
+    'share_expired' => l10n.sharingExpired,
+    'share_not_yet_valid' => l10n.sharingNotYetValid,
     _ => l10n.genericError,
   };
 }
