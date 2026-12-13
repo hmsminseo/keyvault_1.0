@@ -176,52 +176,6 @@ class TravelPreview extends StatelessWidget {
   }
 }
 
-class EmergencyPreview extends StatelessWidget {
-  const EmergencyPreview({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(title: Text(l10n.emergencyKit)),
-      body: ListView(
-        padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 24),
-        children: [
-          GlassPanel(
-            radius: 20,
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Keyvault',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 12),
-                Text(l10n.emergencyWritePassword),
-                const SizedBox(height: 12),
-                Container(
-                  height: 36,
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(l10n.emergencyFolder),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _Count extends StatelessWidget {
   const _Count({required this.label, required this.count});
 

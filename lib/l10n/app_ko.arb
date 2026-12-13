@@ -404,9 +404,6 @@
   "expiryGeneric": "곧 만료되는 항목이 있습니다",
   "travelMode": "여행 모드",
   "travelSafe": "여행에 안전",
-  "emergencyKit": "비상 키트",
-  "emergencyWritePassword": "마스터 비밀번호는 여기에 손으로 적으세요",
   "attachCaps": "파일당 10 MB · 전체 100 MB",
-  "travelHonest": "안전하다고 표시하지 않은 항목은 이 휴대폰에서 지워집니다. 이 휴대폰에 남은 사본은 암호화되어 있어도, 보관함을 억지로 연 사람을 막지 못합니다.",
-  "emergencyFolder": "백업 폴더: 문서 / Keyvault"
+  "travelHonest": "안전하다고 표시하지 않은 항목은 이 휴대폰에서 지워집니다. 이 휴대폰에 남은 사본은 암호화되어 있어도, 보관함을 억지로 연 사람을 막지 못합니다."
 }

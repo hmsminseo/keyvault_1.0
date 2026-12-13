@@ -1200,18 +1200,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get travelSafe => '여행에 안전';
 
   @override
-  String get emergencyKit => '비상 키트';
-
-  @override
-  String get emergencyWritePassword => '마스터 비밀번호는 여기에 손으로 적으세요';
-
-  @override
   String get attachCaps => '파일당 10 MB · 전체 100 MB';
 
   @override
   String get travelHonest =>
       '안전하다고 표시하지 않은 항목은 이 휴대폰에서 지워집니다. 이 휴대폰에 남은 사본은 암호화되어 있어도, 보관함을 억지로 연 사람을 막지 못합니다.';
-
-  @override
-  String get emergencyFolder => '백업 폴더: 문서 / Keyvault';
 }

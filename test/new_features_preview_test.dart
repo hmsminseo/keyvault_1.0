@@ -76,7 +76,6 @@ void main() {
       );
       await shoot(const ExpiryPreview(), 'expiry-dark.png', light: false);
       await shoot(const TravelPreview(), 'travel-dark.png', light: false);
-      await shoot(const EmergencyPreview(), 'emergency-dark.png', light: false);
     },
     skip: (Platform.environment['KEYVAULT_NEW_FEATURES'] ?? '').isEmpty,
     timeout: const Timeout(Duration(minutes: 2)),

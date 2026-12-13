@@ -1,6 +1,6 @@
-# Six features after folder sync
+# Five features after folder sync
 
-This is a plan. Nothing here is built yet. Logic stays in Rust. Dart only draws. No GPL. No new crate unless a later note says a widely used one is required, and none is required for the first cut of these six.
+This is a plan. Nothing here is built yet. Logic stays in Rust. Dart only draws. No GPL. No new crate unless a later note says a widely used one is required, and none is required for the first cut of these five.
 
 The vault file is format version 2. New optional fields on an item do not need a new file version: old apps ignore unknown field keys only if they round-trip them. Today's `normalize_fields` drops keys it does not know, so each feature that stores a new key must add that key to the template before any save, or the next edit wipes it. That is the migration. Existing files open unchanged. A tombstone still clears secret fields, including history and attachment names.
 
@@ -78,13 +78,9 @@ What does protect: the withheld items are removed from the vault file on this de
 
 Tests: unmarked items disappear from the file, marked items remain, the wrong password does not restore, a folder that is on the device is called out as not enough. No new crate. No new permission. This depends on folder sync or a backup existing.
 
-## 6. Emergency kit
+## Dropped: Emergency kit
 
-A page the user can print or share: the app name, a blank line to write the master password by hand (the app never prints it), the steps to install Keyvault and open a backup, and where the backup or sync folder is. An optional QR holds only non-secret setup, such as the app name and a note that a backup exists. It does not hold the password, the vault key, or item data.
-
-The page is drawn on the device and saved as an image. We already have the `qrcode` crate for the optional code. Sharing uses the system share sheet through a small Android intent, not a new package.
-
-Tests: the image contains the app name and the blank line, and a test checks the password string is not in the bytes. No new crate. No new permission.
+Dropped 2026-12-13 by Harris: not useful, security risk
 
 ## How to split the builds
 
@@ -93,9 +89,8 @@ Smallest useful piece first. Sizes are how much of the app changes, not a calend
 - v19 Password history. One field, the item screen, merge and sharing rules. Small.
 - v20 Import. The useful one for moving passwords in. Four parsers, the preview, dedupe, fuzz targets. Medium. Encrypted Bitwarden stays out.
 - v21 Expiry reminders. A date, a settings switch, alarms, one permission asked at opt-in. Small.
-- v22 Emergency kit. One page, an image, the share sheet, an optional QR. Small.
-- v23 Travel mode. Remove items from the device file, restore with the master password, and the honest warning. Medium, and it wants folder sync from v18.
-- v24 Attachments. Sealed files beside the vault, pickers, an in-app image view, sync and backup. The largest of the six.
+- v22 Travel mode. Remove items from the device file, restore with the master password, and the honest warning. Medium, and it wants folder sync from v18.
+- v23 Attachments. Sealed files beside the vault, pickers, an in-app image view, sync and backup. The largest of the five.
 
 ## Decisions
 
@@ -103,4 +98,4 @@ Smallest useful piece first. Sizes are how much of the app changes, not a calend
 - History length. The plan uses 5, and history is not included in a share.
 - Attachment caps. The plan uses 10 MB per file and 100 MB total.
 - Notification titles. The plan leaves them off. The notification says an item expires soon.
-- Travel mode only helps if the other copy is not on this phone. Confirm that is the behaviour you want before v23.
+- Travel mode only helps if the other copy is not on this phone. Confirm that is the behaviour you want before v22.

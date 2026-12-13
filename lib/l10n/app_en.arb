@@ -404,9 +404,6 @@
   "expiryGeneric": "An item expires soon",
   "travelMode": "Travel mode",
   "travelSafe": "Safe for travel",
-  "emergencyKit": "Emergency kit",
-  "emergencyWritePassword": "Write the master password here by hand",
   "attachCaps": "10 MB per file · 100 MB total",
-  "travelHonest": "Items that are not marked safe are removed from this phone. A copy on this phone, even encrypted, does not stop someone who forces the vault open.",
-  "emergencyFolder": "Backup folder: Documents / Keyvault"
+  "travelHonest": "Items that are not marked safe are removed from this phone. A copy on this phone, even encrypted, does not stop someone who forces the vault open."
 }

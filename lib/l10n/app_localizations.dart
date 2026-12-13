@@ -2399,18 +2399,6 @@ abstract class AppLocalizations {
   /// **'Safe for travel'**
   String get travelSafe;
 
-  /// No description provided for @emergencyKit.
-  ///
-  /// In en, this message translates to:
-  /// **'Emergency kit'**
-  String get emergencyKit;
-
-  /// No description provided for @emergencyWritePassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Write the master password here by hand'**
-  String get emergencyWritePassword;
-
   /// No description provided for @attachCaps.
   ///
   /// In en, this message translates to:
@@ -2422,12 +2410,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Items that are not marked safe are removed from this phone. A copy on this phone, even encrypted, does not stop someone who forces the vault open.'**
   String get travelHonest;
-
-  /// No description provided for @emergencyFolder.
-  ///
-  /// In en, this message translates to:
-  /// **'Backup folder: Documents / Keyvault'**
-  String get emergencyFolder;
 }
 
 class _AppLocalizationsDelegate

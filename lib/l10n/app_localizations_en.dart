@@ -1240,18 +1240,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get travelSafe => 'Safe for travel';
 
   @override
-  String get emergencyKit => 'Emergency kit';
-
-  @override
-  String get emergencyWritePassword => 'Write the master password here by hand';
-
-  @override
   String get attachCaps => '10 MB per file · 100 MB total';
 
   @override
   String get travelHonest =>
       'Items that are not marked safe are removed from this phone. A copy on this phone, even encrypted, does not stop someone who forces the vault open.';
-
-  @override
-  String get emergencyFolder => 'Backup folder: Documents / Keyvault';
 }
