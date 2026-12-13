@@ -30,7 +30,11 @@ migrate_working_dir/
 # Signing material never belongs in the repo.
 *.keystore
 *.jks
+*.p12
+*.pfx
 key.properties
+store-password.txt
+keyvault-signing/
 
 # Flutter/Dart/Pub related
 **/doc/api/

@@ -56,7 +56,29 @@ export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/<ndk-version>"
 flutter build apk --release --target-platform android-arm64
 ```
 
-The release build is signed with the debug keystore that Android Gradle creates outside the repo (`~/.android/debug.keystore`). No keystore, key, or password is committed. This APK is for sideloading, not for a Play Store listing.
+Release builds sign with a PKCS12 keystore when one is configured. The keystore file and the passwords stay outside git. If the configuration is missing, Gradle signs with the debug keystore and prints a warning that names no path and no password.
+
+Create `android/key.properties` (this file is gitignored):
+
+```
+storeFile=/absolute/path/to/the-release-keystore.p12
+storePassword=<store password>
+keyAlias=keyvault
+keyPassword=<key password>
+```
+
+`storeFile` may be absolute, or relative to `android/app`. A `.p12` or `.pfx` file is read as PKCS12.
+
+The same four values can be passed in the environment for one build. A set variable overrides the matching line in `key.properties`:
+
+```bash
+export KEYVAULT_KEYSTORE_PATH=/absolute/path/to/the-release-keystore.p12
+export KEYVAULT_KEYSTORE_PASSWORD='<store password>'
+export KEYVAULT_KEY_ALIAS=keyvault
+export KEYVAULT_KEY_PASSWORD='<key password>'
+```
+
+All four have to be present, and the keystore file has to exist, or the build falls back to the debug keystore. This APK is for sideloading, not for a Play Store listing.
 
 `minSdk` is 28. `targetSdk` follows the Flutter SDK.
 
@@ -121,7 +143,7 @@ Checked on this build:
 
 Unlock and vault encryption run on a Rust worker (`async` bridge calls) so the UI can show progress. Search uses an in-memory index in the open vault and is case-insensitive; Hangul is matched as syllables. List rows are summaries and do not contain passwords. A password is read only when it is revealed or copied. Dart still cannot wipe a `String` the way Rust can zeroize memory: after a secret is dropped it waits for garbage collection. Text controllers are cleared when their screen is disposed, including when the vault locks.
 
-The release APK is arm64-v8a only, signed with the local debug keystore. Symbols are written outside the repo with `--split-debug-info`. Screenshots of All Items, Browse, Audit, Settings, a login, and Add item with the generator, in English and Korean, at 412×915, 915×412, and 1280×800, are in `docs/screenshots/`. They were taken from the Linux build because this environment has no Android emulator. They use fake demo items only.
+The release APK is arm64-v8a only. It is signed with the release keystore when that is configured, and with the debug keystore otherwise. Symbols are written outside the repo with `--split-debug-info`. Screenshots of All Items, Browse, Audit, Settings, a login, and Add item with the generator, in English and Korean, at 412×915, 915×412, and 1280×800, are in `docs/screenshots/`. They were taken from the Linux build because this environment has no Android emulator. They use fake demo items only.
 
 Not in this phase, and not started: Android autofill, Google Drive sync, LAN sync, a desktop product, and a browser extension. There is no web build.
 
@@ -135,4 +157,4 @@ Not in this phase, and not started: Android autofill, Google Drive sync, LAN syn
 - Clipboard clearing is best-effort and only clears the clipboard if it still holds the value this app copied.
 - A master-password change re-seals the single payload under the same vault key. It does not re-encrypt each item under a new key.
 - The strength meter is a short heuristic, not an estimate of crack time.
-- The APK is signed with a debug key. Install it only if you trust the build.
+- A release APK is signed with the configured release keystore. If that configuration is missing, the APK is signed with the debug key and should only be installed from a build you trust.

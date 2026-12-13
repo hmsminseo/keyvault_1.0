@@ -2,7 +2,7 @@
 //! A future store can put the same bytes in the user's Google Drive.
 //! The vault model does not know which one it is talking to.
 
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -78,6 +78,24 @@ pub(crate) fn write_private_atomic(path: &Path, bytes: &[u8]) -> Result<(), Erro
         use std::os::unix::fs::PermissionsExt;
         let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
     }
+    // The file data is already synced. Syncing the directory makes the
+    // rename itself durable across a crash.
+    sync_parent_directory(path)?;
+    Ok(())
+}
+
+fn sync_parent_directory(path: &Path) -> Result<(), Error> {
+    let Some(parent) = path.parent() else {
+        return Ok(());
+    };
+    if parent.as_os_str().is_empty() {
+        return Ok(());
+    }
+    #[cfg(unix)]
+    {
+        let dir = File::open(parent).map_err(|_| Error::Io)?;
+        dir.sync_all().map_err(|_| Error::Io)?;
+    }
     Ok(())
 }
 
@@ -108,5 +126,15 @@ mod tests {
             let mode = fs::metadata(scratch.vault()).unwrap().permissions().mode();
             assert_eq!(mode & 0o077, 0);
         }
+    }
+
+    #[test]
+    fn atomic_replace_keeps_the_new_bytes_after_directory_sync() {
+        let scratch = Scratch::new();
+        let path = scratch.vault();
+        write_private_atomic(&path, b"first-sealed").unwrap();
+        write_private_atomic(&path, b"second-sealed").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"second-sealed");
+        assert!(!temporary_path(&path).exists());
     }
 }

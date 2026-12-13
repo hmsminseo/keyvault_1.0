@@ -738,6 +738,7 @@ void main() {
     expect(File('$path.lockout').existsSync(), isTrue);
     expect(settings.biometricEnabled, isTrue);
     expect(find.text("I'm new"), findsNothing);
+    expect(find.text('That master password is not correct.'), findsOneWidget);
 
     await tester.tap(find.text('Erase everything'));
     await tester.pump();
@@ -1102,6 +1103,43 @@ void main() {
         findsOneWidget,
       );
       await _savePng(tester, '$dir/advanced-dark.png');
+      await _pump(
+        tester,
+        screenshot: 'settings',
+        lightOnly: false,
+        liquidGlass: true,
+        locale: const Locale('en'),
+        core: _CheckingCore(),
+      );
+      await tester.tap(find.text('Advanced'));
+      await tester.pump();
+      final eraseList = find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Erase everything'),
+        200,
+        scrollable: eraseList,
+      );
+      await tester.tap(find.text('Erase everything'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).last, 'wrong-password');
+      await tester.tap(find.widgetWithText(TextButton, 'Erase'));
+      await tester.pump();
+      expect(find.text('That master password is not correct.'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('That master password is not correct.'),
+        200,
+        scrollable: find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await _savePng(tester, '$dir/advanced-erase-error-dark.png');
+      _expectPngSize(File('$dir/advanced-erase-error-dark.png'), 412, 915);
+
+      await openPage('Advanced');
       await tester.tap(find.text('Erase everything'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));

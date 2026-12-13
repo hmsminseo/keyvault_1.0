@@ -323,6 +323,17 @@ class SettingsPageBody extends StatelessWidget {
           ),
           onTap: () => _erase(context),
         ),
+        if (controller.errorToken != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(top: 12),
+            child: Text(
+              explainToken(
+                l10n,
+                controller.errorToken,
+                controller.core.minMasterLength,
+              ),
+            ),
+          ),
         const SizedBox(height: 16),
         DropdownButtonFormField<int>(
           initialValue: chosen,
