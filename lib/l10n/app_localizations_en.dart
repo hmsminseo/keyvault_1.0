@@ -1201,4 +1201,57 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sheetHandle => 'Sheet handle';
+
+  @override
+  String get importPreviewTitle => 'Import preview';
+
+  @override
+  String get importAdded => 'Added';
+
+  @override
+  String get importUpdated => 'Updated';
+
+  @override
+  String get importSkipped => 'Skipped';
+
+  @override
+  String get importDeleteExport => 'Delete the export file';
+
+  @override
+  String get importDeleteExportBody =>
+      'This file is plaintext. Delete it when the import finishes.';
+
+  @override
+  String get historyPrevious => 'Previous passwords';
+
+  @override
+  String get attachmentsTitle => 'Attachments';
+
+  @override
+  String get expiryReminder => 'Expires 12 Jan 2027';
+
+  @override
+  String get expiryGeneric => 'An item expires soon';
+
+  @override
+  String get travelMode => 'Travel mode';
+
+  @override
+  String get travelSafe => 'Safe for travel';
+
+  @override
+  String get emergencyKit => 'Emergency kit';
+
+  @override
+  String get emergencyWritePassword => 'Write the master password here by hand';
+
+  @override
+  String get attachCaps => '10 MB per file · 100 MB total';
+
+  @override
+  String get travelHonest =>
+      'Items that are not marked safe are removed from this phone. A copy on this phone, even encrypted, does not stop someone who forces the vault open.';
+
+  @override
+  String get emergencyFolder => 'Backup folder: Documents / Keyvault';
 }

@@ -2326,6 +2326,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sheet handle'**
   String get sheetHandle;
+
+  /// No description provided for @importPreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import preview'**
+  String get importPreviewTitle;
+
+  /// No description provided for @importAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get importAdded;
+
+  /// No description provided for @importUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated'**
+  String get importUpdated;
+
+  /// No description provided for @importSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped'**
+  String get importSkipped;
+
+  /// No description provided for @importDeleteExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the export file'**
+  String get importDeleteExport;
+
+  /// No description provided for @importDeleteExportBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is plaintext. Delete it when the import finishes.'**
+  String get importDeleteExportBody;
+
+  /// No description provided for @historyPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous passwords'**
+  String get historyPrevious;
+
+  /// No description provided for @attachmentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments'**
+  String get attachmentsTitle;
+
+  /// No description provided for @expiryReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires 12 Jan 2027'**
+  String get expiryReminder;
+
+  /// No description provided for @expiryGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'An item expires soon'**
+  String get expiryGeneric;
+
+  /// No description provided for @travelMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Travel mode'**
+  String get travelMode;
+
+  /// No description provided for @travelSafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Safe for travel'**
+  String get travelSafe;
+
+  /// No description provided for @emergencyKit.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency kit'**
+  String get emergencyKit;
+
+  /// No description provided for @emergencyWritePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the master password here by hand'**
+  String get emergencyWritePassword;
+
+  /// No description provided for @attachCaps.
+  ///
+  /// In en, this message translates to:
+  /// **'10 MB per file · 100 MB total'**
+  String get attachCaps;
+
+  /// No description provided for @travelHonest.
+  ///
+  /// In en, this message translates to:
+  /// **'Items that are not marked safe are removed from this phone. A copy on this phone, even encrypted, does not stop someone who forces the vault open.'**
+  String get travelHonest;
+
+  /// No description provided for @emergencyFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup folder: Documents / Keyvault'**
+  String get emergencyFolder;
 }
 
 class _AppLocalizationsDelegate

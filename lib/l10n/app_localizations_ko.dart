@@ -1162,4 +1162,56 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get sheetHandle => '시트 손잡이';
+
+  @override
+  String get importPreviewTitle => '가져오기 미리보기';
+
+  @override
+  String get importAdded => '추가';
+
+  @override
+  String get importUpdated => '업데이트';
+
+  @override
+  String get importSkipped => '건너뜀';
+
+  @override
+  String get importDeleteExport => '내보낸 파일 삭제';
+
+  @override
+  String get importDeleteExportBody => '이 파일은 평문입니다. 가져오기가 끝나면 삭제하세요.';
+
+  @override
+  String get historyPrevious => '이전 비밀번호';
+
+  @override
+  String get attachmentsTitle => '첨부 파일';
+
+  @override
+  String get expiryReminder => '2027년 1월 12일에 만료';
+
+  @override
+  String get expiryGeneric => '곧 만료되는 항목이 있습니다';
+
+  @override
+  String get travelMode => '여행 모드';
+
+  @override
+  String get travelSafe => '여행에 안전';
+
+  @override
+  String get emergencyKit => '비상 키트';
+
+  @override
+  String get emergencyWritePassword => '마스터 비밀번호는 여기에 손으로 적으세요';
+
+  @override
+  String get attachCaps => '파일당 10 MB · 전체 100 MB';
+
+  @override
+  String get travelHonest =>
+      '안전하다고 표시하지 않은 항목은 이 휴대폰에서 지워집니다. 이 휴대폰에 남은 사본은 암호화되어 있어도, 보관함을 억지로 연 사람을 막지 못합니다.';
+
+  @override
+  String get emergencyFolder => '백업 폴더: 문서 / Keyvault';
 }

@@ -391,5 +391,22 @@
   "discardItemBody": "What you typed will not be saved.",
   "discard": "Discard",
   "keepEditing": "Keep editing",
-  "sheetHandle": "Sheet handle"
+  "sheetHandle": "Sheet handle",
+  "importPreviewTitle": "Import preview",
+  "importAdded": "Added",
+  "importUpdated": "Updated",
+  "importSkipped": "Skipped",
+  "importDeleteExport": "Delete the export file",
+  "importDeleteExportBody": "This file is plaintext. Delete it when the import finishes.",
+  "historyPrevious": "Previous passwords",
+  "attachmentsTitle": "Attachments",
+  "expiryReminder": "Expires 12 Jan 2027",
+  "expiryGeneric": "An item expires soon",
+  "travelMode": "Travel mode",
+  "travelSafe": "Safe for travel",
+  "emergencyKit": "Emergency kit",
+  "emergencyWritePassword": "Write the master password here by hand",
+  "attachCaps": "10 MB per file · 100 MB total",
+  "travelHonest": "Items that are not marked safe are removed from this phone. A copy on this phone, even encrypted, does not stop someone who forces the vault open.",
+  "emergencyFolder": "Backup folder: Documents / Keyvault"
 }

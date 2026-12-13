@@ -391,5 +391,22 @@
   "discardItemBody": "입력한 내용은 저장되지 않습니다.",
   "discard": "버리기",
   "keepEditing": "계속 편집",
-  "sheetHandle": "시트 손잡이"
+  "sheetHandle": "시트 손잡이",
+  "importPreviewTitle": "가져오기 미리보기",
+  "importAdded": "추가",
+  "importUpdated": "업데이트",
+  "importSkipped": "건너뜀",
+  "importDeleteExport": "내보낸 파일 삭제",
+  "importDeleteExportBody": "이 파일은 평문입니다. 가져오기가 끝나면 삭제하세요.",
+  "historyPrevious": "이전 비밀번호",
+  "attachmentsTitle": "첨부 파일",
+  "expiryReminder": "2027년 1월 12일에 만료",
+  "expiryGeneric": "곧 만료되는 항목이 있습니다",
+  "travelMode": "여행 모드",
+  "travelSafe": "여행에 안전",
+  "emergencyKit": "비상 키트",
+  "emergencyWritePassword": "마스터 비밀번호는 여기에 손으로 적으세요",
+  "attachCaps": "파일당 10 MB · 전체 100 MB",
+  "travelHonest": "안전하다고 표시하지 않은 항목은 이 휴대폰에서 지워집니다. 이 휴대폰에 남은 사본은 암호화되어 있어도, 보관함을 억지로 연 사람을 막지 못합니다.",
+  "emergencyFolder": "백업 폴더: 문서 / Keyvault"
 }
