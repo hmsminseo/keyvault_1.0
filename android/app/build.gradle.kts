@@ -91,14 +91,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = if (releaseSigningReady) {
-                signingConfigs.getByName("release")
-            } else {
-                logger.warn(
-                    "Keyvault release signing is not configured. This release APK is signed with the debug keystore.",
+            if (!releaseSigningReady) {
+                throw GradleException(
+                    "Keyvault release builds require a release keystore. Set key.properties or KEYVAULT_KEYSTORE_*.",
                 )
-                signingConfigs.getByName("debug")
             }
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
