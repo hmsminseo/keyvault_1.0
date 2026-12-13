@@ -1435,8 +1435,14 @@ void main() {
       await tester.pump();
       await tester.enterText(find.byType(TextField).at(1), 'aaaaaaaaaaaa');
       await tester.pump();
-      await tester.tap(find.text('Create vault'));
-      await tester.pump();
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Create vault'),
+            )
+            .onPressed,
+        isNull,
+      );
       expect(
         find.text(
           'This password repeats the same characters. Use a longer mix.',
@@ -1665,6 +1671,126 @@ void main() {
     skip: (Platform.environment['KEYVAULT_GLASS_SHOTS'] ?? '').isEmpty,
     timeout: const Timeout(Duration(minutes: 5)),
   );
+
+  testWidgets(
+    'writes the v16 phone screenshots',
+    (tester) async {
+      final dir = Platform.environment['KEYVAULT_PHONE_SHOTS']!;
+      Directory(dir).createSync(recursive: true);
+      const logical = Size(412, 893);
+      const ratio = 1080 / 412;
+
+      Future<void> phone(String name) async {
+        await _savePng(tester, '$dir/$name', pixelRatio: ratio);
+      }
+
+      await _pump(
+        tester,
+        screenshot: 'settings',
+        lightOnly: false,
+        liquidGlass: true,
+        light: true,
+        locale: const Locale('en'),
+        size: logical,
+      );
+      await tester.tap(find.text('Advanced'));
+      await tester.pump();
+      await tester.scrollUntilVisible(
+        find.text('Check compromised passwords'),
+        200,
+        scrollable: find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.tap(find.text('Check compromised passwords'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Example Bank'), findsOneWidget);
+      await _savePngOf(
+        tester,
+        find.text('Known breaches'),
+        '$dir/breach-results-light-phone.png',
+        pixelRatio: ratio,
+      );
+
+      Future<void> weakCreate({
+        required String name,
+        required bool light,
+        required bool glass,
+      }) async {
+        await _pump(
+          tester,
+          screenshot: 'create',
+          lightOnly: false,
+          liquidGlass: glass,
+          light: light,
+          locale: const Locale('en'),
+          size: logical,
+        );
+        await tester.enterText(find.byType(TextField).at(0), 'aaaaaaaaaaaa');
+        await tester.pump();
+        await tester.enterText(find.byType(TextField).at(1), 'aaaaaaaaaaaa');
+        await tester.pump();
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Create vault'),
+              )
+              .onPressed,
+          isNull,
+        );
+        await phone(name);
+      }
+
+      await weakCreate(
+        name: 'create-weak-light-phone.png',
+        light: true,
+        glass: true,
+      );
+      await weakCreate(
+        name: 'create-weak-dark-phone.png',
+        light: false,
+        glass: true,
+      );
+      await weakCreate(
+        name: 'create-weak-light-flat-phone.png',
+        light: true,
+        glass: false,
+      );
+      await weakCreate(
+        name: 'create-weak-dark-flat-phone.png',
+        light: false,
+        glass: false,
+      );
+
+      await _pump(
+        tester,
+        screenshot: 'create',
+        lightOnly: false,
+        liquidGlass: true,
+        light: true,
+        locale: const Locale('en'),
+        size: logical,
+      );
+      expect(find.text('Strong'), findsOneWidget);
+      await phone('strength-strong-light-phone.png');
+
+      await _pump(
+        tester,
+        screenshot: 'list',
+        lightOnly: false,
+        liquidGlass: true,
+        light: false,
+        locale: const Locale('en'),
+        size: logical,
+      );
+      expect(find.text('All Items'), findsWidgets);
+      await phone('all-items-dark-phone.png');
+    },
+    skip: (Platform.environment['KEYVAULT_PHONE_SHOTS'] ?? '').isEmpty,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
 }
 
 RenderRepaintBoundary _fullBoundary(WidgetTester tester) {
@@ -1784,14 +1910,27 @@ Uint8List _cropRgba({
   return out;
 }
 
-Future<void> _savePng(WidgetTester tester, String path) async {
-  final shot = await _rgba(tester, _fullBoundary(tester));
+Future<void> _savePng(
+  WidgetTester tester,
+  String path, {
+  double pixelRatio = 1,
+}) async {
+  final shot = await _rgba(
+    tester,
+    _fullBoundary(tester),
+    pixelRatio: pixelRatio,
+  );
   File(path).writeAsBytesSync(_encodePng(shot.width, shot.height, shot.rgba));
 }
 
 /// Captures the outermost repaint boundary that contains [finder], so a
 /// dialog drawn above the page is included.
-Future<void> _savePngOf(WidgetTester tester, Finder finder, String path) async {
+Future<void> _savePngOf(
+  WidgetTester tester,
+  Finder finder,
+  String path, {
+  double pixelRatio = 1,
+}) async {
   var node = tester.renderObject(finder).parent;
   RenderRepaintBoundary? boundary;
   while (node != null) {
@@ -1800,7 +1939,11 @@ Future<void> _savePngOf(WidgetTester tester, Finder finder, String path) async {
     }
     node = node.parent;
   }
-  final shot = await _rgba(tester, boundary ?? _fullBoundary(tester));
+  final shot = await _rgba(
+    tester,
+    boundary ?? _fullBoundary(tester),
+    pixelRatio: pixelRatio,
+  );
   File(path).writeAsBytesSync(_encodePng(shot.width, shot.height, shot.rgba));
 }
 

@@ -338,6 +338,7 @@ class GlassPanel extends StatelessWidget {
     this.blur = false,
     this.pressable = false,
     this.shape,
+    this.fill,
   });
 
   final Widget child;
@@ -345,6 +346,10 @@ class GlassPanel extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final bool blur;
   final bool pressable;
+
+  /// Overrides the frost colour. Light dialogs use an almost-opaque white
+  /// so the surface stays white over the dim barrier.
+  final Color? fill;
 
   /// When set, the fill, blur, shadow, and rim follow this outline.
   final ShapeBorder? shape;
@@ -360,6 +365,7 @@ class GlassPanel extends StatelessWidget {
       padding: padding,
       blur: blur,
       shape: shape,
+      fill: fill,
       child: child,
     );
     if (!pressable) {
@@ -376,6 +382,7 @@ class _GlassBody extends StatelessWidget {
     required this.padding,
     required this.blur,
     this.shape,
+    this.fill,
   });
 
   final Widget child;
@@ -383,6 +390,7 @@ class _GlassBody extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final bool blur;
   final ShapeBorder? shape;
+  final Color? fill;
 
   @override
   Widget build(BuildContext context) {
@@ -392,7 +400,8 @@ class _GlassBody extends StatelessWidget {
     final pressed = _PressMark.read(context);
     final shape = BorderRadius.circular(radius);
     final sigma = glassBlurSigma(reduced: reduced);
-    final fill = glassSurfaceColor(palette.tint, brightness: brightness);
+    final fill =
+        this.fill ?? glassSurfaceColor(palette.tint, brightness: brightness);
     if (this.shape != null) {
       return _ShapedGlass(
         shape: this.shape!,
@@ -679,6 +688,7 @@ class GlassDialog extends StatelessWidget {
       return AlertDialog(title: title, content: content, actions: actions);
     }
     final text = Theme.of(context).textTheme;
+    final light = Theme.of(context).brightness == Brightness.light;
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
@@ -686,6 +696,7 @@ class GlassDialog extends StatelessWidget {
       child: GlassPanel(
         blur: true,
         radius: 24,
+        fill: light ? const Color(0xF7FFFFFF) : null,
         padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,

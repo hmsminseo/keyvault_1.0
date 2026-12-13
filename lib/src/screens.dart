@@ -703,7 +703,17 @@ class _CreateVaultScreenState extends State<CreateVaultScreen> {
                 ),
               const SizedBox(height: 24),
               FilledButton(
-                onPressed: controller.busy || !longEnough || !matches
+                style: FilledButton.styleFrom(
+                  elevation: 0,
+                  shadowColor: Colors.transparent,
+                  surfaceTintColor: Colors.transparent,
+                ),
+                onPressed:
+                    controller.busy ||
+                        !longEnough ||
+                        !matches ||
+                        repeatedPassword(_password.text) ||
+                        score < 3
                     ? null
                     : () => _create(context),
                 child: Text(
