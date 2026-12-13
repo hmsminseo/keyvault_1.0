@@ -1057,6 +1057,33 @@ mod tests {
     }
 
     #[test]
+    fn known_card_qr_is_a_real_code() {
+        let card = encode_card(&[0x11; 32]).unwrap();
+        let matrix = qr_matrix(&card).unwrap();
+        let scale = 8usize;
+        let quiet = 4usize;
+        let side = (matrix.size as usize + quiet * 2) * scale;
+        let mut pixels = vec![255u8; side * side];
+        for y in 0..matrix.size as usize {
+            for x in 0..matrix.size as usize {
+                if !matrix.dark[y * matrix.size as usize + x] {
+                    continue;
+                }
+                for dy in 0..scale {
+                    for dx in 0..scale {
+                        let row = (y + quiet) * scale + dy;
+                        let col = (x + quiet) * scale + dx;
+                        pixels[row * side + col] = 0;
+                    }
+                }
+            }
+        }
+        assert_eq!(decode_qr_luma(side, side, &pixels).unwrap(), card);
+        assert!(matrix.size >= 21);
+        assert_eq!(matrix.dark.len(), (matrix.size as usize) * (matrix.size as usize));
+    }
+
+    #[test]
     fn qr_round_trip_and_fingerprint_shape() {
         let key = generate_sharing_key().unwrap();
         let card = encode_card(&key.public).unwrap();
