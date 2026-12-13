@@ -185,6 +185,12 @@ pub(crate) fn wipe_secrets(body: &mut VaultBody) {
         }
     }
     body.sharing.wipe();
+    let mut cache = body.index.borrow_mut();
+    for (_, haystack) in &mut cache.rows {
+        haystack.zeroize();
+    }
+    cache.rows.clear();
+    cache.stamp = 0;
 }
 
 pub(crate) fn blank_fields(category: &str) -> Result<Vec<Field>, Error> {
@@ -662,6 +668,9 @@ impl VaultBody {
                 push_folded(&mut haystack, tag);
             }
             for field in &item.fields {
+                if field.sensitive {
+                    continue;
+                }
                 push_folded(&mut haystack, &field.value);
             }
             rows.push((item.id.clone(), haystack));
@@ -784,9 +793,9 @@ mod tests {
                 1,
             )
             .unwrap();
-        assert_eq!(body.list("hunter2").len(), 1);
+        assert!(body.list("hunter2").is_empty());
         assert_eq!(body.list("vacation").len(), 1);
-        assert_eq!(body.list("SECRETKEY").len(), 1);
+        assert!(body.list("SECRETKEY").is_empty());
         assert_eq!(body.list("bank").len(), 1);
         body.delete(&other, 2).unwrap();
         assert!(body.list("hunter2").is_empty());

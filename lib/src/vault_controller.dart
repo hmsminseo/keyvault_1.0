@@ -377,7 +377,15 @@ class VaultController {
     auditKind = null;
     showingGenerator = false;
     settingsPage = null;
+    sharePreview = null;
+    sharePackage = null;
+    stagedCard = null;
+    sharingKeyView = null;
+    sharingContacts = [];
+    shareItemId = null;
+    shareContactId = null;
     errorToken = null;
+    _copyGeneration++;
     biometricNeedsPassword = false;
     _lockSerial++;
     if (id != null) {
