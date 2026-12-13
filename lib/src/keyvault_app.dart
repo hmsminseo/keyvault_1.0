@@ -26,6 +26,7 @@ class KeyvaultApp extends StatefulWidget {
     this.forcedDirection,
     this.motion = const Duration(milliseconds: 180),
     this.stagedRestore,
+    this.clock,
   });
 
   final VaultCore core;
@@ -41,6 +42,9 @@ class KeyvaultApp extends StatefulWidget {
 
   /// Test hook: open restore with this backup already chosen.
   final String? stagedRestore;
+
+  /// Test clock for idle and biometric lifecycle. Production uses the wall clock.
+  final DateTime Function()? clock;
 
   @override
   State<KeyvaultApp> createState() => _KeyvaultAppState();
@@ -59,6 +63,7 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
       biometrics: widget.biometrics,
       vaultPath: widget.vaultPath,
       trackIdle: widget.trackIdle,
+      now: widget.clock,
     );
     _controller.addListener(() {
       if (mounted) {
@@ -85,6 +90,9 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_controller.suppressesLeave) {
+      return;
+    }
     final background =
         state == AppLifecycleState.paused || state == AppLifecycleState.hidden;
     _controller.setForeground(
@@ -93,7 +101,7 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
     if (background &&
         _controller.autoLock &&
         _controller.settings.lockOnLeave &&
-        !_controller.suppressLock) {
+        !_controller.suppressesLeave) {
       _controller.lock();
     }
     if (state == AppLifecycleState.resumed) {

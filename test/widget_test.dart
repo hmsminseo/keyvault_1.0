@@ -494,6 +494,192 @@ void main() {
     expect(bio.reveals, 2);
   });
 
+  testWidgets(
+    'a successful scan stays unlocked through the prompt pause and resume',
+    (tester) async {
+      final dir = Directory.systemTemp.createTempSync('kv-bio-ok');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = '${dir.path}/vault.keyvault';
+      File(path).writeAsStringSync('present');
+      final bio = _ScriptedBiometric([
+        BiometricOutcome.success,
+        BiometricOutcome.cancelled,
+      ]);
+      final settings = SettingsStore.memory()
+        ..languageCode = 'en'
+        ..biometricEnabled = true;
+      var now = DateTime(2026, 1, 1, 12);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.binding.setSurfaceSize(const Size(412, 915));
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(412, 915);
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        tester.binding.setSurfaceSize(null);
+      });
+      await tester.pumpWidget(
+        KeyvaultApp(
+          key: UniqueKey(),
+          core: _FakeCore(),
+          settings: settings,
+          biometrics: bio,
+          vaultPath: path,
+          lightOnly: true,
+          trackIdle: false,
+          motion: Duration.zero,
+          clock: () => now,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(bio.reveals, 1);
+      expect(find.text('All Items'), findsWidgets);
+      expect(find.byTooltip('Add item'), findsOneWidget);
+
+      Future<void> leave() async {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
+      }
+
+      Future<void> comeBack() async {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+        await tester.pump();
+      }
+
+      now = now.add(const Duration(milliseconds: 200));
+      await leave();
+      await comeBack();
+      expect(find.text('All Items'), findsWidgets);
+      expect(find.byTooltip('Add item'), findsOneWidget);
+      expect(
+        bio.reveals,
+        1,
+        reason: 'the prompt resume must not lock or prompt',
+      );
+
+      now = now.add(const Duration(seconds: 2));
+      await leave();
+      expect(find.text('Unlock'), findsWidgets);
+      expect(bio.reveals, 1);
+
+      await comeBack();
+      expect(bio.reveals, 2, reason: 'a real return prompts once');
+      expect(find.byTooltip('Retry biometric unlock'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(bio.reveals, 2);
+    },
+  );
+
+  testWidgets('a biometric lockout keeps the key and stops auto-prompting', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('kv-bio-lockout');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/vault.keyvault';
+    File(path).writeAsStringSync('present');
+    final bio = _ScriptedBiometric([
+      BiometricOutcome.lockout,
+      BiometricOutcome.cancelled,
+    ]);
+    final settings = SettingsStore.memory()
+      ..languageCode = 'en'
+      ..biometricEnabled = true;
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.binding.setSurfaceSize(const Size(412, 915));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.binding.setSurfaceSize(null);
+    });
+    await tester.pumpWidget(
+      KeyvaultApp(
+        key: UniqueKey(),
+        core: _FakeCore(),
+        settings: settings,
+        biometrics: bio,
+        vaultPath: path,
+        lightOnly: true,
+        trackIdle: false,
+        motion: Duration.zero,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(bio.reveals, 1);
+    expect(settings.biometricEnabled, isTrue);
+    expect(bio.clears, 0);
+    expect(find.byTooltip('Retry biometric unlock'), findsOneWidget);
+    expect(find.byType(TextField), findsWidgets);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(bio.reveals, 1);
+  });
+
+  testWidgets('immediate auto-lock waits one idle tick after unlock', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('kv-idle');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/vault.keyvault';
+    File(path).writeAsStringSync('present');
+    final settings = SettingsStore.memory()
+      ..languageCode = 'en'
+      ..autoLockSeconds = 0;
+    var now = DateTime(2026, 1, 1, 12);
+
+    await tester.binding.setSurfaceSize(const Size(412, 915));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.binding.setSurfaceSize(null);
+    });
+    await tester.pumpWidget(
+      KeyvaultApp(
+        key: UniqueKey(),
+        core: _FakeCore(),
+        settings: settings,
+        biometrics: UnavailableBiometric(),
+        vaultPath: path,
+        lightOnly: true,
+        motion: Duration.zero,
+        clock: () => now,
+      ),
+    );
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).first, 'right-password-ok');
+    await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
+    await tester.pump();
+    expect(find.text('All Items'), findsWidgets);
+    expect(find.byTooltip('Add item'), findsOneWidget);
+
+    now = now.add(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('All Items'), findsWidgets);
+    expect(find.byTooltip('Add item'), findsOneWidget);
+
+    now = now.add(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Unlock'), findsWidgets);
+    expect(find.text('All Items'), findsNothing);
+  });
+
   testWidgets('settings switches to liquid glass and can turn the blur off', (
     tester,
   ) async {

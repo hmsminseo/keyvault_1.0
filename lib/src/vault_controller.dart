@@ -26,9 +26,13 @@ class VaultController {
     required this.biometrics,
     required this.vaultPath,
     this.trackIdle = true,
+    this.now,
   });
 
   final bool trackIdle;
+
+  /// Test clock. Production uses [DateTime.now].
+  final DateTime Function()? now;
   final VaultCore core;
   final SettingsStore settings;
   final BiometricStore biometrics;
@@ -78,6 +82,11 @@ class VaultController {
   int? _promptedSerial;
   bool _promptInFlight = false;
 
+  /// Pause events the biometric dialog still delivers after it closes.
+  DateTime? _suppressLeaveUntil;
+
+  static const _promptLeaveGrace = Duration(seconds: 1);
+
   void addListener(void Function() listener) => _listeners.add(listener);
 
   void removeListener(void Function() listener) => _listeners.remove(listener);
@@ -99,6 +108,24 @@ class VaultController {
     return state == null || state == AppLifecycleState.resumed;
   }
 
+  DateTime _now() => (now ?? DateTime.now)();
+
+  /// True while a biometric dialog is up, and for a short time after it
+  /// closes, so its own pause is not treated as leaving the app.
+  bool get suppressesLeave {
+    if (_promptInFlight || suppressLock) {
+      return true;
+    }
+    final until = _suppressLeaveUntil;
+    return until != null && _now().isBefore(until);
+  }
+
+  void _releaseBiometricDialog() {
+    _promptInFlight = false;
+    suppressLock = false;
+    _suppressLeaveUntil = _now().add(_promptLeaveGrace);
+  }
+
   /// Marks this lock event as already prompted. A second call in the same
   /// lock does nothing, so a cancel cannot start another prompt.
   bool claimAutoBiometricPrompt() {
@@ -116,6 +143,7 @@ class VaultController {
   }
 
   Future<void> start({String? screenshot}) async {
+    _active = _now();
     if (trackIdle) {
       _idle = Timer.periodic(const Duration(seconds: 1), (_) => _checkIdle());
     }
@@ -181,16 +209,19 @@ class VaultController {
   }
 
   void bumpActivity() {
-    _active = DateTime.now();
+    _active = _now();
   }
 
   void _checkIdle() {
     if (!autoLock || sessionId == null || phase != VaultPhase.ready) {
       return;
     }
-    final idle = DateTime.now().difference(_active);
-    final limit = Duration(seconds: settings.autoLockSeconds);
-    if (idle >= limit) {
+    // Zero means "the next idle check", which is one timer tick, not
+    // "every comparison is true".
+    final seconds = settings.autoLockSeconds <= 0
+        ? 1
+        : settings.autoLockSeconds;
+    if (_now().difference(_active) >= Duration(seconds: seconds)) {
       lock();
     }
   }
@@ -205,6 +236,7 @@ class VaultController {
       final info = await core.createVault(vaultPath, password);
       sessionId = info.sessionId;
       phase = VaultPhase.ready;
+      _active = _now();
       await _reload();
     });
     if (phase == VaultPhase.ready && errorToken == null) {
@@ -219,6 +251,7 @@ class VaultController {
       phase = VaultPhase.ready;
       biometricNeedsPassword = false;
       errorToken = null;
+      _active = _now();
       await _reload();
     });
     if (phase == VaultPhase.ready && errorToken == null) {
@@ -264,6 +297,7 @@ class VaultController {
               sessionId = info.sessionId;
               phase = VaultPhase.ready;
               biometricNeedsPassword = false;
+              _active = _now();
               await _reload();
             });
             if (phase == VaultPhase.ready) {
@@ -276,17 +310,17 @@ class VaultController {
           }
         case BiometricOutcome.cancelled:
         case BiometricOutcome.failed:
+        case BiometricOutcome.lockout:
+          // Stay on the master password. A temporary lockout does not
+          // delete the stored key, so the fingerprint button can try again.
           biometricNeedsPassword = true;
           errorToken = null;
           _notify();
-        case BiometricOutcome.lockout:
-          await _disableBiometric('biometric_lockout');
         case BiometricOutcome.invalidated:
           await _disableBiometric('biometric_invalidated');
       }
     } finally {
-      suppressLock = false;
-      _promptInFlight = false;
+      _releaseBiometricDialog();
       if (busy) {
         busy = false;
         _notify();
@@ -926,7 +960,7 @@ class VaultController {
       _notify();
       return true;
     } finally {
-      suppressLock = false;
+      _releaseBiometricDialog();
       wipeBytes(key);
     }
   }
