@@ -1,4 +1,4 @@
-//! Master-password score. zxcvbn estimates how guessable a password is.
+//! Master-password score. zxcvbn-tsrs estimates how guessable a password is.
 //! The meter shows that score. Setup and password changes require score 3.
 
 use super::error::Error;
@@ -7,7 +7,7 @@ pub(crate) fn password_strength(password: &str) -> u8 {
     if password.is_empty() {
         return 0;
     }
-    u8::from(zxcvbn::zxcvbn(password, &[]).score())
+    u8::from(zxcvbn_tsrs::zxcvbn(password, &[]).score())
 }
 
 /// A master password must be at least 12 characters, not a repeated
