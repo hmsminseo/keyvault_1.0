@@ -149,7 +149,11 @@ abstract class RustLibApi extends BaseApi {
     required List<int> bytes,
   });
 
-  void crateApiVaultImportVault({required String src, required String dest});
+  void crateApiVaultImportVault({
+    required String src,
+    required String dest,
+    required String password,
+  });
 
   Future<void> crateApiInitApp();
 
@@ -696,13 +700,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  void crateApiVaultImportVault({required String src, required String dest}) {
+  void crateApiVaultImportVault({
+    required String src,
+    required String dest,
+    required String password,
+  }) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(src, serializer);
           sse_encode_String(dest, serializer);
+          sse_encode_String(password, serializer);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
         },
         codec: SseCodec(
@@ -710,14 +719,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiVaultImportVaultConstMeta,
-        argValues: [src, dest],
+        argValues: [src, dest, password],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiVaultImportVaultConstMeta =>
-      const TaskConstMeta(debugName: "import_vault", argNames: ["src", "dest"]);
+  TaskConstMeta get kCrateApiVaultImportVaultConstMeta => const TaskConstMeta(
+    debugName: "import_vault",
+    argNames: ["src", "dest", "password"],
+  );
 
   @override
   Future<void> crateApiInitApp() {
