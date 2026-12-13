@@ -95,6 +95,19 @@ class MainActivity : FlutterFragmentActivity() {
         }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
+            AutofillBridge.CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "status" -> result.success(AutofillStatus.enabled(this))
+                "enable" -> {
+                    AutofillStatus.open(this)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
             "app.keyvault/device",
         ).setMethodCallHandler { call, result ->
             when (call.method) {

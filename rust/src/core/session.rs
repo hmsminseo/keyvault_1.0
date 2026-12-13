@@ -13,6 +13,7 @@ use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroize;
 
+use super::autofill::{self, FillDecision, SaveRequest};
 use super::crypto::{KdfParams, VaultKey};
 use super::error::Error;
 use super::format::{self, OpenedVault};
@@ -216,6 +217,159 @@ pub(crate) fn save_item(id: u64, draft: ItemDraft, now_ms: i64) -> Result<String
     let item_id = session.opened.body.upsert(draft, now_ms)?;
     persist(session)?;
     Ok(item_id)
+}
+
+pub(crate) fn active_session() -> Option<u64> {
+    sessions().keys().copied().max()
+}
+
+pub(crate) struct AutofillHit {
+    pub(crate) status: &'static str,
+    pub(crate) ids: Vec<String>,
+    pub(crate) titles: Vec<String>,
+    pub(crate) usernames: Vec<String>,
+    pub(crate) saved_cert: String,
+    pub(crate) seen_cert: String,
+}
+
+pub(crate) fn lookup_autofill(
+    id: u64,
+    package: &str,
+    cert_sha256: &str,
+    host: &str,
+) -> Result<AutofillHit, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let linked = session.opened.body.linked_logins();
+    let apps = linked
+        .iter()
+        .filter(|item| !item.package.is_empty())
+        .map(|item| autofill::SavedApp {
+            id: item.id.clone(),
+            package: item.package.clone(),
+            cert_sha256: item.cert_sha256.clone(),
+        })
+        .collect::<Vec<_>>();
+    let webs = linked
+        .iter()
+        .filter_map(|item| {
+            let host = autofill::host_of(&item.url);
+            autofill::registrable_domain(&host).map(|registrable| autofill::SavedWeb {
+                id: item.id.clone(),
+                registrable,
+            })
+        })
+        .collect::<Vec<_>>();
+    let decision = autofill::decide_fill(package, cert_sha256, host, &apps, &webs);
+    let (status, ids, saved_cert, seen_cert) = match decision {
+        FillDecision::None => ("none", Vec::new(), String::new(), String::new()),
+        FillDecision::Offers(ids) => ("offers", ids, String::new(), String::new()),
+        FillDecision::SignerChanged { saved, seen, ids } => ("signer_changed", ids, saved, seen),
+    };
+    let mut titles = Vec::new();
+    let mut usernames = Vec::new();
+    for item_id in &ids {
+        let item = session.opened.body.get(item_id)?;
+        titles.push(item_field(&item, "title"));
+        usernames.push(item_field(&item, "username"));
+    }
+    Ok(AutofillHit {
+        status,
+        ids,
+        titles,
+        usernames,
+        saved_cert,
+        seen_cert,
+    })
+}
+
+pub(crate) struct AutofillSecret {
+    pub(crate) username: String,
+    pub(crate) password: String,
+}
+
+impl std::fmt::Debug for AutofillSecret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AutofillSecret")
+            .field("username", &self.username)
+            .finish_non_exhaustive()
+    }
+}
+
+pub(crate) fn autofill_secret(id: u64, item_id: &str) -> Result<AutofillSecret, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let item = session.opened.body.get(item_id)?;
+    if item.category != "login" {
+        return Err(Error::InvalidInput);
+    }
+    Ok(AutofillSecret {
+        username: item_field(&item, "username"),
+        password: item_field(&item, "password"),
+    })
+}
+
+pub(crate) struct AutofillSaved {
+    pub(crate) id: String,
+    pub(crate) updated: bool,
+}
+
+pub(crate) fn plan_autofill_save(id: u64, request: &SaveRequest) -> Result<bool, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    Ok(matches!(
+        autofill::plan_save(request, &session.opened.body.linked_logins()),
+        autofill::SavePlan::Update(_)
+    ))
+}
+
+pub(crate) fn commit_autofill_save(
+    id: u64,
+    request: SaveRequest,
+    title: &str,
+    password: String,
+    now_ms: i64,
+) -> Result<AutofillSaved, Error> {
+    if password.is_empty() {
+        return Err(Error::InvalidInput);
+    }
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let (item_id, updated) = session
+        .opened
+        .body
+        .write_autofill_login(&request, title, password, now_ms)?;
+    persist(session)?;
+    Ok(AutofillSaved {
+        id: item_id,
+        updated,
+    })
+}
+
+pub(crate) fn trust_app_signature(
+    id: u64,
+    package: &str,
+    new_cert: &str,
+    password: SecretString,
+    clock: AttemptClock,
+    now_ms: i64,
+) -> Result<(), Error> {
+    confirm_master_password(id, password, clock)?;
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    session
+        .opened
+        .body
+        .trust_package_signer(package, new_cert, now_ms)?;
+    persist(session)
+}
+
+fn item_field(item: &ItemView, key: &str) -> String {
+    item.fields
+        .iter()
+        .find(|field| field.key == key)
+        .map(|field| field.value.clone())
+        .unwrap_or_default()
 }
 
 pub(crate) fn set_favorite(

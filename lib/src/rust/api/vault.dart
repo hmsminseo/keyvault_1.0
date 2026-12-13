@@ -302,6 +302,79 @@ AppFill matchAppLogins({
   certs: certs,
 );
 
+BigInt activeSessionId() => RustLib.instance.api.crateApiVaultActiveSessionId();
+
+FillLookup lookupAutofill({
+  required BigInt sessionId,
+  required String package,
+  required String certSha256,
+  required String host,
+}) => RustLib.instance.api.crateApiVaultLookupAutofill(
+  sessionId: sessionId,
+  package: package,
+  certSha256: certSha256,
+  host: host,
+);
+
+FillCredential autofillCredential({
+  required BigInt sessionId,
+  required String itemId,
+}) => RustLib.instance.api.crateApiVaultAutofillCredential(
+  sessionId: sessionId,
+  itemId: itemId,
+);
+
+/// True when the save would replace the password of an existing login.
+bool autofillSaveWouldUpdate({
+  required BigInt sessionId,
+  required String package,
+  required String certSha256,
+  required String host,
+  required String username,
+}) => RustLib.instance.api.crateApiVaultAutofillSaveWouldUpdate(
+  sessionId: sessionId,
+  package: package,
+  certSha256: certSha256,
+  host: host,
+  username: username,
+);
+
+SaveResult commitAutofillSave({
+  required BigInt sessionId,
+  required String package,
+  required String certSha256,
+  required String host,
+  required String title,
+  required String username,
+  required String password,
+}) => RustLib.instance.api.crateApiVaultCommitAutofillSave(
+  sessionId: sessionId,
+  package: package,
+  certSha256: certSha256,
+  host: host,
+  title: title,
+  username: username,
+  password: password,
+);
+
+Future<void> trustAppSignature({
+  required BigInt sessionId,
+  required String package,
+  required String newCert,
+  required String password,
+  required PlatformInt64 wallMs,
+  required BigInt elapsedMs,
+  required int bootCount,
+}) => RustLib.instance.api.crateApiVaultTrustAppSignature(
+  sessionId: sessionId,
+  package: package,
+  newCert: newCert,
+  password: password,
+  wallMs: wallMs,
+  elapsedMs: elapsedMs,
+  bootCount: bootCount,
+);
+
 int minimumMasterLength() =>
     RustLib.instance.api.crateApiVaultMinimumMasterLength();
 
@@ -426,6 +499,63 @@ class FieldValue {
           key == other.key &&
           value == other.value &&
           sensitive == other.sensitive;
+}
+
+class FillCredential {
+  final String username;
+  final String password;
+
+  const FillCredential({required this.username, required this.password});
+
+  @override
+  int get hashCode => username.hashCode ^ password.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FillCredential &&
+          runtimeType == other.runtimeType &&
+          username == other.username &&
+          password == other.password;
+}
+
+class FillLookup {
+  final String status;
+  final List<String> ids;
+  final List<String> titles;
+  final List<String> usernames;
+  final String savedCert;
+  final String seenCert;
+
+  const FillLookup({
+    required this.status,
+    required this.ids,
+    required this.titles,
+    required this.usernames,
+    required this.savedCert,
+    required this.seenCert,
+  });
+
+  @override
+  int get hashCode =>
+      status.hashCode ^
+      ids.hashCode ^
+      titles.hashCode ^
+      usernames.hashCode ^
+      savedCert.hashCode ^
+      seenCert.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FillLookup &&
+          runtimeType == other.runtimeType &&
+          status == other.status &&
+          ids == other.ids &&
+          titles == other.titles &&
+          usernames == other.usernames &&
+          savedCert == other.savedCert &&
+          seenCert == other.seenCert;
 }
 
 class ItemDetail {
@@ -602,6 +732,24 @@ class PasswordRequest {
           digits == other.digits &&
           symbols == other.symbols &&
           excludeAmbiguous == other.excludeAmbiguous;
+}
+
+class SaveResult {
+  final String id;
+  final bool updated;
+
+  const SaveResult({required this.id, required this.updated});
+
+  @override
+  int get hashCode => id.hashCode ^ updated.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SaveResult &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          updated == other.updated;
 }
 
 class SessionInfo {

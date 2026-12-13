@@ -221,7 +221,7 @@
   "clearClipboard": "Clear clipboard after",
   "seconds15": "15 seconds",
   "clipboardNever": "Never",
-  "autofillIntro": "Autofill would fill logins in other apps. It is not in this version.",
+  "autofillIntro": "Choose Keyvault in Android's autofill settings. Filling stays on this device. A password is used only after you unlock.",
   "autofillService": "Android autofill service",
   "autofillServiceHelp": "Let Android offer saved logins in other apps.",
   "passkeys": "Passkeys",
@@ -346,5 +346,13 @@
   "autofillSignerTitle": "This app's signature changed",
   "autofillSignerBody": "The app asking to be filled is not the one you linked. Keyvault will not offer that login.",
   "autofillDontFill": "Don't fill",
-  "autofillSuggestion": "Example Bank"
+  "autofillSuggestion": "Example Bank",
+  "autofillUpdateTitle": "Update password?",
+  "autofillUpdateBody": "A login for this username is already saved. The password on this device is replaced. Nothing is sent.",
+  "autofillUpdateAction": "Update password",
+  "autofillTrustSignature": "Trust new signature",
+  "autofillTrustBody": "Enter the master password to store the new signature. A fingerprint is not enough for this.",
+  "autofillTrustAction": "Trust and continue",
+  "autofillNoMatch": "No saved login matches this screen.",
+  "autofillHistory": "History"
 }

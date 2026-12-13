@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
+import 'package:keyvault/src/autofill_flow.dart';
 import 'package:keyvault/src/generator_controls.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
@@ -99,6 +100,7 @@ String fieldLabel(AppLocalizations l10n, String key) {
     'phone' => l10n.phone,
     'address' => l10n.address,
     'id_number' => l10n.idNumber,
+    'history' => l10n.autofillHistory,
     _ => key,
   };
 }
@@ -1026,58 +1028,61 @@ class _ItemFormState extends State<ItemForm> {
       ),
       children: [
         for (final entry in _fields.entries) ...[
-          TextField(
-            controller: entry.value,
-            obscureText: _secret(entry.key) && !_visible(entry.key),
-            enableIMEPersonalizedLearning: false,
-            enableSuggestions: false,
-            autocorrect: false,
-            keyboardType: _secretKeyboard(entry.key),
-            minLines: entry.key == 'notes' || entry.key == 'body' ? 2 : 1,
-            maxLines: entry.key == 'password' || _secret(entry.key)
-                ? 1
-                : (entry.key == 'notes' || entry.key == 'body' ? 4 : 1),
-            decoration: InputDecoration(
-              labelText: fieldLabel(l10n, entry.key),
-              suffixIcon: entry.key == 'password' || _secret(entry.key)
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (entry.key == 'password')
+          if (autofillHiddenFields.contains(entry.key))
+            const SizedBox.shrink()
+          else
+            TextField(
+              controller: entry.value,
+              obscureText: _secret(entry.key) && !_visible(entry.key),
+              enableIMEPersonalizedLearning: false,
+              enableSuggestions: false,
+              autocorrect: false,
+              keyboardType: _secretKeyboard(entry.key),
+              minLines: entry.key == 'notes' || entry.key == 'body' ? 2 : 1,
+              maxLines: entry.key == 'password' || _secret(entry.key)
+                  ? 1
+                  : (entry.key == 'notes' || entry.key == 'body' ? 4 : 1),
+              decoration: InputDecoration(
+                labelText: fieldLabel(l10n, entry.key),
+                suffixIcon: entry.key == 'password' || _secret(entry.key)
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (entry.key == 'password')
+                            IconButton(
+                              tooltip: l10n.generatePassword,
+                              onPressed: _fill,
+                              icon: const Icon(Icons.shuffle),
+                            ),
                           IconButton(
-                            tooltip: l10n.generatePassword,
-                            onPressed: _fill,
-                            icon: const Icon(Icons.shuffle),
+                            tooltip: entry.key == 'password'
+                                ? (_visible(entry.key)
+                                      ? l10n.hidePassword
+                                      : l10n.showPassword)
+                                : (_visible(entry.key)
+                                      ? l10n.hideField
+                                      : l10n.showField),
+                            onPressed: () => setState(() {
+                              if (entry.key == 'password') {
+                                _reveal = !_reveal;
+                              } else if (_shown.contains(entry.key)) {
+                                _shown.remove(entry.key);
+                              } else {
+                                _shown.add(entry.key);
+                              }
+                            }),
+                            icon: Icon(
+                              _visible(entry.key)
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                            ),
                           ),
-                        IconButton(
-                          tooltip: entry.key == 'password'
-                              ? (_visible(entry.key)
-                                    ? l10n.hidePassword
-                                    : l10n.showPassword)
-                              : (_visible(entry.key)
-                                    ? l10n.hideField
-                                    : l10n.showField),
-                          onPressed: () => setState(() {
-                            if (entry.key == 'password') {
-                              _reveal = !_reveal;
-                            } else if (_shown.contains(entry.key)) {
-                              _shown.remove(entry.key);
-                            } else {
-                              _shown.add(entry.key);
-                            }
-                          }),
-                          icon: Icon(
-                            _visible(entry.key)
-                                ? Icons.visibility_off
-                                : Icons.visibility,
-                          ),
-                        ),
-                      ],
-                    )
-                  : null,
+                        ],
+                      )
+                    : null,
+              ),
+              onChanged: (_) => setState(() {}),
             ),
-            onChanged: (_) => setState(() {}),
-          ),
           if (entry.key == 'password' && password.isNotEmpty) ...[
             const SizedBox(height: 8),
             StrengthMeter(
@@ -1251,6 +1256,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         for (final field in item.fields)
           if (field.key != 'title' &&
               field.key != 'totp' &&
+              field.key != 'android_package' &&
+              field.key != 'android_cert' &&
               field.value.isNotEmpty)
             _valueRow(context, l10n, field),
         const SizedBox(height: 16),

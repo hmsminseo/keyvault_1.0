@@ -12,3 +12,9 @@ the full licence is at https://mozilla.org/MPL/2.0/.
 This is data, not a crate. Keyvault uses it only to find the registrable
 domain (eTLD+1) of a site before offering a saved login. A login is never
 offered for a different registrable domain.
+
+Refresh the snapshot with each app update:
+
+    tool/refresh_public_suffix.sh
+
+Then set the date in this note to the VERSION line in the downloaded file.

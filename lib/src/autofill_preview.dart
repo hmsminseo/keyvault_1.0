@@ -20,6 +20,9 @@ class AutofillSettingsPreview extends StatelessWidget {
           const SizedBox(height: 16),
           GlassPanel(
             radius: 20,
+            fill: Theme.of(context).brightness == Brightness.light
+                ? const Color(0xF7FFFFFF)
+                : null,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             child: Column(
               children: [

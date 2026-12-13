@@ -595,13 +595,124 @@ pub fn match_app_logins(
             saved_cert: String::new(),
             seen_cert: String::new(),
         },
-        autofill::AppMatch::SignerChanged { saved, seen } => AppFill {
+        autofill::AppMatch::SignerChanged { saved, seen, ids } => AppFill {
             status: "signer_changed".to_string(),
-            ids: Vec::new(),
+            ids,
             saved_cert: saved,
             seen_cert: seen,
         },
     }
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn active_session_id() -> u64 {
+    session::active_session().unwrap_or(0)
+}
+
+pub struct FillLookup {
+    pub status: String,
+    pub ids: Vec<String>,
+    pub titles: Vec<String>,
+    pub usernames: Vec<String>,
+    pub saved_cert: String,
+    pub seen_cert: String,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn lookup_autofill(
+    session_id: u64,
+    package: String,
+    cert_sha256: String,
+    host: String,
+) -> Result<FillLookup, String> {
+    session::lookup_autofill(session_id, &package, &cert_sha256, &host)
+        .map(|hit| FillLookup {
+            status: hit.status.to_string(),
+            ids: hit.ids,
+            titles: hit.titles,
+            usernames: hit.usernames,
+            saved_cert: hit.saved_cert,
+            seen_cert: hit.seen_cert,
+        })
+        .map_err(Error::token)
+}
+
+pub struct FillCredential {
+    pub username: String,
+    pub password: String,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn autofill_credential(session_id: u64, item_id: String) -> Result<FillCredential, String> {
+    session::autofill_secret(session_id, &item_id)
+        .map(|secret| FillCredential {
+            username: secret.username,
+            password: secret.password,
+        })
+        .map_err(Error::token)
+}
+
+pub struct SaveResult {
+    pub id: String,
+    pub updated: bool,
+}
+
+/// True when the save would replace the password of an existing login.
+#[flutter_rust_bridge::frb(sync)]
+pub fn autofill_save_would_update(
+    session_id: u64,
+    package: String,
+    cert_sha256: String,
+    host: String,
+    username: String,
+) -> Result<bool, String> {
+    let request = autofill::SaveRequest {
+        package,
+        cert_sha256,
+        host,
+        username,
+    };
+    session::plan_autofill_save(session_id, &request).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn commit_autofill_save(
+    session_id: u64,
+    package: String,
+    cert_sha256: String,
+    host: String,
+    title: String,
+    username: String,
+    password: String,
+) -> Result<SaveResult, String> {
+    let request = autofill::SaveRequest {
+        package,
+        cert_sha256,
+        host,
+        username,
+    };
+    session::commit_autofill_save(session_id, request, &title, password, now_ms())
+        .map(|saved| SaveResult {
+            id: saved.id,
+            updated: saved.updated,
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb]
+pub async fn trust_app_signature(
+    session_id: u64,
+    package: String,
+    new_cert: String,
+    password: String,
+    wall_ms: i64,
+    elapsed_ms: u64,
+    boot_count: u32,
+) -> Result<(), String> {
+    let password = SecretString::from(password);
+    let clock = attempt_clock(wall_ms, elapsed_ms, boot_count);
+    session::trust_app_signature(session_id, &package, &new_cert, password, clock, now_ms())
+        .map_err(Error::token)
 }
 
 // Silence a warning if a future edit stops calling the crypto module from

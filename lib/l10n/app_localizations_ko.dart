@@ -650,7 +650,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get clipboardNever => '안 함';
 
   @override
-  String get autofillIntro => '자동 입력은 다른 앱의 로그인 칸을 채웁니다. 이 버전에는 없습니다.';
+  String get autofillIntro =>
+      'Android 자동 입력 설정에서 Keyvault를 고르세요. 채우기는 이 기기에서만 이루어지고, 잠금을 푼 뒤에만 비밀번호를 씁니다.';
 
   @override
   String get autofillService => 'Android 자동 입력 서비스';
@@ -1021,4 +1022,29 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get autofillSuggestion => '예시 은행';
+
+  @override
+  String get autofillUpdateTitle => '비밀번호를 업데이트할까요?';
+
+  @override
+  String get autofillUpdateBody =>
+      '이 사용자 이름의 로그인이 이미 있습니다. 이 기기의 비밀번호만 바꿉니다. 아무것도 보내지 않습니다.';
+
+  @override
+  String get autofillUpdateAction => '비밀번호 업데이트';
+
+  @override
+  String get autofillTrustSignature => '새 서명 신뢰';
+
+  @override
+  String get autofillTrustBody => '새 서명을 저장하려면 마스터 비밀번호를 입력하세요. 지문으로는 부족합니다.';
+
+  @override
+  String get autofillTrustAction => '신뢰하고 계속';
+
+  @override
+  String get autofillNoMatch => '이 화면에 맞는 저장된 로그인이 없습니다.';
+
+  @override
+  String get autofillHistory => '기록';
 }

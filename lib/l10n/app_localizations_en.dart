@@ -662,7 +662,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autofillIntro =>
-      'Autofill would fill logins in other apps. It is not in this version.';
+      'Choose Keyvault in Android\'s autofill settings. Filling stays on this device. A password is used only after you unlock.';
 
   @override
   String get autofillService => 'Android autofill service';
@@ -1059,4 +1059,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autofillSuggestion => 'Example Bank';
+
+  @override
+  String get autofillUpdateTitle => 'Update password?';
+
+  @override
+  String get autofillUpdateBody =>
+      'A login for this username is already saved. The password on this device is replaced. Nothing is sent.';
+
+  @override
+  String get autofillUpdateAction => 'Update password';
+
+  @override
+  String get autofillTrustSignature => 'Trust new signature';
+
+  @override
+  String get autofillTrustBody =>
+      'Enter the master password to store the new signature. A fingerprint is not enough for this.';
+
+  @override
+  String get autofillTrustAction => 'Trust and continue';
+
+  @override
+  String get autofillNoMatch => 'No saved login matches this screen.';
+
+  @override
+  String get autofillHistory => 'History';
 }

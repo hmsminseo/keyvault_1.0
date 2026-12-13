@@ -19,6 +19,10 @@
 -keep class com.mr.flutter.plugin.filepicker.** { *; }
 -keep class com.it_nomads.fluttersecurestorage.** { *; }
 
+-keep class app.keyvault.keyvault.KeyvaultAutofillService { *; }
+-keep class app.keyvault.keyvault.AutofillActivity { *; }
+-keep class androidx.autofill.** { *; }
+
 -keep class androidx.biometric.** { *; }
 -keep class androidx.security.crypto.** { *; }
 -dontwarn androidx.biometric.**

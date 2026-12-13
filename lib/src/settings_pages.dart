@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:keyvault/app_name.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
+import 'package:keyvault/src/autofill_flow.dart';
 import 'package:keyvault/src/breach_prompt.dart';
 import 'package:keyvault/src/device_status.dart';
 import 'package:keyvault/src/glass.dart';
@@ -253,7 +254,8 @@ class SettingsPageBody extends StatelessWidget {
       children: [
         Text(l10n.autofillIntro),
         const SizedBox(height: 12),
-        _soon(context, l10n, l10n.autofillService, l10n.autofillServiceHelp),
+        const AutofillServiceRow(),
+        const SizedBox(height: 8),
         _soon(context, l10n, l10n.passkeys, l10n.passkeysHelp),
         _soon(context, l10n, l10n.autoCopyTotp, l10n.autoCopyTotpHelp),
         _soon(
@@ -697,4 +699,75 @@ IconData _settingsForward(BuildContext context) {
   return Directionality.of(context) == TextDirection.rtl
       ? Icons.chevron_left
       : Icons.chevron_right;
+}
+
+/// Opens Android's autofill picker and shows whether Keyvault is the service.
+class AutofillServiceRow extends StatefulWidget {
+  const AutofillServiceRow({super.key});
+
+  @override
+  State<AutofillServiceRow> createState() => _AutofillServiceRowState();
+}
+
+class _AutofillServiceRowState extends State<AutofillServiceRow>
+    with WidgetsBindingObserver {
+  bool _enabled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    try {
+      final enabled = await autofillChannel.invokeMethod<bool>('status');
+      if (mounted) {
+        setState(() => _enabled = enabled == true);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _enabled = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final light = Theme.of(context).brightness == Brightness.light;
+    return GlassPanel(
+      radius: 20,
+      blur: true,
+      fill: light ? const Color(0xF7FFFFFF) : null,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      child: ListTile(
+        tileColor: Colors.transparent,
+        title: Text(l10n.autofillSetService),
+        subtitle: Text(l10n.autofillSetServiceHelp),
+        trailing: Text(
+          _enabled ? l10n.autofillStatusOn : l10n.autofillStatusOff,
+        ),
+        onTap: () async {
+          try {
+            await autofillChannel.invokeMethod<void>('enable');
+          } catch (_) {}
+        },
+      ),
+    );
+  }
 }

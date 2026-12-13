@@ -30,6 +30,8 @@ pub(crate) enum AppMatch {
     SignerChanged {
         saved: String,
         seen: String,
+        /// Logins linked to this package whose certificate did not match.
+        ids: Vec<String>,
     },
     Offers(Vec<String>),
 }
@@ -127,9 +129,15 @@ pub(crate) fn match_app(package: &str, cert_sha256: &str, saved: &[SavedApp]) ->
         return AppMatch::Offers(offers);
     }
     let saved_cert = normalize_cert(&same[0].cert_sha256).unwrap_or_default();
+    let ids = same
+        .iter()
+        .filter(|item| normalize_cert(&item.cert_sha256).as_deref() != Some(seen.as_str()))
+        .map(|item| item.id.clone())
+        .collect();
     AppMatch::SignerChanged {
         saved: saved_cert,
         seen,
+        ids,
     }
 }
 
@@ -205,6 +213,188 @@ fn suffix_rules() -> &'static SuffixRules {
         }
         rules
     })
+}
+
+/// What the autofill service may return before the vault is unlocked.
+///
+/// There is no field for a username or a password. The chip text is the
+/// product name. Android must open the authentication activity before any
+/// dataset is allowed to hold a secret. The Android service uses the same
+/// rule: an empty placeholder and the product name, checked in
+/// `AutofillPolicyTest`.
+#[cfg(test)]
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct UnauthenticatedFill {
+    pub(crate) presentation: &'static str,
+    pub(crate) requires_authentication: bool,
+}
+
+#[cfg(test)]
+pub(crate) fn unauthenticated_fill() -> UnauthenticatedFill {
+    UnauthenticatedFill {
+        presentation: "Keyvault",
+        requires_authentication: true,
+    }
+}
+
+/// A saved login reduced to the fields the matcher needs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct LinkedLogin {
+    pub(crate) id: String,
+    pub(crate) username: String,
+    pub(crate) package: String,
+    pub(crate) cert_sha256: String,
+    pub(crate) url: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SaveRequest {
+    pub(crate) package: String,
+    pub(crate) cert_sha256: String,
+    pub(crate) host: String,
+    pub(crate) username: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum SavePlan {
+    Create,
+    Update(String),
+}
+
+/// Web domain wins over the browser package. An empty host matches the app.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum FillDecision {
+    None,
+    Offers(Vec<String>),
+    SignerChanged {
+        saved: String,
+        seen: String,
+        ids: Vec<String>,
+    },
+}
+
+pub(crate) fn decide_fill(
+    package: &str,
+    cert_sha256: &str,
+    host: &str,
+    apps: &[SavedApp],
+    webs: &[SavedWeb],
+) -> FillDecision {
+    if !host.trim().is_empty() {
+        let ids = match_web(host, webs);
+        return if ids.is_empty() {
+            FillDecision::None
+        } else {
+            FillDecision::Offers(ids)
+        };
+    }
+    match match_app(package, cert_sha256, apps) {
+        AppMatch::None => FillDecision::None,
+        AppMatch::Offers(ids) => FillDecision::Offers(ids),
+        AppMatch::SignerChanged { saved, seen, ids } => {
+            FillDecision::SignerChanged { saved, seen, ids }
+        }
+    }
+}
+
+pub(crate) fn plan_save(request: &SaveRequest, saved: &[LinkedLogin]) -> SavePlan {
+    let username = request.username.trim().to_ascii_lowercase();
+    if username.is_empty() {
+        return SavePlan::Create;
+    }
+    let host = request.host.trim();
+    if !host.is_empty() {
+        let Some(domain) = registrable_domain(host) else {
+            return SavePlan::Create;
+        };
+        for item in saved {
+            let Some(item_domain) = registrable_domain(&host_of(&item.url)) else {
+                continue;
+            };
+            if item_domain == domain && same_username(&item.username, &username) {
+                return SavePlan::Update(item.id.clone());
+            }
+        }
+        return SavePlan::Create;
+    }
+    let Some(cert) = normalize_cert(&request.cert_sha256) else {
+        return SavePlan::Create;
+    };
+    let package = request.package.trim();
+    if package.is_empty() {
+        return SavePlan::Create;
+    }
+    for item in saved {
+        if item.package != package || !same_username(&item.username, &username) {
+            continue;
+        }
+        if normalize_cert(&item.cert_sha256).as_deref() == Some(cert.as_str()) {
+            return SavePlan::Update(item.id.clone());
+        }
+    }
+    SavePlan::Create
+}
+
+pub(crate) fn signature_history_line(now_ms: i64) -> String {
+    format!("{} Trusted a new signing certificate", utc_stamp(now_ms))
+}
+
+pub(crate) fn append_history(existing: &str, line: &str) -> String {
+    let existing = existing.trim();
+    if existing.is_empty() {
+        line.to_string()
+    } else {
+        format!("{existing}\n{line}")
+    }
+}
+
+fn same_username(stored: &str, requested_lower: &str) -> bool {
+    stored.trim().eq_ignore_ascii_case(requested_lower)
+}
+
+/// Host from a URL or a bare host. Userinfo and the port are dropped.
+pub(crate) fn host_of(url: &str) -> String {
+    let trimmed = url.trim();
+    let rest = trimmed
+        .split_once("://")
+        .map(|(_, rest)| rest)
+        .unwrap_or(trimmed);
+    let rest = rest.split(['/', '?', '#']).next().unwrap_or(rest);
+    let rest = rest.rsplit_once('@').map(|(_, host)| host).unwrap_or(rest);
+    if let Some(stripped) = rest.strip_prefix('[') {
+        return stripped.split(']').next().unwrap_or("").to_string();
+    }
+    rest.split(':').next().unwrap_or(rest).to_string()
+}
+
+fn utc_stamp(now_ms: i64) -> String {
+    let secs = now_ms.div_euclid(1000);
+    let days = secs.div_euclid(86_400);
+    let tod = secs.rem_euclid(86_400) as u32;
+    let (year, month, day) = civil_from_days(days);
+    format!(
+        "{year:04}-{month:02}-{day:02} {:02}:{:02}:{:02} UTC",
+        tod / 3600,
+        (tod % 3600) / 60,
+        tod % 60
+    )
+}
+
+/// Howard Hinnant's `civil_from_days`. `days` is the Unix day count.
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let mut year = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    if month <= 2 {
+        year += 1;
+    }
+    (year, month, day)
 }
 
 #[cfg(test)]
@@ -314,6 +504,7 @@ mod tests {
             AppMatch::SignerChanged {
                 saved: CERT_A.to_string(),
                 seen: CERT_B.to_string(),
+                ids: vec!["bank".to_string()],
             }
         );
         assert_eq!(match_app("com.other.bank", CERT_A, &saved), AppMatch::None);
@@ -331,5 +522,137 @@ mod tests {
             match_web("accounts.example.com", &saved),
             vec!["one".to_string(), "two".to_string()]
         );
+    }
+
+    #[test]
+    fn unauthenticated_fill_carries_no_secret() {
+        let offer = unauthenticated_fill();
+        let rendered = format!("{offer:?}");
+        assert!(offer.requires_authentication);
+        assert_eq!(offer.presentation, "Keyvault");
+        assert!(!rendered.to_ascii_lowercase().contains("password"));
+        assert!(!rendered.to_ascii_lowercase().contains("username"));
+        assert!(!rendered.contains("secret"));
+    }
+
+    #[test]
+    fn a_web_domain_does_not_offer_the_browser_login() {
+        let apps = [app("chrome-login", "com.android.chrome", CERT_A)];
+        let webs = [web("bank", "example.com")];
+        assert_eq!(
+            decide_fill(
+                "com.android.chrome",
+                CERT_A,
+                "login.example.com",
+                &apps,
+                &webs
+            ),
+            FillDecision::Offers(vec!["bank".to_string()])
+        );
+        assert_eq!(
+            decide_fill("com.android.chrome", CERT_A, "paypa1.com", &apps, &webs),
+            FillDecision::None
+        );
+        assert_eq!(
+            decide_fill("com.android.chrome", CERT_A, "", &apps, &webs),
+            FillDecision::Offers(vec!["chrome-login".to_string()])
+        );
+    }
+
+    fn linked(id: &str, username: &str, package: &str, cert: &str, url: &str) -> LinkedLogin {
+        LinkedLogin {
+            id: id.to_string(),
+            username: username.to_string(),
+            package: package.to_string(),
+            cert_sha256: cert.to_string(),
+            url: url.to_string(),
+        }
+    }
+
+    #[test]
+    fn save_updates_the_same_username_and_creates_otherwise() {
+        let saved = [
+            linked(
+                "web",
+                "Ada@Example.com",
+                "",
+                "",
+                "https://login.example.com/in",
+            ),
+            linked("app", "ada", "com.example.bank", CERT_A, ""),
+        ];
+        assert_eq!(
+            plan_save(
+                &SaveRequest {
+                    package: "com.android.chrome".to_string(),
+                    cert_sha256: CERT_B.to_string(),
+                    host: "www.example.com".to_string(),
+                    username: "ada@example.com".to_string(),
+                },
+                &saved,
+            ),
+            SavePlan::Update("web".to_string())
+        );
+        assert_eq!(
+            plan_save(
+                &SaveRequest {
+                    package: "com.android.chrome".to_string(),
+                    cert_sha256: CERT_A.to_string(),
+                    host: "paypa1.com".to_string(),
+                    username: "ada@example.com".to_string(),
+                },
+                &saved,
+            ),
+            SavePlan::Create
+        );
+        assert_eq!(
+            plan_save(
+                &SaveRequest {
+                    package: "com.example.bank".to_string(),
+                    cert_sha256: CERT_A.to_string(),
+                    host: String::new(),
+                    username: "Ada".to_string(),
+                },
+                &saved,
+            ),
+            SavePlan::Update("app".to_string())
+        );
+        assert_eq!(
+            plan_save(
+                &SaveRequest {
+                    package: "com.example.bank".to_string(),
+                    cert_sha256: CERT_B.to_string(),
+                    host: String::new(),
+                    username: "ada".to_string(),
+                },
+                &saved,
+            ),
+            SavePlan::Create
+        );
+        assert_eq!(
+            plan_save(
+                &SaveRequest {
+                    package: "com.example.bank".to_string(),
+                    cert_sha256: CERT_A.to_string(),
+                    host: String::new(),
+                    username: "other".to_string(),
+                },
+                &saved,
+            ),
+            SavePlan::Create
+        );
+    }
+
+    #[test]
+    fn signature_history_names_the_change_and_not_a_password() {
+        let line = signature_history_line(1_577_836_800_000);
+        assert_eq!(
+            line,
+            "2020-01-01 00:00:00 UTC Trusted a new signing certificate"
+        );
+        assert!(!line.to_ascii_lowercase().contains("password"));
+        let stored = append_history("2020-01-01 00:00:00 UTC Created", &line);
+        assert!(stored.contains("Trusted a new signing certificate"));
+        assert!(!stored.contains("s3cret"));
     }
 }

@@ -122,7 +122,7 @@ Merge rules, in order: higher revision wins; if the revision ties, the later tim
 - TOTP codes with a countdown. SHA-1, 6 digits, 30 seconds, unless an `otpauth://` URI says otherwise.
 - Offline audit for weak, reused, and old passwords (the age is configurable). Items that already have a TOTP secret are listed as 2FA supported. Compromised and breached checks need a network service and are shown as coming later. This build does not open a socket.
 - Export and import of the same encrypted file, through the system file picker.
-- Settings: vault, general (language and light or dark theme; dark is the default), security (auto-lock and biometrics), an autofill placeholder, advanced, help, and about.
+- Settings: vault, general (language and light or dark theme; dark is the default), security (auto-lock and biometrics), Android autofill, advanced, help, and about.
 - English and Korean from the start (`lib/l10n`), no hard-coded UI strings, directional layout, Pretendard Regular and Bold (Latin and the full Hangul syllable block), large text, and screen-reader labels.
 
 Passphrases use the [EFF large wordlist](https://www.eff.org/deeplinks/2016/07/new-wordlists-random-passphrases) (CC BY 3.0). Pretendard is under the SIL Open Font License; see `assets/fonts/OFL.txt` and `assets/fonts/NOTICE.txt`.
@@ -145,7 +145,13 @@ Unlock and vault encryption run on a Rust worker (`async` bridge calls) so the U
 
 The release APK is arm64-v8a only. It is signed with the release keystore when that is configured, and with the debug keystore otherwise. Symbols are written outside the repo with `--split-debug-info`. Screenshots of All Items, Browse, Audit, Settings, a login, and Add item with the generator, in English and Korean, at 412×915, 915×412, and 1280×800, are in `docs/screenshots/`. They were taken from the Linux build because this environment has no Android emulator. They use fake demo items only.
 
-Not in this phase, and not started: Android autofill, Google Drive sync, LAN sync, a desktop product, and a browser extension. There is no web build.
+Android autofill is in v1.0.17. Not started: Google Drive sync, LAN sync, a desktop product, and a browser extension. There is no web build.
+
+## Autofill
+
+Keyvault registers an Android autofill service. On a Samsung Galaxy S25 Ultra: open Keyvault, Settings, Autofill, and tap "Set as autofill service". Android opens its picker. Choose Keyvault. The row then reads On. Filling a login asks for a fingerprint or the master password before any password leaves the vault. A changed app signature is blocked until the master password is entered. One-time codes are not filled.
+
+The public suffix list is bundled and refreshed with each app update. Run `tool/refresh_public_suffix.sh`, then set the snapshot date in `rust/src/core/PUBLIC_SUFFIX_NOTICE.txt`. The list is MPL-2.0 data, not a crate.
 
 ## Caveats
 

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:keyvault/src/autofill_flow.dart';
 import 'package:keyvault/src/biometric_store.dart';
 import 'package:keyvault/src/keyvault_app.dart';
 import 'package:keyvault/src/rust/frb_generated.dart';
@@ -9,6 +10,24 @@ import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
+
+@pragma('vm:entry-point')
+Future<void> autofillMain() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isAndroid) {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
+  await RustLib.init();
+  final settings = await SettingsStore.load();
+  final path = await _vaultPath();
+  runApp(
+    AutofillApp(
+      vaultPath: path,
+      settings: settings,
+      biometrics: PlatformBiometric(),
+    ),
+  );
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

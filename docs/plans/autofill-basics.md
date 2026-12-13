@@ -2,7 +2,7 @@
 
 Keyvault should fill a login in another Android app, or in Chrome, and offer to save a new one. The vault stays offline. A password never leaves the vault until the user has just unlocked.
 
-This is the plan for that slice. It is not built as a system service yet. The matching rules are in the Rust core so they can be tested. The screens in this branch are previews.
+v1.0.17 builds this slice. The matching rules stay in the Rust core. Kotlin only reads the Android structure and returns an authentication intent. A dataset holds a username or password only after unlock.
 
 ## Goal
 
@@ -56,9 +56,9 @@ No new Rust crate. The suffix list is data, under MPL 2.0, noted in `rust/src/co
 ## Risks and decisions
 
 - Chrome only supplies a domain when the service declares compatibility mode. That declaration has to be in the manifest or Chrome will not send `webDomain`, and web matching will not run.
-- The public suffix list goes stale. This snapshot is 2026-12-12. A later update is a data drop, not a behaviour change. Harris should say how often to refresh it.
-- A signer change currently blocks the fill. Harris may want a second step, after unlock, that says "this is still the app I trust" and stores the new certificate. That is not in this slice.
-- Saving always creates a login. Updating an existing login for the same app or domain is not decided.
+- The public suffix list is refreshed with each app update. Run `tool/refresh_public_suffix.sh` and set the date in `rust/src/core/PUBLIC_SUFFIX_NOTICE.txt`. This snapshot is 2026-12-12.
+- A signer change blocks the fill. "Don't fill" is the primary button. "Trust new signature" asks for the master password, not a fingerprint, then stores the new certificate and appends a history line.
+- Saving updates the password when a login already exists for the same app or domain and the same username. Otherwise it creates a login. Both happen only after unlock.
 - One-time codes stay out. The "fill TOTP" row stays Coming soon.
 - Inline suggestions are drawn by the IME. Keyvault can only supply the text Android shows in the chip. The preview is not the real chip.
 - `FLAG_SECURE` hides these screens from recents and screenshots. That is intended. It also means a user cannot screenshot the unlock screen to ask for help.

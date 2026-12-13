@@ -1829,6 +1829,63 @@ void main() {
     skip: (Platform.environment['KEYVAULT_AUTOFILL_SHOTS'] ?? '').isEmpty,
     timeout: const Timeout(Duration(minutes: 2)),
   );
+
+  testWidgets(
+    'writes the v17 settings autofill screenshots',
+    (tester) async {
+      final dir = Platform.environment['KEYVAULT_V17_SHOTS']!;
+      Directory(dir).createSync(recursive: true);
+      await _loadPreviewFonts(tester);
+      const logical = Size(412, 893);
+      const ratio = 1080 / 412;
+      const channel = MethodChannel('app.keyvault/autofill');
+
+      Future<void> shoot({
+        required bool light,
+        required bool enabled,
+        required String name,
+      }) async {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async {
+            if (call.method == 'status') {
+              return enabled;
+            }
+            return null;
+          },
+        );
+        await _pump(
+          tester,
+          screenshot: 'settings',
+          lightOnly: false,
+          liquidGlass: true,
+          light: light,
+          locale: const Locale('en'),
+          size: logical,
+        );
+        await tester.tap(find.text('Autofill'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text('Set as autofill service'), findsOneWidget);
+        expect(find.text(enabled ? 'On' : 'Off'), findsOneWidget);
+        expect(find.text('Autofill using accessibility'), findsOneWidget);
+        await _savePng(tester, '$dir/$name', pixelRatio: ratio);
+      }
+
+      await shoot(
+        light: true,
+        enabled: false,
+        name: 'settings-autofill-light.png',
+      );
+      await shoot(
+        light: false,
+        enabled: true,
+        name: 'settings-autofill-dark.png',
+      );
+    },
+    skip: (Platform.environment['KEYVAULT_V17_SHOTS'] ?? '').isEmpty,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 }
 
 RenderRepaintBoundary _fullBoundary(WidgetTester tester) {

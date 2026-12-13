@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use zeroize::Zeroize;
 
+use super::autofill::{self, LinkedLogin, SavePlan, SaveRequest};
 use super::error::Error;
 use super::share::SharingRecord;
 
@@ -195,7 +196,17 @@ pub(crate) fn wipe_secrets(body: &mut VaultBody) {
 
 pub(crate) fn blank_fields(category: &str) -> Result<Vec<Field>, Error> {
     let keys: &[&str] = match category {
-        "login" => &["title", "username", "password", "url", "notes", "totp"],
+        "login" => &[
+            "title",
+            "username",
+            "password",
+            "url",
+            "notes",
+            "totp",
+            "android_package",
+            "android_cert",
+            "history",
+        ],
         "card" => &["title", "holder", "number", "expiry", "cvv", "notes"],
         "password" => &["title", "password", "notes"],
         "note" => &["title", "body"],
@@ -449,6 +460,170 @@ impl VaultBody {
             revision: item.revision,
             modified_ms: item.modified_ms,
         })
+    }
+
+    pub(crate) fn linked_logins(&self) -> Vec<LinkedLogin> {
+        self.items
+            .iter()
+            .filter(|item| !item.deleted && item.category == "login")
+            .map(|item| LinkedLogin {
+                id: item.id.clone(),
+                username: field_value(item, "username").to_string(),
+                package: field_value(item, "android_package").to_string(),
+                cert_sha256: field_value(item, "android_cert").to_string(),
+                url: field_value(item, "url").to_string(),
+            })
+            .collect()
+    }
+
+    /// Create a login, or replace the password of the login [plan_save] chose.
+    /// Returns the item id and whether an existing login was updated.
+    pub(crate) fn write_autofill_login(
+        &mut self,
+        request: &SaveRequest,
+        title: &str,
+        password: String,
+        now_ms: i64,
+    ) -> Result<(String, bool), Error> {
+        let plan = autofill::plan_save(request, &self.linked_logins());
+        let (id, updated, mut draft) = match &plan {
+            SavePlan::Update(id) => {
+                let existing = self.get(id)?;
+                let draft = draft_from_view(&existing);
+                (draft.id.clone(), true, draft)
+            }
+            SavePlan::Create => (None, false, blank_login_draft()),
+        };
+        set_field(&mut draft.fields, "password", password);
+        if !updated {
+            let title = if title.trim().is_empty() {
+                request.username.trim().to_string()
+            } else {
+                title.trim().to_string()
+            };
+            set_field(&mut draft.fields, "title", title);
+            set_field(
+                &mut draft.fields,
+                "username",
+                request.username.trim().to_string(),
+            );
+        }
+        let host = request.host.trim();
+        if !host.is_empty() {
+            if let Some(domain) = autofill::registrable_domain(host) {
+                set_field(&mut draft.fields, "url", format!("https://{domain}"));
+            }
+        } else if !request.package.trim().is_empty() {
+            set_field(
+                &mut draft.fields,
+                "android_package",
+                request.package.trim().to_string(),
+            );
+            if let Some(cert) = normalized_or_empty(&request.cert_sha256) {
+                set_field(&mut draft.fields, "android_cert", cert);
+            }
+        }
+        draft.id = id;
+        let saved = self.upsert(draft, now_ms)?;
+        Ok((saved, updated))
+    }
+
+    /// Store [new_cert] on every login linked to [package] and append history.
+    /// The password field is not read and is not written into history.
+    pub(crate) fn trust_package_signer(
+        &mut self,
+        package: &str,
+        new_cert: &str,
+        now_ms: i64,
+    ) -> Result<usize, Error> {
+        let package = package.trim();
+        let Some(cert) = normalized_or_empty(new_cert) else {
+            return Err(Error::InvalidInput);
+        };
+        if package.is_empty() {
+            return Err(Error::InvalidInput);
+        }
+        let ids: Vec<String> = self
+            .linked_logins()
+            .into_iter()
+            .filter(|item| item.package == package)
+            .map(|item| item.id)
+            .collect();
+        let mut updated = 0usize;
+        let line = autofill::signature_history_line(now_ms);
+        for id in ids {
+            let existing = self.get(&id)?;
+            let current = existing
+                .fields
+                .iter()
+                .find(|field| field.key == "android_cert")
+                .map(|field| field.value.as_str())
+                .unwrap_or("");
+            if normalized_or_empty(current).as_deref() == Some(cert.as_str()) {
+                continue;
+            }
+            let mut draft = draft_from_view(&existing);
+            let history = existing
+                .fields
+                .iter()
+                .find(|field| field.key == "history")
+                .map(|field| field.value.as_str())
+                .unwrap_or("");
+            set_field(&mut draft.fields, "android_cert", cert.clone());
+            set_field(
+                &mut draft.fields,
+                "history",
+                autofill::append_history(history, &line),
+            );
+            self.upsert(draft, now_ms)?;
+            updated += 1;
+        }
+        if updated == 0 {
+            return Err(Error::NotFound);
+        }
+        Ok(updated)
+    }
+}
+
+fn normalized_or_empty(value: &str) -> Option<String> {
+    let hex: String = value
+        .chars()
+        .filter(|c| *c != ':' && !c.is_whitespace())
+        .flat_map(|c| c.to_lowercase())
+        .collect();
+    if hex.len() == 64 && hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        Some(hex)
+    } else {
+        None
+    }
+}
+
+fn blank_login_draft() -> ItemDraft {
+    ItemDraft {
+        id: None,
+        category: "login".to_string(),
+        favorite: false,
+        tags: Vec::new(),
+        audit_excluded: false,
+        fields: blank_fields("login").unwrap_or_default(),
+    }
+}
+
+fn draft_from_view(existing: &ItemView) -> ItemDraft {
+    let mut fields = existing.fields.clone();
+    let template = blank_fields("login").unwrap_or_default();
+    for field in template {
+        if !fields.iter().any(|own| own.key == field.key) {
+            fields.push(field);
+        }
+    }
+    ItemDraft {
+        id: Some(existing.id.clone()),
+        category: existing.category.clone(),
+        favorite: existing.favorite,
+        tags: existing.tags.clone(),
+        audit_excluded: existing.audit_excluded,
+        fields,
     }
 }
 
@@ -1000,5 +1175,54 @@ mod tests {
             "SEARCH_1000_CACHED_MS={}",
             again.elapsed().as_secs_f64() * 1000.0
         );
+    }
+
+    #[test]
+    fn trusting_a_new_signer_updates_the_cert_and_leaves_the_password() {
+        let mut body = VaultBody::empty("vault".to_string());
+        let old = "21054eab1be2a2e09f85016e1f298709686a4854b244bb6a5a134ea14deec8b7";
+        let new = "00000000000000000000000000000000000000000000000000000000000000ab";
+        let created = body
+            .write_autofill_login(
+                &SaveRequest {
+                    package: "com.example.bank".to_string(),
+                    cert_sha256: old.to_string(),
+                    host: String::new(),
+                    username: "ada".to_string(),
+                },
+                "Example Bank",
+                "s3cret-password".to_string(),
+                1_577_836_800_000,
+            )
+            .unwrap();
+        assert!(!created.1);
+        let updated = body
+            .write_autofill_login(
+                &SaveRequest {
+                    package: "com.example.bank".to_string(),
+                    cert_sha256: old.to_string(),
+                    host: String::new(),
+                    username: "ada".to_string(),
+                },
+                "Example Bank",
+                "new-password".to_string(),
+                1_577_836_900_000,
+            )
+            .unwrap();
+        assert!(updated.1);
+        assert_eq!(updated.0, created.0);
+        assert_eq!(
+            body.get(&created.0).unwrap().value("password"),
+            "new-password"
+        );
+        body.trust_package_signer("com.example.bank", new, 1_577_837_000_000)
+            .unwrap();
+        let item = body.get(&created.0).unwrap();
+        assert_eq!(item.value("android_cert"), new);
+        assert_eq!(item.value("password"), "new-password");
+        let history = item.value("history");
+        assert!(history.contains("Trusted a new signing certificate"));
+        assert!(!history.contains("new-password"));
+        assert!(!history.contains("s3cret"));
     }
 }

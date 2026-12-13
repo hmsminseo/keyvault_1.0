@@ -1340,7 +1340,7 @@ abstract class AppLocalizations {
   /// No description provided for @autofillIntro.
   ///
   /// In en, this message translates to:
-  /// **'Autofill would fill logins in other apps. It is not in this version.'**
+  /// **'Choose Keyvault in Android\'s autofill settings. Filling stays on this device. A password is used only after you unlock.'**
   String get autofillIntro;
 
   /// No description provided for @autofillService.
@@ -2056,6 +2056,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Example Bank'**
   String get autofillSuggestion;
+
+  /// No description provided for @autofillUpdateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update password?'**
+  String get autofillUpdateTitle;
+
+  /// No description provided for @autofillUpdateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A login for this username is already saved. The password on this device is replaced. Nothing is sent.'**
+  String get autofillUpdateBody;
+
+  /// No description provided for @autofillUpdateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Update password'**
+  String get autofillUpdateAction;
+
+  /// No description provided for @autofillTrustSignature.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust new signature'**
+  String get autofillTrustSignature;
+
+  /// No description provided for @autofillTrustBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the master password to store the new signature. A fingerprint is not enough for this.'**
+  String get autofillTrustBody;
+
+  /// No description provided for @autofillTrustAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust and continue'**
+  String get autofillTrustAction;
+
+  /// No description provided for @autofillNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved login matches this screen.'**
+  String get autofillNoMatch;
+
+  /// No description provided for @autofillHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get autofillHistory;
 }
 
 class _AppLocalizationsDelegate

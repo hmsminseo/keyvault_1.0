@@ -46,6 +46,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FieldValue dco_decode_field_value(dynamic raw);
 
   @protected
+  FillCredential dco_decode_fill_credential(dynamic raw);
+
+  @protected
+  FillLookup dco_decode_fill_lookup(dynamic raw);
+
+  @protected
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
@@ -83,6 +89,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PasswordRequest dco_decode_password_request(dynamic raw);
+
+  @protected
+  SaveResult dco_decode_save_result(dynamic raw);
 
   @protected
   SessionInfo dco_decode_session_info(dynamic raw);
@@ -141,6 +150,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FieldValue sse_decode_field_value(SseDeserializer deserializer);
 
   @protected
+  FillCredential sse_decode_fill_credential(SseDeserializer deserializer);
+
+  @protected
+  FillLookup sse_decode_fill_lookup(SseDeserializer deserializer);
+
+  @protected
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
@@ -180,6 +195,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PasswordRequest sse_decode_password_request(SseDeserializer deserializer);
+
+  @protected
+  SaveResult sse_decode_save_result(SseDeserializer deserializer);
 
   @protected
   SessionInfo sse_decode_session_info(SseDeserializer deserializer);
@@ -248,6 +266,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_field_value(FieldValue self, SseSerializer serializer);
 
   @protected
+  void sse_encode_fill_credential(
+    FillCredential self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_fill_lookup(FillLookup self, SseSerializer serializer);
+
+  @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
@@ -300,6 +327,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     PasswordRequest self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_save_result(SaveResult self, SseSerializer serializer);
 
   @protected
   void sse_encode_session_info(SessionInfo self, SseSerializer serializer);

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  compatibility-package asks Chrome and Samsung Internet to send webDomain
+  so a login matches the site, not the browser. Refresh is not required
+  for this list; it is the browsers that need the compatibility mode.
+-->
+<autofill-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="app.keyvault.keyvault.MainActivity"
+    android:supportsInlineSuggestions="true">
+    <compatibility-package
+        android:name="com.android.chrome"
+        android:maxLongVersionCode="999999999" />
+    <compatibility-package
+        android:name="com.chrome.beta"
+        android:maxLongVersionCode="999999999" />
+    <compatibility-package
+        android:name="com.chrome.dev"
+        android:maxLongVersionCode="999999999" />
+    <compatibility-package
+        android:name="com.chrome.canary"
+        android:maxLongVersionCode="999999999" />
+    <compatibility-package
+        android:name="com.sec.android.app.sbrowser"
+        android:maxLongVersionCode="999999999" />
+</autofill-service>
