@@ -90,11 +90,20 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (_controller.suppressesLeave) {
+    if (state == AppLifecycleState.resumed) {
+      _controller.cancelPendingLeave();
+      _controller.onAppResumed();
+      return;
+    }
+    if (_controller.finishPendingLeave()) {
       return;
     }
     final background =
         state == AppLifecycleState.paused || state == AppLifecycleState.hidden;
+    if (background && _controller.suppressesLeave) {
+      _controller.noteLeaveDuringGrace();
+      return;
+    }
     _controller.setForeground(
       !background && state != AppLifecycleState.inactive,
     );
@@ -103,9 +112,6 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
         _controller.settings.lockOnLeave &&
         !_controller.suppressesLeave) {
       _controller.lock();
-    }
-    if (state == AppLifecycleState.resumed) {
-      _controller.onAppResumed();
     }
   }
 

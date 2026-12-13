@@ -105,6 +105,8 @@ class VaultController {
 
   /// Pause events the biometric dialog still delivers after it closes.
   DateTime? _suppressLeaveUntil;
+  bool _leaveDuringGrace = false;
+  Timer? _graceTimer;
 
   static const _promptLeaveGrace = Duration(seconds: 1);
 
@@ -145,6 +147,48 @@ class VaultController {
     _promptInFlight = false;
     suppressLock = false;
     _suppressLeaveUntil = _now().add(_promptLeaveGrace);
+  }
+
+  /// Starts the short pause that follows a biometric prompt. Tests use this
+  /// to check that a background event during the pause is not forgotten.
+  void beginBiometricGrace() => _releaseBiometricDialog();
+
+  /// A background event arrived while the biometric pause was still in force.
+  /// Lock when that pause ends if the app is still in the background.
+  void noteLeaveDuringGrace() {
+    inForeground = false;
+    _leaveDuringGrace = true;
+    _graceTimer?.cancel();
+    final until = _suppressLeaveUntil;
+    final wait = until == null ? Duration.zero : until.difference(_now());
+    _graceTimer = Timer(wait.isNegative ? Duration.zero : wait, () {
+      _graceTimer = null;
+      finishPendingLeave();
+    });
+  }
+
+  /// Locks if a background event was saved and the biometric pause is over.
+  bool finishPendingLeave() {
+    if (!_leaveDuringGrace || inForeground) {
+      return false;
+    }
+    final until = _suppressLeaveUntil;
+    if (until != null && _now().isBefore(until)) {
+      return false;
+    }
+    _leaveDuringGrace = false;
+    if (autoLock && settings.lockOnLeave && phase == VaultPhase.ready) {
+      lock();
+      return true;
+    }
+    return false;
+  }
+
+  void cancelPendingLeave() {
+    _leaveDuringGrace = false;
+    _graceTimer?.cancel();
+    _graceTimer = null;
+    inForeground = true;
   }
 
   /// Marks this lock event as already prompted. A second call in the same
@@ -222,6 +266,7 @@ class VaultController {
 
   void dispose() {
     _idle?.cancel();
+    _graceTimer?.cancel();
     final id = sessionId;
     sessionId = null;
     if (id != null) {

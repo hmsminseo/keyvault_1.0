@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/mh2_mark.dart';
 import 'package:keyvault/src/keyvault_app.dart';
+import 'package:keyvault/src/vault_controller.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/vault_core.dart';
@@ -592,6 +593,36 @@ void main() {
       expect(bio.reveals, 2);
     },
   );
+
+  testWidgets('a background during the biometric pause locks when it ends', (
+    tester,
+  ) async {
+    final settings = SettingsStore.memory()..lockOnLeave = true;
+    var now = DateTime(2026, 1, 1, 12);
+    final controller = VaultController(
+      core: _FakeCore(),
+      settings: settings,
+      biometrics: UnavailableBiometric(),
+      vaultPath: '/tmp/keyvault-grace-missing.keyvault',
+      trackIdle: false,
+      now: () => now,
+    );
+    controller.phase = VaultPhase.ready;
+    controller.beginBiometricGrace();
+    controller.noteLeaveDuringGrace();
+    expect(controller.finishPendingLeave(), isFalse);
+    expect(controller.phase, VaultPhase.ready);
+    now = now.add(const Duration(seconds: 2));
+    expect(controller.finishPendingLeave(), isTrue);
+    expect(controller.phase, isNot(VaultPhase.ready));
+    controller.cancelPendingLeave();
+    controller.phase = VaultPhase.ready;
+    controller.beginBiometricGrace();
+    controller.noteLeaveDuringGrace();
+    now = now.add(const Duration(milliseconds: 200));
+    controller.cancelPendingLeave();
+    expect(controller.phase, VaultPhase.ready);
+  });
 
   testWidgets('a biometric lockout keeps the key and stops auto-prompting', (
     tester,
