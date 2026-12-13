@@ -5,6 +5,7 @@ pub(crate) mod error;
 pub(crate) mod format;
 pub(crate) mod generator;
 pub(crate) mod session;
+pub(crate) mod share;
 pub(crate) mod store;
 pub(crate) mod strength;
 pub(crate) mod sync;

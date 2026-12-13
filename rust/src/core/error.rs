@@ -26,6 +26,10 @@ pub enum Error {
     VaultIdMismatch,
     #[error("io")]
     Io,
+    #[error("too_large")]
+    TooLarge,
+    #[error("already_imported")]
+    AlreadyImported,
 }
 
 impl Error {

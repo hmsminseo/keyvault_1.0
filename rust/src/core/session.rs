@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use super::crypto::{KdfParams, VaultKey, MIN_MASTER_CHARS};
 use super::error::Error;
 use super::format::{self, OpenedVault};
+use super::share::{self, ContactView, Fingerprint, OpenedShare, QrMatrix, ShareField};
 use super::store::{write_private_atomic, FileVaultStore, VaultStore};
 use super::vault::{self, ItemDraft, ItemQuery, ItemRow, ItemView};
 
@@ -233,6 +234,173 @@ pub(crate) fn restore_backup(src: &Path, dest: &Path, password: SecretString) ->
     Ok(())
 }
 
+pub(crate) struct SharingCard {
+    pub(crate) public_key: Vec<u8>,
+    pub(crate) card: Vec<u8>,
+    pub(crate) fingerprint: Fingerprint,
+    pub(crate) qr: QrMatrix,
+}
+
+pub(crate) struct SealedItem {
+    pub(crate) bytes: Vec<u8>,
+    pub(crate) qr: Option<QrMatrix>,
+}
+
+pub(crate) fn sharing_card(id: u64) -> Result<SharingCard, Error> {
+    {
+        let mut map = sessions();
+        let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+        let created = session.opened.body.sharing.public_key().is_err();
+        if created {
+            session.opened.body.sharing.ensure_key()?;
+            persist(session)?;
+        }
+    }
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let public_key = session.opened.body.sharing.public_key()?;
+    let card = share::encode_card(&public_key)?;
+    let fingerprint = share::fingerprint(&public_key)?;
+    let qr = share::qr_matrix(&card)?;
+    Ok(SharingCard {
+        public_key: public_key.to_vec(),
+        card,
+        fingerprint,
+        qr,
+    })
+}
+
+pub(crate) fn sharing_contacts(id: u64) -> Result<Vec<ContactView>, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    session.opened.body.sharing.contacts()
+}
+
+pub(crate) fn add_sharing_contact(
+    id: u64,
+    name: &str,
+    card_or_key: &[u8],
+) -> Result<String, Error> {
+    let public_key = if card_or_key.len() == 32 {
+        let mut key = [0u8; 32];
+        key.copy_from_slice(card_or_key);
+        key
+    } else {
+        share::decode_card(card_or_key)?
+    };
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let contact_id = session.opened.body.sharing.add_contact(name, &public_key)?;
+    persist(session)?;
+    Ok(contact_id)
+}
+
+pub(crate) fn set_sharing_contact_verified(
+    id: u64,
+    contact_id: &str,
+    verified: bool,
+) -> Result<(), Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    session
+        .opened
+        .body
+        .sharing
+        .set_verified(contact_id, verified)?;
+    persist(session)?;
+    Ok(())
+}
+
+pub(crate) fn seal_item_for_contact(
+    id: u64,
+    item_id: &str,
+    contact_id: &str,
+    omit_totp: bool,
+) -> Result<SealedItem, Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    if session.opened.body.sharing.public_key().is_err() {
+        session.opened.body.sharing.ensure_key()?;
+        persist(session)?;
+    }
+    let sender_secret = session.opened.body.sharing.secret_bytes()?;
+    let contact = session
+        .opened
+        .body
+        .sharing
+        .contacts()?
+        .into_iter()
+        .find(|contact| contact.id == contact_id)
+        .ok_or(Error::NotFound)?;
+    let item = session.opened.body.get(item_id)?;
+    let fields = item
+        .fields
+        .iter()
+        .map(|field| ShareField {
+            key: field.key.clone(),
+            value: field.value.clone(),
+            sensitive: field.sensitive,
+        })
+        .collect::<Vec<_>>();
+    let bytes = share::seal_for(
+        &sender_secret,
+        &contact.public_key,
+        &item.category,
+        &fields,
+        omit_totp,
+    )?;
+    let qr = share::qr_matrix(&bytes).ok();
+    Ok(SealedItem { bytes, qr })
+}
+
+pub(crate) fn preview_share(
+    id: u64,
+    blob: &[u8],
+) -> Result<(OpenedShare, Option<ContactView>, bool), Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let secret = session.opened.body.sharing.secret_bytes()?;
+    let opened = share::open_share(&secret, blob)?;
+    let already = session.opened.body.sharing.already_imported(blob);
+    let contact = session
+        .opened
+        .body
+        .sharing
+        .contacts()?
+        .into_iter()
+        .find(|contact| contact.public_key.as_slice() == opened.sender);
+    Ok((opened, contact, already))
+}
+
+pub(crate) fn import_share(id: u64, blob: &[u8], now_ms: i64) -> Result<String, Error> {
+    let (opened, _, already) = preview_share(id, blob)?;
+    if already {
+        return Err(Error::AlreadyImported);
+    }
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let draft = ItemDraft {
+        id: None,
+        category: opened.category,
+        favorite: false,
+        tags: Vec::new(),
+        audit_excluded: false,
+        fields: opened
+            .fields
+            .into_iter()
+            .map(|field| vault::Field {
+                key: field.key,
+                value: field.value,
+                sensitive: field.sensitive,
+            })
+            .collect(),
+    };
+    let item_id = session.opened.body.upsert(draft, now_ms)?;
+    session.opened.body.sharing.note_imported(blob);
+    persist(session)?;
+    Ok(item_id)
+}
+
 fn create_with_kdf(
     path: &Path,
     password: SecretString,
@@ -411,5 +579,32 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(err, Error::WeakPassword);
+    }
+
+    #[test]
+    fn backup_keeps_the_sharing_key_and_contacts() {
+        let scratch = Scratch::new();
+        let path = scratch.vault();
+        let id = fast_create(&path);
+        let card = sharing_card(id).unwrap();
+        let other = share::generate_sharing_key().unwrap();
+        let packed = share::encode_card(other.public_bytes()).unwrap();
+        let contact = add_sharing_contact(id, "Ada", &packed).unwrap();
+        set_sharing_contact_verified(id, &contact, true).unwrap();
+        lock_session(id);
+
+        let backup = path.with_file_name("backup.keyvault");
+        std::fs::copy(&path, &backup).unwrap();
+        let restored_path = path.with_file_name("restored.keyvault");
+        restore_backup(&backup, &restored_path, pw("correct horse battery staple")).unwrap();
+        let again =
+            unlock_session(&restored_path, pw("correct horse battery staple"), 90_000).unwrap();
+        let card_again = sharing_card(again).unwrap();
+        assert_eq!(card_again.public_key, card.public_key);
+        let contacts = sharing_contacts(again).unwrap();
+        assert_eq!(contacts.len(), 1);
+        assert!(contacts[0].verified);
+        assert_eq!(contacts[0].name, "Ada");
+        lock_session(again);
     }
 }

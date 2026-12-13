@@ -320,6 +320,157 @@ pub fn restore_backup(src: String, dest: String, password: String) -> Result<(),
     session::restore_backup(Path::new(&src), Path::new(&dest), password).map_err(Error::token)
 }
 
+pub struct SharingKeyView {
+    pub public_key: Vec<u8>,
+    pub card: Vec<u8>,
+    pub hex_groups: String,
+    pub words: Vec<String>,
+    pub qr_size: u16,
+    pub qr_dark: Vec<bool>,
+}
+
+pub struct ContactSummary {
+    pub id: String,
+    pub name: String,
+    pub verified: bool,
+    pub hex_groups: String,
+    pub words: Vec<String>,
+}
+
+pub struct SharePreview {
+    pub sender_name: String,
+    pub verified: bool,
+    pub known: bool,
+    pub already_imported: bool,
+    pub hex_groups: String,
+    pub words: Vec<String>,
+    pub category: String,
+    pub fields: Vec<FieldValue>,
+}
+
+pub struct SharePackage {
+    pub bytes: Vec<u8>,
+    pub qr_size: u16,
+    pub qr_dark: Vec<bool>,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn sharing_key(session_id: u64) -> Result<SharingKeyView, String> {
+    session::sharing_card(session_id)
+        .map(|card| SharingKeyView {
+            public_key: card.public_key,
+            card: card.card,
+            hex_groups: card.fingerprint.hex_groups,
+            words: card.fingerprint.words.to_vec(),
+            qr_size: card.qr.size,
+            qr_dark: card.qr.dark,
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn list_sharing_contacts(session_id: u64) -> Result<Vec<ContactSummary>, String> {
+    session::sharing_contacts(session_id)
+        .map(|rows| rows.into_iter().map(contact_out).collect())
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn add_sharing_contact(
+    session_id: u64,
+    name: String,
+    bytes: Vec<u8>,
+) -> Result<String, String> {
+    session::add_sharing_contact(session_id, &name, &bytes).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_contact_verified(
+    session_id: u64,
+    contact_id: String,
+    verified: bool,
+) -> Result<(), String> {
+    session::set_sharing_contact_verified(session_id, &contact_id, verified).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn seal_item_for_contact(
+    session_id: u64,
+    item_id: String,
+    contact_id: String,
+    omit_totp: bool,
+) -> Result<SharePackage, String> {
+    session::seal_item_for_contact(session_id, &item_id, &contact_id, omit_totp)
+        .map(|sealed| SharePackage {
+            bytes: sealed.bytes,
+            qr_size: sealed.qr.as_ref().map(|qr| qr.size).unwrap_or(0),
+            qr_dark: sealed.qr.map(|qr| qr.dark).unwrap_or_default(),
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn preview_shared_item(session_id: u64, bytes: Vec<u8>) -> Result<SharePreview, String> {
+    let (opened, contact, already) =
+        session::preview_share(session_id, &bytes).map_err(Error::token)?;
+    let fingerprint = crate::core::share::fingerprint(&opened.sender).map_err(Error::token)?;
+    let (name, verified, known, hex_groups, words) = match contact {
+        Some(row) => (
+            row.name,
+            row.verified,
+            true,
+            row.fingerprint.hex_groups,
+            row.fingerprint.words.to_vec(),
+        ),
+        None => (
+            String::new(),
+            false,
+            false,
+            fingerprint.hex_groups,
+            fingerprint.words.to_vec(),
+        ),
+    };
+    Ok(SharePreview {
+        sender_name: name,
+        verified,
+        known,
+        already_imported: already,
+        hex_groups,
+        words,
+        category: opened.category,
+        fields: opened
+            .fields
+            .into_iter()
+            .map(|field| FieldValue {
+                key: field.key,
+                value: field.value,
+                sensitive: field.sensitive,
+            })
+            .collect(),
+    })
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn import_shared_item(session_id: u64, bytes: Vec<u8>) -> Result<String, String> {
+    session::import_share(session_id, &bytes, now_ms()).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn decode_qr_bitmap(width: u32, height: u32, pixels: Vec<u8>) -> Result<Vec<u8>, String> {
+    crate::core::share::decode_qr_luma(width as usize, height as usize, &pixels)
+        .map_err(Error::token)
+}
+
+fn contact_out(contact: crate::core::share::ContactView) -> ContactSummary {
+    ContactSummary {
+        id: contact.id,
+        name: contact.name,
+        verified: contact.verified,
+        hex_groups: contact.fingerprint.hex_groups,
+        words: contact.fingerprint.words.to_vec(),
+    }
+}
+
 fn info(id: u64) -> Result<SessionInfo, Error> {
     Ok(SessionInfo {
         session_id: id,

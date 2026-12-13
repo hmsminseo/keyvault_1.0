@@ -20,6 +20,7 @@ use uuid::Uuid;
 use zeroize::Zeroize;
 
 use super::error::Error;
+use super::share::SharingRecord;
 
 pub(crate) const BODY_VERSION: u16 = 2;
 pub(crate) const BODY_VERSION_V1: u16 = 1;
@@ -32,6 +33,9 @@ pub(crate) struct VaultBody {
     pub(crate) v: u16,
     pub(crate) vault_id: String,
     pub(crate) items: Vec<Item>,
+    /// Sharing key and contacts. Missing on vaults written before Phase 2.
+    #[serde(default)]
+    pub(crate) sharing: SharingRecord,
     /// Lowercased search blobs. Rebuilt when items change. Not written to disk.
     #[serde(skip)]
     index: std::cell::RefCell<SearchCache>,
@@ -45,7 +49,10 @@ struct SearchCache {
 
 impl PartialEq for VaultBody {
     fn eq(&self, other: &Self) -> bool {
-        self.v == other.v && self.vault_id == other.vault_id && self.items == other.items
+        self.v == other.v
+            && self.vault_id == other.vault_id
+            && self.items == other.items
+            && self.sharing_same(other)
     }
 }
 
@@ -177,6 +184,7 @@ pub(crate) fn wipe_secrets(body: &mut VaultBody) {
             }
         }
     }
+    body.sharing.wipe();
 }
 
 pub(crate) fn blank_fields(category: &str) -> Result<Vec<Field>, Error> {
@@ -246,6 +254,7 @@ pub(crate) fn migrate_v1(old: VaultBodyV1) -> Result<VaultBody, Error> {
         v: BODY_VERSION,
         vault_id: old.vault_id,
         items,
+        sharing: SharingRecord::default(),
         index: std::cell::RefCell::new(SearchCache::default()),
     })
 }
@@ -256,8 +265,13 @@ impl VaultBody {
             v: BODY_VERSION,
             vault_id,
             items: Vec::new(),
+            sharing: SharingRecord::default(),
             index: std::cell::RefCell::new(SearchCache::default()),
         }
+    }
+
+    fn sharing_same(&self, other: &Self) -> bool {
+        self.sharing.same_as(&other.sharing)
     }
 
     pub(crate) fn upsert(&mut self, mut draft: ItemDraft, now_ms: i64) -> Result<String, Error> {
@@ -697,6 +711,7 @@ pub(crate) fn merge_bodies(local: &VaultBody, remote: &VaultBody) -> Result<Vaul
         v: local.v,
         vault_id: local.vault_id.clone(),
         items: chosen.into_values().collect(),
+        sharing: local.sharing.merged_with(&remote.sharing),
         index: std::cell::RefCell::new(SearchCache::default()),
     })
 }

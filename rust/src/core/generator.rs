@@ -96,6 +96,14 @@ pub(crate) fn generate_passphrase(words: u16, separator: &str) -> Result<String,
     Ok(picked.join(separator))
 }
 
+pub(crate) fn eff_len() -> usize {
+    WORDS.len()
+}
+
+pub(crate) fn eff_word(index: usize) -> Option<&'static str> {
+    WORDS.get(index).copied()
+}
+
 fn shuffle(chars: &mut [char]) -> Result<(), Error> {
     if chars.len() < 2 {
         return Ok(());
