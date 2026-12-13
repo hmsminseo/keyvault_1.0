@@ -1,0 +1,980 @@
+//! Merge-friendly vault body.
+//!
+//! Every item has a stable UUID, a revision counter, a modified timestamp,
+//! a favorite flag, and tags. Deletes become tombstones. Merge rules:
+//!
+//! 1. Items match on UUID.
+//! 2. The higher revision wins.
+//! 3. If the revision is equal, the later `modified_ms` wins.
+//! 4. If those are also equal, the lexicographically greater canonical JSON wins.
+//! 5. A winning tombstone stays in the body. Lists hide it.
+//! 6. Two bodies with different vault ids are not merged.
+//!
+//! Format version 2 stores a category and a list of fields. Version 1 files
+//! (login-only) are migrated on open.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+use zeroize::Zeroize;
+
+use super::error::Error;
+
+pub(crate) const BODY_VERSION: u16 = 2;
+pub(crate) const BODY_VERSION_V1: u16 = 1;
+
+pub(crate) const CATEGORIES: [&str; 5] = ["login", "card", "note", "identity", "password"];
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct VaultBody {
+    pub(crate) v: u16,
+    pub(crate) vault_id: String,
+    pub(crate) items: Vec<Item>,
+    /// Lowercased search blobs. Rebuilt when items change. Not written to disk.
+    #[serde(skip)]
+    index: std::cell::RefCell<SearchCache>,
+}
+
+#[derive(Clone, Default)]
+struct SearchCache {
+    stamp: u64,
+    rows: Vec<(String, String)>,
+}
+
+impl PartialEq for VaultBody {
+    fn eq(&self, other: &Self) -> bool {
+        self.v == other.v && self.vault_id == other.vault_id && self.items == other.items
+    }
+}
+
+impl Eq for VaultBody {}
+
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Item {
+    pub(crate) id: String,
+    pub(crate) revision: u64,
+    pub(crate) modified_ms: i64,
+    pub(crate) deleted: bool,
+    pub(crate) favorite: bool,
+    pub(crate) tags: Vec<String>,
+    pub(crate) audit_excluded: bool,
+    pub(crate) category: String,
+    pub(crate) fields: Vec<Field>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Field {
+    pub(crate) key: String,
+    pub(crate) value: String,
+    pub(crate) sensitive: bool,
+}
+
+/// Login-only body written by format version 1.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct VaultBodyV1 {
+    pub(crate) v: u16,
+    pub(crate) vault_id: String,
+    pub(crate) items: Vec<ItemV1>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ItemV1 {
+    pub(crate) id: String,
+    pub(crate) revision: u64,
+    pub(crate) modified_ms: i64,
+    pub(crate) deleted: bool,
+    // Present so version-1 files still parse. Version 1 only stored logins.
+    #[allow(dead_code)]
+    pub(crate) kind: String,
+    pub(crate) login: Option<LoginV1>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct LoginV1 {
+    pub(crate) title: String,
+    pub(crate) username: String,
+    pub(crate) password: String,
+    pub(crate) url: String,
+    pub(crate) notes: String,
+    pub(crate) totp: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ItemDraft {
+    pub(crate) id: Option<String>,
+    pub(crate) category: String,
+    pub(crate) favorite: bool,
+    pub(crate) tags: Vec<String>,
+    pub(crate) audit_excluded: bool,
+    pub(crate) fields: Vec<Field>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ItemRow {
+    pub(crate) id: String,
+    pub(crate) title: String,
+    pub(crate) subtitle: String,
+    pub(crate) category: String,
+    pub(crate) favorite: bool,
+    pub(crate) has_totp: bool,
+    pub(crate) tags: Vec<String>,
+    pub(crate) revision: u64,
+    pub(crate) modified_ms: i64,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct ItemView {
+    pub(crate) id: String,
+    pub(crate) category: String,
+    pub(crate) favorite: bool,
+    pub(crate) audit_excluded: bool,
+    pub(crate) tags: Vec<String>,
+    pub(crate) fields: Vec<Field>,
+    pub(crate) revision: u64,
+    pub(crate) modified_ms: i64,
+}
+
+impl ItemView {
+    #[allow(dead_code)]
+    pub(crate) fn value(&self, key: &str) -> &str {
+        self.fields
+            .iter()
+            .find(|field| field.key == key)
+            .map(|field| field.value.as_str())
+            .unwrap_or("")
+    }
+}
+
+impl std::fmt::Debug for ItemView {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ItemView")
+            .field("id", &self.id)
+            .field("category", &self.category)
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ItemQuery {
+    pub(crate) text: String,
+    pub(crate) favorites_only: bool,
+    pub(crate) category: Option<String>,
+    pub(crate) tag: Option<String>,
+}
+
+pub(crate) fn wipe_secrets(body: &mut VaultBody) {
+    for item in &mut body.items {
+        for field in &mut item.fields {
+            if field.sensitive {
+                field.value.zeroize();
+            }
+        }
+    }
+}
+
+pub(crate) fn blank_fields(category: &str) -> Result<Vec<Field>, Error> {
+    let keys: &[&str] = match category {
+        "login" => &["title", "username", "password", "url", "notes", "totp"],
+        "card" => &["title", "holder", "number", "expiry", "cvv", "notes"],
+        "password" => &["title", "password", "notes"],
+        "note" => &["title", "body"],
+        "identity" => &[
+            "title",
+            "first_name",
+            "last_name",
+            "email",
+            "phone",
+            "address",
+            "id_number",
+            "notes",
+        ],
+        _ => return Err(Error::InvalidInput),
+    };
+    Ok(keys
+        .iter()
+        .map(|key| Field {
+            key: (*key).to_string(),
+            value: String::new(),
+            sensitive: is_sensitive(category, key),
+        })
+        .collect())
+}
+
+pub(crate) fn migrate_v1(old: VaultBodyV1) -> Result<VaultBody, Error> {
+    if old.v != BODY_VERSION_V1 {
+        return Err(Error::Damaged);
+    }
+    let items = old
+        .items
+        .into_iter()
+        .map(|item| {
+            let mut fields = blank_fields("login").unwrap_or_default();
+            if let Some(login) = item.login {
+                set_field(&mut fields, "title", login.title);
+                set_field(&mut fields, "username", login.username);
+                set_field(&mut fields, "password", login.password);
+                set_field(&mut fields, "url", login.url);
+                set_field(&mut fields, "notes", login.notes);
+                if let Some(totp) = login.totp {
+                    set_field(&mut fields, "totp", totp);
+                }
+            }
+            if item.deleted {
+                clear_fields(&mut fields);
+            }
+            Item {
+                id: item.id,
+                revision: item.revision,
+                modified_ms: item.modified_ms,
+                deleted: item.deleted,
+                favorite: false,
+                tags: Vec::new(),
+                audit_excluded: false,
+                category: "login".to_string(),
+                fields,
+            }
+        })
+        .collect();
+    Ok(VaultBody {
+        v: BODY_VERSION,
+        vault_id: old.vault_id,
+        items,
+        index: std::cell::RefCell::new(SearchCache::default()),
+    })
+}
+
+impl VaultBody {
+    pub(crate) fn empty(vault_id: String) -> Self {
+        Self {
+            v: BODY_VERSION,
+            vault_id,
+            items: Vec::new(),
+            index: std::cell::RefCell::new(SearchCache::default()),
+        }
+    }
+
+    pub(crate) fn upsert(&mut self, mut draft: ItemDraft, now_ms: i64) -> Result<String, Error> {
+        if !CATEGORIES.contains(&draft.category.as_str()) {
+            return Err(Error::InvalidInput);
+        }
+        normalize_fields(&draft.category, &mut draft.fields);
+        let tags = normalize_tags(draft.tags);
+        let id = match draft.id.clone() {
+            Some(id) if !id.is_empty() => id,
+            _ => Uuid::new_v4().to_string(),
+        };
+        if let Some(existing) = self.items.iter_mut().find(|item| item.id == id) {
+            existing.revision = existing.revision.saturating_add(1);
+            existing.modified_ms = now_ms;
+            existing.deleted = false;
+            existing.favorite = draft.favorite;
+            existing.tags = tags;
+            existing.audit_excluded = draft.audit_excluded;
+            existing.category = draft.category;
+            existing.fields = draft.fields;
+            return Ok(id);
+        }
+        self.items.push(Item {
+            id: id.clone(),
+            revision: 1,
+            modified_ms: now_ms,
+            deleted: false,
+            favorite: draft.favorite,
+            tags,
+            audit_excluded: draft.audit_excluded,
+            category: draft.category,
+            fields: draft.fields,
+        });
+        Ok(id)
+    }
+
+    pub(crate) fn set_favorite(
+        &mut self,
+        id: &str,
+        favorite: bool,
+        now_ms: i64,
+    ) -> Result<(), Error> {
+        let item = self
+            .items
+            .iter_mut()
+            .find(|item| item.id == id && !item.deleted)
+            .ok_or(Error::NotFound)?;
+        if item.favorite == favorite {
+            return Ok(());
+        }
+        item.favorite = favorite;
+        item.revision = item.revision.saturating_add(1);
+        item.modified_ms = now_ms;
+        Ok(())
+    }
+
+    pub(crate) fn set_audit_excluded(
+        &mut self,
+        id: &str,
+        excluded: bool,
+        now_ms: i64,
+    ) -> Result<(), Error> {
+        let item = self
+            .items
+            .iter_mut()
+            .find(|item| item.id == id && !item.deleted)
+            .ok_or(Error::NotFound)?;
+        if item.audit_excluded == excluded {
+            return Ok(());
+        }
+        item.audit_excluded = excluded;
+        item.revision = item.revision.saturating_add(1);
+        item.modified_ms = now_ms;
+        Ok(())
+    }
+
+    pub(crate) fn delete(&mut self, id: &str, now_ms: i64) -> Result<(), Error> {
+        let item = self
+            .items
+            .iter_mut()
+            .find(|item| item.id == id && !item.deleted)
+            .ok_or(Error::NotFound)?;
+        item.revision = item.revision.saturating_add(1);
+        item.modified_ms = now_ms;
+        item.deleted = true;
+        clear_fields(&mut item.fields);
+        Ok(())
+    }
+
+    pub(crate) fn list(&self, query: &str) -> Vec<ItemRow> {
+        self.list_filtered(&ItemQuery {
+            text: query.to_string(),
+            ..ItemQuery::default()
+        })
+    }
+
+    pub(crate) fn list_filtered(&self, query: &ItemQuery) -> Vec<ItemRow> {
+        let needle = query.text.trim().to_lowercase();
+        self.ensure_index();
+        let matched = if needle.is_empty() {
+            None
+        } else {
+            let cache = self.index.borrow();
+            Some(
+                cache
+                    .rows
+                    .iter()
+                    .filter(|(_, haystack)| haystack.contains(&needle))
+                    .map(|(id, _)| id.clone())
+                    .collect::<std::collections::HashSet<_>>(),
+            )
+        };
+        let mut rows: Vec<ItemRow> = self
+            .items
+            .iter()
+            .filter(|item| !item.deleted)
+            .filter(|item| matched.as_ref().is_none_or(|ids| ids.contains(&item.id)))
+            .filter(|item| !query.favorites_only || item.favorite)
+            .filter(|item| {
+                query
+                    .category
+                    .as_ref()
+                    .is_none_or(|category| &item.category == category)
+            })
+            .filter(|item| {
+                query
+                    .tag
+                    .as_ref()
+                    .is_none_or(|tag| item.tags.iter().any(|own| own == tag))
+            })
+            .map(summary_of)
+            .collect();
+        rows.sort_by(|a, b| {
+            a.title
+                .to_lowercase()
+                .cmp(&b.title.to_lowercase())
+                .then(a.id.cmp(&b.id))
+        });
+        rows
+    }
+
+    pub(crate) fn tags(&self) -> Vec<String> {
+        let mut tags = Vec::new();
+        for item in self.items.iter().filter(|item| !item.deleted) {
+            for tag in &item.tags {
+                if !tags.contains(tag) {
+                    tags.push(tag.clone());
+                }
+            }
+        }
+        tags.sort();
+        tags
+    }
+
+    pub(crate) fn get(&self, id: &str) -> Result<ItemView, Error> {
+        let item = self
+            .items
+            .iter()
+            .find(|item| item.id == id && !item.deleted)
+            .ok_or(Error::NotFound)?;
+        Ok(ItemView {
+            id: item.id.clone(),
+            category: item.category.clone(),
+            favorite: item.favorite,
+            audit_excluded: item.audit_excluded,
+            tags: item.tags.clone(),
+            fields: item.fields.clone(),
+            revision: item.revision,
+            modified_ms: item.modified_ms,
+        })
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn login_draft(
+    title: &str,
+    username: &str,
+    password: &str,
+    url: &str,
+    notes: &str,
+    totp: Option<&str>,
+) -> ItemDraft {
+    let mut fields = blank_fields("login").expect("login template");
+    set_field(&mut fields, "title", title.to_string());
+    set_field(&mut fields, "username", username.to_string());
+    set_field(&mut fields, "password", password.to_string());
+    set_field(&mut fields, "url", url.to_string());
+    set_field(&mut fields, "notes", notes.to_string());
+    if let Some(secret) = totp {
+        set_field(&mut fields, "totp", secret.to_string());
+    }
+    ItemDraft {
+        id: None,
+        category: "login".to_string(),
+        favorite: false,
+        tags: Vec::new(),
+        audit_excluded: false,
+        fields,
+    }
+}
+
+fn is_sensitive(category: &str, key: &str) -> bool {
+    matches!(
+        (category, key),
+        (
+            _,
+            "password" | "totp" | "number" | "cvv" | "pin" | "id_number"
+        ) | ("note", "body")
+    )
+}
+
+fn set_field(fields: &mut [Field], key: &str, value: String) {
+    if let Some(field) = fields.iter_mut().find(|field| field.key == key) {
+        field.value = value;
+    }
+}
+
+fn clear_fields(fields: &mut [Field]) {
+    for field in fields {
+        field.value.zeroize();
+        field.value.clear();
+    }
+}
+
+fn normalize_tags(tags: Vec<String>) -> Vec<String> {
+    let mut clean = Vec::new();
+    for tag in tags {
+        let trimmed = tag.trim();
+        if trimmed.is_empty() || clean.iter().any(|own: &String| own == trimmed) {
+            continue;
+        }
+        clean.push(trimmed.to_string());
+    }
+    clean
+}
+
+fn normalize_fields(category: &str, fields: &mut Vec<Field>) {
+    let mut template = blank_fields(category).unwrap_or_default();
+    for field in &mut template {
+        if let Some(incoming) = fields.iter().find(|candidate| candidate.key == field.key) {
+            field.value = incoming.value.clone();
+        }
+        field.sensitive = is_sensitive(category, &field.key);
+    }
+    *fields = template;
+}
+
+fn field_value<'a>(item: &'a Item, key: &str) -> &'a str {
+    item.fields
+        .iter()
+        .find(|field| field.key == key)
+        .map(|field| field.value.as_str())
+        .unwrap_or("")
+}
+
+fn summary_of(item: &Item) -> ItemRow {
+    let title = field_value(item, "title").to_string();
+    let subtitle = match item.category.as_str() {
+        "login" => field_value(item, "username").to_string(),
+        "card" => mask_number(field_value(item, "number")),
+        "identity" => field_value(item, "email").to_string(),
+        _ => String::new(),
+    };
+    ItemRow {
+        id: item.id.clone(),
+        title,
+        subtitle,
+        category: item.category.clone(),
+        favorite: item.favorite,
+        has_totp: !field_value(item, "totp").is_empty(),
+        tags: item.tags.clone(),
+        revision: item.revision,
+        modified_ms: item.modified_ms,
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct VaultAudit {
+    pub(crate) weak: u32,
+    pub(crate) reused: u32,
+    pub(crate) old: u32,
+    pub(crate) totp: u32,
+    pub(crate) excluded: u32,
+}
+
+impl VaultBody {
+    /// Offline password audit. Compromised and breached checks need a network
+    /// service and are intentionally not computed here.
+    pub(crate) fn audit(&self, now_ms: i64, max_age_days: u32) -> VaultAudit {
+        VaultAudit {
+            weak: self.audit_ids("weak", now_ms, max_age_days).len() as u32,
+            reused: self.audit_ids("identical", now_ms, max_age_days).len() as u32,
+            old: self.audit_ids("old", now_ms, max_age_days).len() as u32,
+            totp: self.audit_ids("totp", now_ms, max_age_days).len() as u32,
+            excluded: self.audit_ids("excluded", now_ms, max_age_days).len() as u32,
+        }
+    }
+
+    pub(crate) fn audit_ids(&self, kind: &str, now_ms: i64, max_age_days: u32) -> Vec<String> {
+        let age_ms = i64::from(max_age_days).saturating_mul(86_400_000);
+        let cutoff = now_ms.saturating_sub(age_ms);
+        let reused = reused_passwords(self);
+        self.items
+            .iter()
+            .filter(|item| !item.deleted)
+            .filter(|item| match kind {
+                "excluded" => item.audit_excluded,
+                "totp" => !field_value(item, "totp").is_empty(),
+                "weak" => !item.audit_excluded && password_is_weak(field_value(item, "password")),
+                "identical" => {
+                    !item.audit_excluded && reused.contains(field_value(item, "password"))
+                }
+                "old" => {
+                    !item.audit_excluded
+                        && !field_value(item, "password").is_empty()
+                        && item.modified_ms < cutoff
+                }
+                _ => false,
+            })
+            .map(|item| item.id.clone())
+            .collect()
+    }
+}
+
+fn password_is_weak(password: &str) -> bool {
+    !password.is_empty() && super::strength::password_strength(password) <= 1
+}
+
+fn reused_passwords(body: &VaultBody) -> std::collections::HashSet<String> {
+    let mut counts: BTreeMap<String, u32> = BTreeMap::new();
+    for item in body
+        .items
+        .iter()
+        .filter(|item| !item.deleted && !item.audit_excluded)
+    {
+        let password = field_value(item, "password");
+        if password.is_empty() {
+            continue;
+        }
+        *counts.entry(password.to_string()).or_insert(0) += 1;
+    }
+    counts
+        .into_iter()
+        .filter(|(_, count)| *count > 1)
+        .map(|(password, _)| password)
+        .collect()
+}
+
+fn mask_number(raw: &str) -> String {
+    let digits: String = raw.chars().filter(|c| c.is_ascii_digit()).collect();
+    if digits.len() < 4 {
+        return if raw.is_empty() {
+            String::new()
+        } else {
+            "••••".to_string()
+        };
+    }
+    let last = &digits[digits.len() - 4..];
+    format!("•••• {last}")
+}
+
+impl VaultBody {
+    fn search_stamp(&self) -> u64 {
+        let mut stamp = self.items.len() as u64;
+        for item in &self.items {
+            stamp = stamp
+                .wrapping_mul(131)
+                .wrapping_add(item.revision)
+                .wrapping_add(item.modified_ms as u64)
+                .wrapping_add(u64::from(item.deleted));
+        }
+        stamp
+    }
+
+    /// Case-insensitive index. Hangul has no case, so `to_lowercase` keeps
+    /// syllables intact and Latin folds to lower case.
+    fn ensure_index(&self) {
+        let stamp = self.search_stamp();
+        if self.index.borrow().stamp == stamp {
+            return;
+        }
+        let mut rows = Vec::with_capacity(self.items.len());
+        for item in self.items.iter().filter(|item| !item.deleted) {
+            let mut haystack = String::new();
+            push_folded(&mut haystack, &item.category);
+            for tag in &item.tags {
+                push_folded(&mut haystack, tag);
+            }
+            for field in &item.fields {
+                push_folded(&mut haystack, &field.value);
+            }
+            rows.push((item.id.clone(), haystack));
+        }
+        let mut cache = self.index.borrow_mut();
+        for (_, mut haystack) in cache.rows.drain(..) {
+            haystack.zeroize();
+        }
+        cache.rows = rows;
+        cache.stamp = stamp;
+    }
+}
+
+fn push_folded(haystack: &mut String, value: &str) {
+    haystack.push('\n');
+    haystack.push_str(&value.to_lowercase());
+}
+
+fn prefer(candidate: &Item, current: &Item) -> bool {
+    if candidate.revision != current.revision {
+        return candidate.revision > current.revision;
+    }
+    if candidate.modified_ms != current.modified_ms {
+        return candidate.modified_ms > current.modified_ms;
+    }
+    canonical_greater(candidate, current)
+}
+
+#[allow(dead_code)] // Called by the Phase 2 sync boundary and by tests.
+pub(crate) fn merge_bodies(local: &VaultBody, remote: &VaultBody) -> Result<VaultBody, Error> {
+    if local.v != remote.v || local.vault_id != remote.vault_id {
+        return Err(Error::VaultIdMismatch);
+    }
+    let mut chosen: BTreeMap<String, Item> = BTreeMap::new();
+    for item in local.items.iter().chain(remote.items.iter()) {
+        match chosen.get(&item.id) {
+            None => {
+                chosen.insert(item.id.clone(), item.clone());
+            }
+            Some(current) if prefer(item, current) => {
+                chosen.insert(item.id.clone(), item.clone());
+            }
+            Some(_) => {}
+        }
+    }
+    Ok(VaultBody {
+        v: local.v,
+        vault_id: local.vault_id.clone(),
+        items: chosen.into_values().collect(),
+        index: std::cell::RefCell::new(SearchCache::default()),
+    })
+}
+
+fn canonical_greater(candidate: &Item, current: &Item) -> bool {
+    let mut left = serde_json::to_vec(candidate).unwrap_or_default();
+    let mut right = serde_json::to_vec(current).unwrap_or_default();
+    let result = left > right;
+    left.zeroize();
+    right.zeroize();
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn draft(title: &str) -> ItemDraft {
+        login_draft(
+            title,
+            "ada@example.com",
+            "secret-value",
+            "https://example.com",
+            "note",
+            None,
+        )
+    }
+
+    #[test]
+    fn upsert_bumps_revision_and_delete_leaves_a_tombstone() {
+        let mut body = VaultBody::empty("vault".to_string());
+        let id = body.upsert(draft("Bank"), 1_000).unwrap();
+        assert_eq!(body.get(&id).unwrap().revision, 1);
+        let mut edited = login_draft(
+            "Bank",
+            "ada@example.com",
+            "new-secret",
+            "https://example.com",
+            "",
+            Some("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"),
+        );
+        edited.id = Some(id.clone());
+        body.upsert(edited, 2_000).unwrap();
+        let view = body.get(&id).unwrap();
+        assert_eq!(view.revision, 2);
+        assert_eq!(view.value("password"), "new-secret");
+        body.delete(&id, 3_000).unwrap();
+        assert!(matches!(body.get(&id), Err(Error::NotFound)));
+        assert!(body.list("").is_empty());
+        let tomb = body.items.iter().find(|item| item.id == id).unwrap();
+        assert!(tomb.deleted);
+        assert_eq!(tomb.revision, 3);
+        assert!(tomb.fields.iter().all(|field| field.value.is_empty()));
+    }
+
+    #[test]
+    fn search_matches_password_title_and_notes_not_deleted_items() {
+        let mut body = VaultBody::empty("vault".to_string());
+        body.upsert(draft("Bank"), 1).unwrap();
+        let other = body
+            .upsert(
+                login_draft(
+                    "Mail",
+                    "ada@example.com",
+                    "hunter2-unique",
+                    "https://mail.example",
+                    "vacation house",
+                    Some("SECRETKEY"),
+                ),
+                1,
+            )
+            .unwrap();
+        assert_eq!(body.list("hunter2").len(), 1);
+        assert_eq!(body.list("vacation").len(), 1);
+        assert_eq!(body.list("SECRETKEY").len(), 1);
+        assert_eq!(body.list("bank").len(), 1);
+        body.delete(&other, 2).unwrap();
+        assert!(body.list("hunter2").is_empty());
+    }
+
+    #[test]
+    fn card_subtitle_is_masked_and_favorite_filters() {
+        let mut body = VaultBody::empty("vault".to_string());
+        let mut card = ItemDraft {
+            id: None,
+            category: "card".to_string(),
+            favorite: true,
+            tags: vec!["travel".to_string()],
+            audit_excluded: false,
+            fields: blank_fields("card").unwrap(),
+        };
+        set_field(&mut card.fields, "title", "Visa".to_string());
+        set_field(&mut card.fields, "number", "4111111111114242".to_string());
+        let id = body.upsert(card, 1).unwrap();
+        let row = body.list("").into_iter().find(|row| row.id == id).unwrap();
+        assert_eq!(row.subtitle, "•••• 4242");
+        assert!(row.favorite);
+        assert_eq!(
+            body.list_filtered(&ItemQuery {
+                favorites_only: true,
+                ..ItemQuery::default()
+            })
+            .len(),
+            1
+        );
+        assert_eq!(body.tags(), vec!["travel".to_string()]);
+    }
+
+    #[test]
+    fn audit_counts_weak_reused_and_old_passwords_offline() {
+        let mut body = VaultBody::empty("vault".to_string());
+        body.upsert(login_draft("A", "a", "short", "", "", None), 1)
+            .unwrap();
+        body.upsert(
+            login_draft("B", "b", "same-password-value", "", "", None),
+            1,
+        )
+        .unwrap();
+        body.upsert(
+            login_draft("C", "c", "same-password-value", "", "", None),
+            1,
+        )
+        .unwrap();
+        let old_id = body
+            .upsert(
+                login_draft("D", "d", "Correct-horse-battery-1", "", "", Some("ABCD")),
+                1,
+            )
+            .unwrap();
+        for item in &mut body.items {
+            item.modified_ms = 10_000_000_000;
+        }
+        body.items
+            .iter_mut()
+            .find(|item| item.id == old_id)
+            .unwrap()
+            .modified_ms = 1;
+        let counts = body.audit(10_000_000_000, 30);
+        assert!(counts.weak >= 1);
+        assert_eq!(counts.reused, 2);
+        assert_eq!(counts.old, 1);
+        assert_eq!(counts.totp, 1);
+        body.set_audit_excluded(&old_id, true, 2).unwrap();
+        assert_eq!(body.audit(10_000_000_000, 30).excluded, 1);
+        assert_eq!(body.audit(10_000_000_000, 30).old, 0);
+    }
+
+    #[test]
+    fn merge_prefers_revision_then_time_then_canonical_bytes() {
+        let mut local = VaultBody::empty("same".to_string());
+        let mut remote = VaultBody::empty("same".to_string());
+        let id = local.upsert(draft("Local"), 10).unwrap();
+        let mut remote_draft = draft("Remote");
+        remote_draft.id = Some(id.clone());
+        remote.upsert(remote_draft, 10).unwrap();
+        remote.items[0].revision = 2;
+        let merged = merge_bodies(&local, &remote).unwrap();
+        assert_eq!(merged.items.len(), 1);
+        assert_eq!(field_value(&merged.items[0], "title"), "Remote");
+
+        local.items[0].revision = 2;
+        local.items[0].modified_ms = 50;
+        remote.items[0].modified_ms = 40;
+        let merged = merge_bodies(&local, &remote).unwrap();
+        assert_eq!(field_value(&merged.items[0], "title"), "Local");
+
+        local.items[0].modified_ms = 40;
+        let merged = merge_bodies(&local, &remote).unwrap();
+        let again = merge_bodies(&remote, &local).unwrap();
+        assert_eq!(
+            field_value(&merged.items[0], "title"),
+            field_value(&again.items[0], "title")
+        );
+    }
+
+    #[test]
+    fn merge_keeps_the_winning_tombstone_and_rejects_other_vaults() {
+        let mut local = VaultBody::empty("same".to_string());
+        let id = local.upsert(draft("Bank"), 1).unwrap();
+        let mut remote = local.clone();
+        remote.delete(&id, 5).unwrap();
+        let merged = merge_bodies(&local, &remote).unwrap();
+        assert!(merged.items[0].deleted);
+        assert!(merged.list("").is_empty());
+
+        remote.vault_id = "other".to_string();
+        assert!(matches!(
+            merge_bodies(&local, &remote),
+            Err(Error::VaultIdMismatch)
+        ));
+    }
+
+    #[test]
+    fn v1_login_migrates_without_dropping_fields() {
+        let old = VaultBodyV1 {
+            v: 1,
+            vault_id: "vault".to_string(),
+            items: vec![ItemV1 {
+                id: "item".to_string(),
+                revision: 4,
+                modified_ms: 9,
+                deleted: false,
+                kind: "login".to_string(),
+                login: Some(LoginV1 {
+                    title: "Bank".to_string(),
+                    username: "ada".to_string(),
+                    password: "s3cret".to_string(),
+                    url: "https://example.com".to_string(),
+                    notes: "hello".to_string(),
+                    totp: Some("ABCD".to_string()),
+                }),
+            }],
+        };
+        let body = migrate_v1(old).unwrap();
+        assert_eq!(body.v, 2);
+        let view = body.get("item").unwrap();
+        assert_eq!(view.category, "login");
+        assert!(!view.favorite);
+        assert!(view.tags.is_empty());
+        assert_eq!(view.revision, 4);
+        assert_eq!(view.value("password"), "s3cret");
+        assert_eq!(view.value("totp"), "ABCD");
+        assert!(
+            view.fields
+                .iter()
+                .find(|f| f.key == "password")
+                .unwrap()
+                .sensitive
+        );
+    }
+
+    #[test]
+    fn search_is_case_insensitive_and_matches_hangul() {
+        let mut body = VaultBody::empty("vault".to_string());
+        body.upsert(
+            login_draft("예시 은행", "Ada@Example.com", "secret", "", "", None),
+            1,
+        )
+        .unwrap();
+        assert_eq!(body.list("은행").len(), 1);
+        assert_eq!(body.list("ADA@").len(), 1);
+        assert_eq!(body.list("예시").len(), 1);
+        assert!(body.list("없는이름").is_empty());
+    }
+
+    #[test]
+    fn search_one_thousand_items() {
+        let mut body = VaultBody::empty("vault".to_string());
+        for index in 0..1_000 {
+            body.upsert(
+                login_draft(
+                    &format!("Item {index}"),
+                    "ada",
+                    "secret-value",
+                    "",
+                    "",
+                    None,
+                ),
+                1,
+            )
+            .unwrap();
+        }
+        body.upsert(
+            login_draft("예시 은행", "ada", "secret-value", "", "", None),
+            1,
+        )
+        .unwrap();
+        let started = std::time::Instant::now();
+        let found = body.list("은행");
+        let elapsed = started.elapsed();
+        eprintln!("SEARCH_1000_MS={}", elapsed.as_secs_f64() * 1000.0);
+        assert_eq!(found.len(), 1);
+        assert!(elapsed.as_millis() < 200);
+        let again = std::time::Instant::now();
+        assert_eq!(body.list("item 999").len(), 1);
+        eprintln!(
+            "SEARCH_1000_CACHED_MS={}",
+            again.elapsed().as_secs_f64() * 1000.0
+        );
+    }
+}

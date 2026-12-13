@@ -1,0 +1,776 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Korean (`ko`).
+class AppLocalizationsKo extends AppLocalizations {
+  AppLocalizationsKo([String locale = 'ko']) : super(locale);
+
+  @override
+  String get welcomeBody => '보관함은 이 기기에 있습니다. 새로 만들거나 암호화된 백업을 가져오세요.';
+
+  @override
+  String get welcomeLocal => '이 기기에만 보관';
+
+  @override
+  String get welcomeEncrypt => '강력한 암호화';
+
+  @override
+  String get welcomePrivate => '추적 없음';
+
+  @override
+  String get welcomeNew => '새로 시작';
+
+  @override
+  String get welcomeExisting => '기존 금고 가져오기';
+
+  @override
+  String get restoreTitle => '금고 복원';
+
+  @override
+  String get restoreFile => '암호화된 백업 파일에서 복원';
+
+  @override
+  String get restoreFileHelp => '이 앱에서 내보낸 백업을 고른 다음, 그 백업의 마스터 비밀번호를 입력하세요.';
+
+  @override
+  String get restoreDrive => 'Google Drive';
+
+  @override
+  String get restoreWifi => '다른 기기에서 Wi-Fi로';
+
+  @override
+  String get comingSoon => '준비 중';
+
+  @override
+  String get restorePassword => '그 백업의 마스터 비밀번호';
+
+  @override
+  String get restoreButton => '복원';
+
+  @override
+  String get createVaultTitle => '보관함 만들기';
+
+  @override
+  String get createVaultBody =>
+      '보관함은 이 기기에만 있습니다. 마스터 비밀번호는 저장되지 않고 어디에도 전송되지 않습니다.';
+
+  @override
+  String get masterPassword => '마스터 비밀번호';
+
+  @override
+  String get confirmPassword => '마스터 비밀번호 확인';
+
+  @override
+  String get passwordsDoNotMatch => '비밀번호가 일치하지 않습니다.';
+
+  @override
+  String passwordTooShort(int min) {
+    return '$min자 이상 입력하세요.';
+  }
+
+  @override
+  String get createVaultButton => '보관함 만들기';
+
+  @override
+  String get strengthEmpty => '비밀번호를 입력하세요';
+
+  @override
+  String get strengthWeak => '약함';
+
+  @override
+  String get strengthFair => '보통';
+
+  @override
+  String get strengthGood => '좋음';
+
+  @override
+  String get strengthStrong => '강함';
+
+  @override
+  String get unlockTitle => '잠금 해제';
+
+  @override
+  String get unlockBody => '이 보관함의 마스터 비밀번호를 입력하세요.';
+
+  @override
+  String get unlockButton => '잠금 해제';
+
+  @override
+  String get biometricUnlock => '생체 인증으로 열기';
+
+  @override
+  String get wrongPassword => '마스터 비밀번호가 올바르지 않습니다.';
+
+  @override
+  String lockedOut(int seconds) {
+    return '$seconds초 후에 다시 시도하세요.';
+  }
+
+  @override
+  String get damagedVault => '보관함 파일이 손상되었습니다.';
+
+  @override
+  String get tamperedVault => '보관함 파일의 무결성 검사에 실패했습니다.';
+
+  @override
+  String get unsupportedVersion => '더 새 버전이 만든 보관함입니다.';
+
+  @override
+  String get genericError => '작업을 완료하지 못했습니다.';
+
+  @override
+  String get logins => '로그인';
+
+  @override
+  String get generator => '생성기';
+
+  @override
+  String get settings => '설정';
+
+  @override
+  String get searchLabel => '검색';
+
+  @override
+  String get searchHint => '제목, 사용자 이름, 비밀번호, 주소, 메모';
+
+  @override
+  String get noLogins => '저장된 로그인이 없습니다';
+
+  @override
+  String get noMatches => '일치하는 로그인이 없습니다';
+
+  @override
+  String get addLogin => '로그인 추가';
+
+  @override
+  String get editLogin => '로그인 편집';
+
+  @override
+  String get deleteLogin => '삭제';
+
+  @override
+  String get deleteTitle => '이 로그인을 삭제할까요?';
+
+  @override
+  String get deleteBody => '목록에서 바로 사라집니다. 나중에 다른 기기에 삭제를 알리도록 삭제 기록은 남습니다.';
+
+  @override
+  String get cancel => '취소';
+
+  @override
+  String get save => '저장';
+
+  @override
+  String get fieldTitle => '제목';
+
+  @override
+  String get username => '사용자 이름';
+
+  @override
+  String get password => '비밀번호';
+
+  @override
+  String get url => '주소';
+
+  @override
+  String get notes => '메모';
+
+  @override
+  String get totpSecret => 'TOTP 비밀 키';
+
+  @override
+  String get showPassword => '비밀번호 표시';
+
+  @override
+  String get hidePassword => '비밀번호 숨기기';
+
+  @override
+  String get copyUsername => '사용자 이름 복사';
+
+  @override
+  String get copyPassword => '비밀번호 복사';
+
+  @override
+  String get copied => '복사됨, 30초 후 지워집니다';
+
+  @override
+  String get totpCode => '인증 코드';
+
+  @override
+  String totpRemaining(int seconds) {
+    return '$seconds초 남음';
+  }
+
+  @override
+  String get passwordMode => '비밀번호';
+
+  @override
+  String get passphraseMode => '암호문';
+
+  @override
+  String get lengthLabel => '길이';
+
+  @override
+  String get wordCount => '단어 수';
+
+  @override
+  String get lowercase => '소문자';
+
+  @override
+  String get uppercase => '대문자';
+
+  @override
+  String get digits => '숫자';
+
+  @override
+  String get symbols => '기호';
+
+  @override
+  String get excludeAmbiguous => '헷갈리는 문자 제외';
+
+  @override
+  String get separator => '구분 기호';
+
+  @override
+  String get generate => '생성';
+
+  @override
+  String get generatePassword => '비밀번호 생성';
+
+  @override
+  String get generatorOptions => '생성기 옵션';
+
+  @override
+  String get hideGeneratorOptions => '생성기 옵션 숨기기';
+
+  @override
+  String get regenerate => '다시 생성';
+
+  @override
+  String get generatorNeedsSet => '문자 종류를 하나 이상 선택하세요.';
+
+  @override
+  String get generatedValue => '생성된 값';
+
+  @override
+  String get useInNewLogin => '새 로그인에 사용';
+
+  @override
+  String get autoLock => '자동 잠금';
+
+  @override
+  String get autoLockHelp => '이 시간 동안 입력이 없으면 잠급니다. 앱을 벗어나면 항상 잠급니다.';
+
+  @override
+  String get seconds30 => '30초';
+
+  @override
+  String get minute1 => '1분';
+
+  @override
+  String get minutes5 => '5분';
+
+  @override
+  String get minutes15 => '15분';
+
+  @override
+  String get minutes30 => '30분';
+
+  @override
+  String get hour1 => '1시간';
+
+  @override
+  String get biometric => '생체 인증 잠금 해제';
+
+  @override
+  String get biometricHelp => '기본값은 꺼짐입니다. 마스터 비밀번호는 항상 사용할 수 있습니다.';
+
+  @override
+  String get biometricUnavailable => '이 기기에서는 생체 인증을 사용할 수 없습니다.';
+
+  @override
+  String get language => '언어';
+
+  @override
+  String get languageSystem => '시스템 언어';
+
+  @override
+  String get languageEnglish => '영어';
+
+  @override
+  String get languageKorean => '한국어';
+
+  @override
+  String get changeMasterPassword => '마스터 비밀번호 변경';
+
+  @override
+  String get newMasterPassword => '새 마스터 비밀번호';
+
+  @override
+  String get exportBackup => '암호화된 백업 내보내기';
+
+  @override
+  String get importBackup => '암호화된 백업 가져오기';
+
+  @override
+  String get importConfirm => '이 기기의 보관함을 선택한 파일로 바꿀까요? 되돌릴 수 없습니다.';
+
+  @override
+  String get replace => '바꾸기';
+
+  @override
+  String get lockNow => '지금 잠그기';
+
+  @override
+  String get sectionSecurity => '보안';
+
+  @override
+  String get sectionVault => '보관함';
+
+  @override
+  String get sectionGeneral => '일반';
+
+  @override
+  String get titleRequired => '제목을 입력하세요.';
+
+  @override
+  String get totpInvalid => 'TOTP 비밀 키가 올바르지 않습니다.';
+
+  @override
+  String get back => '뒤로';
+
+  @override
+  String biometricReason(String appName) {
+    return '$appName 잠금을 해제하려면 본인 확인이 필요합니다.';
+  }
+
+  @override
+  String get loginDetails => '로그인 세부 정보';
+
+  @override
+  String get working => '처리 중';
+
+  @override
+  String get hasTotp => '일회용 코드 있음';
+
+  @override
+  String get allItems => '모든 항목';
+
+  @override
+  String get browse => '둘러보기';
+
+  @override
+  String get audit => '점검';
+
+  @override
+  String get addItem => '항목 추가';
+
+  @override
+  String get categories => '분류';
+
+  @override
+  String get tags => '태그';
+
+  @override
+  String get categoryLogin => '로그인';
+
+  @override
+  String get categoryCard => '신용카드';
+
+  @override
+  String get categoryIdentity => '신원';
+
+  @override
+  String get categoryNote => '메모';
+
+  @override
+  String get categoryPassword => '비밀번호';
+
+  @override
+  String get categoryMore => '더보기';
+
+  @override
+  String get sort => '정렬';
+
+  @override
+  String get sortTitle => '제목';
+
+  @override
+  String get sortRecent => '최근 변경';
+
+  @override
+  String get favoritesFirst => '즐겨찾기 먼저';
+
+  @override
+  String get favorite => '즐겨찾기';
+
+  @override
+  String get sectionPasswords => '비밀번호';
+
+  @override
+  String get sectionWebsites => '웹사이트';
+
+  @override
+  String get auditWeak => '취약';
+
+  @override
+  String get auditIdentical => '동일';
+
+  @override
+  String get auditOld => '오래됨';
+
+  @override
+  String get auditCompromised => '유출됨';
+
+  @override
+  String get auditBreached => '침해됨';
+
+  @override
+  String get auditTotp => '2단계 인증';
+
+  @override
+  String get auditExcluded => '점검 제외';
+
+  @override
+  String get checkOnlineSoon => '온라인 확인 (준비 중)';
+
+  @override
+  String get passwordGenerator => '비밀번호 생성기';
+
+  @override
+  String get settingsVaults => '보관함';
+
+  @override
+  String get settingsGeneral => '일반';
+
+  @override
+  String get settingsSecurity => '보안';
+
+  @override
+  String get settingsAutofill => '자동 입력';
+
+  @override
+  String get settingsAdvanced => '고급';
+
+  @override
+  String get settingsHelp => '도움말';
+
+  @override
+  String get settingsAbout => '정보';
+
+  @override
+  String get autofillLater => '자동 입력은 이후 버전에서 제공됩니다. 이 빌드는 네트워크를 사용하지 않습니다.';
+
+  @override
+  String aboutVersion(String version) {
+    return '버전 $version';
+  }
+
+  @override
+  String get aboutBody => '보관함은 이 기기에 있습니다. 마스터 비밀번호는 저장되지 않습니다.';
+
+  @override
+  String get helpBody =>
+      '항목은 이 기기에서 암호화됩니다. 취약하고, 재사용되고, 오래된 비밀번호는 오프라인으로 확인합니다. 유출 비밀번호와 침해 확인은 네트워크가 필요하며 이 버전에는 없습니다.';
+
+  @override
+  String get theme => '테마';
+
+  @override
+  String get themeDark => '어둡게';
+
+  @override
+  String get themeLight => '밝게';
+
+  @override
+  String get themeSystem => '시스템';
+
+  @override
+  String get themeGlass => '리퀴드 글라스';
+
+  @override
+  String get themeGlassHelp => '서리 유리 표면입니다. 위의 밝게, 어둡게, 시스템 선택을 따릅니다.';
+
+  @override
+  String get reduceTransparency => '투명도 줄이기';
+
+  @override
+  String get reduceTransparencyHelp =>
+      '유리를 훨씬 더 흐리게 합니다(70%). 배경은 그대로 비칩니다. 목록 행은 흐림 없이 색만 씁니다. 고대비에서도 같습니다.';
+
+  @override
+  String get licencesHeading => '라이선스';
+
+  @override
+  String get licencesBody =>
+      'Pretendard Regular와 Bold는 SIL Open Font License 1.1입니다. EFF 대형 단어 목록은 CC BY 3.0입니다.';
+
+  @override
+  String get auditAge => '비밀번호 기간';
+
+  @override
+  String get auditAgeHelp => '이 기간보다 오래된 비밀번호를 오래된 항목으로 표시합니다.';
+
+  @override
+  String auditAgeDays(int days) {
+    return '$days일';
+  }
+
+  @override
+  String get chooseCategory => '분류 선택';
+
+  @override
+  String get noItems => '항목 없음';
+
+  @override
+  String get retryBiometric => '생체 인증 다시 시도';
+
+  @override
+  String get biometricLockout =>
+      '시도가 너무 많아 생체 인증을 껐습니다. 마스터 비밀번호를 입력하세요. 설정에서 다시 켤 수 있습니다.';
+
+  @override
+  String get biometricInvalidated =>
+      '생체 정보가 바뀌어 생체 인증을 껐습니다. 마스터 비밀번호를 입력하세요. 설정에서 다시 켤 수 있습니다.';
+
+  @override
+  String get cardHolder => '카드 명의';
+
+  @override
+  String get cardNumber => '카드 번호';
+
+  @override
+  String get cardExpiry => '만료';
+
+  @override
+  String get cardCvv => '보안 코드';
+
+  @override
+  String get noteBody => '메모';
+
+  @override
+  String get firstName => '이름';
+
+  @override
+  String get lastName => '성';
+
+  @override
+  String get email => '이메일';
+
+  @override
+  String get phone => '전화';
+
+  @override
+  String get address => '주소';
+
+  @override
+  String get idNumber => '신분증 번호';
+
+  @override
+  String get tagsField => '태그';
+
+  @override
+  String get tagsHint => '쉼표로 태그를 구분하세요';
+
+  @override
+  String get excludeFromAudit => '점검에서 제외';
+
+  @override
+  String get selectItem => '항목을 선택하세요';
+
+  @override
+  String get chooseSetting => '설정을 선택하세요';
+
+  @override
+  String get details => '세부 정보';
+
+  @override
+  String get editItem => '편집';
+
+  @override
+  String get thisDevice => '이 기기';
+
+  @override
+  String get moreTypesLater => '다른 항목 종류는 나중에 추가할 수 있습니다.';
+
+  @override
+  String get phase2Placeholder => '이 버전에는 없습니다.';
+
+  @override
+  String get unlockSound => '잠금 해제 소리';
+
+  @override
+  String get showItemCounts => '둘러보기에서 개수 표시';
+
+  @override
+  String get showSubtitles => '부제 표시';
+
+  @override
+  String get changeMasterPasswordHelp => '이 보관함을 여는 비밀번호를 바꿉니다.';
+
+  @override
+  String get lockAfter => '잠그기까지';
+
+  @override
+  String get lockImmediately => '즉시';
+
+  @override
+  String get lockOnLeave => '앱을 벗어나면 잠그기';
+
+  @override
+  String get autoLockNote =>
+      '자동으로 잠긴 뒤에는 생체 인증으로 열 수 있습니다. 다시 시작하면 마스터 비밀번호가 필요합니다.';
+
+  @override
+  String get displayHeading => '표시';
+
+  @override
+  String get hideSensitive => '민감한 항목 숨기기';
+
+  @override
+  String get clipboardHeading => '클립보드';
+
+  @override
+  String get clearClipboard => '클립보드 지우기';
+
+  @override
+  String get seconds15 => '15초';
+
+  @override
+  String get clipboardNever => '안 함';
+
+  @override
+  String get autofillIntro => '자동 입력은 다른 앱의 로그인 칸을 채웁니다. 이 버전에는 없습니다.';
+
+  @override
+  String get autofillService => 'Android 자동 입력 서비스';
+
+  @override
+  String get autofillServiceHelp => 'Android가 다른 앱에서 저장된 로그인을 제안하게 합니다.';
+
+  @override
+  String get passkeys => '패스키';
+
+  @override
+  String get passkeysHelp => '이 보관함의 패스키로 로그인합니다.';
+
+  @override
+  String get autoCopyTotp => '일회용 코드 자동 복사';
+
+  @override
+  String get autoCopyTotpHelp => '항목을 열면 현재 코드를 복사합니다.';
+
+  @override
+  String get autofillAccessibility => '접근성으로 자동 입력';
+
+  @override
+  String get autofillAccessibilityHelp => '시스템 자동 입력 없이 화면을 읽어 로그인을 채웁니다.';
+
+  @override
+  String get autofillExactMatch => '웹사이트 주소를 정확히 맞추기';
+
+  @override
+  String get autofillExactMatchHelp => '주소가 완전히 같을 때만 로그인을 제안합니다.';
+
+  @override
+  String get fillTotpAutomatically => '일회용 코드 자동 입력';
+
+  @override
+  String get fillTotpAutomaticallyHelp => '사이트가 코드를 요청하면 현재 코드를 칸에 넣습니다.';
+
+  @override
+  String get settingsSync => '동기화 및 백업';
+
+  @override
+  String get driveSync => 'Google Drive 동기화';
+
+  @override
+  String get driveSyncHelp => '보관함의 암호화된 사본을 Google Drive에 둡니다.';
+
+  @override
+  String get wifiSync => '기기 사이 Wi-Fi 동기화';
+
+  @override
+  String get wifiSyncHelp => '같은 Wi-Fi의 다른 기기로 보관함을 보냅니다.';
+
+  @override
+  String get driveRestore => 'Google Drive에서 복원';
+
+  @override
+  String get driveRestoreHelp => 'Google Drive에 저장된 보관함을 되돌립니다.';
+
+  @override
+  String get backup => '백업';
+
+  @override
+  String get backupHelp => '암호화된 백업 파일을 만듭니다.';
+
+  @override
+  String get sharingKeys => '공유 키';
+
+  @override
+  String get sharingKeysHelp => '함께 쓰는 키로 항목을 암호화해, 어떤 앱으로든 안전하게 보냅니다.';
+
+  @override
+  String get checkCompromised => '유출된 비밀번호 확인';
+
+  @override
+  String get checkCompromisedHelp => '비밀번호가 알려진 유출에 있는지 확인합니다.';
+
+  @override
+  String get desktopApp => '데스크톱 앱';
+
+  @override
+  String get desktopAppHelp => '컴퓨터에서 이 보관함을 엽니다.';
+
+  @override
+  String get browserExtension => '브라우저 확장';
+
+  @override
+  String get browserExtensionHelp => '브라우저에서 로그인을 채웁니다.';
+
+  @override
+  String get allowScreenshots => '스크린샷 허용';
+
+  @override
+  String get eraseEverything => '모두 지우기';
+
+  @override
+  String get eraseConfirmTitle => '모두 지울까요?';
+
+  @override
+  String get eraseConfirmBody => '이 기기의 보관함을 삭제합니다. 확인하려면 마스터 비밀번호를 입력하세요.';
+
+  @override
+  String get erasePassword => '마스터 비밀번호';
+
+  @override
+  String get eraseAction => '지우기';
+
+  @override
+  String get releaseNotes => '릴리스 노트';
+
+  @override
+  String get releaseNotesBody =>
+      '리퀴드 글라스, 투명도를 줄였을 때의 더 강한 서리, 그리고 이 설정 화면입니다.';
+
+  @override
+  String get openSourceLicences => '오픈 소스 라이선스';
+
+  @override
+  String get privacyPolicy => '개인정보 처리방침';
+
+  @override
+  String get privacyPolicyBody => '이 앱은 네트워크를 사용하지 않습니다. 보관함과 이 설정은 기기에만 있습니다.';
+
+  @override
+  String get termsOfUse => '이용 약관';
+
+  @override
+  String get termsBody =>
+      '이것은 기기에만 있는 비밀번호 관리자입니다. 마스터 비밀번호는 직접 보관합니다. 계정과 복구 서비스는 없습니다.';
+}

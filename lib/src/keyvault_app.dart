@@ -1,0 +1,537 @@
+import 'package:flutter/services.dart';
+import 'package:keyvault/app_name.dart';
+import 'package:keyvault/l10n/app_localizations.dart';
+import 'package:keyvault/src/biometric_store.dart';
+import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/screens.dart';
+import 'package:keyvault/src/secure_screen.dart';
+import 'package:keyvault/src/settings_store.dart';
+import 'package:keyvault/src/theme.dart';
+import 'package:keyvault/src/vault_controller.dart';
+import 'package:keyvault/src/vault_core.dart';
+import 'package:keyvault/src/vault_pages.dart';
+import 'package:material_ui/material_ui.dart';
+
+class KeyvaultApp extends StatefulWidget {
+  const KeyvaultApp({
+    super.key,
+    required this.core,
+    required this.settings,
+    required this.biometrics,
+    required this.vaultPath,
+    this.screenshot,
+    this.lightOnly = false,
+    this.trackIdle = true,
+    this.textScale = 1,
+    this.forcedDirection,
+    this.motion = const Duration(milliseconds: 180),
+    this.stagedRestore,
+    this.clock,
+  });
+
+  final VaultCore core;
+  final SettingsStore settings;
+  final BiometricStore biometrics;
+  final String vaultPath;
+  final String? screenshot;
+  final bool lightOnly;
+  final bool trackIdle;
+  final double textScale;
+  final TextDirection? forcedDirection;
+  final Duration motion;
+
+  /// Test hook: open restore with this backup already chosen.
+  final String? stagedRestore;
+
+  /// Test clock for idle and biometric lifecycle. Production uses the wall clock.
+  final DateTime Function()? clock;
+
+  @override
+  State<KeyvaultApp> createState() => _KeyvaultAppState();
+}
+
+class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
+  late final VaultController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _controller = VaultController(
+      core: widget.core,
+      settings: widget.settings,
+      biometrics: widget.biometrics,
+      vaultPath: widget.vaultPath,
+      trackIdle: widget.trackIdle,
+      now: widget.clock,
+    );
+    _controller.addListener(() {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+    SecureWindow.setSecure(!widget.settings.allowScreenshots);
+    _controller.start(screenshot: widget.screenshot).then((_) {
+      final staged = widget.stagedRestore;
+      if (!mounted || staged == null) {
+        return;
+      }
+      _controller.beginRestore();
+      _controller.stageRestoreFile(staged);
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_controller.suppressesLeave) {
+      return;
+    }
+    final background =
+        state == AppLifecycleState.paused || state == AppLifecycleState.hidden;
+    _controller.setForeground(
+      !background && state != AppLifecycleState.inactive,
+    );
+    if (background &&
+        _controller.autoLock &&
+        _controller.settings.lockOnLeave &&
+        !_controller.suppressesLeave) {
+      _controller.lock();
+    }
+    if (state == AppLifecycleState.resumed) {
+      _controller.onAppResumed();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final language = _controller.settings.languageCode;
+    final settings = _controller.settings;
+    final glass = !widget.lightOnly && settings.liquidGlass;
+    final mode = widget.lightOnly
+        ? ThemeMode.light
+        : switch (settings.theme) {
+            AppThemeChoice.light => ThemeMode.light,
+            AppThemeChoice.system => ThemeMode.system,
+            AppThemeChoice.dark => ThemeMode.dark,
+          };
+    final home = _Home(controller: _controller, motion: widget.motion);
+    return Listener(
+      onPointerDown: (_) => _controller.bumpActivity(),
+      child: MaterialApp(
+        title: kAppName,
+        debugShowCheckedModeBanner: false,
+        theme: glass
+            ? liquidGlassTheme(
+                reduced: settings.reduceTransparency,
+                brightness: Brightness.light,
+              )
+            : keyvaultTheme(Brightness.light),
+        darkTheme: glass
+            ? liquidGlassTheme(
+                reduced: settings.reduceTransparency,
+                brightness: Brightness.dark,
+              )
+            : keyvaultTheme(Brightness.dark),
+        themeMode: mode,
+        locale: language == null ? null : Locale(language),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) {
+          final media = MediaQuery.of(context);
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            key: const Key('keyvault-system-bars'),
+            value: keyvaultStatusBar(Theme.of(context).brightness),
+            child: MediaQuery(
+              data: media.copyWith(
+                textScaler: TextScaler.linear(widget.textScale),
+              ),
+              child: Directionality(
+                textDirection:
+                    widget.forcedDirection ?? Directionality.of(context),
+                child: child ?? const SizedBox.shrink(),
+              ),
+            ),
+          );
+        },
+        home: glass ? GlassBackdrop(child: home) : home,
+      ),
+    );
+  }
+}
+
+class _Home extends StatelessWidget {
+  const _Home({required this.controller, required this.motion});
+
+  final VaultController controller;
+  final Duration motion;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return switch (controller.phase) {
+      VaultPhase.loading => Scaffold(body: Center(child: Text(l10n.working))),
+      VaultPhase.welcome => WelcomeScreen(controller: controller),
+      VaultPhase.create => CreateVaultScreen(controller: controller),
+      VaultPhase.restore => RestoreScreen(controller: controller),
+      VaultPhase.unlock => UnlockScreen(controller: controller),
+      VaultPhase.ready => _VaultShell(controller: controller, motion: motion),
+    };
+  }
+}
+
+class _VaultShell extends StatelessWidget {
+  const _VaultShell({required this.controller, required this.motion});
+
+  final VaultController controller;
+  final Duration motion;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final width = MediaQuery.sizeOf(context).width;
+    final compact = width < 700;
+    final desktop = width >= 1100;
+    final showSecondary =
+        desktop ||
+        (!compact && controller.openItemId != null && !controller.adding);
+    // Pushed screens (add, edit, detail, and the other drills) are full screen
+    // on a phone. The floating bar stays on the four top-level tabs.
+    final showPhoneBar = compact && !controller.canBack;
+    return Scaffold(
+      resizeToAvoidBottomInset: true,
+      extendBody: showPhoneBar,
+      appBar: AppBar(
+        title: Text(vaultTitle(l10n, controller)),
+        leading: controller.canBack
+            ? IconButton(
+                tooltip: l10n.back,
+                onPressed: controller.back,
+                icon: const Icon(Icons.arrow_back),
+              )
+            : null,
+      ),
+      body: _CopyToast(
+        controller: controller,
+        child: AnimatedSwitcher(
+          duration: motion,
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          child: KeyedSubtree(
+            key: ValueKey(
+              '${controller.section.name}-${controller.canBack}-'
+              '${controller.openItemId}-${controller.adding}-'
+              '${controller.settingsPage}-${controller.auditKind}-'
+              '${controller.showingGenerator}',
+            ),
+            child: compact
+                ? VaultBody(
+                    controller: controller,
+                    slot: VaultSlot.compact,
+                    desktop: false,
+                  )
+                : Row(
+                    children: [
+                      _Rail(controller: controller),
+                      Expanded(
+                        child: VaultBody(
+                          controller: controller,
+                          slot: VaultSlot.primary,
+                          desktop: desktop,
+                        ),
+                      ),
+                      if (showSecondary) ...[
+                        const VerticalDivider(width: 1),
+                        Expanded(
+                          child: VaultBody(
+                            controller: controller,
+                            slot: VaultSlot.secondary,
+                            desktop: desktop,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+          ),
+        ),
+      ),
+      bottomNavigationBar: showPhoneBar
+          ? _PhoneBar(controller: controller)
+          : null,
+    );
+  }
+}
+
+class _PhoneBar extends StatelessWidget {
+  const _PhoneBar({required this.controller});
+
+  final VaultController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    final showLabels = MediaQuery.textScalerOf(context).scale(1) < 1.7;
+    final barColor = dark ? const Color(0xFF1A1A1A) : Colors.white;
+    final glass = vaultGlass(context);
+    // The circle stays 56dp, centred, and 10dp above the 64dp bar.
+    // One pill has a circular notch so the circle does not sit on the fill.
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(
+        children: [
+          _item(
+            context,
+            VaultSection.items,
+            Icons.list_alt,
+            l10n.allItems,
+            showLabels,
+          ),
+          _item(
+            context,
+            VaultSection.browse,
+            Icons.grid_view,
+            l10n.browse,
+            showLabels,
+          ),
+          const SizedBox(width: kNotchShoulder * 2),
+          _item(
+            context,
+            VaultSection.audit,
+            Icons.health_and_safety_outlined,
+            l10n.audit,
+            showLabels,
+          ),
+          _item(
+            context,
+            VaultSection.settings,
+            Icons.settings,
+            l10n.settings,
+            showLabels,
+          ),
+        ],
+      ),
+    );
+    final barChild = SizedBox(height: kBarHeight, child: row);
+    final bar = glass
+        ? GlassPanel(
+            key: const Key('vault-bar'),
+            blur: true,
+            radius: kBarHeight / 2,
+            shape: const NotchedPillBorder(),
+            child: barChild,
+          )
+        : Material(
+            key: const Key('vault-bar'),
+            elevation: 8,
+            shadowColor: Colors.black.withValues(alpha: dark ? 0.45 : 0.18),
+            surfaceTintColor: Colors.transparent,
+            color: barColor,
+            shape: const NotchedPillBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: barChild,
+          );
+    final addButton = glass
+        ? GlassPanel(
+            blur: true,
+            radius: kAddButtonSize / 2,
+            pressable: true,
+            child: SizedBox(
+              width: kAddButtonSize,
+              height: kAddButtonSize,
+              child: IconButton(
+                tooltip: l10n.addItem,
+                onPressed: controller.beginAdd,
+                icon: Icon(
+                  Icons.add,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
+            ),
+          )
+        : FloatingActionButton(
+            tooltip: l10n.addItem,
+            onPressed: controller.beginAdd,
+            elevation: 6,
+            shape: const CircleBorder(),
+            child: const Icon(Icons.add),
+          );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 10, 16, 12 + safeBottom),
+      child: SizedBox(
+        height: kBarHeight,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            bar,
+            Positioned(top: kAddButtonTop, child: addButton),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _item(
+    BuildContext context,
+    VaultSection section,
+    IconData icon,
+    String label,
+    bool showLabel,
+  ) {
+    final selected = controller.section == section;
+    final color = selected
+        ? Theme.of(context).colorScheme.primary
+        : Theme.of(context).colorScheme.onSurfaceVariant;
+    return Expanded(
+      child: PressScale(
+        child: Tooltip(
+          message: label,
+          child: InkWell(
+            onTap: () => controller.showSection(section),
+            child: Semantics(
+              button: true,
+              selected: selected,
+              label: label,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, color: color, applyTextScaling: false),
+                  if (showLabel) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: color, fontSize: 11),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Rail extends StatelessWidget {
+  const _Rail({required this.controller});
+
+  final VaultController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final size = MediaQuery.sizeOf(context);
+    final extended = size.width >= 1100;
+    final short = size.height < 480;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final barColor = dark ? const Color(0xFF1A1A1A) : Colors.white;
+    final rail = NavigationRail(
+      backgroundColor: Colors.transparent,
+      extended: extended,
+      selectedIndex: controller.section.index,
+      onDestinationSelected: (index) =>
+          controller.showSection(VaultSection.values[index]),
+      labelType: extended || short
+          ? NavigationRailLabelType.none
+          : NavigationRailLabelType.all,
+      selectedIconTheme: IconThemeData(color: scheme.primary),
+      unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
+      indicatorColor: scheme.primary.withValues(alpha: 0.16),
+      leading: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: FloatingActionButton(
+          tooltip: l10n.addItem,
+          onPressed: controller.beginAdd,
+          elevation: 4,
+          shape: const CircleBorder(),
+          child: const Icon(Icons.add),
+        ),
+      ),
+      destinations: [
+        NavigationRailDestination(
+          icon: const Icon(Icons.list_alt),
+          label: Text(l10n.allItems),
+        ),
+        NavigationRailDestination(
+          icon: const Icon(Icons.grid_view),
+          label: Text(l10n.browse),
+        ),
+        NavigationRailDestination(
+          icon: const Icon(Icons.health_and_safety_outlined),
+          label: Text(l10n.audit),
+        ),
+        NavigationRailDestination(
+          icon: const Icon(Icons.settings),
+          label: Text(l10n.settings),
+        ),
+      ],
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12, short ? 8 : 12, 0, short ? 8 : 12),
+      child: vaultGlass(context)
+          ? GlassPanel(blur: true, radius: 28, child: rail)
+          : Material(
+              elevation: 6,
+              shadowColor: Colors.black.withValues(alpha: dark ? 0.45 : 0.16),
+              color: barColor,
+              borderRadius: BorderRadius.circular(28),
+              clipBehavior: Clip.antiAlias,
+              child: rail,
+            ),
+    );
+  }
+}
+
+class _CopyToast extends StatefulWidget {
+  const _CopyToast({required this.controller, required this.child});
+
+  final VaultController controller;
+  final Widget child;
+
+  @override
+  State<_CopyToast> createState() => _CopyToastState();
+}
+
+class _CopyToastState extends State<_CopyToast> {
+  late int _seen;
+
+  @override
+  void initState() {
+    super.initState();
+    _seen = widget.controller.copyNotice;
+  }
+
+  @override
+  void didUpdateWidget(covariant _CopyToast oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final notice = widget.controller.copyNotice;
+    if (notice == _seen) {
+      return;
+    }
+    _seen = notice;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      messenger?.showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).copied)),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}

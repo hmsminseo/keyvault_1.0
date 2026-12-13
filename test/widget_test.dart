@@ -1,0 +1,1836 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:keyvault/app_name.dart';
+import 'package:keyvault/src/biometric_store.dart';
+import 'package:flutter/foundation.dart';
+import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/mh2_mark.dart';
+import 'package:keyvault/src/keyvault_app.dart';
+import 'package:keyvault/src/rust/api/vault.dart';
+import 'package:keyvault/src/settings_store.dart';
+import 'package:keyvault/src/vault_core.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('clean MH_2 artwork is the chosen polygon and the trace is unused', () {
+    final clean = File('assets/brand/mh2_mark_clean.svg')
+        .readAsStringSync()
+        .trim();
+    expect(
+      clean,
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 405.5 468"><path fill="currentColor" d="$kMh2MarkSvgPath"/></svg>',
+    );
+    expect(kMh2ViewWidth, 405.5);
+    expect(kMh2ViewHeight, 468);
+    expect(kMh2MarkPath.getBounds().width, greaterThan(400));
+    expect(kMh2MarkMetrics, isNotEmpty);
+    final traced = File('assets/brand/mh2_mark.svg').readAsStringSync();
+    expect(traced.contains(kMh2MarkSvgPath), isFalse);
+    expect(mh2StrokeOpacity(1), 0);
+    expect(mh2SheenOpacity(1), 0);
+    expect(mh2FillOpacity(1), 1);
+    expect(mh2StrokeOpacity(0.2), 1);
+    expect(mh2FillOpacity(0), 0);
+    expect(mh2SheenOpacity(0.78), greaterThan(0));
+    expect(mh2SheenOpacity(0.95), 0);
+    expect(kMh2MarkDuration, const Duration(milliseconds: 1200));
+  });
+
+  testWidgets(
+    'the MH_2 mark draws once and stays still when motion is reduced',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(800, 600);
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      await tester.binding.setSurfaceSize(const Size(800, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: Center(child: Mh2Mark(height: 40))),
+        ),
+      );
+      expect(find.bySemanticsLabel('MH_2'), findsOneWidget);
+      expect(find.text('MH_2'), findsNothing);
+      expect(find.text('by MH_2'), findsNothing);
+      expect(find.text('MH_2 제작'), findsNothing);
+      expect(tester.getSize(find.byType(Mh2Mark)), const Size(35, 40));
+      final moving = tester.state<Mh2MarkState>(find.byType(Mh2Mark));
+      expect(moving.progress, lessThan(1));
+      await tester.pump(kMh2MarkDuration);
+      expect(moving.progress, 1);
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(moving.progress, 1);
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: Center(child: Mh2Mark(height: 40))),
+        ),
+      );
+      await tester.pump();
+      expect(tester.state<Mh2MarkState>(find.byType(Mh2Mark)).progress, 1);
+      expect(find.text('by MH_2'), findsNothing);
+    },
+  );
+
+  testWidgets('welcome, unlock, and about show the mark without a caption', (
+    tester,
+  ) async {
+    await _pump(tester, screenshot: 'welcome');
+    expect(find.text('by MH_2'), findsNothing);
+    expect(find.text('MH_2'), findsNothing);
+    expect(find.text('MH_2 제작'), findsNothing);
+    expect(find.bySemanticsLabel('MH_2'), findsOneWidget);
+    expect(tester.getSize(find.byType(Mh2Mark)).height, closeTo(40, 0.6));
+    final button = tester.getRect(find.text('I already have a vault'));
+    final mark = tester.getRect(find.byType(Mh2Mark));
+    expect(mark.top, greaterThanOrEqualTo(button.bottom + 24));
+    expect(mark.center.dx, closeTo(412 / 2, 1));
+
+    await _pump(tester, locale: const Locale('ko'), screenshot: 'welcome');
+    expect(find.text('MH_2 제작'), findsNothing);
+    expect(find.text('by MH_2'), findsNothing);
+    expect(find.text('MH_2'), findsNothing);
+
+    await _pump(tester, screenshot: 'unlock', lightOnly: false);
+    expect(find.text('by MH_2'), findsNothing);
+    expect(find.text('MH_2'), findsNothing);
+    expect(tester.getSize(find.byType(Mh2Mark)).height, closeTo(40, 0.6));
+    expect(tester.getRect(find.byType(Mh2Mark)).center.dx, closeTo(412 / 2, 1));
+
+    await _pump(tester, screenshot: 'about', lightOnly: false);
+    expect(find.text('MH_2'), findsNothing);
+    expect(find.text('by MH_2'), findsNothing);
+    expect(find.bySemanticsLabel('MH_2'), findsOneWidget);
+    expect(tester.getSize(find.byType(Mh2Mark)).height, closeTo(64, 0.6));
+  });
+
+  testWidgets('light status bar is transparent and matches #F4F6FA', (
+    tester,
+  ) async {
+    addTearDown(() {
+      tester.view.resetPadding();
+      tester.view.resetViewPadding();
+    });
+    tester.view.padding = const FakeViewPadding(top: 24);
+    tester.view.viewPadding = const FakeViewPadding(top: 24);
+    await _pump(tester, screenshot: 'welcome', lightOnly: true);
+    final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find.byKey(const Key('keyvault-system-bars')),
+    );
+    expect(region.value.statusBarColor, Colors.transparent);
+    expect(region.value.systemNavigationBarColor, Colors.transparent);
+    expect(region.value.statusBarIconBrightness, Brightness.dark);
+    expect(region.value.systemStatusBarContrastEnforced, isFalse);
+    final top = await _pixel(tester, 206, 6);
+    final below = await _pixel(tester, 206, 80);
+    expect(top, const Color(0xFFF4F6FA));
+    expect(below, const Color(0xFFF4F6FA));
+
+    await _pump(tester, screenshot: 'welcome', lightOnly: false);
+    final dark = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find.byKey(const Key('keyvault-system-bars')),
+    );
+    expect(dark.value.statusBarColor, Colors.transparent);
+    expect(dark.value.statusBarIconBrightness, Brightness.light);
+  });
+
+  testWidgets(
+    'writes the mark screenshots',
+    (tester) async {
+      final dir = Platform.environment['KEYVAULT_SHOTS']!;
+      Directory(dir).createSync(recursive: true);
+      await tester.runAsync(() async {
+        final sans = FontLoader('KeyvaultSans')
+          ..addFont(rootBundle.load('assets/fonts/Pretendard-Regular.otf'))
+          ..addFont(rootBundle.load('assets/fonts/Pretendard-Bold.otf'));
+        await sans.load();
+        final icons = File(
+          'build/unit_test_assets/fonts/MaterialIcons-Regular.otf',
+        ).readAsBytesSync();
+        final material = FontLoader('MaterialIcons')
+          ..addFont(Future.value(ByteData.sublistView(icons)));
+        await material.load();
+      });
+
+      Future<void> settle(String screen, {required bool light}) async {
+        await _pump(
+          tester,
+          screenshot: screen,
+          lightOnly: false,
+          liquidGlass: true,
+          light: light,
+          locale: const Locale('en'),
+        );
+        final context = tester.element(find.byType(MaterialApp));
+        await tester.runAsync(
+          () => precacheImage(
+            const AssetImage('assets/brand/c3_key_shield.png'),
+            context,
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      await settle('welcome', light: false);
+      await _savePng(tester, '$dir/welcome-dark.png');
+      await _saveLogoCrop(tester, '$dir/logo-dark-3x.png');
+      await settle('welcome', light: true);
+      await _savePng(tester, '$dir/welcome-light.png');
+      final vaultFile = File('/tmp/keyvault-widget-test-missing.keyvault');
+      vaultFile.writeAsStringSync('present');
+      addTearDown(() {
+        if (vaultFile.existsSync()) {
+          vaultFile.deleteSync();
+        }
+      });
+      await settle('unlock', light: false);
+      await _savePng(tester, '$dir/unlock-dark.png');
+      await settle('about', light: false);
+      await _savePng(tester, '$dir/about-dark.png');
+
+      for (final name in [
+        'welcome-dark.png',
+        'welcome-light.png',
+        'unlock-dark.png',
+        'about-dark.png',
+      ]) {
+        final bytes = File('$dir/$name').readAsBytesSync();
+        final width =
+            (bytes[16] << 24) |
+            (bytes[17] << 16) |
+            (bytes[18] << 8) |
+            bytes[19];
+        final height =
+            (bytes[20] << 24) |
+            (bytes[21] << 16) |
+            (bytes[22] << 8) |
+            bytes[23];
+        expect(width, 412, reason: name);
+        expect(height, 915, reason: name);
+      }
+    },
+    skip: (Platform.environment['KEYVAULT_SHOTS'] ?? '').isEmpty,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test('launcher name matches the single app-name constant', () {
+    final xml = File('android/app/src/main/res/values/strings.xml')
+        .readAsStringSync();
+    expect(xml.contains('<string name="app_name">$kAppName</string>'), isTrue);
+  });
+
+  testWidgets('create vault screen is localized and shows the strength meter', (
+    tester,
+  ) async {
+    await _pump(tester, locale: const Locale('en'));
+    expect(find.text("I'm new"), findsOneWidget);
+    await tester.tap(find.text("I'm new"));
+    await tester.pump();
+    expect(find.text('Create a vault'), findsOneWidget);
+    expect(find.text(kAppName), findsOneWidget);
+    await tester.enterText(
+      find.byType(TextField).first,
+      'Screenshot-demo-password-1',
+    );
+    await tester.pump();
+    expect(find.text('Strong'), findsOneWidget);
+
+    await _pump(tester, locale: const Locale('ko'));
+    await tester.tap(find.text('새로 시작'));
+    await tester.pump();
+    expect(find.text('보관함 만들기'), findsWidgets);
+    expect(find.text('마스터 비밀번호'), findsOneWidget);
+  });
+
+  testWidgets('welcome is shown when no vault exists', (tester) async {
+    await _pump(tester);
+    expect(find.text("I'm new"), findsOneWidget);
+    expect(find.text('I already have a vault'), findsOneWidget);
+    expect(find.text(kAppName), findsWidgets);
+    await tester.tap(find.text('I already have a vault'));
+    await tester.pump();
+    expect(find.text('Google Drive'), findsOneWidget);
+    expect(find.text('Coming soon'), findsWidgets);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    expect(find.text("I'm new"), findsOneWidget);
+  });
+
+  testWidgets('restore keeps the device empty when the password is wrong', (
+    tester,
+  ) async {
+    final core = _RestoreCore();
+    await _pump(tester, core: core, stagedRestore: '/tmp/backup.keyvault');
+    await tester.enterText(find.byType(TextField).first, 'wrong-password');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+    await tester.pump();
+    expect(find.text('That master password is not correct.'), findsOneWidget);
+    expect(core.wrote, isFalse);
+    expect(find.text('Unlock'), findsNothing);
+
+    await tester.enterText(find.byType(TextField).first, 'right-password-ok');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+    await tester.pump();
+    expect(core.wrote, isTrue);
+    expect(find.text('Unlock'), findsWidgets);
+  });
+
+  testWidgets('unlocked list, detail, generator, and settings render', (
+    tester,
+  ) async {
+    final core = _FakeCore();
+    await _pump(tester, core: core, screenshot: 'list');
+    expect(find.text('Example Bank'), findsOneWidget);
+    expect(find.text('Mail'), findsOneWidget);
+
+    final list = find.descendant(
+      of: find.byType(CustomScrollView),
+      matching: find.byType(Scrollable),
+    );
+    final workVpn = find.widgetWithText(ListTile, 'Work VPN');
+    await tester.scrollUntilVisible(workVpn, 400, scrollable: list);
+    for (var step = 0; step < 8; step++) {
+      final dy = tester.getTopLeft(workVpn).dy;
+      if (dy > 100 && dy < 420) {
+        break;
+      }
+      // Drag the list so a row sitting under the floating bar moves up.
+      await tester.drag(list, Offset(0, dy > 420 ? -220 : 80));
+      await tester.pump();
+    }
+    await tester.tap(workVpn);
+    await tester.pump();
+    expect(find.byTooltip('Add item'), findsNothing);
+    expect(find.text('demo-vpn-password'), findsNothing);
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pump();
+    expect(find.text('demo-vpn-password'), findsOneWidget);
+    expect(find.text('287082'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    await tester.tap(find.text('Audit'));
+    await tester.pump();
+    final auditList = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Password Generator'),
+      200,
+      scrollable: auditList,
+    );
+    await tester.tap(find.text('Password Generator'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('correct-horse'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    await tester.tap(find.text('Settings'));
+    await tester.pump();
+    await tester.tap(find.text('Security'));
+    await tester.pump();
+    expect(find.text('Biometric unlock'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    await tester.tap(find.text('Advanced'));
+    await tester.pump();
+    expect(find.text('Backup'), findsOneWidget);
+  });
+
+  testWidgets('large text and right-to-left layout do not overflow', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      locale: const Locale('en'),
+      textScale: 2,
+      direction: TextDirection.rtl,
+      size: const Size(412, 915),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text("I'm new"), findsOneWidget);
+
+    await _pump(
+      tester,
+      screenshot: 'list',
+      textScale: 2,
+      direction: TextDirection.rtl,
+      size: const Size(412, 915),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip('Add item'), findsOneWidget);
+
+    await _pump(
+      tester,
+      screenshot: 'settings',
+      locale: const Locale('ko'),
+      textScale: 1.6,
+      direction: TextDirection.rtl,
+      size: const Size(1280, 800),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('설정'), findsWidgets);
+    await tester.tap(find.text('보안'));
+    await tester.pump();
+    expect(find.text('생체 인증 잠금 해제'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('add login generates a password from the last settings', (
+    tester,
+  ) async {
+    await _pump(tester, core: _FakeCore(), screenshot: 'list');
+    await tester.tap(find.byTooltip('Add item'));
+    await tester.pump();
+    await tester.tap(find.text('Login'));
+    await tester.pump();
+    expect(find.byTooltip('Add item'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Save'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Save'), findsOneWidget);
+    await tester.tap(find.byTooltip('Generate password'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pump();
+    expect(find.text('correct-horse'), findsOneWidget);
+    expect(find.text('Fair'), findsOneWidget);
+
+    await tester.tap(find.text('Generator options'));
+    await tester.pump();
+    expect(find.textContaining('Length'), findsOneWidget);
+    expect(find.text('Lowercase'), findsOneWidget);
+    await tester.tap(find.text('Passphrase'));
+    await tester.pump();
+    expect(find.text('word-word-word-word-word-word'), findsOneWidget);
+
+    await _pump(tester, locale: const Locale('ko'), screenshot: 'add');
+    expect(find.text('로그인 추가'), findsWidgets);
+    expect(find.text('생성기 옵션 숨기기'), findsOneWidget);
+    expect(find.byTooltip('비밀번호 생성'), findsOneWidget);
+    expect(find.text('correct-horse'), findsOneWidget);
+    expect(find.text('보통'), findsOneWidget);
+  });
+
+  testWidgets('biometric prompt fires once per lock and then falls back', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('kv-bio');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/vault.keyvault';
+    File(path).writeAsStringSync('present');
+    final bio = _ScriptedBiometric([
+      BiometricOutcome.cancelled,
+      BiometricOutcome.invalidated,
+    ]);
+    final settings = SettingsStore.memory()
+      ..languageCode = 'en'
+      ..biometricEnabled = true;
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.binding.setSurfaceSize(const Size(412, 915));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.binding.setSurfaceSize(null);
+    });
+    await tester.pumpWidget(
+      KeyvaultApp(
+        key: UniqueKey(),
+        core: _FakeCore(),
+        settings: settings,
+        biometrics: bio,
+        vaultPath: path,
+        lightOnly: true,
+        trackIdle: false,
+        motion: Duration.zero,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(bio.reveals, 0, reason: 'a background lock must not prompt');
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.pump();
+    expect(bio.reveals, 1);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(bio.reveals, 1, reason: 'cancel must not start another prompt');
+
+    expect(find.byTooltip('Retry biometric unlock'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byType(TextField).first)
+          .focusNode
+          ?.hasFocus,
+      isTrue,
+    );
+
+    await tester.tap(find.byTooltip('Retry biometric unlock'));
+    await tester.pump();
+    await tester.pump();
+    expect(bio.reveals, 2);
+    expect(settings.biometricEnabled, isFalse);
+    expect(bio.clears, 1);
+    expect(find.textContaining('Biometrics changed'), findsOneWidget);
+    expect(find.byTooltip('Retry biometric unlock'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(bio.reveals, 2);
+  });
+
+  testWidgets(
+    'a successful scan stays unlocked through the prompt pause and resume',
+    (tester) async {
+      final dir = Directory.systemTemp.createTempSync('kv-bio-ok');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = '${dir.path}/vault.keyvault';
+      File(path).writeAsStringSync('present');
+      final bio = _ScriptedBiometric([
+        BiometricOutcome.success,
+        BiometricOutcome.cancelled,
+      ]);
+      final settings = SettingsStore.memory()
+        ..languageCode = 'en'
+        ..biometricEnabled = true;
+      var now = DateTime(2026, 1, 1, 12);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.binding.setSurfaceSize(const Size(412, 915));
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(412, 915);
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        tester.binding.setSurfaceSize(null);
+      });
+      await tester.pumpWidget(
+        KeyvaultApp(
+          key: UniqueKey(),
+          core: _FakeCore(),
+          settings: settings,
+          biometrics: bio,
+          vaultPath: path,
+          lightOnly: true,
+          trackIdle: false,
+          motion: Duration.zero,
+          clock: () => now,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(bio.reveals, 1);
+      expect(find.text('All Items'), findsWidgets);
+      expect(find.byTooltip('Add item'), findsOneWidget);
+
+      Future<void> leave() async {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
+      }
+
+      Future<void> comeBack() async {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+        await tester.pump();
+      }
+
+      now = now.add(const Duration(milliseconds: 200));
+      await leave();
+      await comeBack();
+      expect(find.text('All Items'), findsWidgets);
+      expect(find.byTooltip('Add item'), findsOneWidget);
+      expect(
+        bio.reveals,
+        1,
+        reason: 'the prompt resume must not lock or prompt',
+      );
+
+      now = now.add(const Duration(seconds: 2));
+      await leave();
+      expect(find.text('Unlock'), findsWidgets);
+      expect(bio.reveals, 1);
+
+      await comeBack();
+      expect(bio.reveals, 2, reason: 'a real return prompts once');
+      expect(find.byTooltip('Retry biometric unlock'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(bio.reveals, 2);
+    },
+  );
+
+  testWidgets('a biometric lockout keeps the key and stops auto-prompting', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('kv-bio-lockout');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/vault.keyvault';
+    File(path).writeAsStringSync('present');
+    final bio = _ScriptedBiometric([
+      BiometricOutcome.lockout,
+      BiometricOutcome.cancelled,
+    ]);
+    final settings = SettingsStore.memory()
+      ..languageCode = 'en'
+      ..biometricEnabled = true;
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.binding.setSurfaceSize(const Size(412, 915));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.binding.setSurfaceSize(null);
+    });
+    await tester.pumpWidget(
+      KeyvaultApp(
+        key: UniqueKey(),
+        core: _FakeCore(),
+        settings: settings,
+        biometrics: bio,
+        vaultPath: path,
+        lightOnly: true,
+        trackIdle: false,
+        motion: Duration.zero,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(bio.reveals, 1);
+    expect(settings.biometricEnabled, isTrue);
+    expect(bio.clears, 0);
+    expect(find.byTooltip('Retry biometric unlock'), findsOneWidget);
+    expect(find.byType(TextField), findsWidgets);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(bio.reveals, 1);
+  });
+
+  testWidgets('immediate auto-lock waits one idle tick after unlock', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('kv-idle');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/vault.keyvault';
+    File(path).writeAsStringSync('present');
+    final settings = SettingsStore.memory()
+      ..languageCode = 'en'
+      ..autoLockSeconds = 0;
+    var now = DateTime(2026, 1, 1, 12);
+
+    await tester.binding.setSurfaceSize(const Size(412, 915));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.binding.setSurfaceSize(null);
+    });
+    await tester.pumpWidget(
+      KeyvaultApp(
+        key: UniqueKey(),
+        core: _FakeCore(),
+        settings: settings,
+        biometrics: UnavailableBiometric(),
+        vaultPath: path,
+        lightOnly: true,
+        motion: Duration.zero,
+        clock: () => now,
+      ),
+    );
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).first, 'right-password-ok');
+    await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
+    await tester.pump();
+    expect(find.text('All Items'), findsWidgets);
+    expect(find.byTooltip('Add item'), findsOneWidget);
+
+    now = now.add(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('All Items'), findsWidgets);
+    expect(find.byTooltip('Add item'), findsOneWidget);
+
+    now = now.add(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Unlock'), findsWidgets);
+    expect(find.text('All Items'), findsNothing);
+  });
+
+  testWidgets('erase deletes the vault even when biometric cleanup fails', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('kv-erase');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/vault.keyvault';
+    final vault = File(path)..writeAsStringSync('present');
+    File('$path.lockout').writeAsStringSync('{"failures":6}');
+    final settings = SettingsStore.memory()
+      ..languageCode = 'en'
+      ..biometricEnabled = true;
+
+    await tester.binding.setSurfaceSize(const Size(412, 915));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.binding.setSurfaceSize(null);
+    });
+    await tester.pumpWidget(
+      KeyvaultApp(
+        key: UniqueKey(),
+        core: _CheckingCore(),
+        settings: settings,
+        biometrics: _ThrowingClearBiometric(),
+        vaultPath: path,
+        lightOnly: true,
+        trackIdle: false,
+        motion: Duration.zero,
+      ),
+    );
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).first, 'right-password-ok');
+    await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
+    await tester.pump();
+    await tester.tap(find.text('Settings'));
+    await tester.pump();
+    await tester.tap(find.text('Advanced'));
+    await tester.pump();
+    final list = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Erase everything'),
+      200,
+      scrollable: list,
+    );
+    await tester.tap(find.text('Erase everything'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).last, 'wrong-password');
+    await tester.tap(find.widgetWithText(TextButton, 'Erase'));
+    await tester.pump();
+    expect(vault.existsSync(), isTrue);
+    expect(File('$path.lockout').existsSync(), isTrue);
+    expect(settings.biometricEnabled, isTrue);
+    expect(find.text("I'm new"), findsNothing);
+    expect(find.text('That master password is not correct.'), findsOneWidget);
+
+    await tester.tap(find.text('Erase everything'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).last, 'right-password-ok');
+    await tester.tap(find.widgetWithText(TextButton, 'Erase'));
+    await tester.pump();
+    expect(vault.existsSync(), isFalse);
+    expect(File('$path.lockout').existsSync(), isFalse);
+    expect(settings.biometricEnabled, isFalse);
+    expect(find.text("I'm new"), findsOneWidget);
+  });
+
+  testWidgets('a clipboard read error does not escape the clear timer', (
+    tester,
+  ) async {
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await _pump(
+      tester,
+      screenshot: 'detail',
+      lightOnly: true,
+      clipboardClearSeconds: 1,
+    );
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.getData') {
+          throw PlatformException(code: 'clipboard');
+        }
+        return null;
+      },
+    );
+    await tester.tap(find.byTooltip('Copy password'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byTooltip('Copy password'), findsOneWidget);
+  });
+
+  testWidgets('settings switches to liquid glass and can turn the blur off', (
+    tester,
+  ) async {
+    await _pump(tester, screenshot: 'settings', lightOnly: false);
+    await tester.tap(find.text('General'));
+    await tester.pump();
+    expect(find.text('Reduce transparency'), findsOneWidget);
+    expect(find.textContaining('70%'), findsNothing);
+    final reduce = tester.getSemantics(
+      find.bySemanticsLabel('Reduce transparency'),
+    );
+    expect(
+      reduce,
+      matchesSemantics(
+        label: 'Reduce transparency',
+        hint: 'Blur the glass much more (70%) so the background still shows through. List rows skip the blur. High contrast does this too.',
+        hasToggledState: true,
+        isEnabled: true,
+        hasEnabledState: true,
+        hasTapAction: true,
+      ),
+    );
+    await tester.tap(find.text('Liquid Glass'));
+    await tester.pump();
+    expect(find.byKey(const Key('vault-glass')), findsOneWidget);
+
+    await tester.tap(find.text('Reduce transparency'));
+    await tester.pump();
+    expect(find.byKey(const Key('vault-glass')), findsOneWidget);
+    expect(find.text('Liquid Glass'), findsWidgets);
+
+    await tester.tap(find.text('Dark'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Light').last);
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 50),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 3),
+    );
+    expect(
+      Theme.of(tester.element(find.byKey(const Key('vault-glass')))).brightness,
+      Brightness.light,
+    );
+  });
+
+  testWidgets('the add button floats in a notched bar and keeps its place', (
+    tester,
+  ) async {
+    Future<void> check() async {
+      expect(find.byKey(const Key('vault-bar')), findsOneWidget);
+      final add = tester.getRect(find.byTooltip('Add item'));
+      final bar = tester.getRect(find.byKey(const Key('vault-bar')));
+      expect(add.width, closeTo(kAddButtonSize, 1));
+      expect(add.height, closeTo(kAddButtonSize, 1));
+      expect(add.center.dx, closeTo(bar.center.dx, 1));
+      expect(add.top, closeTo(bar.top + kAddButtonTop, 1));
+      final path = notchedPillPath(Rect.fromLTWH(0, 0, bar.width, bar.height));
+      final localX = add.center.dx - bar.left;
+      final gapY = add.bottom - bar.top + 3;
+      expect(path.contains(Offset(localX, gapY)), isFalse);
+      expect(path.contains(Offset(localX, add.bottom - bar.top + 14)), isTrue);
+      expect(path.contains(Offset(bar.width * 0.15, 12)), isTrue);
+    }
+
+    await _pump(tester, screenshot: 'list', lightOnly: false);
+    await check();
+    await _pump(
+      tester,
+      screenshot: 'list',
+      lightOnly: false,
+      liquidGlass: true,
+    );
+    await check();
+  });
+
+  test('glass strength constants stay easy to tune', () {
+    expect(kGlassTintOpacity, inInclusiveRange(0.05, 0.15));
+    expect(kGlassBlurSigmaFull, 30);
+    expect(kGlassBlurPercentNormal, inInclusiveRange(0.10, 0.15));
+    expect(kGlassBlurPercentReduced, 0.70);
+    expect(kGlassBlurSigma, 4);
+    expect(kGlassBlurSigmaReduced, 21);
+    expect(
+      kGlassBlurSigma / kGlassBlurSigmaFull,
+      closeTo(kGlassBlurPercentNormal, 0.0001),
+    );
+    expect(
+      kGlassBlurSigmaReduced / kGlassBlurSigmaFull,
+      closeTo(kGlassBlurPercentReduced, 0.0001),
+    );
+    expect(glassBlurSigma(reduced: false), kGlassBlurSigma);
+    expect(glassBlurSigma(reduced: true), kGlassBlurSigmaReduced);
+    expect(
+      glassSurfaceColor(kGlassTint, brightness: Brightness.dark),
+      kGlassTint.withValues(alpha: kGlassTintOpacity),
+    );
+    expect(
+      glassSurfaceColor(kGlassTintLight, brightness: Brightness.light).a,
+      closeTo(kGlassLightTintOpacity, 0.001),
+    );
+    expect(kGlassTint, const Color(0xFFFFFFFF));
+    expect(kGlassTintLight, const Color(0xFFFFFFFF));
+    for (final color in [
+      kGlassTint,
+      kDarkGlass.onSurface,
+      kDarkGlass.onSurfaceVariant,
+      kDarkGlass.rimLight,
+      kDarkGlass.rimShade,
+      ...kDarkGlass.backdrop,
+    ]) {
+      expect(color.r, color.g);
+      expect(color.g, color.b);
+    }
+    for (final stop in kDarkGlass.backdrop) {
+      expect(stop, const Color(0xFF000000));
+    }
+    expect(kGlassLightTintOpacity, inInclusiveRange(0.55, 0.75));
+    for (final stop in kLightGlass.backdrop) {
+      expect(stop.g, lessThanOrEqualTo(math.max(stop.r, stop.b) + 0.004));
+    }
+    for (final shadow in kLightGlass.shadows) {
+      expect(shadow.color.r, shadow.color.g);
+      expect(shadow.color.g, shadow.color.b);
+    }
+  });
+
+  test('glass text stays at WCAG AA in both modes and both strengths', () {
+    final blends = <(GlassPalette, Color)>[
+      (
+        kDarkGlass,
+        glassSurfaceColor(kDarkGlass.tint, brightness: Brightness.dark),
+      ),
+      (
+        kLightGlass,
+        glassSurfaceColor(kLightGlass.tint, brightness: Brightness.light),
+      ),
+    ];
+    for (final (palette, overlay) in blends) {
+      for (final stop in palette.backdrop) {
+        final surface = Color.alphaBlend(overlay, stop);
+        for (final ink in [
+          palette.onSurface,
+          palette.onSurfaceVariant,
+          palette.primary,
+        ]) {
+          expect(
+            contrastRatio(ink, surface),
+            greaterThanOrEqualTo(4.5),
+            reason: '${ink.toARGB32()} on ${surface.toARGB32()}',
+          );
+        }
+      }
+    }
+  });
+
+  testWidgets('reduce transparency keeps the normal tint and a heavier blur', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      screenshot: 'list',
+      lightOnly: false,
+      liquidGlass: true,
+      reduceTransparency: true,
+    );
+    final chrome = Theme.of(
+      tester.element(find.byKey(const Key('vault-glass'))),
+    ).extension<VaultChrome>()!;
+    expect(chrome.glass, isTrue);
+    expect(chrome.reduced, isTrue);
+    expect(glassBlurSigma(reduced: chrome.reduced), kGlassBlurSigmaReduced);
+    expect(glassBlurSigma(reduced: false), kGlassBlurSigma);
+  });
+
+  testWidgets(
+    'writes the product glass screenshots',
+    (tester) async {
+      debugDisableShadows = false;
+      addTearDown(() => debugDisableShadows = true);
+      final dir = Platform.environment['KEYVAULT_GLASS_SHOTS']!;
+      Directory(dir).createSync(recursive: true);
+      await _loadPreviewFonts(tester);
+
+      Future<void> shootList({
+        required String name,
+        required bool light,
+        required bool reduced,
+      }) async {
+        await _pump(
+          tester,
+          screenshot: 'list',
+          lightOnly: false,
+          liquidGlass: true,
+          light: light,
+          reduceTransparency: reduced,
+          locale: const Locale('en'),
+        );
+        await tester.pump();
+        await _savePng(tester, '$dir/$name');
+        _expectPngSize(File('$dir/$name'), 412, 915);
+      }
+
+      await shootList(name: 'all-items-dark.png', light: false, reduced: false);
+      await shootList(name: 'all-items-light.png', light: true, reduced: false);
+      await shootList(
+        name: 'all-items-dark-reduced.png',
+        light: false,
+        reduced: true,
+      );
+      await shootList(
+        name: 'all-items-light-reduced.png',
+        light: true,
+        reduced: true,
+      );
+
+      Future<void> shootSettings({
+        required String name,
+        bool light = false,
+      }) async {
+        await _pump(
+          tester,
+          screenshot: 'settings',
+          lightOnly: false,
+          liquidGlass: true,
+          light: light,
+          locale: const Locale('en'),
+        );
+        await tester.pump();
+        await _savePng(tester, '$dir/$name');
+        _expectPngSize(File('$dir/$name'), 412, 915);
+      }
+
+      await shootSettings(name: 'settings-home-dark.png');
+      await shootSettings(name: 'settings-home-light.png', light: true);
+
+      Future<void> openPage(String title) async {
+        await _pump(
+          tester,
+          screenshot: 'settings',
+          lightOnly: false,
+          liquidGlass: true,
+          locale: const Locale('en'),
+        );
+        await tester.tap(find.text(title));
+        await tester.pump();
+      }
+
+      await openPage('General');
+      expect(find.text('Reduce transparency'), findsOneWidget);
+      expect(find.textContaining('70%'), findsNothing);
+      await _savePng(tester, '$dir/general-dark.png');
+      _expectPngSize(File('$dir/general-dark.png'), 412, 915);
+
+      await _pump(
+        tester,
+        screenshot: 'settings',
+        lightOnly: false,
+        liquidGlass: true,
+        light: true,
+        locale: const Locale('en'),
+      );
+      await tester.tap(find.text('General'));
+      await tester.pump();
+      await _savePng(tester, '$dir/general-light.png');
+      _expectPngSize(File('$dir/general-light.png'), 412, 915);
+
+      await openPage('Security');
+      expect(find.text('PIN'), findsNothing);
+      expect(find.text('Change PIN'), findsNothing);
+      final securityList = find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Display'),
+        120,
+        scrollable: securityList,
+      );
+      await tester.drag(securityList, const Offset(0, 80));
+      await tester.pump();
+      await _savePng(tester, '$dir/security-dark.png');
+      await tester.scrollUntilVisible(
+        find.text('Clear clipboard after'),
+        200,
+        scrollable: securityList,
+      );
+      await tester.pump();
+      await _savePng(tester, '$dir/security-dark-2.png');
+
+      await openPage('Autofill');
+      expect(find.text('Keyvault keyboard'), findsNothing);
+      expect(find.text('Clear keyboard suggestions after'), findsNothing);
+      expect(find.text('Autofill using accessibility'), findsOneWidget);
+      await _savePng(tester, '$dir/autofill-dark.png');
+      await _pump(
+        tester,
+        screenshot: 'settings',
+        lightOnly: false,
+        liquidGlass: true,
+        light: true,
+        locale: const Locale('en'),
+      );
+      await tester.tap(find.text('Autofill'));
+      await tester.pump();
+      await _savePng(tester, '$dir/autofill-light.png');
+      _expectPngSize(File('$dir/autofill-light.png'), 412, 915);
+
+      await openPage('Sync & Backup');
+      expect(find.text('Google Drive sync'), findsOneWidget);
+      await _savePng(tester, '$dir/sync-dark.png');
+      _expectPngSize(File('$dir/sync-dark.png'), 412, 915);
+
+      await openPage('Advanced');
+      expect(find.text('Sharing keys'), findsOneWidget);
+      expect(
+        find.text(
+          'Encrypt items with a key you share, to send them safely through any app.',
+        ),
+        findsOneWidget,
+      );
+      await _savePng(tester, '$dir/advanced-dark.png');
+      await _pump(
+        tester,
+        screenshot: 'settings',
+        lightOnly: false,
+        liquidGlass: true,
+        locale: const Locale('en'),
+        core: _CheckingCore(),
+      );
+      await tester.tap(find.text('Advanced'));
+      await tester.pump();
+      final eraseList = find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Erase everything'),
+        200,
+        scrollable: eraseList,
+      );
+      await tester.tap(find.text('Erase everything'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).last, 'wrong-password');
+      await tester.tap(find.widgetWithText(TextButton, 'Erase'));
+      await tester.pump();
+      expect(find.text('That master password is not correct.'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('That master password is not correct.'),
+        200,
+        scrollable: find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await _savePng(tester, '$dir/advanced-erase-error-dark.png');
+      _expectPngSize(File('$dir/advanced-erase-error-dark.png'), 412, 915);
+
+      await openPage('Advanced');
+      await tester.tap(find.text('Erase everything'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Erase everything?'), findsOneWidget);
+      await _savePngOf(
+        tester,
+        find.text('Erase everything?'),
+        '$dir/erase-confirm-dark.png',
+      );
+
+      await openPage('About');
+      expect(find.byType(Mh2Mark), findsOneWidget);
+      expect(find.text('by MH_2'), findsNothing);
+      await _savePng(tester, '$dir/about-dark.png');
+      for (final name in [
+        'settings-home-dark.png',
+        'settings-home-light.png',
+        'general-dark.png',
+        'security-dark.png',
+        'security-dark-2.png',
+        'autofill-dark.png',
+        'advanced-dark.png',
+        'about-dark.png',
+        'erase-confirm-dark.png',
+      ]) {
+        _expectPngSize(File('$dir/$name'), 412, 915);
+      }
+      await _writeSettingsSheet(tester, dir);
+    },
+    skip: (Platform.environment['KEYVAULT_GLASS_SHOTS'] ?? '').isEmpty,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+}
+
+RenderRepaintBoundary _fullBoundary(WidgetTester tester) {
+  RenderRepaintBoundary? boundary;
+  var best = 0.0;
+  for (final object in tester.allRenderObjects) {
+    if (object is RenderRepaintBoundary) {
+      final area = object.size.width * object.size.height;
+      if (area > best) {
+        boundary = object;
+        best = area;
+      }
+    }
+  }
+  if (boundary == null) {
+    throw StateError('no repaint boundary');
+  }
+  return boundary;
+}
+
+Future<Color> _pixel(WidgetTester tester, int x, int y) async {
+  final boundary = _fullBoundary(tester);
+  final image = await tester.runAsync(() => boundary.toImage(pixelRatio: 1));
+  final data = await tester.runAsync(
+    () => image!.toByteData(format: ui.ImageByteFormat.rawRgba),
+  );
+  final bytes = data!.buffer.asUint8List();
+  final i = (y * image!.width + x) * 4;
+  final color = Color.fromARGB(
+    bytes[i + 3],
+    bytes[i],
+    bytes[i + 1],
+    bytes[i + 2],
+  );
+  image.dispose();
+  return color;
+}
+
+Future<({int width, int height, Uint8List rgba})> _rgba(
+  WidgetTester tester,
+  RenderRepaintBoundary boundary, {
+  double pixelRatio = 1,
+}) async {
+  final image = await tester.runAsync(
+    () => boundary.toImage(pixelRatio: pixelRatio),
+  );
+  final data = await tester.runAsync(
+    () => image!.toByteData(format: ui.ImageByteFormat.rawRgba),
+  );
+  final rgba = Uint8List.fromList(data!.buffer.asUint8List());
+  final size = (width: image!.width, height: image.height, rgba: rgba);
+  image.dispose();
+  return size;
+}
+
+Uint8List _encodePng(int width, int height, Uint8List rgba) {
+  final raw = BytesBuilder(copy: false);
+  for (var y = 0; y < height; y++) {
+    raw.addByte(0);
+    raw.add(rgba.sublist(y * width * 4, (y + 1) * width * 4));
+  }
+  final compressed = ZLibEncoder(level: 1).convert(raw.takeBytes());
+  final out = BytesBuilder(copy: false);
+  out.add(const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+  void chunk(String tag, List<int> data) {
+    final name = ascii.encode(tag);
+    final body = BytesBuilder(copy: false)
+      ..add(name)
+      ..add(data);
+    final bytes = body.toBytes();
+    out.add(_u32(data.length));
+    out.add(bytes);
+    out.add(_u32(crc32(bytes)));
+  }
+
+  final header = BytesBuilder(copy: false)
+    ..add(_u32(width))
+    ..add(_u32(height))
+    ..add(const [8, 6, 0, 0, 0]);
+  chunk('IHDR', header.toBytes());
+  chunk('IDAT', compressed);
+  chunk('IEND', const []);
+  return out.toBytes();
+}
+
+Uint8List _u32(int value) {
+  final data = ByteData(4)..setUint32(0, value);
+  return data.buffer.asUint8List();
+}
+
+int crc32(List<int> bytes) {
+  var crc = 0xFFFFFFFF;
+  for (final byte in bytes) {
+    crc ^= byte;
+    for (var i = 0; i < 8; i++) {
+      final mask = -(crc & 1);
+      crc = (crc >> 1) ^ (0xEDB88320 & mask);
+    }
+  }
+  return (crc ^ 0xFFFFFFFF) & 0xFFFFFFFF;
+}
+
+Uint8List _cropRgba({
+  required Uint8List rgba,
+  required int width,
+  required int left,
+  required int top,
+  required int cropWidth,
+  required int cropHeight,
+}) {
+  final out = Uint8List(cropWidth * cropHeight * 4);
+  for (var y = 0; y < cropHeight; y++) {
+    final src = ((top + y) * width + left) * 4;
+    final dst = y * cropWidth * 4;
+    out.setRange(dst, dst + cropWidth * 4, rgba, src);
+  }
+  return out;
+}
+
+Future<void> _savePng(WidgetTester tester, String path) async {
+  final shot = await _rgba(tester, _fullBoundary(tester));
+  File(path).writeAsBytesSync(_encodePng(shot.width, shot.height, shot.rgba));
+}
+
+/// Captures the outermost repaint boundary that contains [finder], so a
+/// dialog drawn above the page is included.
+Future<void> _savePngOf(WidgetTester tester, Finder finder, String path) async {
+  var node = tester.renderObject(finder).parent;
+  RenderRepaintBoundary? boundary;
+  while (node != null) {
+    if (node is RenderRepaintBoundary) {
+      boundary = node;
+    }
+    node = node.parent;
+  }
+  final shot = await _rgba(tester, boundary ?? _fullBoundary(tester));
+  File(path).writeAsBytesSync(_encodePng(shot.width, shot.height, shot.rgba));
+}
+
+Future<void> _saveLogoCrop(WidgetTester tester, String path) async {
+  const pixelRatio = 3.0;
+  final boundary = _fullBoundary(tester);
+  final mark = tester.renderObject<RenderBox>(find.byType(Mh2Mark));
+  final origin = mark.localToGlobal(Offset.zero, ancestor: boundary);
+  final heightPx = (mark.size.height * pixelRatio).round();
+  final widthPx = (heightPx * kMh2ViewWidth / kMh2ViewHeight).round();
+  final centerX = (origin.dx + mark.size.width / 2) * pixelRatio;
+  final top = origin.dy * pixelRatio;
+  const pad = 8.0 * pixelRatio;
+  final shot = await _rgba(tester, boundary, pixelRatio: pixelRatio);
+  final srcLeft = (centerX - widthPx / 2 - pad).round().clamp(
+    0,
+    shot.width - 1,
+  );
+  final srcTop = (top - pad).round().clamp(0, shot.height - 1);
+  final srcRight = (centerX + widthPx / 2 + pad).round().clamp(
+    srcLeft + 1,
+    shot.width,
+  );
+  final srcBottom = (top + heightPx + pad).round().clamp(
+    srcTop + 1,
+    shot.height,
+  );
+  final cropWidth = srcRight - srcLeft;
+  final cropHeight = srcBottom - srcTop;
+  final cropped = _cropRgba(
+    rgba: shot.rgba,
+    width: shot.width,
+    left: srcLeft,
+    top: srcTop,
+    cropWidth: cropWidth,
+    cropHeight: cropHeight,
+  );
+  File(path).writeAsBytesSync(_encodePng(cropWidth, cropHeight, cropped));
+}
+
+Future<void> _pump(
+  WidgetTester tester, {
+  Locale? locale,
+  _FakeCore? core,
+  String? screenshot,
+  double textScale = 1,
+  TextDirection? direction,
+  Size size = const Size(412, 915),
+  bool lightOnly = true,
+  bool liquidGlass = false,
+  bool light = false,
+  bool reduceTransparency = false,
+  String? stagedRestore,
+  int? clipboardClearSeconds,
+}) async {
+  await tester.binding.setSurfaceSize(size);
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  addTearDown(() {
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+    tester.binding.setSurfaceSize(null);
+  });
+  final settings = SettingsStore.memory()
+    ..languageCode = locale?.languageCode
+    ..liquidGlass = liquidGlass
+    ..reduceTransparency = reduceTransparency
+    ..theme = light ? AppThemeChoice.light : AppThemeChoice.dark;
+  if (clipboardClearSeconds != null) {
+    settings.clipboardClearSeconds = clipboardClearSeconds;
+  }
+  await tester.pumpWidget(
+    KeyvaultApp(
+      key: UniqueKey(),
+      core: core ?? _FakeCore(),
+      settings: settings,
+      biometrics: UnavailableBiometric(),
+      vaultPath: '/tmp/keyvault-widget-test-missing.keyvault',
+      screenshot: screenshot,
+      lightOnly: lightOnly,
+      trackIdle: false,
+      motion: Duration.zero,
+      textScale: textScale,
+      forcedDirection: direction,
+      stagedRestore: stagedRestore,
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 50));
+}
+
+class _ScriptedBiometric implements BiometricStore {
+  _ScriptedBiometric(this.outcomes);
+
+  final List<BiometricOutcome> outcomes;
+  int reveals = 0;
+  int clears = 0;
+
+  @override
+  Future<bool> get isAvailable async => true;
+
+  @override
+  Future<void> clear() async {
+    clears++;
+  }
+
+  @override
+  Future<bool> protect({
+    required String title,
+    required String reason,
+    required String cancel,
+    required Uint8List vaultKey,
+  }) async {
+    return true;
+  }
+
+  @override
+  Future<BiometricAttempt> reveal({
+    required String title,
+    required String reason,
+    required String cancel,
+  }) async {
+    final outcome = outcomes[reveals.clamp(0, outcomes.length - 1)];
+    reveals++;
+    if (outcome == BiometricOutcome.success) {
+      return BiometricAttempt(outcome, Uint8List(32));
+    }
+    return BiometricAttempt(outcome);
+  }
+}
+
+class _Stored {
+  _Stored({
+    required this.id,
+    required this.category,
+    required this.favorite,
+    required this.auditExcluded,
+    required this.tags,
+    required this.fields,
+  });
+
+  final String id;
+  String category;
+  bool favorite;
+  bool auditExcluded;
+  List<String> tags;
+  List<FieldValue> fields;
+}
+
+class _CheckingCore extends _FakeCore {
+  @override
+  Future<SessionInfo> unlockVault(String path, String password) async {
+    if (password != 'right-password-ok') {
+      throw Exception('wrong_password');
+    }
+    return super.unlockVault(path, password);
+  }
+}
+
+class _ThrowingClearBiometric extends UnavailableBiometric {
+  @override
+  Future<void> clear() async {
+    throw Exception('storage');
+  }
+}
+
+class _RestoreCore extends _FakeCore {
+  bool wrote = false;
+
+  @override
+  void restoreBackup(String src, String dest, String password) {
+    if (password != 'right-password-ok') {
+      throw Exception('wrong_password');
+    }
+    wrote = true;
+  }
+}
+
+class _FakeCore implements VaultCore {
+  final Map<String, _Stored> _items = {};
+  var _seq = 0;
+
+  @override
+  int get minMasterLength => 12;
+
+  @override
+  int passwordStrength(String password) {
+    if (password.length >= 20) {
+      return 4;
+    }
+    if (password.length >= 12) {
+      return 2;
+    }
+    return password.isEmpty ? 0 : 1;
+  }
+
+  @override
+  Future<SessionInfo> createVault(String path, String password) async {
+    return SessionInfo(sessionId: _session, vaultId: 'vault');
+  }
+
+  @override
+  Future<SessionInfo> unlockVault(String path, String password) async {
+    return SessionInfo(sessionId: _session, vaultId: 'vault');
+  }
+
+  @override
+  Future<SessionInfo> unlockWithKey(String path, Uint8List vaultKey) async {
+    return SessionInfo(sessionId: _session, vaultId: 'vault');
+  }
+
+  @override
+  void lock(BigInt sessionId) {}
+
+  @override
+  Uint8List copyVaultKey(BigInt sessionId) => Uint8List(32);
+
+  @override
+  Future<void> changeMasterPassword(
+    BigInt sessionId,
+    String newPassword,
+  ) async {}
+
+  @override
+  List<ItemSummary> listItems(
+    BigInt sessionId, {
+    String query = '',
+    bool favoritesOnly = false,
+    String? category,
+    String? tag,
+  }) {
+    return _items.values.map(_summary).toList();
+  }
+
+  @override
+  List<String> listTags(BigInt sessionId) {
+    final tags = <String>{};
+    for (final item in _items.values) {
+      tags.addAll(item.tags);
+    }
+    return tags.toList()..sort();
+  }
+
+  @override
+  List<FieldValue> fieldTemplate(String category) {
+    final keys = switch (category) {
+      'login' => ['title', 'username', 'password', 'url', 'notes', 'totp'],
+      'card' => ['title', 'holder', 'number', 'expiry', 'cvv', 'notes'],
+      'password' => ['title', 'password', 'notes'],
+      'note' => ['title', 'body'],
+      'identity' => [
+        'title',
+        'first_name',
+        'last_name',
+        'email',
+        'phone',
+        'address',
+        'id_number',
+        'notes',
+      ],
+      _ => <String>[],
+    };
+    return [
+      for (final key in keys) FieldValue(key: key, value: '', sensitive: false),
+    ];
+  }
+
+  @override
+  String readSecret(BigInt sessionId, String id, String key) {
+    final item = _items[id];
+    if (item == null) {
+      return '';
+    }
+    for (final field in item.fields) {
+      if (field.key == key) {
+        return field.value;
+      }
+    }
+    return '';
+  }
+
+  @override
+  ItemDetail getItem(BigInt sessionId, String id) {
+    final item = _items[id]!;
+    return ItemDetail(
+      id: item.id,
+      category: item.category,
+      favorite: item.favorite,
+      auditExcluded: item.auditExcluded,
+      tags: item.tags,
+      fields: item.fields,
+      revision: BigInt.one,
+      modifiedMs: 0,
+    );
+  }
+
+  @override
+  String saveItem(BigInt sessionId, ItemInput input) {
+    final id = input.id ?? 'id-${_seq++}';
+    _items[id] = _Stored(
+      id: id,
+      category: input.category,
+      favorite: input.favorite,
+      auditExcluded: input.auditExcluded,
+      tags: input.tags,
+      fields: input.fields,
+    );
+    return id;
+  }
+
+  @override
+  void setFavorite(BigInt sessionId, String id, bool favorite) {
+    _items[id]?.favorite = favorite;
+  }
+
+  @override
+  void setAuditExcluded(BigInt sessionId, String id, bool excluded) {
+    _items[id]?.auditExcluded = excluded;
+  }
+
+  @override
+  void deleteItem(BigInt sessionId, String id) {
+    _items.remove(id);
+  }
+
+  @override
+  AuditCounts auditCounts(BigInt sessionId, int nowMs, int maxAgeDays) {
+    return const AuditCounts(weak: 2, reused: 2, old: 0, totp: 1, excluded: 1);
+  }
+
+  @override
+  List<ItemSummary> auditItems(
+    BigInt sessionId,
+    String kind,
+    int nowMs,
+    int maxAgeDays,
+  ) {
+    return listItems(sessionId);
+  }
+
+  ItemSummary _summary(_Stored item) {
+    String value(String key) {
+      for (final field in item.fields) {
+        if (field.key == key) {
+          return field.value;
+        }
+      }
+      return '';
+    }
+
+    final subtitle = switch (item.category) {
+      'login' => value('username'),
+      'identity' => value('email'),
+      _ => '',
+    };
+    return ItemSummary(
+      id: item.id,
+      title: value('title'),
+      subtitle: subtitle,
+      category: item.category,
+      favorite: item.favorite,
+      hasTotp: value('totp').isNotEmpty,
+      tags: item.tags,
+      revision: BigInt.one,
+      modifiedMs: 0,
+    );
+  }
+
+  @override
+  String generatePassword(PasswordRequest request) => 'correct-horse';
+
+  @override
+  String generatePassphrase(int words, String separator) =>
+      List.filled(words, 'word').join(separator);
+
+  @override
+  TotpView totpNow(String secret, int unixSeconds) {
+    return const TotpView(code: '287082', period: 30, secondsRemaining: 12);
+  }
+
+  @override
+  void exportVault(BigInt sessionId, String dest) {}
+
+  @override
+  void importVault(String src, String dest) {}
+
+  @override
+  void restoreBackup(String src, String dest, String password) {}
+}
+
+final _session = BigInt.one;
+
+Future<void> _loadPreviewFonts(WidgetTester tester) async {
+  await tester.runAsync(() async {
+    final sans = FontLoader('KeyvaultSans')
+      ..addFont(rootBundle.load('assets/fonts/Pretendard-Regular.otf'))
+      ..addFont(rootBundle.load('assets/fonts/Pretendard-Bold.otf'));
+    await sans.load();
+    final icons = File('build/unit_test_assets/fonts/MaterialIcons-Regular.otf')
+        .readAsBytesSync();
+    final material = FontLoader('MaterialIcons')
+      ..addFont(Future.value(ByteData.sublistView(icons)));
+    await material.load();
+  });
+}
+
+void _expectPngSize(File file, int width, int height) {
+  final bytes = file.readAsBytesSync();
+  final actualWidth =
+      (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
+  final actualHeight =
+      (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
+  expect(actualWidth, width, reason: file.path);
+  expect(actualHeight, height, reason: file.path);
+}
+
+Future<void> _writeSettingsSheet(WidgetTester tester, String dir) async {
+  const shots = <(String, String)>[
+    ('settings-home-dark.png', 'Home · dark'),
+    ('general-dark.png', 'General'),
+    ('security-dark.png', 'Security · auto-lock'),
+    ('security-dark-2.png', 'Security · clipboard'),
+    ('autofill-dark.png', 'Autofill'),
+    ('advanced-dark.png', 'Advanced'),
+    ('about-dark.png', 'About'),
+    ('erase-confirm-dark.png', 'Erase confirm'),
+    ('settings-home-light.png', 'Home · light'),
+  ];
+  final images = <ui.Image>[];
+  for (final shot in shots) {
+    final bytes = File('$dir/${shot.$1}').readAsBytesSync();
+    final codec = await tester.runAsync(() => ui.instantiateImageCodec(bytes));
+    final frame = await tester.runAsync(() => codec!.getNextFrame());
+    images.add(frame!.image);
+  }
+  const phoneW = 280.0;
+  const phoneH = 622.0;
+  const gap = 12.0;
+  const pad = 16.0;
+  const caption = 28.0;
+  final width = pad * 2 + phoneW * 3 + gap * 2;
+  final height = pad * 2 + (caption + phoneH) * 3 + gap * 2;
+  await tester.binding.setSurfaceSize(Size(width, height));
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = Size(width, height);
+  const titleStyle = TextStyle(
+    color: Color(0xFFFFFFFF),
+    fontFamily: 'KeyvaultSans',
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
+  );
+
+  Widget cell(int index) {
+    return SizedBox(
+      width: phoneW,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: caption,
+            child: Text(shots[index].$2, maxLines: 1, style: titleStyle),
+          ),
+          RawImage(
+            image: images[index],
+            width: phoneW,
+            height: phoneH,
+            fit: BoxFit.fill,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget row(int start) {
+    return Row(
+      children: [
+        cell(start),
+        const SizedBox(width: gap),
+        cell(start + 1),
+        const SizedBox(width: gap),
+        cell(start + 2),
+      ],
+    );
+  }
+
+  await tester.pumpWidget(
+    Directionality(
+      textDirection: TextDirection.ltr,
+      child: RepaintBoundary(
+        child: SizedBox(
+          width: width,
+          height: height,
+          child: ColoredBox(
+            color: const Color(0xFF141418),
+            child: Padding(
+              padding: const EdgeInsets.all(pad),
+              child: Column(
+                children: [
+                  row(0),
+                  const SizedBox(height: gap),
+                  row(3),
+                  const SizedBox(height: gap),
+                  row(6),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await _savePng(tester, '$dir/settings-sheet.png');
+  for (final image in images) {
+    image.dispose();
+  }
+}

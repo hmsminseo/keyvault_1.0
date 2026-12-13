@@ -1,0 +1,1270 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:keyvault/src/biometric_store.dart';
+import 'package:keyvault/src/secure_screen.dart';
+import 'package:keyvault/src/rust/api/vault.dart';
+import 'package:keyvault/src/settings_store.dart';
+import 'package:keyvault/src/vault_core.dart';
+
+enum VaultPhase { loading, welcome, create, restore, unlock, ready }
+
+enum VaultSection { items, browse, audit, settings }
+
+enum SettingsPage { general, security, autofill, sync, advanced, about }
+
+const knownCategories = ['login', 'card', 'identity', 'note', 'password'];
+const countedAudits = ['weak', 'identical', 'old', 'totp', 'excluded'];
+const onlineAudits = ['compromised', 'breached'];
+
+class VaultController {
+  VaultController({
+    required this.core,
+    required this.settings,
+    required this.biometrics,
+    required this.vaultPath,
+    this.trackIdle = true,
+    this.now,
+  });
+
+  final bool trackIdle;
+
+  /// Test clock. Production uses [DateTime.now].
+  final DateTime Function()? now;
+  final VaultCore core;
+  final SettingsStore settings;
+  final BiometricStore biometrics;
+  final String vaultPath;
+
+  final List<void Function()> _listeners = [];
+  VaultPhase phase = VaultPhase.loading;
+  VaultSection section = VaultSection.items;
+  SettingsPage? settingsPage;
+  BigInt? sessionId;
+  List<ItemSummary> items = [];
+  List<ItemSummary>? searchHits;
+  List<ItemSummary> auditRows = [];
+  bool inForeground = true;
+  int copyNotice = 0;
+  AuditCounts audit = const AuditCounts(
+    weak: 0,
+    reused: 0,
+    old: 0,
+    totp: 0,
+    excluded: 0,
+  );
+  String query = '';
+  bool favoritesFirst = false;
+  bool sortRecent = false;
+  String? categoryFilter;
+  String? tagFilter;
+  String? auditKind;
+  bool showingGenerator = false;
+  String? errorToken;
+  bool busy = false;
+  String? openItemId;
+  bool adding = false;
+  bool editing = false;
+  String? draftCategory;
+  String? generatedDraft;
+  bool showGeneratorOptions = false;
+  bool revealPassword = false;
+  bool autoLock = true;
+  bool suppressLock = false;
+  bool biometricNeedsPassword = false;
+  String? prefillPassword;
+  DateTime _active = DateTime.now();
+  Timer? _idle;
+  int _copyGeneration = 0;
+  int _lockSerial = 0;
+  int? _promptedSerial;
+  bool _promptInFlight = false;
+
+  /// Pause events the biometric dialog still delivers after it closes.
+  DateTime? _suppressLeaveUntil;
+
+  static const _promptLeaveGrace = Duration(seconds: 1);
+
+  void addListener(void Function() listener) => _listeners.add(listener);
+
+  void removeListener(void Function() listener) => _listeners.remove(listener);
+
+  void _notify() {
+    for (final listener in List<void Function()>.from(_listeners)) {
+      listener();
+    }
+  }
+
+  bool get shouldAutoPromptBiometric {
+    if (!settings.biometricEnabled || phase != VaultPhase.unlock) {
+      return false;
+    }
+    if (_promptedSerial == _lockSerial || _promptInFlight) {
+      return false;
+    }
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
+  DateTime _now() => (now ?? DateTime.now)();
+
+  /// True while a biometric dialog is up, and for a short time after it
+  /// closes, so its own pause is not treated as leaving the app.
+  bool get suppressesLeave {
+    if (_promptInFlight || suppressLock) {
+      return true;
+    }
+    final until = _suppressLeaveUntil;
+    return until != null && _now().isBefore(until);
+  }
+
+  void _releaseBiometricDialog() {
+    _promptInFlight = false;
+    suppressLock = false;
+    _suppressLeaveUntil = _now().add(_promptLeaveGrace);
+  }
+
+  /// Marks this lock event as already prompted. A second call in the same
+  /// lock does nothing, so a cancel cannot start another prompt.
+  bool claimAutoBiometricPrompt() {
+    if (!shouldAutoPromptBiometric) {
+      return false;
+    }
+    _promptedSerial = _lockSerial;
+    return true;
+  }
+
+  void onAppResumed() {
+    if (phase == VaultPhase.unlock) {
+      _notify();
+    }
+  }
+
+  Future<void> start({String? screenshot}) async {
+    _active = _now();
+    if (trackIdle) {
+      _idle = Timer.periodic(const Duration(seconds: 1), (_) => _checkIdle());
+    }
+    if (screenshot != null) {
+      autoLock = false;
+      await _prepareScreenshot(screenshot);
+      return;
+    }
+    phase = File(vaultPath).existsSync()
+        ? VaultPhase.unlock
+        : VaultPhase.welcome;
+    _notify();
+  }
+
+  void showWelcome() {
+    errorToken = null;
+    pendingRestorePath = null;
+    phase = VaultPhase.welcome;
+    _notify();
+  }
+
+  void beginCreate() {
+    errorToken = null;
+    phase = VaultPhase.create;
+    _notify();
+  }
+
+  void beginRestore() {
+    errorToken = null;
+    pendingRestorePath = null;
+    phase = VaultPhase.restore;
+    _notify();
+  }
+
+  /// Backup chosen on the restore screen. Null until a file is picked.
+  String? pendingRestorePath;
+
+  void stageRestoreFile(String path) {
+    pendingRestorePath = path;
+    errorToken = null;
+    _notify();
+  }
+
+  Future<void> restoreFromBackup(String password) async {
+    final src = pendingRestorePath;
+    if (src == null || src.isEmpty) {
+      return;
+    }
+    await _run(() async {
+      core.restoreBackup(src, vaultPath, password);
+      pendingRestorePath = null;
+      phase = VaultPhase.unlock;
+    });
+  }
+
+  void dispose() {
+    _idle?.cancel();
+    final id = sessionId;
+    sessionId = null;
+    if (id != null) {
+      core.lock(id);
+    }
+  }
+
+  void bumpActivity() {
+    _active = _now();
+  }
+
+  void _checkIdle() {
+    if (!autoLock || sessionId == null || phase != VaultPhase.ready) {
+      return;
+    }
+    // Zero means "the next idle check", which is one timer tick, not
+    // "every comparison is true".
+    final seconds = settings.autoLockSeconds <= 0
+        ? 1
+        : settings.autoLockSeconds;
+    if (_now().difference(_active) >= Duration(seconds: seconds)) {
+      lock();
+    }
+  }
+
+  Future<void> createVault(String password, String confirm) async {
+    if (password != confirm) {
+      errorToken = 'mismatch';
+      _notify();
+      return;
+    }
+    await _run(() async {
+      final info = await core.createVault(vaultPath, password);
+      sessionId = info.sessionId;
+      phase = VaultPhase.ready;
+      _active = _now();
+      await _reload();
+    });
+    if (phase == VaultPhase.ready && errorToken == null) {
+      _unlockFeedback(sound: false);
+    }
+  }
+
+  Future<void> unlock(String password) async {
+    await _run(() async {
+      final info = await core.unlockVault(vaultPath, password);
+      sessionId = info.sessionId;
+      phase = VaultPhase.ready;
+      biometricNeedsPassword = false;
+      errorToken = null;
+      _active = _now();
+      await _reload();
+    });
+    if (phase == VaultPhase.ready && errorToken == null) {
+      _unlockFeedback(sound: true);
+    }
+  }
+
+  void _unlockFeedback({required bool sound}) {
+    HapticFeedback.lightImpact();
+    if (sound && settings.unlockSound) {
+      SystemSound.play(SystemSoundType.click);
+    }
+  }
+
+  Future<void> unlockWithBiometrics({
+    required String title,
+    required String reason,
+    required String cancel,
+  }) async {
+    if (_promptInFlight || phase != VaultPhase.unlock) {
+      return;
+    }
+    _promptInFlight = true;
+    suppressLock = true;
+    busy = true;
+    _notify();
+    try {
+      final attempt = await biometrics.reveal(
+        title: title,
+        reason: reason,
+        cancel: cancel,
+      );
+      switch (attempt.outcome) {
+        case BiometricOutcome.success:
+          final key = attempt.key;
+          if (key == null) {
+            await _disableBiometric('biometric_invalidated');
+            break;
+          }
+          try {
+            await _run(() async {
+              final info = await core.unlockWithKey(vaultPath, key);
+              sessionId = info.sessionId;
+              phase = VaultPhase.ready;
+              biometricNeedsPassword = false;
+              _active = _now();
+              await _reload();
+            });
+            if (phase == VaultPhase.ready) {
+              _unlockFeedback(sound: true);
+            } else {
+              biometricNeedsPassword = true;
+            }
+          } finally {
+            wipeBytes(key);
+          }
+        case BiometricOutcome.cancelled:
+        case BiometricOutcome.failed:
+        case BiometricOutcome.lockout:
+          // Stay on the master password. A temporary lockout does not
+          // delete the stored key, so the fingerprint button can try again.
+          biometricNeedsPassword = true;
+          errorToken = null;
+          _notify();
+        case BiometricOutcome.invalidated:
+          await _disableBiometric('biometric_invalidated');
+      }
+    } finally {
+      _releaseBiometricDialog();
+      if (busy) {
+        busy = false;
+        _notify();
+      }
+    }
+  }
+
+  Future<void> _disableBiometric(String token) async {
+    await biometrics.clear();
+    settings.biometricEnabled = false;
+    await settings.save();
+    biometricNeedsPassword = true;
+    errorToken = token;
+    _notify();
+  }
+
+  void lock() {
+    final id = sessionId;
+    sessionId = null;
+    items = [];
+    searchHits = null;
+    auditRows = [];
+    openItemId = null;
+    adding = false;
+    editing = false;
+    draftCategory = null;
+    generatedDraft = null;
+    showGeneratorOptions = false;
+    revealPassword = false;
+    query = '';
+    categoryFilter = null;
+    tagFilter = null;
+    auditKind = null;
+    showingGenerator = false;
+    settingsPage = null;
+    errorToken = null;
+    biometricNeedsPassword = false;
+    _lockSerial++;
+    if (id != null) {
+      core.lock(id);
+    }
+    phase = File(vaultPath).existsSync()
+        ? VaultPhase.unlock
+        : VaultPhase.welcome;
+    _notify();
+  }
+
+  void setForeground(bool value) {
+    if (inForeground == value) {
+      return;
+    }
+    inForeground = value;
+    _notify();
+  }
+
+  void setQuery(String value) {
+    query = value;
+    _applyQuery();
+    _notify();
+  }
+
+  void _applyQuery() {
+    final id = sessionId;
+    final needle = query.trim();
+    if (id == null || needle.isEmpty) {
+      searchHits = null;
+      return;
+    }
+    try {
+      searchHits = core.listItems(id, query: needle);
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      searchHits = [];
+    }
+  }
+
+  void setSort({required bool recent}) {
+    sortRecent = recent;
+    _notify();
+  }
+
+  void toggleFavoritesFirst() {
+    favoritesFirst = !favoritesFirst;
+    _notify();
+  }
+
+  void showSection(VaultSection next) {
+    section = next;
+    openItemId = null;
+    adding = false;
+    editing = false;
+    draftCategory = null;
+    generatedDraft = null;
+    showGeneratorOptions = false;
+    categoryFilter = null;
+    tagFilter = null;
+    auditKind = null;
+    showingGenerator = false;
+    settingsPage = null;
+    query = '';
+    _notify();
+  }
+
+  void openItem(String id) {
+    openItemId = id;
+    adding = false;
+    editing = false;
+    _notify();
+  }
+
+  void useGeneratedPassword(String password) {
+    adding = true;
+    editing = false;
+    openItemId = null;
+    draftCategory = 'login';
+    generatedDraft = password;
+    showGeneratorOptions = true;
+    revealPassword = true;
+    showingGenerator = false;
+    _notify();
+  }
+
+  void beginAdd() {
+    adding = true;
+    editing = false;
+    openItemId = null;
+    draftCategory = null;
+    generatedDraft = null;
+    showGeneratorOptions = false;
+    revealPassword = false;
+    _notify();
+  }
+
+  void chooseCategory(String category) {
+    draftCategory = category;
+    generatedDraft = null;
+    showGeneratorOptions = false;
+    revealPassword = false;
+    _notify();
+  }
+
+  void beginEdit({String? password}) {
+    final current = readOpenItem();
+    adding = true;
+    editing = true;
+    draftCategory = current?.category ?? draftCategory ?? 'login';
+    generatedDraft = password;
+    showGeneratorOptions = false;
+    revealPassword = false;
+    _notify();
+  }
+
+  bool get canBack =>
+      adding ||
+      openItemId != null ||
+      settingsPage != null ||
+      categoryFilter != null ||
+      tagFilter != null ||
+      auditKind != null ||
+      showingGenerator;
+
+  void back() {
+    if (adding) {
+      if (draftCategory != null && !editing) {
+        draftCategory = null;
+        generatedDraft = null;
+        showGeneratorOptions = false;
+      } else {
+        adding = false;
+        editing = false;
+        draftCategory = null;
+      }
+      _notify();
+      return;
+    }
+    if (openItemId != null) {
+      openItemId = null;
+      editing = false;
+      _notify();
+      return;
+    }
+    if (showingGenerator) {
+      showingGenerator = false;
+      _notify();
+      return;
+    }
+    if (auditKind != null) {
+      auditKind = null;
+      auditRows = [];
+      _notify();
+      return;
+    }
+    if (categoryFilter != null || tagFilter != null) {
+      categoryFilter = null;
+      tagFilter = null;
+      _notify();
+      return;
+    }
+    if (settingsPage != null) {
+      settingsPage = null;
+      _notify();
+    }
+  }
+
+  void openCategory(String category) {
+    categoryFilter = category;
+    tagFilter = null;
+    openItemId = null;
+    query = '';
+    _notify();
+  }
+
+  void openTag(String tag) {
+    tagFilter = tag;
+    categoryFilter = null;
+    openItemId = null;
+    query = '';
+    _notify();
+  }
+
+  void openSettings(SettingsPage page) {
+    settingsPage = page;
+    _notify();
+  }
+
+  Future<void> openAudit(String kind) async {
+    showingGenerator = kind == 'generator';
+    auditKind = kind == 'generator' ? null : kind;
+    categoryFilter = null;
+    tagFilter = null;
+    settingsPage = null;
+    openItemId = null;
+    adding = false;
+    query = '';
+    final id = sessionId;
+    if (id != null && countedAudits.contains(kind)) {
+      try {
+        auditRows = core.auditItems(id, kind, _nowMs, settings.auditMaxAgeDays);
+        errorToken = null;
+      } catch (error) {
+        errorToken = errorTokenOf(error);
+        auditRows = [];
+      }
+    } else {
+      auditRows = [];
+    }
+    _notify();
+  }
+
+  List<ItemSummary> visibleItems({bool auditList = false}) {
+    final fromRust = !auditList && searchHits != null;
+    final source = auditList ? auditRows : (searchHits ?? items);
+    final needle = query.trim().toLowerCase();
+    final rows = source.where((item) {
+      if (!auditList) {
+        if (categoryFilter == 'more' &&
+            knownCategories.contains(item.category)) {
+          return false;
+        }
+        if (categoryFilter != null &&
+            categoryFilter != 'more' &&
+            item.category != categoryFilter) {
+          return false;
+        }
+        if (tagFilter != null && !item.tags.contains(tagFilter)) {
+          return false;
+        }
+      }
+      if (fromRust || needle.isEmpty) {
+        return true;
+      }
+      return item.title.toLowerCase().contains(needle) ||
+          item.subtitle.toLowerCase().contains(needle) ||
+          item.tags.any((tag) => tag.toLowerCase().contains(needle));
+    }).toList();
+    rows.sort((a, b) {
+      if (favoritesFirst && a.favorite != b.favorite) {
+        return a.favorite ? -1 : 1;
+      }
+      if (sortRecent && a.modifiedMs != b.modifiedMs) {
+        return b.modifiedMs.compareTo(a.modifiedMs);
+      }
+      return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    });
+    return rows;
+  }
+
+  int countCategory(String category) {
+    if (category == 'more') {
+      return items
+          .where((item) => !knownCategories.contains(item.category))
+          .length;
+    }
+    return items.where((item) => item.category == category).length;
+  }
+
+  List<({String tag, int count})> tagCounts() {
+    final counts = <String, int>{};
+    for (final item in items) {
+      for (final tag in item.tags) {
+        counts[tag] = (counts[tag] ?? 0) + 1;
+      }
+    }
+    final names = counts.keys.toList()..sort();
+    return [for (final name in names) (tag: name, count: counts[name] ?? 0)];
+  }
+
+  GeneratorSettings get generator => settings.generator;
+
+  Future<void> saveGenerator() => settings.save();
+
+  String generateUsingSettings() {
+    final chosen = settings.generator;
+    if (chosen.passphrase) {
+      return core.generatePassphrase(chosen.words, chosen.separator);
+    }
+    return core.generatePassword(
+      PasswordRequest(
+        length: chosen.length,
+        lower: chosen.lower,
+        upper: chosen.upper,
+        digits: chosen.digits,
+        symbols: chosen.symbols,
+        excludeAmbiguous: chosen.excludeAmbiguous,
+      ),
+    );
+  }
+
+  ItemDetail? readOpenItem({bool includeSecrets = false}) {
+    final id = sessionId;
+    final itemId = openItemId;
+    if (id == null || itemId == null) {
+      return null;
+    }
+    try {
+      final item = core.getItem(id, itemId);
+      if (includeSecrets) {
+        return item;
+      }
+      return ItemDetail(
+        id: item.id,
+        category: item.category,
+        favorite: item.favorite,
+        auditExcluded: item.auditExcluded,
+        tags: item.tags,
+        revision: item.revision,
+        modifiedMs: item.modifiedMs,
+        fields: [
+          for (final field in item.fields)
+            if ((field.key == 'password' || field.key == 'cvv') &&
+                field.value.isNotEmpty)
+              FieldValue(
+                key: field.key,
+                value: '•' * field.value.length,
+                sensitive: true,
+              )
+            else
+              field,
+        ],
+      );
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      return null;
+    }
+  }
+
+  Future<bool> saveCurrent(ItemInput input) async {
+    final id = sessionId;
+    if (id == null) {
+      return false;
+    }
+    try {
+      final saved = core.saveItem(id, input);
+      await _reload();
+      openItemId = saved;
+      adding = false;
+      editing = false;
+      draftCategory = null;
+      generatedDraft = null;
+      showGeneratorOptions = false;
+      errorToken = null;
+      _notify();
+      return true;
+    } catch (error) {
+      final token = errorTokenOf(error);
+      errorToken = token == 'invalid_input' ? 'totp_invalid' : token;
+      _notify();
+      return false;
+    }
+  }
+
+  Future<void> toggleFavorite() async {
+    final id = sessionId;
+    final item = readOpenItem();
+    if (id == null || item == null) {
+      return;
+    }
+    try {
+      core.setFavorite(id, item.id, !item.favorite);
+      await _reload();
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
+  Future<void> deleteOpenItem() async {
+    final id = sessionId;
+    final itemId = openItemId;
+    if (id == null || itemId == null) {
+      return;
+    }
+    try {
+      core.deleteItem(id, itemId);
+      openItemId = null;
+      editing = false;
+      await _reload();
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
+  int strength(String password) => core.passwordStrength(password);
+
+  String generatePassword(PasswordRequest request) =>
+      core.generatePassword(request);
+
+  String generatePassphrase(int words, String separator) {
+    return core.generatePassphrase(words, separator);
+  }
+
+  TotpView totp(String secret) {
+    final seconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return core.totpNow(secret, seconds);
+  }
+
+  Future<void> copy(String value) async {
+    await Clipboard.setData(ClipboardData(text: value));
+    HapticFeedback.selectionClick();
+    copyNotice++;
+    _notify();
+    final seconds = settings.clipboardClearSeconds;
+    if (seconds <= 0) {
+      return;
+    }
+    final generation = ++_copyGeneration;
+    unawaited(
+      Future<void>.delayed(Duration(seconds: seconds), () async {
+        if (generation != _copyGeneration) {
+          return;
+        }
+        try {
+          final current = await Clipboard.getData(Clipboard.kTextPlain);
+          if (current?.text == value) {
+            await Clipboard.setData(const ClipboardData(text: ''));
+          }
+        } catch (_) {
+          // A platform clipboard error must not surface as an unhandled future.
+        }
+      }),
+    );
+  }
+
+  Future<void> setAutoLock(int seconds) async {
+    settings.autoLockSeconds = seconds;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setLanguage(String? code) async {
+    settings.languageCode = code;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setTheme(AppThemeChoice choice) async {
+    settings.theme = choice;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setLiquidGlass(bool value) async {
+    settings.liquidGlass = value;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setReduceTransparency(bool value) async {
+    settings.reduceTransparency = value;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setUnlockSound(bool value) async {
+    settings.unlockSound = value;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setShowItemCounts(bool value) async {
+    settings.showItemCounts = value;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setShowSubtitles(bool value) async {
+    settings.showSubtitles = value;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setLockOnLeave(bool value) async {
+    settings.lockOnLeave = value;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setHideSensitiveFields(bool value) async {
+    settings.hideSensitiveFields = value;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setClipboardClear(int seconds) async {
+    settings.clipboardClearSeconds = seconds;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setAllowScreenshots(bool value) async {
+    settings.allowScreenshots = value;
+    await settings.save();
+    await SecureWindow.setSecure(!value);
+    _notify();
+  }
+
+  /// Deletes the vault file after the master password opens it.
+  ///
+  /// Once the file is gone, the open session is dropped even if clearing
+  /// biometrics or saving settings fails. Otherwise the next edit would
+  /// write the vault back.
+  Future<bool> eraseEverything(String password) async {
+    try {
+      final info = await core.unlockVault(vaultPath, password);
+      core.lock(info.sessionId);
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      _notify();
+      return false;
+    }
+    final vault = File(vaultPath);
+    final lockout = File('${vault.path}.lockout');
+    try {
+      if (vault.existsSync()) {
+        vault.deleteSync();
+      }
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      _notify();
+      return false;
+    }
+    if (vault.existsSync()) {
+      errorToken = 'generic';
+      _notify();
+      return false;
+    }
+    try {
+      if (lockout.existsSync()) {
+        lockout.deleteSync();
+      }
+    } catch (_) {}
+    try {
+      await biometrics.clear();
+    } catch (_) {}
+    settings.biometricEnabled = false;
+    try {
+      await settings.save();
+    } catch (_) {}
+    lock();
+    return true;
+  }
+
+  String? readSecret(String itemId, String key) {
+    final id = sessionId;
+    if (id == null) {
+      return null;
+    }
+    try {
+      return core.readSecret(id, itemId, key);
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      _notify();
+      return null;
+    }
+  }
+
+  Future<void> toggleFavoriteId(String itemId) async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    final current = items.where((row) => row.id == itemId);
+    if (current.isEmpty) {
+      return;
+    }
+    try {
+      core.setFavorite(id, itemId, !current.first.favorite);
+      await _reload();
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
+  Future<void> setAuditAge(int days) async {
+    settings.auditMaxAgeDays = days;
+    await settings.save();
+    await _reload();
+    _notify();
+  }
+
+  Future<bool> setBiometric({
+    required bool enabled,
+    required String title,
+    required String reason,
+    required String cancel,
+  }) async {
+    if (!enabled) {
+      await biometrics.clear();
+      settings.biometricEnabled = false;
+      await settings.save();
+      _notify();
+      return true;
+    }
+    if (!await biometrics.isAvailable) {
+      errorToken = 'biometric_unavailable';
+      _notify();
+      return false;
+    }
+    final id = sessionId;
+    if (id == null) {
+      return false;
+    }
+    final key = core.copyVaultKey(id);
+    suppressLock = true;
+    try {
+      final stored = await biometrics.protect(
+        title: title,
+        reason: reason,
+        cancel: cancel,
+        vaultKey: key,
+      );
+      if (!stored) {
+        errorToken = 'generic';
+        _notify();
+        return false;
+      }
+      settings.biometricEnabled = true;
+      await settings.save();
+      errorToken = null;
+      _notify();
+      return true;
+    } finally {
+      _releaseBiometricDialog();
+      wipeBytes(key);
+    }
+  }
+
+  Future<void> changeMasterPassword(String password, String confirm) async {
+    if (password != confirm) {
+      errorToken = 'mismatch';
+      _notify();
+      return;
+    }
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    await _run(() => core.changeMasterPassword(id, password));
+  }
+
+  Future<void> exportTo(String dest) async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    await _run(() async => core.exportVault(id, dest));
+  }
+
+  Future<void> importFrom(String src) async {
+    await _run(() async {
+      core.importVault(src, vaultPath);
+      lock();
+    });
+  }
+
+  Future<void> _prepareScreenshot(String screen) async {
+    prefillPassword = screen == 'create' ? 'Screenshot-demo-password-1' : null;
+    if (screen == 'create' || screen == 'welcome' || screen == 'restore') {
+      phase = switch (screen) {
+        'create' => VaultPhase.create,
+        'restore' => VaultPhase.restore,
+        _ => VaultPhase.welcome,
+      };
+      _notify();
+      return;
+    }
+    final info = await core.createVault(
+      vaultPath,
+      'Screenshot-demo-password-1',
+    );
+    sessionId = info.sessionId;
+    if (screen != 'unlock') {
+      _seedScreenshotItems();
+    }
+    if (screen == 'unlock') {
+      lock();
+      return;
+    }
+    phase = VaultPhase.ready;
+    section = switch (screen) {
+      'browse' => VaultSection.browse,
+      'audit' => VaultSection.audit,
+      'settings' || 'about' => VaultSection.settings,
+      _ => VaultSection.items,
+    };
+    if (screen == 'about') {
+      settingsPage = SettingsPage.about;
+    }
+    await _reload();
+    if (screen == 'add') {
+      adding = true;
+      editing = false;
+      openItemId = null;
+      draftCategory = 'login';
+      showGeneratorOptions = true;
+      revealPassword = true;
+      generatedDraft = generateUsingSettings();
+    }
+    if (screen == 'detail' && items.isNotEmpty) {
+      final withCode = items.where((row) => row.hasTotp);
+      openItemId = (withCode.isEmpty ? items.last : withCode.last).id;
+    }
+    if (screen == 'generator') {
+      section = VaultSection.audit;
+      showingGenerator = true;
+      generatedDraft = generateUsingSettings();
+    }
+    _notify();
+  }
+
+  void _seedScreenshotItems() {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    final korean = settings.languageCode == 'ko';
+    String saved(ItemInput input) => core.saveItem(id, input);
+    saved(
+      _login(
+        title: korean ? '예시 은행' : 'Example Bank',
+        username: 'ada@example.com',
+        password: 'demo-bank-password',
+        url: 'https://bank.example',
+        notes: korean ? '예시 데이터' : 'Sample only',
+        favorite: true,
+        tags: ['work'],
+      ),
+    );
+    saved(
+      _login(
+        title: korean ? '메일' : 'Mail',
+        username: 'ada@example.com',
+        password: 'demo-mail-password',
+        url: 'https://mail.example',
+        tags: ['personal'],
+      ),
+    );
+    saved(
+      _login(
+        title: korean ? '업무 VPN' : 'Work VPN',
+        username: 'ada',
+        password: 'demo-vpn-password',
+        url: 'https://vpn.example',
+        notes: korean ? '일회용 코드 예시' : 'Sample one-time code',
+        totp: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+        tags: ['work'],
+      ),
+    );
+    saved(
+      _item(
+        category: 'card',
+        favorite: false,
+        tags: const [],
+        fields: {
+          'title': korean ? '비자' : 'Visa',
+          'holder': 'Ada Lovelace',
+          'number': '4111111111114242',
+          'expiry': '12/30',
+        },
+      ),
+    );
+    saved(
+      _item(
+        category: 'identity',
+        favorite: false,
+        tags: const [],
+        fields: {
+          'title': korean ? '여권' : 'Passport',
+          'first_name': 'Ada',
+          'last_name': 'Lovelace',
+          'email': 'ada@example.com',
+        },
+      ),
+    );
+    saved(
+      _item(
+        category: 'note',
+        favorite: false,
+        tags: const [],
+        fields: {
+          'title': korean ? '장보기' : 'Grocery list',
+          'body': korean ? '우유, 쌀' : 'Milk, rice',
+        },
+      ),
+    );
+    final locker = saved(
+      _item(
+        category: 'password',
+        favorite: false,
+        tags: const [],
+        fields: {
+          'title': korean ? '사물함' : 'Locker',
+          'password': 'demo-locker-code-1',
+        },
+      ),
+    );
+    saved(
+      _login(
+        title: korean ? '체육관' : 'Gym',
+        username: 'ada',
+        password: 'password',
+        tags: ['personal'],
+      ),
+    );
+    saved(
+      _login(
+        title: korean ? '게시판' : 'Forum',
+        username: 'ada',
+        password: 'password',
+      ),
+    );
+    core.setAuditExcluded(id, locker, true);
+  }
+
+  int get _nowMs => DateTime.now().millisecondsSinceEpoch;
+
+  Future<void> _reload() async {
+    final id = sessionId;
+    if (id == null) {
+      items = [];
+      return;
+    }
+    items = core.listItems(id);
+    _applyQuery();
+    audit = core.auditCounts(id, _nowMs, settings.auditMaxAgeDays);
+    if (auditKind != null && countedAudits.contains(auditKind)) {
+      auditRows = core.auditItems(
+        id,
+        auditKind!,
+        _nowMs,
+        settings.auditMaxAgeDays,
+      );
+    }
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    busy = true;
+    errorToken = null;
+    _notify();
+    try {
+      await action();
+      errorToken = null;
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      HapticFeedback.mediumImpact();
+    } finally {
+      busy = false;
+      _notify();
+    }
+  }
+}
+
+ItemInput _login({
+  required String title,
+  required String username,
+  required String password,
+  String url = '',
+  String notes = '',
+  String? totp,
+  bool favorite = false,
+  List<String> tags = const [],
+}) {
+  return _item(
+    category: 'login',
+    favorite: favorite,
+    tags: tags,
+    fields: {
+      'title': title,
+      'username': username,
+      'password': password,
+      'url': url,
+      'notes': notes,
+      'totp': totp ?? '',
+    },
+  );
+}
+
+ItemInput _item({
+  required String category,
+  required bool favorite,
+  required List<String> tags,
+  required Map<String, String> fields,
+}) {
+  return ItemInput(
+    category: category,
+    favorite: favorite,
+    auditExcluded: false,
+    tags: tags,
+    fields: [
+      for (final entry in fields.entries)
+        FieldValue(key: entry.key, value: entry.value, sensitive: false),
+    ],
+  );
+}
+
+String errorTokenOf(Object error) => errorToken(error);
+
+String fieldValue(ItemDetail item, String key) {
+  for (final field in item.fields) {
+    if (field.key == key) {
+      return field.value;
+    }
+  }
+  return '';
+}

@@ -1,0 +1,35 @@
+//! Error tokens are stable on purpose. Dart maps them to localized text.
+//! They never include passwords, keys, or vault contents.
+
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum Error {
+    #[error("wrong_password")]
+    WrongPassword,
+    /// Seconds remaining before another attempt is accepted.
+    #[error("locked_out:{0}")]
+    LockedOut(u64),
+    #[error("damaged")]
+    Damaged,
+    #[error("tampered")]
+    Tampered,
+    #[error("unsupported_version")]
+    UnsupportedVersion,
+    #[error("not_found")]
+    NotFound,
+    #[error("session_expired")]
+    SessionExpired,
+    #[error("weak_password")]
+    WeakPassword,
+    #[error("invalid_input")]
+    InvalidInput,
+    #[error("vault_id_mismatch")]
+    VaultIdMismatch,
+    #[error("io")]
+    Io,
+}
+
+impl Error {
+    pub(crate) fn token(self) -> String {
+        self.to_string()
+    }
+}

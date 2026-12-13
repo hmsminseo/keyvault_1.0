@@ -1,0 +1,799 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get welcomeBody =>
+      'Your vault stays on this device. Start a new one, or bring back an encrypted backup.';
+
+  @override
+  String get welcomeLocal => 'Stays on this device';
+
+  @override
+  String get welcomeEncrypt => 'Strong encryption';
+
+  @override
+  String get welcomePrivate => 'No tracking';
+
+  @override
+  String get welcomeNew => 'I\'m new';
+
+  @override
+  String get welcomeExisting => 'I already have a vault';
+
+  @override
+  String get restoreTitle => 'Restore a vault';
+
+  @override
+  String get restoreFile => 'Restore from encrypted backup file';
+
+  @override
+  String get restoreFileHelp =>
+      'Choose a backup exported by this app, then enter that backup\'s master password.';
+
+  @override
+  String get restoreDrive => 'Google Drive';
+
+  @override
+  String get restoreWifi => 'Wi-Fi from another device';
+
+  @override
+  String get comingSoon => 'Coming soon';
+
+  @override
+  String get restorePassword => 'Master password of that backup';
+
+  @override
+  String get restoreButton => 'Restore';
+
+  @override
+  String get createVaultTitle => 'Create a vault';
+
+  @override
+  String get createVaultBody =>
+      'The vault stays on this device. The master password is never stored and never sent anywhere.';
+
+  @override
+  String get masterPassword => 'Master password';
+
+  @override
+  String get confirmPassword => 'Confirm master password';
+
+  @override
+  String get passwordsDoNotMatch => 'The passwords do not match.';
+
+  @override
+  String passwordTooShort(int min) {
+    return 'Use at least $min characters.';
+  }
+
+  @override
+  String get createVaultButton => 'Create vault';
+
+  @override
+  String get strengthEmpty => 'Enter a password';
+
+  @override
+  String get strengthWeak => 'Weak';
+
+  @override
+  String get strengthFair => 'Fair';
+
+  @override
+  String get strengthGood => 'Good';
+
+  @override
+  String get strengthStrong => 'Strong';
+
+  @override
+  String get unlockTitle => 'Unlock';
+
+  @override
+  String get unlockBody => 'Enter the master password for this vault.';
+
+  @override
+  String get unlockButton => 'Unlock';
+
+  @override
+  String get biometricUnlock => 'Unlock with biometrics';
+
+  @override
+  String get wrongPassword => 'That master password is not correct.';
+
+  @override
+  String lockedOut(int seconds) {
+    return 'Try again in $seconds seconds.';
+  }
+
+  @override
+  String get damagedVault => 'This vault file is damaged.';
+
+  @override
+  String get tamperedVault => 'This vault file failed its integrity check.';
+
+  @override
+  String get unsupportedVersion => 'This vault was written by a newer version.';
+
+  @override
+  String get genericError => 'That action could not be completed.';
+
+  @override
+  String get logins => 'Logins';
+
+  @override
+  String get generator => 'Generator';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get searchLabel => 'Search';
+
+  @override
+  String get searchHint => 'Title, username, password, URL, or notes';
+
+  @override
+  String get noLogins => 'No logins yet';
+
+  @override
+  String get noMatches => 'No matching logins';
+
+  @override
+  String get addLogin => 'Add login';
+
+  @override
+  String get editLogin => 'Edit login';
+
+  @override
+  String get deleteLogin => 'Delete';
+
+  @override
+  String get deleteTitle => 'Delete this login?';
+
+  @override
+  String get deleteBody =>
+      'The login is hidden immediately. A tombstone is kept so a future sync can tell your other devices.';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get fieldTitle => 'Title';
+
+  @override
+  String get username => 'Username';
+
+  @override
+  String get password => 'Password';
+
+  @override
+  String get url => 'URL';
+
+  @override
+  String get notes => 'Notes';
+
+  @override
+  String get totpSecret => 'TOTP secret';
+
+  @override
+  String get showPassword => 'Show password';
+
+  @override
+  String get hidePassword => 'Hide password';
+
+  @override
+  String get copyUsername => 'Copy username';
+
+  @override
+  String get copyPassword => 'Copy password';
+
+  @override
+  String get copied => 'Copied, clears in 30s';
+
+  @override
+  String get totpCode => 'Authentication code';
+
+  @override
+  String totpRemaining(int seconds) {
+    return '$seconds seconds remaining';
+  }
+
+  @override
+  String get passwordMode => 'Password';
+
+  @override
+  String get passphraseMode => 'Passphrase';
+
+  @override
+  String get lengthLabel => 'Length';
+
+  @override
+  String get wordCount => 'Words';
+
+  @override
+  String get lowercase => 'Lowercase';
+
+  @override
+  String get uppercase => 'Uppercase';
+
+  @override
+  String get digits => 'Digits';
+
+  @override
+  String get symbols => 'Symbols';
+
+  @override
+  String get excludeAmbiguous => 'Exclude ambiguous characters';
+
+  @override
+  String get separator => 'Separator';
+
+  @override
+  String get generate => 'Generate';
+
+  @override
+  String get generatePassword => 'Generate password';
+
+  @override
+  String get generatorOptions => 'Generator options';
+
+  @override
+  String get hideGeneratorOptions => 'Hide generator options';
+
+  @override
+  String get regenerate => 'Regenerate';
+
+  @override
+  String get generatorNeedsSet => 'Choose at least one character set.';
+
+  @override
+  String get generatedValue => 'Generated value';
+
+  @override
+  String get useInNewLogin => 'Use in a new login';
+
+  @override
+  String get autoLock => 'Auto-lock';
+
+  @override
+  String get autoLockHelp =>
+      'Lock after this much idle time. Leaving the app always locks it.';
+
+  @override
+  String get seconds30 => '30 seconds';
+
+  @override
+  String get minute1 => '1 minute';
+
+  @override
+  String get minutes5 => '5 minutes';
+
+  @override
+  String get minutes15 => '15 minutes';
+
+  @override
+  String get minutes30 => '30 minutes';
+
+  @override
+  String get hour1 => '1 hour';
+
+  @override
+  String get biometric => 'Biometric unlock';
+
+  @override
+  String get biometricHelp =>
+      'Off by default. The master password always works.';
+
+  @override
+  String get biometricUnavailable =>
+      'Biometrics are not available on this device.';
+
+  @override
+  String get language => 'Language';
+
+  @override
+  String get languageSystem => 'System language';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get languageKorean => 'Korean';
+
+  @override
+  String get changeMasterPassword => 'Change master password';
+
+  @override
+  String get newMasterPassword => 'New master password';
+
+  @override
+  String get exportBackup => 'Export encrypted backup';
+
+  @override
+  String get importBackup => 'Import encrypted backup';
+
+  @override
+  String get importConfirm =>
+      'Replace the vault on this device with the selected file? This cannot be undone.';
+
+  @override
+  String get replace => 'Replace';
+
+  @override
+  String get lockNow => 'Lock now';
+
+  @override
+  String get sectionSecurity => 'Security';
+
+  @override
+  String get sectionVault => 'Vault';
+
+  @override
+  String get sectionGeneral => 'General';
+
+  @override
+  String get titleRequired => 'Enter a title.';
+
+  @override
+  String get totpInvalid => 'That TOTP secret is not valid.';
+
+  @override
+  String get back => 'Back';
+
+  @override
+  String biometricReason(String appName) {
+    return 'Confirm it is you to unlock $appName.';
+  }
+
+  @override
+  String get loginDetails => 'Login details';
+
+  @override
+  String get working => 'Working';
+
+  @override
+  String get hasTotp => 'Has a one-time code';
+
+  @override
+  String get allItems => 'All Items';
+
+  @override
+  String get browse => 'Browse';
+
+  @override
+  String get audit => 'Audit';
+
+  @override
+  String get addItem => 'Add item';
+
+  @override
+  String get categories => 'Categories';
+
+  @override
+  String get tags => 'Tags';
+
+  @override
+  String get categoryLogin => 'Login';
+
+  @override
+  String get categoryCard => 'Credit Card';
+
+  @override
+  String get categoryIdentity => 'Identity';
+
+  @override
+  String get categoryNote => 'Note';
+
+  @override
+  String get categoryPassword => 'Password';
+
+  @override
+  String get categoryMore => 'More';
+
+  @override
+  String get sort => 'Sort';
+
+  @override
+  String get sortTitle => 'Title';
+
+  @override
+  String get sortRecent => 'Recently changed';
+
+  @override
+  String get favoritesFirst => 'Show favorites first';
+
+  @override
+  String get favorite => 'Favorite';
+
+  @override
+  String get sectionPasswords => 'Passwords';
+
+  @override
+  String get sectionWebsites => 'Websites';
+
+  @override
+  String get auditWeak => 'Weak';
+
+  @override
+  String get auditIdentical => 'Identical';
+
+  @override
+  String get auditOld => 'Expired/Old';
+
+  @override
+  String get auditCompromised => 'Compromised';
+
+  @override
+  String get auditBreached => 'Breached';
+
+  @override
+  String get auditTotp => '2FA Supported';
+
+  @override
+  String get auditExcluded => 'Excluded Passwords';
+
+  @override
+  String get checkOnlineSoon => 'Check online (coming soon)';
+
+  @override
+  String get passwordGenerator => 'Password Generator';
+
+  @override
+  String get settingsVaults => 'Vaults';
+
+  @override
+  String get settingsGeneral => 'General';
+
+  @override
+  String get settingsSecurity => 'Security';
+
+  @override
+  String get settingsAutofill => 'Autofill';
+
+  @override
+  String get settingsAdvanced => 'Advanced';
+
+  @override
+  String get settingsHelp => 'Help';
+
+  @override
+  String get settingsAbout => 'About';
+
+  @override
+  String get autofillLater =>
+      'Autofill arrives in a later version. This build does not use the network.';
+
+  @override
+  String aboutVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get aboutBody =>
+      'The vault stays on this device. The master password is never stored.';
+
+  @override
+  String get helpBody =>
+      'Items are encrypted on this device. Weak, reused, and old passwords are checked offline. Compromised-password and breach checks need a network service and are not in this version.';
+
+  @override
+  String get theme => 'Theme';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
+  String get themeGlass => 'Liquid Glass';
+
+  @override
+  String get themeGlassHelp =>
+      'Frosted surfaces. Uses the Light, Dark, or System choice above.';
+
+  @override
+  String get reduceTransparency => 'Reduce transparency';
+
+  @override
+  String get reduceTransparencyHelp =>
+      'Blur the glass much more (70%) so the background still shows through. List rows skip the blur. High contrast does this too.';
+
+  @override
+  String get licencesHeading => 'Licences';
+
+  @override
+  String get licencesBody =>
+      'Pretendard Regular and Bold are used under the SIL Open Font License 1.1. The EFF large wordlist is CC BY 3.0.';
+
+  @override
+  String get auditAge => 'Password age';
+
+  @override
+  String get auditAgeHelp => 'Passwords older than this are listed as old.';
+
+  @override
+  String auditAgeDays(int days) {
+    return '$days days';
+  }
+
+  @override
+  String get chooseCategory => 'Choose a category';
+
+  @override
+  String get noItems => 'No items yet';
+
+  @override
+  String get retryBiometric => 'Retry biometric unlock';
+
+  @override
+  String get biometricLockout =>
+      'Biometric unlock is off after too many attempts. Enter the master password. You can turn it on again in Settings.';
+
+  @override
+  String get biometricInvalidated =>
+      'Biometrics changed, so unlock is off. Enter the master password. You can turn it on again in Settings.';
+
+  @override
+  String get cardHolder => 'Name on card';
+
+  @override
+  String get cardNumber => 'Card number';
+
+  @override
+  String get cardExpiry => 'Expiry';
+
+  @override
+  String get cardCvv => 'Security code';
+
+  @override
+  String get noteBody => 'Note';
+
+  @override
+  String get firstName => 'First name';
+
+  @override
+  String get lastName => 'Last name';
+
+  @override
+  String get email => 'Email';
+
+  @override
+  String get phone => 'Phone';
+
+  @override
+  String get address => 'Address';
+
+  @override
+  String get idNumber => 'ID number';
+
+  @override
+  String get tagsField => 'Tags';
+
+  @override
+  String get tagsHint => 'Separate tags with commas';
+
+  @override
+  String get excludeFromAudit => 'Exclude from audit';
+
+  @override
+  String get selectItem => 'Select an item';
+
+  @override
+  String get chooseSetting => 'Choose a setting';
+
+  @override
+  String get details => 'Details';
+
+  @override
+  String get editItem => 'Edit';
+
+  @override
+  String get thisDevice => 'This device';
+
+  @override
+  String get moreTypesLater => 'Other item types can be added later.';
+
+  @override
+  String get phase2Placeholder => 'Not in this version.';
+
+  @override
+  String get unlockSound => 'Unlock sound';
+
+  @override
+  String get showItemCounts => 'Show item counts on Browse';
+
+  @override
+  String get showSubtitles => 'Show subtitles';
+
+  @override
+  String get changeMasterPasswordHelp =>
+      'Replace the password that opens this vault.';
+
+  @override
+  String get lockAfter => 'Lock after';
+
+  @override
+  String get lockImmediately => 'Immediately';
+
+  @override
+  String get lockOnLeave => 'Lock when leaving the app';
+
+  @override
+  String get autoLockNote =>
+      'Biometrics can open the vault after it locks itself. After a restart, the master password is required.';
+
+  @override
+  String get displayHeading => 'Display';
+
+  @override
+  String get hideSensitive => 'Hide sensitive fields';
+
+  @override
+  String get clipboardHeading => 'Clipboard';
+
+  @override
+  String get clearClipboard => 'Clear clipboard after';
+
+  @override
+  String get seconds15 => '15 seconds';
+
+  @override
+  String get clipboardNever => 'Never';
+
+  @override
+  String get autofillIntro =>
+      'Autofill would fill logins in other apps. It is not in this version.';
+
+  @override
+  String get autofillService => 'Android autofill service';
+
+  @override
+  String get autofillServiceHelp =>
+      'Let Android offer saved logins in other apps.';
+
+  @override
+  String get passkeys => 'Passkeys';
+
+  @override
+  String get passkeysHelp => 'Sign in with a passkey stored in this vault.';
+
+  @override
+  String get autoCopyTotp => 'Auto-copy one-time codes';
+
+  @override
+  String get autoCopyTotpHelp => 'Copy the current code when you open an item.';
+
+  @override
+  String get autofillAccessibility => 'Autofill using accessibility';
+
+  @override
+  String get autofillAccessibilityHelp =>
+      'Fill logins by reading the screen, without the system autofill service.';
+
+  @override
+  String get autofillExactMatch => 'Match exact website address';
+
+  @override
+  String get autofillExactMatchHelp =>
+      'Offer a login only when the address matches exactly.';
+
+  @override
+  String get fillTotpAutomatically => 'Fill one-time codes automatically';
+
+  @override
+  String get fillTotpAutomaticallyHelp =>
+      'Put the current code into the field when a site asks for it.';
+
+  @override
+  String get settingsSync => 'Sync & Backup';
+
+  @override
+  String get driveSync => 'Google Drive sync';
+
+  @override
+  String get driveSyncHelp =>
+      'Keep an encrypted copy of the vault in Google Drive.';
+
+  @override
+  String get wifiSync => 'Wi-Fi sync between your devices';
+
+  @override
+  String get wifiSyncHelp =>
+      'Send the vault to another device on the same Wi-Fi network.';
+
+  @override
+  String get driveRestore => 'Restore from Google Drive';
+
+  @override
+  String get driveRestoreHelp =>
+      'Bring back a vault that was saved in Google Drive.';
+
+  @override
+  String get backup => 'Backup';
+
+  @override
+  String get backupHelp => 'Create an encrypted backup file.';
+
+  @override
+  String get sharingKeys => 'Sharing keys';
+
+  @override
+  String get sharingKeysHelp =>
+      'Encrypt items with a key you share, to send them safely through any app.';
+
+  @override
+  String get checkCompromised => 'Check compromised passwords';
+
+  @override
+  String get checkCompromisedHelp =>
+      'See if a password has appeared in a known breach.';
+
+  @override
+  String get desktopApp => 'Desktop app';
+
+  @override
+  String get desktopAppHelp => 'Open this vault on a computer.';
+
+  @override
+  String get browserExtension => 'Browser extension';
+
+  @override
+  String get browserExtensionHelp => 'Fill logins from a browser.';
+
+  @override
+  String get allowScreenshots => 'Allow screenshots';
+
+  @override
+  String get eraseEverything => 'Erase everything';
+
+  @override
+  String get eraseConfirmTitle => 'Erase everything?';
+
+  @override
+  String get eraseConfirmBody =>
+      'This deletes the vault on this device. Enter the master password to confirm.';
+
+  @override
+  String get erasePassword => 'Master password';
+
+  @override
+  String get eraseAction => 'Erase';
+
+  @override
+  String get releaseNotes => 'Release notes';
+
+  @override
+  String get releaseNotesBody =>
+      'Liquid Glass, a heavier frost when transparency is reduced, and this settings layout.';
+
+  @override
+  String get openSourceLicences => 'Open source licences';
+
+  @override
+  String get privacyPolicy => 'Privacy policy';
+
+  @override
+  String get privacyPolicyBody =>
+      'This app does not use the network. The vault and these settings stay on this device.';
+
+  @override
+  String get termsOfUse => 'Terms of use';
+
+  @override
+  String get termsBody =>
+      'This is a local password manager. You keep the master password. There is no account and no recovery service.';
+}
