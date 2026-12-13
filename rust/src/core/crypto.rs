@@ -8,9 +8,8 @@
 //!
 //! Mobile defaults follow the second recommended option in RFC 9106:
 //! Argon2id, m = 64 MiB, t = 3, p = 1, 32-byte output, 16-byte salt,
-//! version 0x13. A hostile file cannot ask for more than 256 MiB or 10
-//! passes. Those caps are a local denial-of-service guard, not a weakening
-//! of the default.
+//! version 0x13. A file must use that set. Tests may use a 32 KiB, one-pass
+//! set. Larger requests, including 256 MiB or 10 passes, are rejected.
 
 use argon2::{Algorithm, Argon2, Params, Version};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
@@ -27,10 +26,6 @@ pub(crate) const SALT_LEN: usize = 16;
 pub(crate) const KEY_LEN: usize = 32;
 pub(crate) const NONCE_LEN: usize = 24;
 pub(crate) const MIN_MASTER_CHARS: usize = 12;
-
-const MAX_M_KIB: u32 = 256 * 1024;
-const MAX_T_COST: u32 = 10;
-const MAX_P_COST: u32 = 4;
 
 /// Argon2id parameters stored in the vault header.
 #[derive(Clone, PartialEq, Eq)]
@@ -66,13 +61,20 @@ impl KdfParams {
     }
 
     pub(crate) fn validate(&self) -> Result<(), Error> {
-        if self.t == 0 || self.t > MAX_T_COST || self.p == 0 || self.p > MAX_P_COST {
-            return Err(Error::Damaged);
+        let mobile = self.m_kib == DEFAULT_M_KIB
+            && self.t == DEFAULT_T_COST
+            && self.p == DEFAULT_P_COST;
+        // Tests and the fuzzer use a tiny parameter set. A vault file may
+        // not ask for 256 MiB or ten passes.
+        let fast = cfg!(any(test, feature = "fast-kdf"))
+            && self.m_kib == 32
+            && self.t == 1
+            && self.p == 1;
+        if mobile || fast {
+            Ok(())
+        } else {
+            Err(Error::Damaged)
         }
-        if self.m_kib < self.p.saturating_mul(8) || self.m_kib > MAX_M_KIB {
-            return Err(Error::Damaged);
-        }
-        Ok(())
     }
 }
 
@@ -125,7 +127,6 @@ pub(crate) fn derive_kek(
     params: &KdfParams,
 ) -> Result<Zeroizing<[u8; KEY_LEN]>, Error> {
     use secrecy::ExposeSecret;
-    params.validate()?;
     let argon_params =
         Params::new(params.m_kib, params.t, params.p, Some(KEY_LEN)).map_err(|_| Error::Damaged)?;
     let argon = Argon2::new(Algorithm::Argon2id, Version::V0x13, argon_params);
@@ -219,6 +220,15 @@ mod tests {
             .step_by(2)
             .map(|i| u8::from_str_radix(&s[i..i + 2], 16).expect("hex"))
             .collect()
+    }
+
+    #[test]
+    fn hostile_kdf_params_are_rejected() {
+        let mut params = KdfParams::fast_for_tests().unwrap();
+        params.m_kib = 256 * 1024;
+        params.t = 10;
+        params.p = 4;
+        assert!(params.validate().is_err());
     }
 
     #[test]

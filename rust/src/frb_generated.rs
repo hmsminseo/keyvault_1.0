@@ -572,9 +572,10 @@ fn wire__crate__api__vault__import_vault_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_src = <String>::sse_decode(&mut deserializer);
             let api_dest = <String>::sse_decode(&mut deserializer);
+            let api_password = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, String>((move || {
-                let output_ok = crate::api::vault::import_vault(api_src, api_dest)?;
+                let output_ok = crate::api::vault::import_vault(api_src, api_dest, api_password)?;
                 std::result::Result::Ok(output_ok)
             })())
         },

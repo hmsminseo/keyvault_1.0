@@ -643,11 +643,25 @@ fn seal_bytes(
         <Kem as KemTrait>::PublicKey::from_bytes(recipient).map_err(|_| Error::InvalidInput)?;
     let mut ikm = [0u8; KEY_LEN];
     getrandom::fill(&mut ikm).map_err(|_| Error::Io)?;
-    let mut rng = FillRng { data: &ikm, pos: 0 };
-    let (enc, mut ctx) =
-        setup_sender_with_rng::<Aead, Kdf, Kem>(&OpModeS::Auth((sk, pk_s)), &pk_r, INFO, &mut rng)
-            .map_err(|_| Error::InvalidInput)?;
+    let (short, setup) = {
+        let mut rng = FillRng {
+            data: &ikm,
+            pos: 0,
+            short: false,
+        };
+        let setup = setup_sender_with_rng::<Aead, Kdf, Kem>(
+            &OpModeS::Auth((sk, pk_s)),
+            &pk_r,
+            INFO,
+            &mut rng,
+        );
+        (rng.short, setup)
+    };
     ikm.zeroize();
+    let (enc, mut ctx) = setup.map_err(|_| Error::InvalidInput)?;
+    if short {
+        return Err(Error::Io);
+    }
     let aad = header(sender_public, recipient, created, expires);
     let mut ciphertext = ctx.seal(plaintext, &aad).map_err(|_| Error::Io)?;
     let enc_bytes = enc.to_bytes();
@@ -757,6 +771,7 @@ fn blob_id(blob: &[u8]) -> String {
 struct FillRng<'a> {
     data: &'a [u8],
     pos: usize,
+    short: bool,
 }
 
 impl TryCryptoRng for FillRng<'_> {}
@@ -777,7 +792,12 @@ impl TryRng for FillRng<'_> {
     }
 
     fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), Infallible> {
-        let end = self.pos + dest.len();
+        let end = self.pos.saturating_add(dest.len());
+        if end > self.data.len() {
+            self.short = true;
+            dest.fill(0);
+            return Ok(());
+        }
         dest.copy_from_slice(&self.data[self.pos..end]);
         self.pos = end;
         Ok(())
@@ -852,6 +872,7 @@ mod tests {
         let mut rng = FillRng {
             data: &ikm_e,
             pos: 0,
+            short: false,
         };
         let (enc, mut ctx) = setup_sender_with_rng::<Aead, Kdf, Kem>(
             &OpModeS::Auth((sk_s, pk_s)),

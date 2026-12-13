@@ -315,8 +315,9 @@ pub fn export_vault(session_id: u64, dest: String) -> Result<(), String> {
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn import_vault(src: String, dest: String) -> Result<(), String> {
-    session::import_vault(Path::new(&src), Path::new(&dest)).map_err(Error::token)
+pub fn import_vault(src: String, dest: String, password: String) -> Result<(), String> {
+    let password = SecretString::from(password);
+    session::import_vault(Path::new(&src), Path::new(&dest), password).map_err(Error::token)
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -462,8 +463,16 @@ pub fn import_shared_item(session_id: u64, bytes: Vec<u8>) -> Result<String, Str
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn decode_qr_bitmap(width: u32, height: u32, pixels: Vec<u8>) -> Result<Vec<u8>, String> {
-    crate::core::share::decode_qr_luma(width as usize, height as usize, &pixels)
-        .map_err(Error::token)
+    if pixels.len() > 4_000_000 {
+        return Err(Error::TooLarge.token());
+    }
+    let decoded = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        crate::core::share::decode_qr_luma(width as usize, height as usize, &pixels)
+    }));
+    match decoded {
+        Ok(result) => result.map_err(Error::token),
+        Err(_) => Err(Error::Damaged.token()),
+    }
 }
 
 fn contact_out(contact: crate::core::share::ContactView) -> ContactSummary {

@@ -31,8 +31,11 @@ blake3 = "=1.5.5"
 qrcode = "=0.14.1"
 rqrr = "=0.11.0"
 
+[features]
+fast-kdf = []
+
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)', 'cfg(feature, values("fast-kdf"))'] }
 
 [profile.release]
 opt-level = 3

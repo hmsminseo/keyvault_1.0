@@ -31,7 +31,7 @@ pub(crate) const MAGIC: &[u8; 4] = b"KVLT";
 pub(crate) const FORMAT_VERSION: u16 = 2;
 const FORMAT_VERSION_V1: u16 = 1;
 const MAX_HEADER: usize = 64 * 1024;
-const MAX_FILE: usize = 32 * 1024 * 1024;
+pub(crate) const MAX_FILE: usize = 32 * 1024 * 1024;
 const ALG_KDF: &str = "argon2id";
 const ALG_AEAD: &str = "xchacha20poly1305";
 

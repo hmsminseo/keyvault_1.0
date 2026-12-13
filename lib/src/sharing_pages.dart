@@ -301,6 +301,11 @@ class _AddContactState extends State<_AddContact> {
       if (picked == null) {
         return;
       }
+      final length = await picked.length();
+      if (length != null && length > 48 * 1024) {
+        setState(() => _unreadable = true);
+        return;
+      }
       final bytes = await picked.readAsBytes();
       if (!mounted) {
         return;
@@ -527,9 +532,18 @@ class _ImportItemState extends State<_ImportItem> {
               label: l10n.sharingAddToVault,
               onPressed: controller.stagedCard == null
                   ? null
-                  : () {
+                  : () async {
                       final bytes = controller.stagedCard!;
-                      _confirmed(context, controller, () async {
+                      if (!preview.verified) {
+                        final accepted = await _confirmUnverified(
+                          context,
+                          preview.words,
+                        );
+                        if (accepted != true || !context.mounted) {
+                          return;
+                        }
+                      }
+                      await _confirmed(context, controller, () async {
                         controller.importShare(bytes);
                       });
                     },
@@ -554,6 +568,11 @@ class _ImportItemState extends State<_ImportItem> {
     try {
       final picked = await FilePicker.pickFile();
       if (picked == null) {
+        return;
+      }
+      final length = await picked.length();
+      if (length != null && length > 48 * 1024) {
+        setState(() => _unreadable = true);
         return;
       }
       final bytes = await picked.readAsBytes();
@@ -921,6 +940,47 @@ class _ItemChoice extends StatelessWidget {
   }
 }
 
+bool _maskedByUs(String key) {
+  return const {
+    'password',
+    'totp',
+    'number',
+    'cvv',
+    'pin',
+    'id_number',
+    'body',
+  }.contains(key);
+}
+
+Future<bool?> _confirmUnverified(BuildContext context, List<String> words) {
+  final l10n = AppLocalizations.of(context);
+  return showDialog<bool>(
+    context: context,
+    builder: (context) => GlassDialog(
+      title: Text(l10n.sharingNotVerified),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l10n.sharingUnverifiedImport),
+          const SizedBox(height: 12),
+          _WordChips(words: words),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(l10n.cancel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(l10n.sharingAddToVault),
+        ),
+      ],
+    ),
+  );
+}
+
 class _FieldRow extends StatelessWidget {
   const _FieldRow({required this.field});
 
@@ -936,7 +996,7 @@ class _FieldRow extends StatelessWidget {
           Text(field.key, style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 2),
           Text(
-            field.sensitive ? '••••••••' : field.value,
+            _maskedByUs(field.key) ? '••••••••' : field.value,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
           ),

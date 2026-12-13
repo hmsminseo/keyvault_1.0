@@ -912,4 +912,8 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sharingNotYetValid =>
       'This share is dated too far in the future. Check the clock, or ask the sender for a new one.';
+
+  @override
+  String get sharingUnverifiedImport =>
+      'This sender is not verified. Read these six words together before you import.';
 }

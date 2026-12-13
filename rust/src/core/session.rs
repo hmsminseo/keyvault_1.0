@@ -242,11 +242,12 @@ pub(crate) fn export_vault(id: u64, dest: &Path) -> Result<(), Error> {
     write_private_atomic(dest, &bytes)
 }
 
-pub(crate) fn import_vault(src: &Path, dest: &Path) -> Result<(), Error> {
-    let bytes = fs::read(src).map_err(|_| Error::Io)?;
-    format::validate_sealed(&bytes)?;
-    drop_sessions_at(dest);
-    write_private_atomic(dest, &bytes)
+pub(crate) fn import_vault(src: &Path, dest: &Path, password: SecretString) -> Result<(), Error> {
+    let meta = fs::metadata(src).map_err(|_| Error::Io)?;
+    if meta.len() > format::MAX_FILE as u64 {
+        return Err(Error::TooLarge);
+    }
+    restore_backup(src, dest, password)
 }
 
 /// Checks the backup password in memory, then writes the sealed bytes.
@@ -255,9 +256,15 @@ pub(crate) fn restore_backup(src: &Path, dest: &Path, password: SecretString) ->
     if same_path(src, dest) {
         return Err(Error::InvalidInput);
     }
+    let meta = fs::metadata(src).map_err(|_| Error::Io)?;
+    if meta.len() > format::MAX_FILE as u64 {
+        return Err(Error::TooLarge);
+    }
     let bytes = fs::read(src).map_err(|_| Error::Io)?;
+    format::validate_sealed(&bytes)?;
     let opened = format::unlock_with_password(&bytes, &password)?;
     drop(opened);
+    drop_sessions_at(dest);
     write_private_atomic(dest, &bytes)?;
     clear_lockout(dest)?;
     Ok(())
@@ -409,19 +416,23 @@ pub(crate) fn import_share(id: u64, blob: &[u8], now_ms: i64) -> Result<String, 
     }
     let mut map = sessions();
     let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let category = opened.category.clone();
     let draft = ItemDraft {
         id: None,
-        category: opened.category,
+        category: category.clone(),
         favorite: false,
         tags: Vec::new(),
         audit_excluded: false,
         fields: opened
             .fields
             .into_iter()
-            .map(|field| vault::Field {
-                key: field.key,
-                value: field.value,
-                sensitive: field.sensitive,
+            .map(|field| {
+                let sensitive = vault::is_sensitive(&category, &field.key);
+                vault::Field {
+                    key: field.key,
+                    value: field.value,
+                    sensitive,
+                }
             })
             .collect(),
     };

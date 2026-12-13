@@ -480,7 +480,7 @@ pub(crate) fn login_draft(
     }
 }
 
-fn is_sensitive(category: &str, key: &str) -> bool {
+pub(crate) fn is_sensitive(category: &str, key: &str) -> bool {
     matches!(
         (category, key),
         (

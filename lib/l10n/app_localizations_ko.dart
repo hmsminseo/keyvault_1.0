@@ -883,4 +883,8 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get sharingNotYetValid =>
       '이 공유의 시각이 너무 미래입니다. 시계를 확인하거나 보낸 사람에게 새로 요청하세요.';
+
+  @override
+  String get sharingUnverifiedImport =>
+      '이 보낸 사람은 확인되지 않았습니다. 가져오기 전에 이 단어 여섯 개를 함께 읽으세요.';
 }

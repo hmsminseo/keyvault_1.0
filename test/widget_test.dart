@@ -1961,7 +1961,7 @@ class _FakeCore implements VaultCore {
   void exportVault(BigInt sessionId, String dest) {}
 
   @override
-  void importVault(String src, String dest) {}
+  void importVault(String src, String dest, String password) {}
 
   @override
   void restoreBackup(String src, String dest, String password) {}

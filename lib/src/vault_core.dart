@@ -63,7 +63,7 @@ abstract class VaultCore {
 
   void exportVault(BigInt sessionId, String dest);
 
-  void importVault(String src, String dest);
+  void importVault(String src, String dest, String password);
 
   /// Verifies [password] against the backup, then atomically replaces [dest].
   void restoreBackup(String src, String dest, String password);
@@ -232,8 +232,8 @@ class RustVaultCore implements VaultCore {
   }
 
   @override
-  void importVault(String src, String dest) {
-    rust.importVault(src: src, dest: dest);
+  void importVault(String src, String dest, String password) {
+    rust.importVault(src: src, dest: dest, password: password);
   }
 
   @override

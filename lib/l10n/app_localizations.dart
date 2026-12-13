@@ -1798,6 +1798,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This share is dated too far in the future. Check the clock, or ask the sender for a new one.'**
   String get sharingNotYetValid;
+
+  /// No description provided for @sharingUnverifiedImport.
+  ///
+  /// In en, this message translates to:
+  /// **'This sender is not verified. Read these six words together before you import.'**
+  String get sharingUnverifiedImport;
 }
 
 class _AppLocalizationsDelegate

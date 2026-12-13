@@ -297,5 +297,6 @@
   "sharingNoItems": "No items to share.",
   "sharingConfirmBody": "Confirm it is you before this key or item leaves the vault.",
   "sharingExpired": "This share has expired. Ask the sender for a new one.",
-  "sharingNotYetValid": "This share is dated too far in the future. Check the clock, or ask the sender for a new one."
+  "sharingNotYetValid": "This share is dated too far in the future. Check the clock, or ask the sender for a new one.",
+  "sharingUnverifiedImport": "This sender is not verified. Read these six words together before you import."
 }
