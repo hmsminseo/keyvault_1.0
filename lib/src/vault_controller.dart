@@ -1082,7 +1082,12 @@ class VaultController {
   }
 
   Future<void> copy(String value) async {
-    await Clipboard.setData(ClipboardData(text: value));
+    const channel = MethodChannel('app.keyvault/clipboard');
+    try {
+      await channel.invokeMethod<void>('setSensitive', {'text': value});
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: value));
+    }
     HapticFeedback.selectionClick();
     copyNotice++;
     _notify();
@@ -1097,12 +1102,9 @@ class VaultController {
           return;
         }
         try {
-          final current = await Clipboard.getData(Clipboard.kTextPlain);
-          if (current?.text == value) {
-            await Clipboard.setData(const ClipboardData(text: ''));
-          }
+          await channel.invokeMethod<void>('clear');
         } catch (_) {
-          // A platform clipboard error must not surface as an unhandled future.
+          await Clipboard.setData(const ClipboardData(text: ''));
         }
       }),
     );
@@ -1336,7 +1338,7 @@ class VaultController {
 
   Future<void> importFrom(String src) async {
     await _run(() async {
-      core.importVault(src, vaultPath);
+      core.importVault(src, vaultPath, '');
       lock();
     });
   }

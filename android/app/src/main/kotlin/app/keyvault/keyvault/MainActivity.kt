@@ -1,8 +1,11 @@
 package app.keyvault.keyvault
 
+import android.content.ClipData
+import android.content.ClipDescription
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.PersistableBundle
 import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -55,6 +58,34 @@ class MainActivity : FlutterFragmentActivity() {
                 result.success(null)
             } else {
                 result.notImplemented()
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "app.keyvault/clipboard",
+        ).setMethodCallHandler { call, result ->
+            val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            when (call.method) {
+                "setSensitive" -> {
+                    val text = call.argument<String>("text") ?: ""
+                    val clip = ClipData.newPlainText("keyvault", text)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val extras = PersistableBundle()
+                        extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                        clip.description.extras = extras
+                    }
+                    clipboard.setPrimaryClip(clip)
+                    result.success(null)
+                }
+                "clear" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        clipboard.clearPrimaryClip()
+                    } else {
+                        clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+                    }
+                    result.success(null)
+                }
+                else -> result.notImplemented()
             }
         }
     }
