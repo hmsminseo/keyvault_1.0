@@ -53,6 +53,7 @@ class KeyvaultApp extends StatefulWidget {
 
 class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
   late final VaultController _controller;
+  final _navigatorKey = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
@@ -87,6 +88,21 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
+  }
+
+  @override
+  Future<bool> didPopRoute() async {
+    final navigator = _navigatorKey.currentState;
+    // A dialog, menu, sheet, or pushed page sits above the shell. Close that
+    // first. PopScope on the shell would otherwise swallow the gesture.
+    if (navigator != null && navigator.canPop()) {
+      navigator.pop();
+      return true;
+    }
+    if (_controller.handleBack()) {
+      return true;
+    }
+    return false;
   }
 
   @override
@@ -150,6 +166,7 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
         locale: language == null ? null : Locale(language),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        navigatorKey: _navigatorKey,
         builder: (context, child) {
           final media = MediaQuery.of(context);
           return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -182,23 +199,39 @@ class _Home extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Stack(
-      children: [
-        switch (controller.phase) {
-          VaultPhase.loading => Scaffold(
-            body: Center(child: Text(l10n.working)),
-          ),
-          VaultPhase.welcome => WelcomeScreen(controller: controller),
-          VaultPhase.create => CreateVaultScreen(controller: controller),
-          VaultPhase.restore => RestoreScreen(controller: controller),
-          VaultPhase.unlock => UnlockScreen(controller: controller),
-          VaultPhase.ready => _VaultShell(
-            controller: controller,
-            motion: motion,
-          ),
-        },
-        const Positioned(top: 0, left: 0, right: 0, child: TamperBanner()),
-      ],
+    // Pages are controller state, not routes. Take the gesture so Android does
+    // not finish the activity. Routes above this shell are closed in
+    // didPopRoute. At the root, the activity moves the task to the background.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) {
+          return;
+        }
+        // Reached only when didPopRoute left the shell in place, which is the
+        // root screen. Background the task instead of finishing the activity.
+        if (!controller.handleBack()) {
+          SystemNavigator.pop();
+        }
+      },
+      child: Stack(
+        children: [
+          switch (controller.phase) {
+            VaultPhase.loading => Scaffold(
+              body: Center(child: Text(l10n.working)),
+            ),
+            VaultPhase.welcome => WelcomeScreen(controller: controller),
+            VaultPhase.create => CreateVaultScreen(controller: controller),
+            VaultPhase.restore => RestoreScreen(controller: controller),
+            VaultPhase.unlock => UnlockScreen(controller: controller),
+            VaultPhase.ready => _VaultShell(
+              controller: controller,
+              motion: motion,
+            ),
+          },
+          const Positioned(top: 0, left: 0, right: 0, child: TamperBanner()),
+        ],
+      ),
     );
   }
 }
@@ -226,10 +259,12 @@ class _VaultShell extends StatelessWidget {
       extendBody: showPhoneBar,
       appBar: AppBar(
         title: Text(vaultTitle(l10n, controller)),
-        leading: controller.canBack
+        leading: controller.backStaysInApp
             ? IconButton(
                 tooltip: l10n.back,
-                onPressed: controller.back,
+                onPressed: () {
+                  controller.handleBack();
+                },
                 icon: const Icon(Icons.arrow_back),
               )
             : null,

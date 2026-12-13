@@ -18,6 +18,16 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
+    /**
+     * Root back backgrounds the task. Finishing the activity would drop the
+     * Flutter state and could lock the vault even when lock-on-leave is off.
+     * Dart handles in-app pages before it asks for this.
+     */
+    override fun popSystemNavigator(): Boolean {
+        moveTaskToBack(true)
+        return true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)

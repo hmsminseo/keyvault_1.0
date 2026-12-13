@@ -8,6 +8,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:keyvault/app_name.dart';
+import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/biometric_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:keyvault/src/glass.dart';
@@ -2016,6 +2017,308 @@ void main() {
     skip: (Platform.environment['KEYVAULT_ADD_SHEET'] ?? '').isEmpty,
     timeout: const Timeout(Duration(minutes: 3)),
   );
+
+  group('system back', () {
+    final systemPops = <MethodCall>[];
+
+    void recordSystemPops() {
+      systemPops.clear();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'SystemNavigator.pop') {
+              systemPops.add(call);
+            }
+            return null;
+          });
+    }
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    Future<void> systemBack(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      // Dialogs, menus, and licence pages animate on the navigator.
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Finder barTitle(String text) {
+      return find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text(text),
+      );
+    }
+
+    testWidgets('returns from every settings page, then to All Items', (
+      tester,
+    ) async {
+      await _pump(tester, screenshot: 'settings');
+      recordSystemPops();
+      const pages = [
+        'General',
+        'Security',
+        'Autofill',
+        'Sync & Backup',
+        'Advanced',
+        'About',
+      ];
+      for (final page in pages) {
+        await tester.tap(find.text(page));
+        await tester.pump();
+        expect(barTitle(page), findsOneWidget);
+        await systemBack(tester);
+        expect(barTitle('Settings'), findsOneWidget);
+        expect(barTitle(page), findsNothing);
+      }
+      await systemBack(tester);
+      expect(barTitle('All Items'), findsOneWidget);
+      expect(systemPops, isEmpty);
+      await systemBack(tester);
+      expect(barTitle('All Items'), findsOneWidget);
+      expect(find.text('Unlock'), findsNothing);
+      expect(systemPops, hasLength(1));
+    });
+
+    testWidgets(
+      'the in-app arrow and system back leave Advanced the same way',
+      (tester) async {
+        await _pump(tester, screenshot: 'settings');
+        recordSystemPops();
+        await tester.tap(find.text('Advanced'));
+        await tester.pump();
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pump();
+        expect(barTitle('Settings'), findsOneWidget);
+        await tester.tap(find.text('Advanced'));
+        await tester.pump();
+        await systemBack(tester);
+        expect(barTitle('Settings'), findsOneWidget);
+        expect(systemPops, isEmpty);
+      },
+    );
+
+    testWidgets('steps out of sharing, including add and import', (
+      tester,
+    ) async {
+      await _pump(tester, screenshot: 'settings');
+      recordSystemPops();
+      await tester.tap(find.text('Advanced'));
+      await tester.pump();
+      await _scrollTap(tester, 'Sharing keys');
+      expect(barTitle('My sharing key'), findsOneWidget);
+      await _scrollTap(tester, 'Add a contact');
+      expect(barTitle('Add a contact'), findsOneWidget);
+      await systemBack(tester);
+      expect(barTitle('My sharing key'), findsOneWidget);
+      await _scrollTap(tester, 'Import a shared item');
+      expect(barTitle('Import a shared item'), findsOneWidget);
+      await systemBack(tester);
+      expect(barTitle('My sharing key'), findsOneWidget);
+      await _scrollTap(tester, 'Share an item');
+      expect(barTitle('Share an item'), findsOneWidget);
+      await systemBack(tester);
+      await systemBack(tester);
+      expect(barTitle('Advanced'), findsOneWidget);
+      expect(systemPops, isEmpty);
+    });
+
+    testWidgets('closes an item, then its edit form, one level at a time', (
+      tester,
+    ) async {
+      await _pump(tester, screenshot: 'detail');
+      recordSystemPops();
+      expect(barTitle('Work VPN'), findsOneWidget);
+      await tester.tap(find.text('Edit'));
+      await tester.pump();
+      expect(barTitle('Edit'), findsOneWidget);
+      await systemBack(tester);
+      expect(barTitle('Work VPN'), findsOneWidget);
+      await systemBack(tester);
+      expect(barTitle('All Items'), findsOneWidget);
+      expect(systemPops, isEmpty);
+    });
+
+    testWidgets(
+      'leaves the generator and an audit list for their tab, then items',
+      (tester) async {
+        await _pump(tester, screenshot: 'generator');
+        recordSystemPops();
+        expect(barTitle('Password Generator'), findsOneWidget);
+        await systemBack(tester);
+        expect(barTitle('Audit'), findsOneWidget);
+        await systemBack(tester);
+        expect(barTitle('All Items'), findsOneWidget);
+
+        await tester.tap(find.text('Audit'));
+        await tester.pump();
+        await tester.tap(find.text('Weak'));
+        await tester.pump();
+        expect(barTitle('Weak'), findsOneWidget);
+        await systemBack(tester);
+        expect(barTitle('Audit'), findsOneWidget);
+        await systemBack(tester);
+        expect(barTitle('All Items'), findsOneWidget);
+        expect(systemPops, isEmpty);
+      },
+    );
+
+    testWidgets('clears a browse filter before leaving the tab', (
+      tester,
+    ) async {
+      await _pump(tester, screenshot: 'browse');
+      recordSystemPops();
+      await tester.tap(find.text('Login'));
+      await tester.pump();
+      expect(barTitle('Login'), findsOneWidget);
+      await systemBack(tester);
+      expect(barTitle('Browse'), findsOneWidget);
+      await systemBack(tester);
+      expect(barTitle('All Items'), findsOneWidget);
+      expect(systemPops, isEmpty);
+    });
+
+    testWidgets('steps back through the add flow', (tester) async {
+      await _pump(tester, screenshot: 'items');
+      recordSystemPops();
+      await tester.tap(find.byTooltip('Add item'));
+      await tester.pump();
+      expect(barTitle('Choose a category'), findsOneWidget);
+      await tester.tap(find.text('Login'));
+      await tester.pump();
+      expect(barTitle('Add login'), findsOneWidget);
+      await systemBack(tester);
+      expect(barTitle('Choose a category'), findsOneWidget);
+      await systemBack(tester);
+      expect(barTitle('All Items'), findsOneWidget);
+      expect(systemPops, isEmpty);
+    });
+
+    testWidgets('closes a dialog, a menu, and a licence page without leaving', (
+      tester,
+    ) async {
+      await _pump(tester, screenshot: 'settings');
+      recordSystemPops();
+      await tester.tap(find.text('Advanced'));
+      await tester.pump();
+      await _scrollTap(tester, 'Erase everything');
+      expect(find.text('Erase everything?'), findsOneWidget);
+      await systemBack(tester);
+      expect(find.text('Erase everything?'), findsNothing);
+      expect(barTitle('Advanced'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pump();
+      await tester.tap(find.text('About'));
+      await tester.pump();
+      await _scrollTap(tester, 'Release notes');
+      expect(find.text('Release notes'), findsWidgets);
+      await systemBack(tester);
+      expect(barTitle('About'), findsOneWidget);
+
+      await _scrollTap(tester, 'Open source licences');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(LicensePage), findsOneWidget);
+      await systemBack(tester);
+      // The licence page's route keeps its child until the pop transition ends.
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(LicensePage), findsNothing);
+      expect(barTitle('About'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pump();
+      await systemBack(tester);
+      await tester.tap(find.byTooltip('Sort'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Recently changed'), findsOneWidget);
+      await systemBack(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Recently changed'), findsNothing);
+      expect(barTitle('All Items'), findsOneWidget);
+      expect(systemPops, isEmpty);
+    });
+
+    testWidgets('system back closes only an open add sheet', (tester) async {
+      final controller = VaultController(
+        core: _FakeCore(),
+        settings: SettingsStore.memory()..languageCode = 'en',
+        biometrics: UnavailableBiometric(),
+        vaultPath: '/tmp/keyvault-sheet-back.keyvault',
+        trackIdle: false,
+      );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () {
+                  showModalBottomSheet<void>(
+                    context: context,
+                    builder: (_) => AddItemSheet(controller: controller),
+                  );
+                },
+                child: const Text('Open sheet'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open sheet'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(AddItemSheet), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(AddItemSheet), findsNothing);
+      expect(find.text('Open sheet'), findsOneWidget);
+    });
+
+    testWidgets('lock, welcome, create, and restore', (tester) async {
+      final vaultFile = File('/tmp/keyvault-widget-test-missing.keyvault');
+      vaultFile.writeAsStringSync('locked');
+      addTearDown(() {
+        if (vaultFile.existsSync()) {
+          vaultFile.deleteSync();
+        }
+      });
+      await _pump(tester, screenshot: 'unlock');
+      recordSystemPops();
+      expect(find.text('Unlock'), findsWidgets);
+      await systemBack(tester);
+      expect(find.text('Unlock'), findsWidgets);
+      expect(find.text('All Items'), findsNothing);
+      expect(systemPops, hasLength(1));
+      vaultFile.deleteSync();
+
+      await _pump(tester);
+      recordSystemPops();
+      expect(find.text("I'm new"), findsOneWidget);
+      await systemBack(tester);
+      expect(find.text("I'm new"), findsOneWidget);
+      expect(systemPops, hasLength(1));
+
+      await _pump(tester, screenshot: 'create');
+      recordSystemPops();
+      expect(find.text('Create a vault'), findsOneWidget);
+      await systemBack(tester);
+      expect(find.text("I'm new"), findsOneWidget);
+      expect(systemPops, isEmpty);
+
+      await _pump(tester, screenshot: 'restore');
+      recordSystemPops();
+      expect(find.text('Restore a vault'), findsOneWidget);
+      await systemBack(tester);
+      expect(find.text("I'm new"), findsOneWidget);
+      expect(systemPops, isEmpty);
+    });
+  });
 }
 
 RenderRepaintBoundary _fullBoundary(WidgetTester tester) {

@@ -163,7 +163,9 @@ class _RestoreScreenState extends State<RestoreScreen> {
               alignment: AlignmentDirectional.centerStart,
               child: IconButton(
                 tooltip: l10n.back,
-                onPressed: controller.showWelcome,
+                onPressed: () {
+                  controller.handleBack();
+                },
                 icon: const Icon(Icons.arrow_back),
               ),
             ),
@@ -637,7 +639,9 @@ class _CreateVaultScreenState extends State<CreateVaultScreen> {
                 alignment: AlignmentDirectional.centerStart,
                 child: IconButton(
                   tooltip: l10n.back,
-                  onPressed: controller.showWelcome,
+                  onPressed: () {
+                    controller.handleBack();
+                  },
                   icon: const Icon(Icons.arrow_back),
                 ),
               ),

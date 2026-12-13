@@ -52,6 +52,9 @@ class VaultController {
   VaultPhase phase = VaultPhase.loading;
   VaultSection section = VaultSection.items;
   SettingsPage? settingsPage;
+
+  /// Settings page to restore when leaving sharing. Sharing opens from Advanced.
+  SettingsPage? settingsReturn;
   SharingPane sharingPane = SharingPane.mine;
   SharingKeyView? sharingKeyView;
   List<ContactSummary> sharingContacts = [];
@@ -427,6 +430,7 @@ class VaultController {
     auditKind = null;
     showingGenerator = false;
     settingsPage = null;
+    settingsReturn = null;
     sharePreview = null;
     sharePackage = null;
     stagedCard = null;
@@ -499,6 +503,7 @@ class VaultController {
     auditKind = null;
     showingGenerator = false;
     settingsPage = null;
+    settingsReturn = null;
     query = '';
     _notify();
   }
@@ -561,6 +566,38 @@ class VaultController {
       auditKind != null ||
       showingGenerator;
 
+  /// True when Back should stay in the app. False on the welcome screen, the
+  /// lock screen, and All Items, where Android should move the task back.
+  bool get backStaysInApp => switch (phase) {
+    VaultPhase.loading || VaultPhase.welcome || VaultPhase.unlock => false,
+    VaultPhase.create || VaultPhase.restore => true,
+    VaultPhase.ready => canBack || section != VaultSection.items,
+  };
+
+  /// Handles one Back. Returns false when the app should leave for the system.
+  bool handleBack() {
+    switch (phase) {
+      case VaultPhase.loading:
+      case VaultPhase.welcome:
+      case VaultPhase.unlock:
+        return false;
+      case VaultPhase.create:
+      case VaultPhase.restore:
+        showWelcome();
+        return true;
+      case VaultPhase.ready:
+        if (canBack) {
+          back();
+          return true;
+        }
+        if (section != VaultSection.items) {
+          showSection(VaultSection.items);
+          return true;
+        }
+        return false;
+    }
+  }
+
   void back() {
     if (adding) {
       if (draftCategory != null && !editing) {
@@ -592,12 +629,6 @@ class VaultController {
       _notify();
       return;
     }
-    if (categoryFilter != null || tagFilter != null) {
-      categoryFilter = null;
-      tagFilter = null;
-      _notify();
-      return;
-    }
     if (settingsPage == SettingsPage.sharing &&
         sharingPane != SharingPane.mine) {
       sharingPane = SharingPane.mine;
@@ -608,12 +639,25 @@ class VaultController {
       return;
     }
     if (settingsPage != null) {
-      settingsPage = null;
+      final returning = settingsPage == SettingsPage.sharing
+          ? settingsReturn
+          : null;
+      settingsPage = returning;
+      settingsReturn = null;
+      _notify();
+      return;
+    }
+    if (categoryFilter != null || tagFilter != null) {
+      categoryFilter = null;
+      tagFilter = null;
       _notify();
     }
   }
 
   void openSharing() {
+    if (settingsPage != null && settingsPage != SettingsPage.sharing) {
+      settingsReturn = settingsPage;
+    }
     settingsPage = SettingsPage.sharing;
     sharingPane = SharingPane.mine;
     sharePackage = null;
@@ -844,6 +888,7 @@ class VaultController {
       final itemId = core.importSharedItem(id, bytes);
       openItemId = itemId;
       settingsPage = null;
+      settingsReturn = null;
       sharingPane = SharingPane.mine;
       await _reload();
       errorToken = null;
@@ -870,6 +915,7 @@ class VaultController {
   }
 
   void openSettings(SettingsPage page) {
+    settingsReturn = null;
     settingsPage = page;
     _notify();
   }
@@ -880,6 +926,7 @@ class VaultController {
     categoryFilter = null;
     tagFilter = null;
     settingsPage = null;
+    settingsReturn = null;
     openItemId = null;
     adding = false;
     query = '';
