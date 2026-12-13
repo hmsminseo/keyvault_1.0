@@ -63,7 +63,6 @@ class SettingsStore {
     required this.showItemCounts,
     required this.showSubtitles,
     required this.lockOnLeave,
-    required this.pinEnabled,
     required this.hideSensitiveFields,
     required this.clipboardClearSeconds,
     required this.allowScreenshots,
@@ -84,7 +83,6 @@ class SettingsStore {
       showItemCounts = true,
       showSubtitles = true,
       lockOnLeave = true,
-      pinEnabled = false,
       hideSensitiveFields = true,
       clipboardClearSeconds = 30,
       allowScreenshots = false,
@@ -118,9 +116,6 @@ class SettingsStore {
 
   /// Lock when the app goes to the background.
   bool lockOnLeave;
-
-  /// Saved preference only. PIN unlock itself is not in this version.
-  bool pinEnabled;
 
   /// Mask passwords and card security codes until they are revealed.
   bool hideSensitiveFields;
@@ -158,7 +153,6 @@ class SettingsStore {
       showItemCounts: prefs.getBool('show_item_counts') ?? true,
       showSubtitles: prefs.getBool('show_subtitles') ?? true,
       lockOnLeave: prefs.getBool('lock_on_leave') ?? true,
-      pinEnabled: prefs.getBool('pin_enabled') ?? false,
       hideSensitiveFields: prefs.getBool('hide_sensitive') ?? true,
       clipboardClearSeconds: prefs.getInt('clipboard_clear_seconds') ?? 30,
       allowScreenshots: prefs.getBool('allow_screenshots') ?? false,
@@ -192,7 +186,7 @@ class SettingsStore {
     await prefs.setBool('show_item_counts', showItemCounts);
     await prefs.setBool('show_subtitles', showSubtitles);
     await prefs.setBool('lock_on_leave', lockOnLeave);
-    await prefs.setBool('pin_enabled', pinEnabled);
+    await prefs.remove('pin_enabled');
     await prefs.setBool('hide_sensitive', hideSensitiveFields);
     await prefs.setInt('clipboard_clear_seconds', clipboardClearSeconds);
     await prefs.setBool('allow_screenshots', allowScreenshots);

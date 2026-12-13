@@ -801,13 +801,6 @@ class VaultController {
     _notify();
   }
 
-  /// Saves the preference. Entering a PIN does not unlock the vault yet.
-  Future<void> setPinEnabled(bool value) async {
-    settings.pinEnabled = value;
-    await settings.save();
-    _notify();
-  }
-
   Future<void> setHideSensitiveFields(bool value) async {
     settings.hideSensitiveFields = value;
     await settings.save();
@@ -847,7 +840,6 @@ class VaultController {
     }
     await biometrics.clear();
     settings.biometricEnabled = false;
-    settings.pinEnabled = false;
     await settings.save();
     lock();
     return true;

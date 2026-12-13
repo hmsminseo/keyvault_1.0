@@ -1283,24 +1283,6 @@ abstract class AppLocalizations {
   /// **'Lock when leaving the app'**
   String get lockOnLeave;
 
-  /// No description provided for @pinUnlock.
-  ///
-  /// In en, this message translates to:
-  /// **'PIN'**
-  String get pinUnlock;
-
-  /// No description provided for @changePin.
-  ///
-  /// In en, this message translates to:
-  /// **'Change PIN'**
-  String get changePin;
-
-  /// No description provided for @pinStub.
-  ///
-  /// In en, this message translates to:
-  /// **'PIN unlock is not in this version. The switch is saved, and the master password still opens the vault.'**
-  String get pinStub;
-
   /// No description provided for @autoLockNote.
   ///
   /// In en, this message translates to:

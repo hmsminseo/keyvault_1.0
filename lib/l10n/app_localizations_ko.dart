@@ -622,16 +622,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lockOnLeave => '앱을 벗어나면 잠그기';
 
   @override
-  String get pinUnlock => 'PIN';
-
-  @override
-  String get changePin => 'PIN 변경';
-
-  @override
-  String get pinStub =>
-      'PIN 잠금 해제는 이 버전에 없습니다. 스위치는 저장되고, 보관함은 여전히 마스터 비밀번호로 엽니다.';
-
-  @override
   String get autoLockNote =>
       '자동으로 잠긴 뒤에는 생체 인증으로 열 수 있습니다. 다시 시작하면 마스터 비밀번호가 필요합니다.';
 

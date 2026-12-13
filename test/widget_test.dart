@@ -748,7 +748,22 @@ void main() {
       await _savePng(tester, '$dir/general-dark.png');
       _expectPngSize(File('$dir/general-dark.png'), 412, 915);
 
+      await _pump(
+        tester,
+        screenshot: 'settings',
+        lightOnly: false,
+        liquidGlass: true,
+        light: true,
+        locale: const Locale('en'),
+      );
+      await tester.tap(find.text('General'));
+      await tester.pump();
+      await _savePng(tester, '$dir/general-light.png');
+      _expectPngSize(File('$dir/general-light.png'), 412, 915);
+
       await openPage('Security');
+      expect(find.text('PIN'), findsNothing);
+      expect(find.text('Change PIN'), findsNothing);
       final securityList = find.descendant(
         of: find.byType(ListView),
         matching: find.byType(Scrollable),

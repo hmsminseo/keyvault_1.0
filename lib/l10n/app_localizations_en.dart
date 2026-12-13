@@ -633,16 +633,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lockOnLeave => 'Lock when leaving the app';
 
   @override
-  String get pinUnlock => 'PIN';
-
-  @override
-  String get changePin => 'Change PIN';
-
-  @override
-  String get pinStub =>
-      'PIN unlock is not in this version. The switch is saved, and the master password still opens the vault.';
-
-  @override
   String get autoLockNote =>
       'Biometrics can open the vault after it locks itself. After a restart, the master password is required.';
 

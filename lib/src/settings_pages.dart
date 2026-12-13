@@ -194,19 +194,6 @@ class SettingsPageBody extends StatelessWidget {
             cancel: l10n.cancel,
           ),
         ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.pinUnlock),
-          value: settings.pinEnabled,
-          onChanged: controller.setPinEnabled,
-        ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          enabled: settings.pinEnabled,
-          title: Text(l10n.changePin),
-          subtitle: Text(l10n.pinStub),
-          onTap: settings.pinEnabled ? () => _pinStub(context) : null,
-        ),
         Padding(
           padding: const EdgeInsets.only(top: 4, bottom: 8),
           child: Text(
@@ -461,23 +448,6 @@ class SettingsPageBody extends StatelessWidget {
     }
     next.dispose();
     confirm.dispose();
-  }
-
-  Future<void> _pinStub(BuildContext context) async {
-    final l10n = AppLocalizations.of(context);
-    await showDialog<void>(
-      context: context,
-      builder: (context) => GlassDialog(
-        title: Text(l10n.changePin),
-        content: Text(l10n.pinStub),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(l10n.cancel),
-          ),
-        ],
-      ),
-    );
   }
 
   Future<void> _erase(BuildContext context) async {
