@@ -665,12 +665,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoCopyTotpHelp => '항목을 열면 현재 코드를 복사합니다.';
 
   @override
-  String get autofillKeyboard => 'Keyvault 키보드';
-
-  @override
-  String get autofillKeyboardHelp => '다른 앱의 로그인 칸을 채우는 키보드입니다.';
-
-  @override
   String get autofillAccessibility => '접근성으로 자동 입력';
 
   @override
@@ -681,12 +675,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get autofillExactMatchHelp => '주소가 완전히 같을 때만 로그인을 제안합니다.';
-
-  @override
-  String get clearKeyboardSuggestions => '키보드 제안 지우기';
-
-  @override
-  String get clearKeyboardSuggestionsHelp => '채운 로그인이 키보드에 남는 시간입니다.';
 
   @override
   String get fillTotpAutomatically => '일회용 코드 자동 입력';

@@ -1367,18 +1367,6 @@ abstract class AppLocalizations {
   /// **'Copy the current code when you open an item.'**
   String get autoCopyTotpHelp;
 
-  /// No description provided for @autofillKeyboard.
-  ///
-  /// In en, this message translates to:
-  /// **'Keyvault keyboard'**
-  String get autofillKeyboard;
-
-  /// No description provided for @autofillKeyboardHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'A keyboard that can fill logins in other apps.'**
-  String get autofillKeyboardHelp;
-
   /// No description provided for @autofillAccessibility.
   ///
   /// In en, this message translates to:
@@ -1402,18 +1390,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Offer a login only when the address matches exactly.'**
   String get autofillExactMatchHelp;
-
-  /// No description provided for @clearKeyboardSuggestions.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear keyboard suggestions after'**
-  String get clearKeyboardSuggestions;
-
-  /// No description provided for @clearKeyboardSuggestionsHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'How long a filled login stays in the keyboard.'**
-  String get clearKeyboardSuggestionsHelp;
 
   /// No description provided for @fillTotpAutomatically.
   ///

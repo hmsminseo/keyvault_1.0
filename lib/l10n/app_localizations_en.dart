@@ -678,13 +678,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoCopyTotpHelp => 'Copy the current code when you open an item.';
 
   @override
-  String get autofillKeyboard => 'Keyvault keyboard';
-
-  @override
-  String get autofillKeyboardHelp =>
-      'A keyboard that can fill logins in other apps.';
-
-  @override
   String get autofillAccessibility => 'Autofill using accessibility';
 
   @override
@@ -697,13 +690,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get autofillExactMatchHelp =>
       'Offer a login only when the address matches exactly.';
-
-  @override
-  String get clearKeyboardSuggestions => 'Clear keyboard suggestions after';
-
-  @override
-  String get clearKeyboardSuggestionsHelp =>
-      'How long a filled login stays in the keyboard.';
 
   @override
   String get fillTotpAutomatically => 'Fill one-time codes automatically';

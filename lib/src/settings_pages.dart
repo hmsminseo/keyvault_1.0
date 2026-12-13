@@ -252,7 +252,6 @@ class SettingsPageBody extends StatelessWidget {
         _soon(context, l10n, l10n.autofillService, l10n.autofillServiceHelp),
         _soon(context, l10n, l10n.passkeys, l10n.passkeysHelp),
         _soon(context, l10n, l10n.autoCopyTotp, l10n.autoCopyTotpHelp),
-        _soon(context, l10n, l10n.autofillKeyboard, l10n.autofillKeyboardHelp),
         _soon(
           context,
           l10n,
@@ -265,7 +264,6 @@ class SettingsPageBody extends StatelessWidget {
           l10n.autofillExactMatch,
           l10n.autofillExactMatchHelp,
         ),
-        _soonPicker(context, l10n),
         _soon(
           context,
           l10n,
@@ -406,37 +404,6 @@ class SettingsPageBody extends StatelessWidget {
       title: Text(title),
       subtitle: Text(help),
       trailing: Text(l10n.comingSoon),
-    );
-  }
-
-  /// Greyed picker. [onChanged] is null, so it cannot change.
-  Widget _soonPicker(BuildContext context, AppLocalizations l10n) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _soon(
-          context,
-          l10n,
-          l10n.clearKeyboardSuggestions,
-          l10n.clearKeyboardSuggestionsHelp,
-        ),
-        IgnorePointer(
-          child: DropdownButtonFormField<int>(
-            initialValue: 30,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: l10n.clearKeyboardSuggestions,
-            ),
-            items: [
-              DropdownMenuItem(value: 15, child: Text(l10n.seconds15)),
-              DropdownMenuItem(value: 30, child: Text(l10n.seconds30)),
-              DropdownMenuItem(value: 60, child: Text(l10n.minute1)),
-              DropdownMenuItem(value: 0, child: Text(l10n.clipboardNever)),
-            ],
-            onChanged: null,
-          ),
-        ),
-      ],
     );
   }
 

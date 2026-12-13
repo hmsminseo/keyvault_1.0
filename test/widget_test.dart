@@ -785,7 +785,9 @@ void main() {
       await _savePng(tester, '$dir/security-dark-2.png');
 
       await openPage('Autofill');
-      expect(find.text('Keyvault keyboard'), findsOneWidget);
+      expect(find.text('Keyvault keyboard'), findsNothing);
+      expect(find.text('Clear keyboard suggestions after'), findsNothing);
+      expect(find.text('Autofill using accessibility'), findsOneWidget);
       await _savePng(tester, '$dir/autofill-dark.png');
       await _pump(
         tester,
