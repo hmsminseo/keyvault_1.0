@@ -121,6 +121,10 @@ class _RestoreScreenState extends State<RestoreScreen> {
               TextField(
                 controller: _password,
                 obscureText: _obscure,
+                enableIMEPersonalizedLearning: false,
+                enableSuggestions: false,
+                autocorrect: false,
+                keyboardType: TextInputType.visiblePassword,
                 autofocus: true,
                 decoration: InputDecoration(
                   labelText: l10n.restorePassword,
@@ -619,6 +623,10 @@ class _CreateVaultScreenState extends State<CreateVaultScreen> {
               TextField(
                 controller: _password,
                 obscureText: _obscure,
+                enableIMEPersonalizedLearning: false,
+                enableSuggestions: false,
+                autocorrect: false,
+                keyboardType: TextInputType.visiblePassword,
                 autofocus: controller.prefillPassword == null,
                 decoration: InputDecoration(
                   labelText: l10n.masterPassword,
@@ -641,6 +649,10 @@ class _CreateVaultScreenState extends State<CreateVaultScreen> {
               TextField(
                 controller: _confirm,
                 obscureText: _obscure,
+                enableIMEPersonalizedLearning: false,
+                enableSuggestions: false,
+                autocorrect: false,
+                keyboardType: TextInputType.visiblePassword,
                 decoration: InputDecoration(labelText: l10n.confirmPassword),
                 onChanged: (_) => setState(() {}),
               ),
@@ -777,6 +789,10 @@ class _UnlockScreenState extends State<UnlockScreen> {
                       controller: _password,
                       focusNode: _focus,
                       obscureText: _obscure,
+                      enableIMEPersonalizedLearning: false,
+                      enableSuggestions: false,
+                      autocorrect: false,
+                      keyboardType: TextInputType.visiblePassword,
                       autofocus: !promptFirst,
                       decoration: InputDecoration(
                         labelText: l10n.masterPassword,

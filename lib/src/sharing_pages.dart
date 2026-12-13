@@ -1141,6 +1141,10 @@ class _PasswordPromptState extends State<_PasswordPrompt> {
           TextField(
             controller: _password,
             obscureText: true,
+            enableIMEPersonalizedLearning: false,
+            enableSuggestions: false,
+            autocorrect: false,
+            keyboardType: TextInputType.visiblePassword,
             autofocus: true,
             textInputAction: TextInputAction.done,
             decoration: InputDecoration(labelText: widget.label),

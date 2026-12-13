@@ -901,7 +901,30 @@ class _ItemFormState extends State<ItemForm> {
   bool _excluded = false;
   bool _showOptions = false;
   bool _reveal = false;
+  final Set<String> _shown = {};
   String? _error;
+
+  bool _secret(String key) {
+    return key == 'password' ||
+        key == 'number' ||
+        key == 'cvv' ||
+        key == 'totp' ||
+        key == 'pin' ||
+        key == 'id_number';
+  }
+
+  bool _visible(String key) {
+    return key == 'password' ? _reveal : _shown.contains(key);
+  }
+
+  TextInputType _secretKeyboard(String key) {
+    return switch (key) {
+      'number' || 'cvv' || 'pin' => TextInputType.number,
+      'notes' || 'body' => TextInputType.multiline,
+      'password' || 'totp' => TextInputType.visiblePassword,
+      _ => TextInputType.text,
+    };
+  }
 
   @override
   void initState() {
@@ -998,29 +1021,44 @@ class _ItemFormState extends State<ItemForm> {
         for (final entry in _fields.entries) ...[
           TextField(
             controller: entry.value,
-            obscureText: entry.key == 'password' && !_reveal,
+            obscureText: _secret(entry.key) && !_visible(entry.key),
+            enableIMEPersonalizedLearning: false,
+            enableSuggestions: false,
+            autocorrect: false,
+            keyboardType: _secretKeyboard(entry.key),
             minLines: entry.key == 'notes' || entry.key == 'body' ? 2 : 1,
-            maxLines: entry.key == 'password'
+            maxLines: entry.key == 'password' || _secret(entry.key)
                 ? 1
                 : (entry.key == 'notes' || entry.key == 'body' ? 4 : 1),
             decoration: InputDecoration(
               labelText: fieldLabel(l10n, entry.key),
-              suffixIcon: entry.key == 'password'
+              suffixIcon: entry.key == 'password' || _secret(entry.key)
                   ? Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (entry.key == 'password')
+                          IconButton(
+                            tooltip: l10n.generatePassword,
+                            onPressed: _fill,
+                            icon: const Icon(Icons.shuffle),
+                          ),
                         IconButton(
-                          tooltip: l10n.generatePassword,
-                          onPressed: _fill,
-                          icon: const Icon(Icons.shuffle),
-                        ),
-                        IconButton(
-                          tooltip: _reveal
+                          tooltip: _visible(entry.key)
                               ? l10n.hidePassword
                               : l10n.showPassword,
-                          onPressed: () => setState(() => _reveal = !_reveal),
+                          onPressed: () => setState(() {
+                            if (entry.key == 'password') {
+                              _reveal = !_reveal;
+                            } else if (_shown.contains(entry.key)) {
+                              _shown.remove(entry.key);
+                            } else {
+                              _shown.add(entry.key);
+                            }
+                          }),
                           icon: Icon(
-                            _reveal ? Icons.visibility_off : Icons.visibility,
+                            _visible(entry.key)
+                                ? Icons.visibility_off
+                                : Icons.visibility,
                           ),
                         ),
                       ],
@@ -1218,6 +1256,14 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     );
   }
 
+  String _maskCard(String value) {
+    final digits = value.replaceAll(RegExp(r'\D'), '');
+    if (digits.length < 4) {
+      return '••••';
+    }
+    return '•••• ${digits.substring(digits.length - 4)}';
+  }
+
   Widget _valueRow(
     BuildContext context,
     AppLocalizations l10n,
@@ -1225,11 +1271,14 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   ) {
     final mask =
         widget.controller.settings.hideSensitiveFields &&
-        (field.key == 'password' || field.key == 'cvv');
+        (field.key == 'password' ||
+            field.key == 'cvv' ||
+            field.key == 'number');
     final hidden = mask && (field.key != 'password' || !_reveal);
     final shown = switch (field.key) {
       'password' => hidden ? field.value : (_password ?? field.value),
       'cvv' when hidden => '•••',
+      'number' when hidden => _maskCard(field.value),
       _ => field.value,
     };
     return Padding(
