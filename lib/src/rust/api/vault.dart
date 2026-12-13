@@ -163,6 +163,14 @@ String generatePassphrase({required int words, required String separator}) =>
 int passwordStrength({required String password}) =>
     RustLib.instance.api.crateApiVaultPasswordStrength(password: password);
 
+int passwordStrengthFor({
+  required String password,
+  required List<String> hints,
+}) => RustLib.instance.api.crateApiVaultPasswordStrengthFor(
+  password: password,
+  hints: hints,
+);
+
 Future<int> breachCount({required String password}) =>
     RustLib.instance.api.crateApiVaultBreachCount(password: password);
 

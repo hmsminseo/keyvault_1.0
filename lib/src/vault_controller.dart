@@ -1072,7 +1072,12 @@ class VaultController {
     _notify();
   }
 
-  int strength(String password) => core.passwordStrength(password);
+  int strength(String password, {List<String> hints = const []}) {
+    if (hints.isEmpty) {
+      return core.passwordStrength(password);
+    }
+    return core.passwordStrengthFor(password, hints);
+  }
 
   String generatePassword(PasswordRequest request) =>
       core.generatePassword(request);

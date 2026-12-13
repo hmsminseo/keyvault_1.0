@@ -1371,7 +1371,6 @@ dependencies = [
  "uuid",
  "x25519-dalek",
  "zeroize",
- "zxcvbn-tsrs",
 ]
 
 [[package]]
@@ -2121,12 +2120,3 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
-
-[[package]]
-name = "zxcvbn-tsrs"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "14014e70f4dae871c9b7518ef3eda567eaa70550a6d349836e6e1db0320b0f9b"
-dependencies = [
- "wasm-bindgen",
-]

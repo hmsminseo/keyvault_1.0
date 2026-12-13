@@ -2169,6 +2169,20 @@ class _FakeCore implements VaultCore {
   int get minMasterLength => 12;
 
   @override
+  int passwordStrengthFor(String password, List<String> hints) {
+    final score = passwordStrength(password);
+    final lower = password.toLowerCase();
+    for (final hint in hints) {
+      final needle = hint.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+      if (needle.length >= 4 &&
+          lower.replaceAll(RegExp(r'[^a-z0-9]'), '').contains(needle)) {
+        return score < 2 ? score : 2;
+      }
+    }
+    return score;
+  }
+
+  @override
   int passwordStrength(String password) {
     if (password.isEmpty || repeatedPassword(password)) {
       return 0;

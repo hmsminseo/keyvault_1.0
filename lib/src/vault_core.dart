@@ -9,6 +9,8 @@ abstract class VaultCore {
 
   int passwordStrength(String password);
 
+  int passwordStrengthFor(String password, List<String> hints);
+
   Future<int> breachCount(String password);
 
   Future<List<String>> breachedItemTitles(BigInt sessionId);
@@ -100,6 +102,10 @@ class RustVaultCore implements VaultCore {
   @override
   int passwordStrength(String password) =>
       rust.passwordStrength(password: password);
+
+  @override
+  int passwordStrengthFor(String password, List<String> hints) =>
+      rust.passwordStrengthFor(password: password, hints: hints);
 
   @override
   Future<int> breachCount(String password) =>

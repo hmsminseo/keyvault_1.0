@@ -51,6 +51,10 @@ pub fn decode_qr_luma(data: &[u8]) {
     let _ = share::decode_qr_luma(width, height, &data[4..]);
 }
 
+pub fn password_strength(data: &[u8]) {
+    crate::core::strength::assess_bytes(data);
+}
+
 pub fn totp_code(data: &[u8]) {
     if data.len() < 8 {
         return;

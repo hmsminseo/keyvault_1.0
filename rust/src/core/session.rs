@@ -160,8 +160,32 @@ pub(crate) fn copy_vault_key(id: u64) -> Result<Vec<u8>, Error> {
     Ok(session.opened.key.as_bytes().to_vec())
 }
 
+fn vault_name_hints(body: &super::vault::VaultBody) -> Vec<String> {
+    let mut hints = Vec::new();
+    for item in body.items.iter().filter(|item| !item.deleted) {
+        for field in &item.fields {
+            if !matches!(
+                field.key.as_str(),
+                "title" | "username" | "email" | "holder"
+            ) {
+                continue;
+            }
+            if field.value.chars().count() >= 3 {
+                hints.push(field.value.clone());
+            }
+        }
+    }
+    hints
+}
+
 pub(crate) fn change_master_password(id: u64, new_password: SecretString) -> Result<(), Error> {
-    strength::accept_master_password(new_password.expose_secret())?;
+    let hints = {
+        let map = sessions();
+        let session = map.get(&id).ok_or(Error::SessionExpired)?;
+        vault_name_hints(&session.opened.body)
+    };
+    let hint_refs: Vec<&str> = hints.iter().map(String::as_str).collect();
+    strength::accept_master_password_with_hints(new_password.expose_secret(), &hint_refs)?;
     let mut map = sessions();
     let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
     format::change_password(&mut session.opened, &new_password)?;

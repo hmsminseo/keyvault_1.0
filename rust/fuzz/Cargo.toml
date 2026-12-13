@@ -67,3 +67,10 @@ path = "fuzz_targets/totp_code.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "password_strength"
+path = "fuzz_targets/password_strength.rs"
+test = false
+doc = false
+bench = false

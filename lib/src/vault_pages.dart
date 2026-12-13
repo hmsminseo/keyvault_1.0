@@ -1011,7 +1011,14 @@ class _ItemFormState extends State<ItemForm> {
     final l10n = AppLocalizations.of(context);
     final controller = widget.controller;
     final password = _fields['password']?.text ?? '';
-    final score = password.isEmpty ? 0 : controller.strength(password);
+    final hints = [
+      for (final key in ['title', 'username', 'email', 'holder'])
+        if ((_fields[key]?.text.trim().length ?? 0) >= 3)
+          _fields[key]!.text.trim(),
+    ];
+    final score = password.isEmpty
+        ? 0
+        : controller.strength(password, hints: hints);
     return ListView(
       padding: barClearance(
         context,
@@ -1433,6 +1440,18 @@ class _GeneratorPageState extends State<GeneratorPage> {
         ),
         const SizedBox(height: 8),
         SelectableText(_value, style: Theme.of(context).textTheme.titleLarge),
+        if (_value.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Builder(
+            builder: (context) {
+              final score = controller.strength(_value);
+              return StrengthMeter(
+                score: score,
+                label: strengthLabel(l10n, _value, score),
+              );
+            },
+          ),
+        ],
         const SizedBox(height: 16),
         FilledButton(onPressed: _generate, child: Text(l10n.generate)),
         const SizedBox(height: 8),

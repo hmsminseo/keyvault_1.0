@@ -30,7 +30,6 @@ x25519-dalek = { version = "=3.0.0", features = ["static_secrets", "zeroize"] }
 blake3 = "=1.5.5"
 qrcode = "=0.14.1"
 rqrr = "=0.11.0"
-zxcvbn-tsrs = "=0.2.0"
 sha1 = { version = "=0.10.6", features = ["std"] }
 ureq = { version = "=2.12.1", default-features = false, features = ["tls"] }
 

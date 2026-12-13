@@ -324,6 +324,17 @@ pub fn password_strength(mut password: String) -> u8 {
     score
 }
 
+#[flutter_rust_bridge::frb(sync)]
+pub fn password_strength_for(mut password: String, mut hints: Vec<String>) -> u8 {
+    let hint_refs: Vec<&str> = hints.iter().map(String::as_str).collect();
+    let score = strength::password_strength_with_hints(&password, &hint_refs);
+    password.zeroize();
+    for hint in &mut hints {
+        hint.zeroize();
+    }
+    score
+}
+
 pub fn breach_count(mut password: String) -> Result<u32, String> {
     let count = hibp::breach_count(&password).map_err(Error::token);
     password.zeroize();
