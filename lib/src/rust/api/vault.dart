@@ -455,6 +455,19 @@ int folderBackupCopies() =>
 String folderManifestName() =>
     RustLib.instance.api.crateApiVaultFolderManifestName();
 
+Uint8List buildSyncManifest({
+  required BigInt sessionId,
+  required PlatformInt64 nowMs,
+}) => RustLib.instance.api.crateApiVaultBuildSyncManifest(
+  sessionId: sessionId,
+  nowMs: nowMs,
+);
+
+int parseSyncManifestAttachmentCount({required List<int> bytes}) => RustLib
+    .instance
+    .api
+    .crateApiVaultParseSyncManifestAttachmentCount(bytes: bytes);
+
 String folderAttachmentsDirName() =>
     RustLib.instance.api.crateApiVaultFolderAttachmentsDirName();
 

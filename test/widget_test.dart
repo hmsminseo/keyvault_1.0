@@ -3440,6 +3440,11 @@ class _FakeCore implements VaultCore {
 
   @override
   void copyAttachments(BigInt sessionId, String destVault) {}
+
+  @override
+  Uint8List buildSyncManifest(BigInt sessionId, int nowMs) {
+    return Uint8List.fromList(const [0x4b, 0x56, 0x53, 0x4d, 2, 0]);
+  }
 }
 
 class _SavePicker extends FilePickerPlatform {

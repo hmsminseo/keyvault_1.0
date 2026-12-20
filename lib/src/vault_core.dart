@@ -144,6 +144,8 @@ abstract class VaultCore {
   List<String> liveAttachmentIds(BigInt sessionId);
 
   void copyAttachments(BigInt sessionId, String destVault);
+
+  Uint8List buildSyncManifest(BigInt sessionId, int nowMs);
 }
 
 class RustVaultCore implements VaultCore {
@@ -482,6 +484,11 @@ class RustVaultCore implements VaultCore {
   @override
   void copyAttachments(BigInt sessionId, String destVault) {
     rust.copyAttachments(sessionId: sessionId, destVault: destVault);
+  }
+
+  @override
+  Uint8List buildSyncManifest(BigInt sessionId, int nowMs) {
+    return rust.buildSyncManifest(sessionId: sessionId, nowMs: nowMs);
   }
 }
 

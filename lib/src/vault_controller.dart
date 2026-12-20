@@ -290,22 +290,6 @@ class VaultController {
         return;
       }
       final display = folder.displaySyncFolder(picked.name);
-      final vault = File(vaultPath);
-      if (vault.existsSync()) {
-        await folder.writeFolderVault(picked.uri, await vault.readAsBytes());
-        final id = sessionId;
-        if (id != null) {
-          try {
-            core.copyAttachments(id, vaultPath);
-          } catch (_) {}
-          await folder.syncFolderAttachments(
-            uri: picked.uri,
-            localDir:
-                '${vault.parent.path}${Platform.pathSeparator}attachments',
-            liveIds: core.liveAttachmentIds(id),
-          );
-        }
-      }
       folderStatus = FolderSyncStatus.connected;
       folderName = display;
       autoSync = true;
@@ -314,11 +298,87 @@ class VaultController {
       settings.autoSync = true;
       await settings.save();
       errorToken = null;
+      await syncConnectedFolder();
     } catch (error) {
       errorToken = errorTokenOf(error);
       folderStatus = FolderSyncStatus.error;
     }
     _notify();
+  }
+
+  /// Writes vault.keyvault, five rolling backups, sync.manifest, and
+  /// Keyvault/attachments/*.kvatt. Local vault saves stay even if this fails.
+  Future<void> syncConnectedFolder() async {
+    final uri = settings.folderUri;
+    if (uri == null || uri.isEmpty) {
+      return;
+    }
+    if (folderSyncPreview) {
+      folderStatus = FolderSyncStatus.connected;
+      _notify();
+      return;
+    }
+    folderStatus = FolderSyncStatus.syncing;
+    _notify();
+    try {
+      final vault = File(vaultPath);
+      if (!vault.existsSync()) {
+        throw Exception('not_found');
+      }
+      final bytes = await vault.readAsBytes();
+      final id = sessionId;
+      Uint8List manifest;
+      List<String> liveIds;
+      if (id != null) {
+        manifest = core.buildSyncManifest(id, _nowMs);
+        liveIds = core.liveAttachmentIds(id);
+      } else {
+        manifest = Uint8List(0);
+        liveIds = const [];
+      }
+      if (Platform.isAndroid) {
+        await folder.writeFolderVault(uri, bytes);
+        if (manifest.isNotEmpty) {
+          await folder.writeFolderManifest(uri, manifest);
+        }
+        await folder.syncFolderAttachments(
+          uri: uri,
+          localDir: '${vault.parent.path}${Platform.pathSeparator}attachments',
+          liveIds: liveIds,
+        );
+      } else {
+        final syncDir = ensureSyncFolder(picked: uri);
+        writeFolderVault(syncDir: syncDir, bytes: bytes);
+        if (manifest.isNotEmpty) {
+          writeFolderManifest(syncDir: syncDir, bytes: manifest);
+        }
+        if (id != null) {
+          final remote = ensureFolderAttachments(syncDir: syncDir);
+          syncAttachmentFolder(
+            localVault: vaultPath,
+            remoteAttachmentsDir: remote,
+            liveIds: liveIds,
+          );
+        }
+      }
+      folderStatus = FolderSyncStatus.connected;
+      errorToken = null;
+    } catch (error) {
+      folderStatus = FolderSyncStatus.error;
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
+  Future<void> _syncAfterWrite() async {
+    if (!autoSync) {
+      return;
+    }
+    final uri = settings.folderUri;
+    if (uri == null || uri.isEmpty) {
+      return;
+    }
+    await syncConnectedFolder();
   }
 
   Future<void> stopFolderSync() async {
@@ -516,6 +576,9 @@ class VaultController {
     });
     if (phase == VaultPhase.ready && errorToken == null) {
       _unlockFeedback(sound: true);
+      if (autoSync) {
+        await syncConnectedFolder();
+      }
     }
   }
 
@@ -568,6 +631,9 @@ class VaultController {
             });
             if (phase == VaultPhase.ready) {
               _unlockFeedback(sound: true);
+              if (autoSync) {
+                await syncConnectedFolder();
+              }
             } else {
               biometricNeedsPassword = true;
             }
@@ -1188,6 +1254,7 @@ class VaultController {
       importPane = ImportPane.done;
       errorToken = null;
       await _reload();
+      await _syncAfterWrite();
     } catch (error) {
       errorToken = errorTokenOf(error);
     } finally {
@@ -1228,6 +1295,7 @@ class VaultController {
       core.restorePasswordHistory(id, itemId, index);
       await _reload();
       errorToken = null;
+      await _syncAfterWrite();
     } catch (error) {
       errorToken = errorTokenOf(error);
     }
@@ -1244,6 +1312,7 @@ class VaultController {
       core.clearPasswordHistory(id, itemId);
       await _reload();
       errorToken = null;
+      await _syncAfterWrite();
     } catch (error) {
       errorToken = errorTokenOf(error);
     }
@@ -1418,6 +1487,7 @@ class VaultController {
       showGeneratorOptions = false;
       errorToken = null;
       _notify();
+      await _syncAfterWrite();
       return true;
     } catch (error) {
       final token = errorTokenOf(error);
@@ -1436,6 +1506,7 @@ class VaultController {
     try {
       core.setFavorite(id, item.id, !item.favorite);
       await _reload();
+      await _syncAfterWrite();
     } catch (error) {
       errorToken = errorTokenOf(error);
     }
@@ -1453,6 +1524,7 @@ class VaultController {
       openItemId = null;
       editing = false;
       await _reload();
+      await _syncAfterWrite();
     } catch (error) {
       errorToken = errorTokenOf(error);
     }
@@ -1749,6 +1821,9 @@ class VaultController {
       return;
     }
     await _run(() => core.changeMasterPassword(id, password));
+    if (errorToken == null) {
+      await _syncAfterWrite();
+    }
   }
 
   Future<void> exportTo(String dest) async {
@@ -2207,6 +2282,7 @@ class VaultController {
     }
     await _reload();
     _notify();
+    await _syncAfterWrite();
   }
 
   Future<void> toggleOpenTravelSafe(bool value) async {
@@ -2218,6 +2294,7 @@ class VaultController {
     core.setTravelSafe(id, itemId, value);
     await _reload();
     _notify();
+    await _syncAfterWrite();
   }
 
   Future<void> attachToOpenItem(String filename, Uint8List bytes) async {
@@ -2230,6 +2307,7 @@ class VaultController {
       core.addAttachment(id, itemId, filename, bytes);
       await _reload();
       errorToken = null;
+      await _syncAfterWrite();
     } catch (error) {
       errorToken = errorTokenOf(error);
     }
@@ -2245,6 +2323,7 @@ class VaultController {
     core.deleteAttachment(id, itemId, attachmentId);
     await _reload();
     _notify();
+    await _syncAfterWrite();
   }
 
   Uint8List? readOpenAttachment(String attachmentId) {

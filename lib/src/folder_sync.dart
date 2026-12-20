@@ -41,6 +41,13 @@ Future<void> writeFolderVault(String uri, Uint8List bytes) {
   });
 }
 
+Future<void> writeFolderManifest(String uri, Uint8List bytes) {
+  return folderChannel.invokeMethod<void>('writeManifest', {
+    'uri': uri,
+    'bytes': bytes,
+  });
+}
+
 Future<Uint8List?> findFolderRestore(String uri) {
   return folderChannel.invokeMethod<Uint8List>('findRestore', {'uri': uri});
 }

@@ -898,6 +898,18 @@ pub fn folder_manifest_name() -> String {
 }
 
 #[flutter_rust_bridge::frb(sync)]
+pub fn build_sync_manifest(session_id: u64, now_ms: i64) -> Result<Vec<u8>, String> {
+    session::build_sync_manifest(session_id, now_ms).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn parse_sync_manifest_attachment_count(bytes: Vec<u8>) -> Result<u32, String> {
+    folder::parse_live_manifest(&bytes)
+        .map(|manifest| manifest.attachment_ids.len() as u32)
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
 pub fn folder_attachments_dir_name() -> String {
     folder::ATTACHMENTS_DIR.to_string()
 }

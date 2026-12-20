@@ -1003,6 +1003,17 @@ pub(crate) fn live_attachment_ids(id: u64) -> Result<Vec<String>, Error> {
     live_ids_for_cleanup(session)
 }
 
+pub(crate) fn build_sync_manifest(id: u64, now_ms: i64) -> Result<Vec<u8>, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let bytes = FileVaultStore::new(&session.path)
+        .read_sealed()?
+        .ok_or(Error::NotFound)?;
+    let hash = super::folder::vault_sha256(&bytes);
+    let ids = live_ids_for_cleanup(session)?;
+    super::folder::encode_live_manifest(now_ms, &hash, &ids)
+}
+
 pub(crate) fn copy_attachments(id: u64, dest_vault: &Path) -> Result<(), Error> {
     let map = sessions();
     let session = map.get(&id).ok_or(Error::SessionExpired)?;

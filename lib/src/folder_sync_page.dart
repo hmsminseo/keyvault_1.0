@@ -33,7 +33,10 @@ class FolderSyncPage extends StatelessWidget {
           ),
           Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: TextButton(onPressed: () {}, child: Text(l10n.retryNow)),
+            child: TextButton(
+              onPressed: controller.syncConnectedFolder,
+              child: Text(l10n.retryNow),
+            ),
           ),
           const SizedBox(height: 8),
         ],
@@ -49,6 +52,7 @@ class FolderSyncPage extends StatelessWidget {
                 : (value) {
                     controller.autoSync = value;
                     controller.settings.autoSync = value;
+                    controller.settings.save();
                     controller.refreshVisible();
                   },
           ),
@@ -160,7 +164,9 @@ class FolderSyncPage extends StatelessWidget {
                       ? l10n.syncing
                       : l10n.syncNow,
                   icon: Icons.sync,
-                  onPressed: status == FolderSyncStatus.syncing ? null : () {},
+                  onPressed: status == FolderSyncStatus.syncing
+                      ? null
+                      : controller.syncConnectedFolder,
                 ),
                 TextButton(
                   onPressed: controller.stopFolderSync,

@@ -106,6 +106,101 @@ pub(crate) fn write_manifest(sync_dir: &Path, bytes: &[u8]) -> Result<(), Error>
     fs::write(sync_dir.join(MANIFEST_FILE), bytes).map_err(|_| Error::Io)
 }
 
+const LIVE_MAGIC: &[u8; 4] = b"KVSM";
+const LIVE_VERSION: u16 = 2;
+const MAX_LIVE_MANIFEST: usize = 64 * 1024;
+const MAX_ATTACHMENT_IDS: usize = 10_000;
+
+/// Folder `sync.manifest`: version, UTC millis, vault SHA-256, attachment ids.
+/// No item names, passwords, or other vault plaintext.
+pub(crate) fn encode_live_manifest(
+    updated_ms: i64,
+    vault_sha256: &[u8; 32],
+    attachment_ids: &[String],
+) -> Result<Vec<u8>, Error> {
+    if attachment_ids.len() > MAX_ATTACHMENT_IDS {
+        return Err(Error::TooLarge);
+    }
+    let mut ids = attachment_ids.to_vec();
+    ids.sort();
+    ids.dedup();
+    let mut out = Vec::with_capacity(64 + ids.len() * 40);
+    out.extend_from_slice(LIVE_MAGIC);
+    out.extend_from_slice(&LIVE_VERSION.to_le_bytes());
+    out.extend_from_slice(&updated_ms.to_le_bytes());
+    out.extend_from_slice(vault_sha256);
+    out.extend_from_slice(&(ids.len() as u32).to_le_bytes());
+    for id in &ids {
+        if id.is_empty() || id.len() > 64 || !id.bytes().all(|b| b.is_ascii_graphic()) {
+            return Err(Error::InvalidInput);
+        }
+        out.extend_from_slice(&(id.len() as u16).to_le_bytes());
+        out.extend_from_slice(id.as_bytes());
+    }
+    if out.len() > MAX_LIVE_MANIFEST {
+        return Err(Error::TooLarge);
+    }
+    Ok(out)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct LiveManifest {
+    pub(crate) version: u16,
+    pub(crate) updated_ms: i64,
+    pub(crate) vault_sha256: [u8; 32],
+    pub(crate) attachment_ids: Vec<String>,
+}
+
+pub(crate) fn parse_live_manifest(bytes: &[u8]) -> Result<LiveManifest, Error> {
+    if bytes.len() > MAX_LIVE_MANIFEST || bytes.len() < 4 + 2 + 8 + 32 + 4 {
+        return Err(Error::Damaged);
+    }
+    if &bytes[..4] != LIVE_MAGIC {
+        return Err(Error::Damaged);
+    }
+    let version = u16::from_le_bytes(bytes[4..6].try_into().map_err(|_| Error::Damaged)?);
+    if version != LIVE_VERSION {
+        return Err(Error::UnsupportedVersion);
+    }
+    let updated_ms = i64::from_le_bytes(bytes[6..14].try_into().map_err(|_| Error::Damaged)?);
+    let mut vault_sha256 = [0u8; 32];
+    vault_sha256.copy_from_slice(&bytes[14..46]);
+    let count = u32::from_le_bytes(bytes[46..50].try_into().map_err(|_| Error::Damaged)?) as usize;
+    if count > MAX_ATTACHMENT_IDS {
+        return Err(Error::TooLarge);
+    }
+    let mut at = 50;
+    let mut attachment_ids = Vec::with_capacity(count);
+    for _ in 0..count {
+        if at + 2 > bytes.len() {
+            return Err(Error::Damaged);
+        }
+        let len =
+            u16::from_le_bytes(bytes[at..at + 2].try_into().map_err(|_| Error::Damaged)?) as usize;
+        at += 2;
+        if len == 0 || len > 64 || at + len > bytes.len() {
+            return Err(Error::Damaged);
+        }
+        let id = std::str::from_utf8(&bytes[at..at + len]).map_err(|_| Error::Damaged)?;
+        attachment_ids.push(id.to_string());
+        at += len;
+    }
+    if at != bytes.len() {
+        return Err(Error::Damaged);
+    }
+    Ok(LiveManifest {
+        version,
+        updated_ms,
+        vault_sha256,
+        attachment_ids,
+    })
+}
+
+pub(crate) fn vault_sha256(bytes: &[u8]) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes).into()
+}
+
 pub(crate) fn attachments_dir(sync_dir: &Path) -> PathBuf {
     sync_dir.join(ATTACHMENTS_DIR)
 }
@@ -203,5 +298,29 @@ mod tests {
         assert!(!sync.join(backup_name(6)).exists());
         assert!(!picked.join(VAULT_FILE).exists());
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn live_manifest_round_trip_hides_names_and_lists_attachments() {
+        let hash = vault_sha256(b"sealed-vault");
+        let encoded = encode_live_manifest(
+            1_797_724_800_000,
+            &hash,
+            &["b-id".to_string(), "a-id".to_string(), "a-id".to_string()],
+        )
+        .unwrap();
+        let parsed = parse_live_manifest(&encoded).unwrap();
+        assert_eq!(parsed.version, 2);
+        assert_eq!(parsed.updated_ms, 1_797_724_800_000);
+        assert_eq!(parsed.vault_sha256, hash);
+        assert_eq!(
+            parsed.attachment_ids,
+            vec!["a-id".to_string(), "b-id".to_string()]
+        );
+        let text = String::from_utf8_lossy(&encoded);
+        assert!(!text.contains("Visa"));
+        assert!(!text.contains("password"));
+        assert!(parse_live_manifest(b"KVSM").is_err());
+        assert!(parse_live_manifest(&encoded[..encoded.len() - 1]).is_err());
     }
 }
