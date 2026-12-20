@@ -958,8 +958,9 @@ void main() {
     expect(glassBlurSigma(reduced: true), kGlassBlurSigmaReduced);
     expect(
       glassSurfaceColor(kGlassTint, brightness: Brightness.dark),
-      kGlassTint.withValues(alpha: kGlassTintOpacity),
+      kDarkGlassFill,
     );
+    expect(kDarkGlassFill, const Color(0xFF101012));
     expect(
       glassSurfaceColor(kGlassTintLight, brightness: Brightness.light).a,
       closeTo(1.0, 0.001),

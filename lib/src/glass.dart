@@ -42,6 +42,13 @@ const Color kGlassTintLight = Color(0xFFFFFFFF);
 /// white glass. Dark mode stays on [kGlassTintOpacity].
 const double kGlassLightTintOpacity = 0.65;
 
+/// Dark glass card fill. Deeper than the old 10% white frost, still lifted
+/// off the pure black page so a 1dp hairline can separate each card.
+const Color kDarkGlassFill = Color(0xFF101012);
+
+/// Subtle 1dp hairline on dark glass cards.
+const Color kDarkGlassHairline = Color(0x33FFFFFF);
+
 /// Colours for one Liquid Glass brightness.
 class GlassPalette {
   const GlassPalette({
@@ -144,7 +151,7 @@ Color glassSurfaceColor(Color tint, {Brightness brightness = Brightness.dark}) {
   if (brightness == Brightness.light) {
     return const Color(0xFFFFFFFF);
   }
-  return tint.withValues(alpha: kGlassTintOpacity);
+  return kDarkGlassFill;
 }
 
 /// WCAG contrast ratio. Both colours are treated as opaque.
@@ -449,6 +456,9 @@ class _GlassBody extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: shape,
+          border: brightness == Brightness.dark
+              ? Border.all(color: kDarkGlassHairline, width: 1)
+              : null,
           boxShadow: pressed ? palette.pressedShadows : palette.shadows,
         ),
         child: CustomPaint(
