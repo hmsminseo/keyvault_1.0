@@ -87,6 +87,10 @@ VaultSecurityView vaultSecurity({required BigInt sessionId}) =>
 VaultSecurityView inspectVaultSecurity({required String path}) =>
     RustLib.instance.api.crateApiVaultInspectVaultSecurity(path: path);
 
+/// Encodes [text] as an ISO/IEC 18004 QR matrix. Used to draw recovery keys.
+QrView encodeQrText({required String text}) =>
+    RustLib.instance.api.crateApiVaultEncodeQrText(text: text);
+
 Future<RecoveryKeyView> generateRecoveryKey({required BigInt sessionId}) =>
     RustLib.instance.api.crateApiVaultGenerateRecoveryKey(sessionId: sessionId);
 
@@ -1241,6 +1245,24 @@ class PasswordRequest {
           digits == other.digits &&
           symbols == other.symbols &&
           excludeAmbiguous == other.excludeAmbiguous;
+}
+
+class QrView {
+  final int size;
+  final List<bool> dark;
+
+  const QrView({required this.size, required this.dark});
+
+  @override
+  int get hashCode => size.hashCode ^ dark.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is QrView &&
+          runtimeType == other.runtimeType &&
+          size == other.size &&
+          dark == other.dark;
 }
 
 class RecoveryKeyView {

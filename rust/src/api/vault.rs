@@ -236,6 +236,22 @@ pub fn inspect_vault_security(path: String) -> Result<VaultSecurityView, String>
         .map_err(Error::token)
 }
 
+pub struct QrView {
+    pub size: u16,
+    pub dark: Vec<bool>,
+}
+
+/// Encodes [text] as an ISO/IEC 18004 QR matrix. Used to draw recovery keys.
+#[flutter_rust_bridge::frb(sync)]
+pub fn encode_qr_text(text: String) -> Result<QrView, String> {
+    crate::core::share::qr_matrix(text.as_bytes())
+        .map(|matrix| QrView {
+            size: matrix.size,
+            dark: matrix.dark,
+        })
+        .map_err(Error::token)
+}
+
 pub async fn generate_recovery_key(session_id: u64) -> Result<RecoveryKeyView, String> {
     session::generate_recovery_key(session_id)
         .map(|reveal| RecoveryKeyView {

@@ -185,6 +185,8 @@ abstract class VaultCore {
   );
 
   Future<int> benchmarkKdf(String preset);
+
+  RecoveryKeyReveal encodeRecoveryQr(String grouped);
 }
 
 class VaultSecurityInfo {
@@ -672,6 +674,16 @@ class RustVaultCore implements VaultCore {
   Future<int> benchmarkKdf(String preset) async {
     final millis = await rust.benchmarkKdf(preset: preset);
     return millis.toInt();
+  }
+
+  @override
+  RecoveryKeyReveal encodeRecoveryQr(String grouped) {
+    final qr = rust.encodeQrText(text: grouped);
+    return RecoveryKeyReveal(
+      grouped: grouped,
+      qrSize: qr.size,
+      qrDark: qr.dark,
+    );
   }
 }
 

@@ -33,5 +33,7 @@ void main() {
     );
     expect(find.text('I saved my recovery key'), findsOneWidget);
     expect(find.text('Copy recovery key'), findsOneWidget);
+    expect(find.text('Emergency Recovery Key'), findsOneWidget);
+    expect(find.text('Security'), findsNothing);
   });
 }

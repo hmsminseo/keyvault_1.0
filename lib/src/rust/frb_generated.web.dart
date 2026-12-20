@@ -128,6 +128,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PasswordRequest dco_decode_password_request(dynamic raw);
 
   @protected
+  QrView dco_decode_qr_view(dynamic raw);
+
+  @protected
   RecoveryKeyView dco_decode_recovery_key_view(dynamic raw);
 
   @protected
@@ -281,6 +284,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PasswordRequest sse_decode_password_request(SseDeserializer deserializer);
+
+  @protected
+  QrView sse_decode_qr_view(SseDeserializer deserializer);
 
   @protected
   RecoveryKeyView sse_decode_recovery_key_view(SseDeserializer deserializer);
@@ -478,6 +484,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     PasswordRequest self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_qr_view(QrView self, SseSerializer serializer);
 
   @protected
   void sse_encode_recovery_key_view(

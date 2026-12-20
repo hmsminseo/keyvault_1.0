@@ -35,6 +35,9 @@ EdgeInsetsGeometry barClearance(
 }
 
 String vaultTitle(AppLocalizations l10n, VaultController controller) {
+  if (controller.recoveryScreen) {
+    return l10n.emergencyRecoveryKey;
+  }
   if (controller.adding) {
     if (controller.draftCategory == null) {
       return l10n.chooseCategory;

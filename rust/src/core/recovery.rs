@@ -219,8 +219,21 @@ mod tests {
         broken.replace_range(0..1, if grouped.starts_with('0') { "1" } else { "0" });
         assert!(RecoveryKey::parse(&broken).is_err());
         let qr = key.qr().unwrap();
-        assert!(qr.size > 0);
+        assert!(qr.size >= 21);
         assert_eq!(qr.dark.len(), qr.size as usize * qr.size as usize);
+        assert!(has_finder_patterns(&qr));
+        assert_eq!(decode_qr_payload(&qr).unwrap(), grouped.as_bytes());
+    }
+
+    #[test]
+    fn recovery_qr_is_iso_and_round_trips_the_grouped_key() {
+        let key = RecoveryKey::from_bytes([0x5a; KEY_LEN]).unwrap();
+        let qr = key.qr().unwrap();
+        assert!(has_finder_patterns(&qr), "QR finder patterns missing");
+        let decoded = decode_qr_payload(&qr).unwrap();
+        assert_eq!(decoded, key.grouped().as_bytes());
+        let parsed = RecoveryKey::parse(std::str::from_utf8(&decoded).unwrap()).unwrap();
+        assert_eq!(parsed.bytes, key.bytes);
     }
 
     #[test]
@@ -229,5 +242,53 @@ mod tests {
         let grouped = key.grouped().replace('1', "I").replace('0', "O");
         let parsed = RecoveryKey::parse(&grouped.to_lowercase()).unwrap();
         assert_eq!(parsed.bytes, key.bytes);
+    }
+
+    fn has_finder_patterns(qr: &QrMatrix) -> bool {
+        let size = qr.size as usize;
+        if size < 21 || qr.dark.len() != size * size {
+            return false;
+        }
+        finder_at(qr, 0, 0) && finder_at(qr, size - 7, 0) && finder_at(qr, 0, size - 7)
+    }
+
+    fn finder_at(qr: &QrMatrix, origin_x: usize, origin_y: usize) -> bool {
+        let size = qr.size as usize;
+        for y in 0..7 {
+            for x in 0..7 {
+                let dark = qr.dark[(origin_y + y) * size + origin_x + x];
+                let expect = x == 0
+                    || y == 0
+                    || x == 6
+                    || y == 6
+                    || ((2..=4).contains(&x) && (2..=4).contains(&y));
+                if dark != expect {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    fn decode_qr_payload(qr: &QrMatrix) -> Result<Vec<u8>, Error> {
+        let scale = 8usize;
+        let quiet = 4usize;
+        let side = (qr.size as usize + quiet * 2) * scale;
+        let mut pixels = vec![255u8; side * side];
+        for y in 0..qr.size as usize {
+            for x in 0..qr.size as usize {
+                if !qr.dark[y * qr.size as usize + x] {
+                    continue;
+                }
+                for dy in 0..scale {
+                    for dx in 0..scale {
+                        let row = (y + quiet) * scale + dy;
+                        let col = (x + quiet) * scale + dx;
+                        pixels[row * side + col] = 0;
+                    }
+                }
+            }
+        }
+        share::decode_qr_luma(side, side, &pixels)
     }
 }

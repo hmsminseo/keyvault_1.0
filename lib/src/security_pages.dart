@@ -108,78 +108,65 @@ class _RecoveryKeyScreenState extends State<RecoveryKeyScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final reveal = widget.controller.recoveryReveal;
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: Text(l10n.emergencyRecoveryKey),
-        leading: IconButton(
-          tooltip: l10n.cancel,
-          onPressed: _saved || reveal == null
-              ? () => widget.controller.closeRecoveryKey()
-              : null,
-          icon: const Icon(Icons.close),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 24),
-        children: [
-          Text(l10n.recoveryKeyHelp),
+    return ListView(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 24),
+      children: [
+        Text(l10n.recoveryKeyHelp),
+        const SizedBox(height: 12),
+        if (reveal == null)
+          KvFilledButton(
+            label: widget.controller.vaultSecurity?.hasRecoveryKey == true
+                ? l10n.rotateRecoveryKey
+                : l10n.generateRecoveryKey,
+            onPressed: widget.controller.busy
+                ? null
+                : () => widget.controller.generateRecoveryKey(),
+          )
+        else ...[
+          GlassPanel(
+            radius: 22,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Column(
+              children: [
+                QrMark(size: reveal.qrSize, dark: reveal.qrDark),
+                const SizedBox(height: 12),
+                SelectableText(
+                  reveal.grouped,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontFamily: 'KeyvaultMono',
+                    letterSpacing: 0.6,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                KvFilledButton(
+                  label: l10n.copyRecoveryKey,
+                  icon: Icons.copy,
+                  onPressed: () async {
+                    await Clipboard.setData(
+                      ClipboardData(text: reveal.grouped),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 12),
-          if (reveal == null)
-            KvFilledButton(
-              label: widget.controller.vaultSecurity?.hasRecoveryKey == true
-                  ? l10n.rotateRecoveryKey
-                  : l10n.generateRecoveryKey,
-              onPressed: widget.controller.busy
-                  ? null
-                  : () => widget.controller.generateRecoveryKey(),
-            )
-          else ...[
-            GlassPanel(
-              radius: 22,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Column(
-                children: [
-                  QrMark(size: reveal.qrSize, dark: reveal.qrDark),
-                  const SizedBox(height: 12),
-                  SelectableText(
-                    reveal.grouped,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontFamily: 'KeyvaultMono',
-                      letterSpacing: 0.6,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  KvFilledButton(
-                    label: l10n.copyRecoveryKey,
-                    icon: Icons.copy,
-                    onPressed: () async {
-                      await Clipboard.setData(
-                        ClipboardData(text: reveal.grouped),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            CheckboxListTile(
-              value: _saved,
-              onChanged: (value) => setState(() => _saved = value ?? false),
-              title: Text(l10n.savedRecoveryKey),
-              controlAffinity: ListTileControlAffinity.leading,
-              contentPadding: EdgeInsets.zero,
-            ),
-            KvFilledButton(
-              label: l10n.done,
-              onPressed: _saved
-                  ? () => widget.controller.closeRecoveryKey()
-                  : null,
-            ),
-          ],
+          CheckboxListTile(
+            value: _saved,
+            onChanged: (value) => setState(() => _saved = value ?? false),
+            title: Text(l10n.savedRecoveryKey),
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+          ),
+          KvFilledButton(
+            label: l10n.done,
+            onPressed: _saved
+                ? () => widget.controller.closeRecoveryKey()
+                : null,
+          ),
         ],
-      ),
+      ],
     );
   }
 }
