@@ -67,18 +67,16 @@ class FolderSyncPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(l10n.folderChooseBody),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.folderSubfolderHelp,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
                 const SizedBox(height: 16),
                 KvFilledButton(
                   label: l10n.folderChooseButton,
                   icon: Icons.folder_open_outlined,
-                  onPressed: () {
-                    controller.folderStatus = FolderSyncStatus.connected;
-                    controller.folderName = l10n.folderSampleName;
-                    controller.autoSync = true;
-                    controller.settings.folderName = controller.folderName;
-                    controller.settings.autoSync = true;
-                    controller.refreshVisible();
-                  },
+                  onPressed: controller.chooseSyncFolder,
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -108,7 +106,11 @@ class FolderSyncPage extends StatelessWidget {
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                           Text(
-                            'vault.keyvault · 18 KB',
+                            l10n.folderVaultSample,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          Text(
+                            l10n.folderSubfolderHelp,
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -161,14 +163,7 @@ class FolderSyncPage extends StatelessWidget {
                   onPressed: status == FolderSyncStatus.syncing ? null : () {},
                 ),
                 TextButton(
-                  onPressed: () {
-                    controller.folderStatus = FolderSyncStatus.off;
-                    controller.folderName = null;
-                    controller.autoSync = false;
-                    controller.settings.folderName = null;
-                    controller.settings.autoSync = false;
-                    controller.refreshVisible();
-                  },
+                  onPressed: controller.stopFolderSync,
                   child: Text(
                     l10n.stopSyncing,
                     style: TextStyle(
@@ -297,7 +292,7 @@ class FolderSyncPage extends StatelessWidget {
               icon: Icons.folder_open_outlined,
               title: l10n.restoreFolder,
               subtitle: l10n.restoreFolderHelp,
-              onTap: () {},
+              onTap: controller.restoreFromPickedFolder,
             ),
           ],
         ),
@@ -334,11 +329,11 @@ class _RestoreFromFolder extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'vault.keyvault',
+                          l10n.folderVaultSample,
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         Text(
-                          '18 KB · ${l10n.encryptedLabel}',
+                          l10n.encryptedLabel,
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],

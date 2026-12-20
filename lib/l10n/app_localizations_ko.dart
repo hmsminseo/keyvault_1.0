@@ -1072,13 +1072,23 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get folderChooseBody =>
-      '이 휴대폰, 카드, 또는 드라이브의 폴더를 고르세요. Keyvault는 그 폴더에 암호화된 보관함만 저장합니다. 다른 앱이 그 폴더를 동기화할 수 있습니다.';
+      '이 휴대폰, 카드, 또는 드라이브의 폴더를 고르세요. Keyvault는 그 안에 Keyvault 폴더를 만들고 암호화된 보관함과 백업만 저장합니다. 다른 앱이 그 폴더를 동기화할 수 있습니다.';
 
   @override
   String get folderChooseButton => '폴더 고르기';
 
   @override
   String get folderSampleName => '문서 / Keyvault';
+
+  @override
+  String get folderSubfolderHelp => '파일은 고른 폴더 안의 Keyvault 폴더에 있습니다.';
+
+  @override
+  String get folderVaultSample => 'vault.keyvault · 18 KB';
+
+  @override
+  String get restoreVaultMissing =>
+      '그 폴더와 그 안의 Keyvault 폴더에서 암호화된 보관함을 찾지 못했습니다.';
 
   @override
   String get lastSynced => '마지막 동기화';
@@ -1131,7 +1141,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get restoreFolder => '폴더에서 복원';
 
   @override
-  String get restoreFolderHelp => '폴더에서 암호화된 보관함 파일을 연 다음, 마스터 비밀번호를 입력하세요.';
+  String get restoreFolderHelp =>
+      '동기화한 폴더나 그 안의 Keyvault 폴더를 고르세요. Keyvault가 암호화된 보관함을 연 다음 마스터 비밀번호를 묻습니다.';
 
   @override
   String get syncStatusSynced => '동기화됨';

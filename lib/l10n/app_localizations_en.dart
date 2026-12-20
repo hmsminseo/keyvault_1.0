@@ -1109,13 +1109,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get folderChooseBody =>
-      'Pick a folder on this phone, a card, or a drive. Keyvault stores only the encrypted vault there. Another app can sync that folder.';
+      'Pick a folder on this phone, a card, or a drive. Keyvault creates a Keyvault folder inside it and stores only the encrypted vault and backups there. Another app can sync that folder.';
 
   @override
   String get folderChooseButton => 'Choose folder';
 
   @override
   String get folderSampleName => 'Documents / Keyvault';
+
+  @override
+  String get folderSubfolderHelp =>
+      'Files stay in the Keyvault folder inside the folder you choose.';
+
+  @override
+  String get folderVaultSample => 'vault.keyvault · 18 KB';
+
+  @override
+  String get restoreVaultMissing =>
+      'No encrypted vault was found in that folder or in its Keyvault folder.';
 
   @override
   String get lastSynced => 'Last synced';
@@ -1169,7 +1180,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restoreFolderHelp =>
-      'Open the encrypted vault file from the folder, then enter its master password.';
+      'Choose the folder you synced, or the Keyvault folder inside it. Keyvault opens the encrypted vault, then asks for its master password.';
 
   @override
   String get syncStatusSynced => 'Synced';

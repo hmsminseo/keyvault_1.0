@@ -4,11 +4,13 @@ import android.content.ClipData
 import android.content.ClipDescription
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
 import android.os.SystemClock
 import android.provider.Settings
+import androidx.activity.result.contract.ActivityResultContracts
 import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import java.io.File
@@ -22,6 +24,36 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
+    private var pendingFolderPick: MethodChannel.Result? = null
+    private var pendingFolderCreatesChild = true
+    private val folderStore by lazy { FolderSyncStore(contentResolver) }
+    private val pickFolder =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            val pending = pendingFolderPick
+            pendingFolderPick = null
+            if (pending == null) {
+                return@registerForActivityResult
+            }
+            if (uri == null) {
+                pending.success(null)
+                return@registerForActivityResult
+            }
+            try {
+                folderStore.persist(uri)
+                val name = folderStore.displayName(uri)
+                if (pendingFolderCreatesChild) {
+                    folderStore.ensureSyncDir(uri)
+                }
+                pending.success(
+                    mapOf(
+                        "uri" to uri.toString(),
+                        "name" to name,
+                    ),
+                )
+            } catch (error: Exception) {
+                pending.error("folder", error.message, null)
+            }
+        }
     /**
      * Root back backgrounds the task. Finishing the activity would drop the
      * Flutter state and could lock the vault even when lock-on-leave is off.
@@ -137,6 +169,71 @@ class MainActivity : FlutterFragmentActivity() {
                 "status" -> result.success(AutofillStatus.enabled(this))
                 "enable" -> {
                     AutofillStatus.open(this)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "app.keyvault/folder",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "pick" -> {
+                    pendingFolderCreatesChild = true
+                    pendingFolderPick = result
+                    pickFolder.launch(null)
+                }
+                "pickRestore" -> {
+                    pendingFolderCreatesChild = false
+                    pendingFolderPick = result
+                    pickFolder.launch(null)
+                }
+                "writeVault" -> {
+                    val uri = call.argument<String>("uri")
+                    val bytes = call.argument<ByteArray>("bytes")
+                    if (uri.isNullOrEmpty() || bytes == null) {
+                        result.error("folder", "missing", null)
+                    } else {
+                        try {
+                            folderStore.writeVault(Uri.parse(uri), bytes)
+                            result.success(null)
+                        } catch (error: Exception) {
+                            result.error("folder", error.message, null)
+                        }
+                    }
+                }
+                "writeManifest" -> {
+                    val uri = call.argument<String>("uri")
+                    val bytes = call.argument<ByteArray>("bytes")
+                    if (uri.isNullOrEmpty() || bytes == null) {
+                        result.error("folder", "missing", null)
+                    } else {
+                        try {
+                            folderStore.writeManifest(Uri.parse(uri), bytes)
+                            result.success(null)
+                        } catch (error: Exception) {
+                            result.error("folder", error.message, null)
+                        }
+                    }
+                }
+                "findRestore" -> {
+                    val uri = call.argument<String>("uri")
+                    if (uri.isNullOrEmpty()) {
+                        result.error("folder", "missing", null)
+                    } else {
+                        try {
+                            result.success(folderStore.findRestoreVault(Uri.parse(uri)))
+                        } catch (error: Exception) {
+                            result.error("folder", error.message, null)
+                        }
+                    }
+                }
+                "release" -> {
+                    val uri = call.argument<String>("uri")
+                    if (!uri.isNullOrEmpty()) {
+                        folderStore.release(Uri.parse(uri))
+                    }
                     result.success(null)
                 }
                 else -> result.notImplemented()

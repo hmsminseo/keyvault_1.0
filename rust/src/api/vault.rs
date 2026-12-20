@@ -9,6 +9,7 @@ use zeroize::Zeroize;
 use crate::core::autofill::{self, SavedApp, SavedWeb};
 use crate::core::crypto::{self, VaultKey};
 use crate::core::error::Error;
+use crate::core::folder;
 use crate::core::format::now_ms;
 use crate::core::generator::{self, PasswordOptions};
 use crate::core::hibp;
@@ -798,6 +799,55 @@ pub fn commit_import(session_id: u64, update_duplicates: bool) -> Result<ImportR
 #[flutter_rust_bridge::frb(sync)]
 pub fn delete_export_file(path: String) -> bool {
     session::delete_export_file(&path)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn folder_needs_child(picked_name: String) -> bool {
+    folder::needs_child_folder(&picked_name)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn folder_sync_display(picked_display: String) -> String {
+    folder::display_sync_path(&picked_display)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn ensure_sync_folder(picked: String) -> Result<String, String> {
+    folder::ensure_sync_folder(std::path::Path::new(&picked))
+        .map(|path| path.to_string_lossy().into_owned())
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn find_restore_vault(picked: String) -> Result<String, String> {
+    folder::find_restore_vault(std::path::Path::new(&picked))
+        .map(|path| path.to_string_lossy().into_owned())
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn write_folder_vault(sync_dir: String, bytes: Vec<u8>) -> Result<(), String> {
+    folder::write_vault_with_backups(std::path::Path::new(&sync_dir), &bytes).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn write_folder_manifest(sync_dir: String, bytes: Vec<u8>) -> Result<(), String> {
+    folder::write_manifest(std::path::Path::new(&sync_dir), &bytes).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn folder_backup_name(index: u32) -> String {
+    folder::backup_name(index)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn folder_backup_copies() -> u32 {
+    folder::BACKUP_COPIES
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn folder_manifest_name() -> String {
+    folder::MANIFEST_FILE.to_string()
 }
 
 #[flutter_rust_bridge::frb(sync)]

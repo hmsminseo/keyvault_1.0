@@ -72,6 +72,7 @@ class SettingsStore {
     this.biometricAsked = false,
     this.autoSync = false,
     this.folderName,
+    this.folderUri,
   });
 
   /// In-memory settings for tests and screenshots.
@@ -144,6 +145,9 @@ class SettingsStore {
   /// Display name of the chosen sync folder. Null when folder sync is off.
   String? folderName;
 
+  /// Persistable SAF tree URI. Null when folder sync is off.
+  String? folderUri;
+
   static Future<SettingsStore> load() async {
     final prefs = await SharedPreferences.getInstance();
     final language = prefs.getString('language');
@@ -174,6 +178,7 @@ class SettingsStore {
       biometricAsked: prefs.getBool('biometric_asked') ?? false,
       autoSync: prefs.getBool('auto_sync') ?? false,
       folderName: prefs.getString('folder_name'),
+      folderUri: prefs.getString('folder_uri'),
       generator: GeneratorSettings(
         passphrase: prefs.getBool('gen_passphrase') ?? defaults.passphrase,
         length: prefs.getInt('gen_length') ?? defaults.length,
@@ -214,6 +219,11 @@ class SettingsStore {
       await prefs.remove('folder_name');
     } else {
       await prefs.setString('folder_name', folderName!);
+    }
+    if (folderUri == null || folderUri!.isEmpty) {
+      await prefs.remove('folder_uri');
+    } else {
+      await prefs.setString('folder_uri', folderUri!);
     }
     if (languageCode == null) {
       await prefs.remove('language');

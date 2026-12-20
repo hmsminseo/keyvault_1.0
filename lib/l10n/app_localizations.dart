@@ -2150,7 +2150,7 @@ abstract class AppLocalizations {
   /// No description provided for @folderChooseBody.
   ///
   /// In en, this message translates to:
-  /// **'Pick a folder on this phone, a card, or a drive. Keyvault stores only the encrypted vault there. Another app can sync that folder.'**
+  /// **'Pick a folder on this phone, a card, or a drive. Keyvault creates a Keyvault folder inside it and stores only the encrypted vault and backups there. Another app can sync that folder.'**
   String get folderChooseBody;
 
   /// No description provided for @folderChooseButton.
@@ -2164,6 +2164,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Documents / Keyvault'**
   String get folderSampleName;
+
+  /// No description provided for @folderSubfolderHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Files stay in the Keyvault folder inside the folder you choose.'**
+  String get folderSubfolderHelp;
+
+  /// No description provided for @folderVaultSample.
+  ///
+  /// In en, this message translates to:
+  /// **'vault.keyvault · 18 KB'**
+  String get folderVaultSample;
+
+  /// No description provided for @restoreVaultMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'No encrypted vault was found in that folder or in its Keyvault folder.'**
+  String get restoreVaultMissing;
 
   /// No description provided for @lastSynced.
   ///
@@ -2264,7 +2282,7 @@ abstract class AppLocalizations {
   /// No description provided for @restoreFolderHelp.
   ///
   /// In en, this message translates to:
-  /// **'Open the encrypted vault file from the folder, then enter its master password.'**
+  /// **'Choose the folder you synced, or the Keyvault folder inside it. Keyvault opens the encrypted vault, then asks for its master password.'**
   String get restoreFolderHelp;
 
   /// No description provided for @syncStatusSynced.

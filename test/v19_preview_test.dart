@@ -119,6 +119,17 @@ void main() {
         screen: 'import-done',
         light: false,
       );
+      await shoot('v19-sync-off-dark-en.png', screen: 'sync-off', light: false);
+      await shoot(
+        'v19-sync-connected-dark-en.png',
+        screen: 'sync-connected',
+        light: false,
+      );
+      await shoot(
+        'v19-sync-connected-light-en.png',
+        screen: 'sync-connected',
+        light: true,
+      );
     },
     skip: (Platform.environment['KEYVAULT_V19_SHOTS'] ?? '').isEmpty,
     timeout: const Timeout(Duration(minutes: 4)),

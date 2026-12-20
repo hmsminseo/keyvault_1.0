@@ -1,0 +1,170 @@
+package app.keyvault.keyvault
+
+import android.content.ContentResolver
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
+import java.io.FileNotFoundException
+
+/**
+ * Reads and writes the sealed vault inside a Storage Access Framework tree.
+ * Files live in a Keyvault child unless the picked tree is already Keyvault.
+ */
+class FolderSyncStore(private val resolver: ContentResolver) {
+    fun persist(tree: Uri) {
+        val flags =
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        resolver.takePersistableUriPermission(tree, flags)
+    }
+
+    fun release(tree: Uri) {
+        val flags =
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        try {
+            resolver.releasePersistableUriPermission(tree, flags)
+        } catch (_: SecurityException) {
+        }
+    }
+
+    fun displayName(tree: Uri): String {
+        val doc = documentUri(tree)
+        resolver.query(
+            doc,
+            arrayOf(Document.COLUMN_DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                return cursor.getString(0) ?: FolderSyncPolicy.DIR_NAME
+            }
+        }
+        return FolderSyncPolicy.DIR_NAME
+    }
+
+    fun ensureSyncDir(tree: Uri): Uri {
+        val pickedName = displayName(tree)
+        if (!FolderSyncPolicy.needsChildFolder(pickedName)) {
+            return documentUri(tree)
+        }
+        findChild(tree, documentId(tree), FolderSyncPolicy.DIR_NAME, directory = true)?.let {
+            return it
+        }
+        val created =
+            DocumentsContract.createDocument(
+                resolver,
+                documentUri(tree),
+                Document.MIME_TYPE_DIR,
+                FolderSyncPolicy.DIR_NAME,
+            ) ?: throw FileNotFoundException("folder")
+        return created
+    }
+
+    fun writeVault(tree: Uri, bytes: ByteArray) {
+        val dir = ensureSyncDir(tree)
+        rotateBackups(tree, dir)
+        writeFile(tree, dir, FolderSyncPolicy.VAULT_FILE, bytes)
+    }
+
+    fun writeManifest(tree: Uri, bytes: ByteArray) {
+        val dir = ensureSyncDir(tree)
+        writeFile(tree, dir, FolderSyncPolicy.MANIFEST_FILE, bytes)
+    }
+
+    fun readVault(tree: Uri): ByteArray? {
+        val dir = ensureSyncDir(tree)
+        return readFile(tree, dir, FolderSyncPolicy.VAULT_FILE)
+    }
+
+    /** Restore accepts the parent folder or the Keyvault folder itself. */
+    fun findRestoreVault(tree: Uri): ByteArray? {
+        val root = documentUri(tree)
+        val rootId = documentId(tree)
+        findChild(tree, rootId, FolderSyncPolicy.DIR_NAME, directory = true)?.let { child ->
+            readFile(tree, child, FolderSyncPolicy.VAULT_FILE)?.let {
+                return it
+            }
+        }
+        return readFile(tree, root, FolderSyncPolicy.VAULT_FILE)
+    }
+
+    private fun rotateBackups(tree: Uri, dir: Uri) {
+        val live = readFile(tree, dir, FolderSyncPolicy.VAULT_FILE) ?: return
+        for (index in (FolderSyncPolicy.BACKUP_COPIES - 1) downTo 1) {
+            val from = readFile(tree, dir, FolderSyncPolicy.backupName(index)) ?: continue
+            writeFile(tree, dir, FolderSyncPolicy.backupName(index + 1), from)
+        }
+        writeFile(tree, dir, FolderSyncPolicy.backupName(1), live)
+    }
+
+    private fun writeFile(tree: Uri, dir: Uri, name: String, bytes: ByteArray) {
+        val existing = findChild(tree, DocumentsContract.getDocumentId(dir), name, directory = false)
+        val target =
+            existing
+                ?: DocumentsContract.createDocument(
+                    resolver,
+                    dir,
+                    "application/octet-stream",
+                    name,
+                )
+                ?: throw FileNotFoundException(name)
+        resolver.openOutputStream(target, "wt")?.use { stream ->
+            stream.write(bytes)
+            stream.flush()
+        } ?: throw FileNotFoundException(name)
+    }
+
+    private fun readFile(tree: Uri, dir: Uri, name: String): ByteArray? {
+        val child =
+            findChild(tree, DocumentsContract.getDocumentId(dir), name, directory = false)
+                ?: return null
+        return resolver.openInputStream(child)?.use { it.readBytes() }
+    }
+
+    private fun findChild(
+        tree: Uri,
+        parentId: String,
+        name: String,
+        directory: Boolean,
+    ): Uri? {
+        val children =
+            DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+        resolver.query(
+            children,
+            arrayOf(
+                Document.COLUMN_DOCUMENT_ID,
+                Document.COLUMN_DISPLAY_NAME,
+                Document.COLUMN_MIME_TYPE,
+            ),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            val idCol = cursor.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
+            val nameCol = cursor.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
+            val mimeCol = cursor.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
+            while (cursor.moveToNext()) {
+                val childName = cursor.getString(nameCol) ?: continue
+                if (!childName.equals(name, ignoreCase = true)) {
+                    continue
+                }
+                val mime = cursor.getString(mimeCol) ?: ""
+                val isDir = mime == Document.MIME_TYPE_DIR
+                if (isDir != directory) {
+                    continue
+                }
+                return DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(idCol))
+            }
+        }
+        return null
+    }
+
+    private fun documentUri(tree: Uri): Uri {
+        return DocumentsContract.buildDocumentUriUsingTree(tree, documentId(tree))
+    }
+
+    private fun documentId(tree: Uri): String {
+        return DocumentsContract.getTreeDocumentId(tree)
+    }
+}

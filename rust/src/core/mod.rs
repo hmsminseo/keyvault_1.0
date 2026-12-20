@@ -4,6 +4,7 @@ pub(crate) mod autofill;
 pub(crate) mod crypto;
 pub(crate) mod csv;
 pub(crate) mod error;
+pub(crate) mod folder;
 pub(crate) mod format;
 pub(crate) mod generator;
 pub(crate) mod hibp;

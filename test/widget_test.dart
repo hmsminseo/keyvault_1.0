@@ -2155,6 +2155,20 @@ void main() {
       expect(find.text('Enpass'), findsOneWidget);
       expect(find.text('1Password'), findsOneWidget);
       expect(find.text('Coming soon'), findsNothing);
+
+      await _pump(tester, screenshot: 'sync-off');
+      expect(
+        find.textContaining('creates a Keyvault folder inside it'),
+        findsOneWidget,
+      );
+      await _pump(tester, screenshot: 'sync-connected');
+      expect(find.text('Documents / Keyvault'), findsOneWidget);
+      expect(
+        find.text(
+          'Files stay in the Keyvault folder inside the folder you choose.',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('closes an item, then its edit form, one level at a time', (

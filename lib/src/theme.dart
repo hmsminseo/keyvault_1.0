@@ -334,6 +334,7 @@ String explainToken(AppLocalizations l10n, String? token, int minLength) {
     'share_expired' => l10n.sharingExpired,
     'share_not_yet_valid' => l10n.sharingNotYetValid,
     'encrypted_bitwarden' => l10n.encryptedBitwarden,
+    'not_found' => l10n.restoreVaultMissing,
     _ => l10n.genericError,
   };
 }

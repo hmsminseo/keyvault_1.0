@@ -420,6 +420,41 @@ ImportResultView commitImport({
 bool deleteExportFile({required String path}) =>
     RustLib.instance.api.crateApiVaultDeleteExportFile(path: path);
 
+bool folderNeedsChild({required String pickedName}) =>
+    RustLib.instance.api.crateApiVaultFolderNeedsChild(pickedName: pickedName);
+
+String folderSyncDisplay({required String pickedDisplay}) => RustLib
+    .instance
+    .api
+    .crateApiVaultFolderSyncDisplay(pickedDisplay: pickedDisplay);
+
+String ensureSyncFolder({required String picked}) =>
+    RustLib.instance.api.crateApiVaultEnsureSyncFolder(picked: picked);
+
+String findRestoreVault({required String picked}) =>
+    RustLib.instance.api.crateApiVaultFindRestoreVault(picked: picked);
+
+void writeFolderVault({required String syncDir, required List<int> bytes}) =>
+    RustLib.instance.api.crateApiVaultWriteFolderVault(
+      syncDir: syncDir,
+      bytes: bytes,
+    );
+
+void writeFolderManifest({required String syncDir, required List<int> bytes}) =>
+    RustLib.instance.api.crateApiVaultWriteFolderManifest(
+      syncDir: syncDir,
+      bytes: bytes,
+    );
+
+String folderBackupName({required int index}) =>
+    RustLib.instance.api.crateApiVaultFolderBackupName(index: index);
+
+int folderBackupCopies() =>
+    RustLib.instance.api.crateApiVaultFolderBackupCopies();
+
+String folderManifestName() =>
+    RustLib.instance.api.crateApiVaultFolderManifestName();
+
 int minimumMasterLength() =>
     RustLib.instance.api.crateApiVaultMinimumMasterLength();
 

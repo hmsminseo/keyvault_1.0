@@ -386,6 +386,7 @@ String errorToken(Object error) {
     'share_expired',
     'share_not_yet_valid',
     'encrypted_bitwarden',
+    'not_found',
   ];
   for (final token in tokens) {
     final index = text.indexOf(token);

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/biometric_store.dart';
+import 'package:keyvault/src/folder_sync.dart' as folder;
 import 'package:keyvault/src/secure_screen.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_store.dart';
@@ -256,6 +257,87 @@ class VaultController {
     phase = File(vaultPath).existsSync()
         ? VaultPhase.unlock
         : VaultPhase.welcome;
+    if (settings.folderName != null && settings.folderName!.isNotEmpty) {
+      folderName = settings.folderName;
+      folderStatus = FolderSyncStatus.connected;
+      autoSync = settings.autoSync;
+    }
+    _notify();
+  }
+
+  Future<void> chooseSyncFolder() async {
+    if (folderSyncPreview) {
+      folderStatus = FolderSyncStatus.connected;
+      folderName = 'Documents / Keyvault';
+      autoSync = true;
+      settings.folderName = folderName;
+      settings.autoSync = true;
+      _notify();
+      return;
+    }
+    try {
+      final picked = await folder.pickSyncFolder();
+      if (picked == null) {
+        return;
+      }
+      final display = folder.displaySyncFolder(picked.name);
+      final vault = File(vaultPath);
+      if (vault.existsSync()) {
+        await folder.writeFolderVault(picked.uri, await vault.readAsBytes());
+      }
+      folderStatus = FolderSyncStatus.connected;
+      folderName = display;
+      autoSync = true;
+      settings.folderName = display;
+      settings.folderUri = picked.uri;
+      settings.autoSync = true;
+      await settings.save();
+      errorToken = null;
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      folderStatus = FolderSyncStatus.error;
+    }
+    _notify();
+  }
+
+  Future<void> stopFolderSync() async {
+    final uri = settings.folderUri;
+    if (uri != null && uri.isNotEmpty) {
+      try {
+        await folder.releaseSyncFolder(uri);
+      } catch (_) {}
+    }
+    folderStatus = FolderSyncStatus.off;
+    folderName = null;
+    autoSync = false;
+    settings.folderName = null;
+    settings.folderUri = null;
+    settings.autoSync = false;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> restoreFromPickedFolder() async {
+    try {
+      final picked = await folder.pickSyncFolder(restore: true);
+      if (picked == null) {
+        return;
+      }
+      final bytes = await folder.findFolderRestore(picked.uri);
+      if (bytes == null || bytes.isEmpty) {
+        errorToken = 'not_found';
+        _notify();
+        return;
+      }
+      final temp = File(
+        '${Directory.systemTemp.path}${Platform.pathSeparator}keyvault-folder-restore.keyvault',
+      );
+      await temp.writeAsBytes(bytes);
+      stageRestoreFile(temp.path);
+      errorToken = null;
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
     _notify();
   }
 
