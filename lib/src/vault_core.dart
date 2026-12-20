@@ -545,7 +545,7 @@ String errorToken(Object error) {
     'needs_password',
     'not_found',
   ];
-  final staged = RegExp(r'invalid_input:[A-Za-z0-9_]+').firstMatch(text);
+  final staged = RegExp(r'invalid_input:[A-Za-z0-9_:=]+').firstMatch(text);
   if (staged != null) {
     return staged.group(0)!;
   }

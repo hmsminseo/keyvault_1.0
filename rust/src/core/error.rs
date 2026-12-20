@@ -28,6 +28,10 @@ pub enum Error {
     /// `stage` is a static ASCII code and never includes file names or secrets.
     #[error("invalid_input:{0}")]
     InvalidInputStage(&'static str),
+    /// Non-sensitive import diagnostic. The string is built only from a
+    /// static site name and integer geometry. It never includes user data.
+    #[error("invalid_input:{0}")]
+    InvalidInputDetail(String),
     #[error("vault_id_mismatch")]
     VaultIdMismatch,
     #[error("io")]
@@ -53,5 +57,24 @@ pub enum Error {
 impl Error {
     pub(crate) fn token(self) -> String {
         self.to_string()
+    }
+
+    /// Page-walk geometry only: site, requested page, file pages, header
+    /// page count, page size, and reserved bytes.
+    pub(crate) fn sqlite_page_oob(
+        site: &'static str,
+        requested: u32,
+        total_pages: u32,
+        header_pages: u32,
+        page_size: u32,
+        reserved: u32,
+    ) -> Self {
+        let site = match site {
+            "root" | "int_r" | "int_c" | "ovf_first" | "ovf_next" => site,
+            _ => "root",
+        };
+        Self::InvalidInputDetail(format!(
+            "enpass_sqlite_page_oob:{site}:r={requested}:t={total_pages}:h={header_pages}:p={page_size}:v={reserved}"
+        ))
     }
 }

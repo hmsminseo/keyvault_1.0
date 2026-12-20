@@ -17,7 +17,7 @@ use super::csv::{self, MAX_FIELD_CHARS};
 use super::error::Error;
 use super::vault::{blank_fields, Field, ItemDraft, VaultBody};
 
-pub(crate) const MAX_FILE_BYTES: usize = 32 * 1024 * 1024;
+pub(crate) const MAX_FILE_BYTES: usize = 64 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ImportSource {
@@ -1105,6 +1105,33 @@ mod tests {
             parse_with_secret(ImportSource::Enpass, &empty, Some("enpass-master"), None)
                 .unwrap_err(),
             Error::InvalidInputStage("enpass_zip_no_db")
+        );
+    }
+
+    #[test]
+    fn real_sqlcipher_large_v3_and_v4_import() {
+        let v3 = include_bytes!("fixtures/real-enpass-v3-large.enpassbackup");
+        let parsed =
+            parse_with_secret(ImportSource::Enpass, v3, Some("enpass-large-master"), None).unwrap();
+        assert_eq!(parsed.logins.len(), 150);
+        assert!(parsed.logins.iter().any(|login| login.notes.len() > 4000));
+        assert_eq!(
+            parsed
+                .logins
+                .iter()
+                .filter(|login| login.password.starts_with("password"))
+                .count(),
+            150
+        );
+
+        let v4 = include_bytes!("fixtures/real-enpass-v4-large.enpassbackup");
+        let parsed =
+            parse_with_secret(ImportSource::Enpass, v4, Some("enpass-large-master"), None).unwrap();
+        assert_eq!(parsed.logins.len(), 150);
+        assert!(parsed.logins.iter().any(|login| login.notes.len() > 4000));
+        assert_eq!(
+            parse_with_secret(ImportSource::Enpass, v4, Some("wrong"), None).unwrap_err(),
+            Error::WrongPassword
         );
     }
 

@@ -288,14 +288,18 @@ fn extract(bytes: &[u8], entry: &Entry) -> Result<Vec<u8>, Error> {
         return Err(Error::TooLarge);
     }
     let data = &bytes[data_start..data_end];
-    match entry.method {
-        0 => Ok(data.to_vec()),
+    let extracted = match entry.method {
+        0 => data.to_vec(),
         8 => inflate_limited(data, MAX_FILE_BYTES).map_err(|err| match err {
             Error::TooLarge => Error::TooLarge,
             _ => zip_err("enpass_zip_inflate"),
-        }),
-        _ => Err(zip_err("enpass_zip_method")),
+        })?,
+        _ => return Err(zip_err("enpass_zip_method")),
+    };
+    if entry.uncompressed > 0 && extracted.len() as u64 != entry.uncompressed {
+        return Err(zip_err("enpass_zip_size_mismatch"));
     }
+    Ok(extracted)
 }
 
 fn find_central_dir(bytes: &[u8]) -> Result<CentralDir, Error> {

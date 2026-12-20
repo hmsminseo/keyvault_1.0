@@ -55,6 +55,7 @@ pub(crate) struct SqliteDb<'a> {
     bytes: &'a [u8],
     page_size: usize,
     reserved: usize,
+    header_pages: u32,
 }
 
 impl<'a> SqliteDb<'a> {
@@ -74,10 +75,12 @@ impl<'a> SqliteDb<'a> {
         if reserved >= page_size || page_size - reserved < 480 {
             return Err(stage("enpass_sqlite_reserved"));
         }
+        let header_pages = u32::from_be_bytes([bytes[28], bytes[29], bytes[30], bytes[31]]);
         Ok(Self {
             bytes,
             page_size,
             reserved,
+            header_pages,
         })
     }
 
@@ -93,7 +96,13 @@ impl<'a> SqliteDb<'a> {
                 .unwrap_or_default();
             let table = row.values.get(1).map(SqlValue::as_text).unwrap_or_default();
             if kind.eq_ignore_ascii_case("table") && table.eq_ignore_ascii_case(name) {
-                root = Some(row.values.get(3).map(SqlValue::as_i64).unwrap_or(0) as u32);
+                let rootpage = row.values.get(3).map(SqlValue::as_i64).unwrap_or(0);
+                // Virtual tables and views store rootpage 0. They are not
+                // table b-trees, so walking page 0 would look out of range.
+                if rootpage <= 0 {
+                    continue;
+                }
+                root = Some(rootpage as u32);
                 let sql = row.values.get(4).map(SqlValue::as_text).unwrap_or_default();
                 columns = parse_columns(&sql);
                 break;
@@ -110,31 +119,46 @@ impl<'a> SqliteDb<'a> {
         self.page_size - self.reserved
     }
 
-    fn page(&self, number: u32) -> Result<&[u8], Error> {
-        if number == 0 {
-            return Err(stage("enpass_sqlite_page_oob"));
+    fn total_pages(&self) -> u32 {
+        (self.bytes.len() / self.page_size) as u32
+    }
+
+    fn page_oob(&self, site: &'static str, requested: u32) -> Error {
+        Error::sqlite_page_oob(
+            site,
+            requested,
+            self.total_pages(),
+            self.header_pages,
+            self.page_size as u32,
+            self.reserved as u32,
+        )
+    }
+
+    fn page(&self, number: u32, site: &'static str) -> Result<&[u8], Error> {
+        if number == 0 || number > self.total_pages() {
+            return Err(self.page_oob(site, number));
         }
         let start = (number as usize - 1)
             .checked_mul(self.page_size)
-            .ok_or_else(|| stage("enpass_sqlite_page_oob"))?;
+            .ok_or_else(|| self.page_oob(site, number))?;
         let end = start
             .checked_add(self.page_size)
-            .ok_or_else(|| stage("enpass_sqlite_page_oob"))?;
+            .ok_or_else(|| self.page_oob(site, number))?;
         self.bytes
             .get(start..end)
-            .ok_or_else(|| stage("enpass_sqlite_page_oob"))
+            .ok_or_else(|| self.page_oob(site, number))
     }
 
     fn read_table_pages(&self, root: u32) -> Result<Vec<Row>, Error> {
         let mut rows = Vec::new();
-        let mut stack = vec![root];
+        let mut stack = vec![(root, "root")];
         let mut seen = 0usize;
-        while let Some(page_no) = stack.pop() {
+        while let Some((page_no, site)) = stack.pop() {
             seen += 1;
             if seen > MAX_PAGES {
                 return Err(Error::TooLarge);
             }
-            let page = self.page(page_no)?;
+            let page = self.page(page_no, site)?;
             let header = if page_no == 1 { 100 } else { 0 };
             let kind = *page
                 .get(header)
@@ -151,7 +175,21 @@ impl<'a> SqliteDb<'a> {
         Ok(rows)
     }
 
-    fn read_interior(&self, page: &[u8], header: usize, stack: &mut Vec<u32>) -> Result<(), Error> {
+    fn cell_offset(&self, raw: u16) -> usize {
+        // On a 65536-byte page the 16-bit value 0 means offset 65536.
+        if raw == 0 && self.page_size == 65536 {
+            65536
+        } else {
+            raw as usize
+        }
+    }
+
+    fn read_interior(
+        &self,
+        page: &[u8],
+        header: usize,
+        stack: &mut Vec<(u32, &'static str)>,
+    ) -> Result<(), Error> {
         let usable = self.usable();
         if header + 12 > usable {
             return Err(stage("enpass_sqlite_interior"));
@@ -166,15 +204,15 @@ impl<'a> SqliteDb<'a> {
         if right == 0 {
             return Err(stage("enpass_sqlite_interior"));
         }
-        stack.push(right);
+        stack.push((right, "int_r"));
         let ptrs = header + 12;
         for i in 0..cells {
             let ptr_at = ptrs + i * 2;
             if ptr_at + 2 > usable {
                 return Err(stage("enpass_sqlite_interior"));
             }
-            let cell = u16::from_be_bytes([page[ptr_at], page[ptr_at + 1]]) as usize;
-            if cell + 4 > usable {
+            let cell = self.cell_offset(u16::from_be_bytes([page[ptr_at], page[ptr_at + 1]]));
+            if cell == 0 || cell + 4 > usable {
                 return Err(stage("enpass_sqlite_interior"));
             }
             let child =
@@ -182,7 +220,7 @@ impl<'a> SqliteDb<'a> {
             if child == 0 {
                 return Err(stage("enpass_sqlite_interior"));
             }
-            stack.push(child);
+            stack.push((child, "int_c"));
         }
         Ok(())
     }
@@ -199,8 +237,8 @@ impl<'a> SqliteDb<'a> {
             if ptr_at + 2 > usable {
                 return Err(stage("enpass_sqlite_leaf"));
             }
-            let cell = u16::from_be_bytes([page[ptr_at], page[ptr_at + 1]]) as usize;
-            if cell >= usable {
+            let cell = self.cell_offset(u16::from_be_bytes([page[ptr_at], page[ptr_at + 1]]));
+            if cell == 0 || cell >= usable {
                 return Err(stage("enpass_sqlite_leaf"));
             }
             let payload = self.leaf_payload(page, cell)?;
@@ -262,7 +300,8 @@ impl<'a> SqliteDb<'a> {
                 if hops > MAX_PAGES || next == 0 {
                     return Err(stage("enpass_sqlite_overflow"));
                 }
-                let overflow = self.page(next)?;
+                let site = if hops == 1 { "ovf_first" } else { "ovf_next" };
+                let overflow = self.page(next, site)?;
                 if overflow.len() < usable {
                     return Err(stage("enpass_sqlite_overflow"));
                 }
@@ -754,5 +793,33 @@ mod tests {
             opened.table("itemfield").err(),
             Some(Error::InvalidInputStage("enpass_sqlite_missing_table"))
         );
+    }
+
+    #[test]
+    fn skips_zero_rootpage_and_reports_page_geometry() {
+        let mut db = write_simple_db(
+            1024,
+            48,
+            &[(
+                "item",
+                "CREATE TABLE item(uuid TEXT)",
+                vec![vec![SqlValue::Text("abc".into())]],
+            )],
+        );
+        let opened = SqliteDb::open(&db).expect("open");
+        assert_eq!(opened.table("item").unwrap().rows.len(), 1);
+
+        let err = opened.page(0, "root").unwrap_err();
+        match err {
+            Error::InvalidInputDetail(detail) => {
+                assert!(detail.starts_with("enpass_sqlite_page_oob:root:r=0:"));
+                assert!(detail.contains(":t=2:"));
+                assert!(detail.contains(":p=1024:"));
+                assert!(detail.contains(":v=48"));
+                assert!(!detail.contains("abc"));
+            }
+            other => panic!("unexpected {other}"),
+        }
+        let _ = &mut db;
     }
 }

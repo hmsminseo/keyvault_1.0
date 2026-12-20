@@ -111,8 +111,8 @@ pub(crate) fn parse_encrypted(
                 merged.warnings.extend(parsed.warnings);
                 opened += 1;
             }
-            Err(Error::InvalidInputStage(stage)) => {
-                stage_err = Some(Error::InvalidInputStage(stage));
+            Err(err @ (Error::InvalidInputStage(_) | Error::InvalidInputDetail(_))) => {
+                stage_err = Some(err);
             }
             Err(err) => last = err,
         }

@@ -141,7 +141,32 @@ pub(crate) fn decrypt_with(
         out.zeroize();
         return Err(Error::WrongPassword);
     }
+    if !header_matches_profile(&out, profile) {
+        out.zeroize();
+        return Err(Error::WrongPassword);
+    }
     Ok(out)
+}
+
+fn header_matches_profile(plain: &[u8], profile: SqlCipherProfile) -> bool {
+    if plain.len() < 100 {
+        return false;
+    }
+    let page_size = match u16::from_be_bytes([plain[16], plain[17]]) {
+        1 => 65536,
+        n => n as usize,
+    };
+    if page_size != profile.page_size {
+        return false;
+    }
+    let reserved = plain[20] as usize;
+    let cipher_reserve = profile.reserve();
+    // The SQLite header reserved byte is what the b-tree writer used.
+    // It must leave room for the SQLCipher IV and HMAC, and for a usable page.
+    if reserved == 0 {
+        return cipher_reserve < page_size && page_size - cipher_reserve >= 480;
+    }
+    reserved >= cipher_reserve && reserved < page_size && page_size - reserved >= 480
 }
 
 fn decrypt_page(
@@ -178,7 +203,11 @@ fn decrypt_page(
     if page_no == 1 {
         dest[..SALT_LEN].copy_from_slice(SQLITE_MAGIC);
         dest[SALT_LEN..SALT_LEN + plain.len()].copy_from_slice(&plain);
-        dest[20] = reserve as u8;
+        // Keep a reserved-bytes value the decrypted header already stored.
+        // Only fill it in when the writer left the byte at zero.
+        if dest[20] == 0 {
+            dest[20] = reserve as u8;
+        }
     } else {
         dest[..plain.len()].copy_from_slice(&plain);
     }
