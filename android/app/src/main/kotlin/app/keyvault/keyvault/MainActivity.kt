@@ -13,7 +13,11 @@ import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import java.io.File
 import java.security.MessageDigest
+import io.flutter.embedding.android.FlutterActivityLaunchConfigs.BackgroundMode
+import io.flutter.embedding.android.FlutterFragment
 import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.android.RenderMode
+import io.flutter.embedding.android.TransparencyMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
@@ -22,10 +26,32 @@ class MainActivity : FlutterFragmentActivity() {
      * Root back backgrounds the task. Finishing the activity would drop the
      * Flutter state and could lock the vault even when lock-on-leave is off.
      * Dart handles in-app pages before it asks for this.
+     *
+     * Flutter 3.50 delivers SystemNavigator.pop to the fragment, not the
+     * activity, so the hook lives on [KeyvaultFlutterFragment].
      */
-    override fun popSystemNavigator(): Boolean {
-        moveTaskToBack(true)
-        return true
+    override fun createFlutterFragment(): FlutterFragment {
+        val mode = renderMode
+        val transparencyMode =
+            if (backgroundMode == BackgroundMode.opaque) {
+                TransparencyMode.opaque
+            } else {
+                TransparencyMode.transparent
+            }
+        val builder =
+            FlutterFragment.NewEngineFragmentBuilder(KeyvaultFlutterFragment::class.java)
+                .dartEntrypoint(dartEntrypointFunctionName)
+                .initialRoute(initialRoute)
+                .appBundlePath(appBundlePath)
+                .handleDeeplinking(shouldHandleDeeplinking())
+                .renderMode(mode)
+                .transparencyMode(transparencyMode)
+                .shouldAttachEngineToActivity(shouldAttachEngineToActivity())
+                .shouldDelayFirstAndroidViewDraw(mode == RenderMode.surface)
+                .shouldAutomaticallyHandleOnBackPressed(true)
+        dartEntrypointLibraryUri?.let { builder.dartLibraryUri(it) }
+        dartEntrypointArgs?.let { builder.dartEntrypointArgs(it) }
+        return builder.build()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -209,5 +235,13 @@ class MainActivity : FlutterFragmentActivity() {
         val params = window.attributes
         params.preferredDisplayModeId = best.modeId
         window.attributes = params
+    }
+}
+
+/** Fragment that backgrounds the task when Dart asks the system to pop. */
+class KeyvaultFlutterFragment : FlutterFragment() {
+    override fun popSystemNavigator(): Boolean {
+        requireActivity().moveTaskToBack(true)
+        return true
     }
 }
