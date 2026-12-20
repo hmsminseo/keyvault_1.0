@@ -7,7 +7,9 @@ import 'package:keyvault/src/generator_controls.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/import_pages.dart';
 import 'package:keyvault/src/kv_tokens.dart';
+import 'package:keyvault/src/cover_screen.dart';
 import 'package:keyvault/src/kv_widgets.dart';
+import 'package:keyvault/src/list_index.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_pages.dart';
 import 'package:keyvault/src/theme.dart';
@@ -187,29 +189,25 @@ class VaultBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (slot == VaultSlot.secondary) {
-      if (controller.openItemId != null && !controller.adding) {
-        return ItemDetailPage(controller: controller);
+      final pane = _secondaryPane();
+      if (!controller.canBack ||
+          (controller.openItemId != null && !controller.adding)) {
+        return pane;
       }
-      if (controller.showingGenerator) {
-        return GeneratorPage(controller: controller);
-      }
-      if (controller.auditKind != null) {
-        if (onlineAudits.contains(controller.auditKind)) {
-          return _OnlineLater(kind: controller.auditKind!);
-        }
-        return ItemListPage(
-          controller: controller,
-          audit: true,
-          showSort: false,
-        );
-      }
-      if (controller.settingsPage == SettingsPage.importPasswords) {
-        return ImportPage(controller: controller);
-      }
-      if (controller.settingsPage != null) {
-        return SettingsPageBody(controller: controller);
-      }
-      return _Hint(controller: controller);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: IconButton(
+              tooltip: AppLocalizations.of(context).back,
+              onPressed: controller.handleBack,
+              icon: const Icon(Icons.arrow_back),
+            ),
+          ),
+          Expanded(child: pane),
+        ],
+      );
     }
     final preferList =
         slot == VaultSlot.primary &&
@@ -219,6 +217,28 @@ class VaultBody extends StatelessWidget {
             controller.auditKind != null ||
             controller.settingsPage != null);
     return _stack(preferList: preferList);
+  }
+
+  Widget _secondaryPane() {
+    if (controller.openItemId != null && !controller.adding) {
+      return ItemDetailPage(controller: controller);
+    }
+    if (controller.showingGenerator) {
+      return GeneratorPage(controller: controller);
+    }
+    if (controller.auditKind != null) {
+      if (onlineAudits.contains(controller.auditKind)) {
+        return _OnlineLater(kind: controller.auditKind!);
+      }
+      return ItemListPage(controller: controller, audit: true, showSort: false);
+    }
+    if (controller.settingsPage == SettingsPage.importPasswords) {
+      return ImportPage(controller: controller);
+    }
+    if (controller.settingsPage != null) {
+      return SettingsPageBody(controller: controller);
+    }
+    return _Hint(controller: controller);
   }
 
   Widget _stack({required bool preferList}) {
@@ -429,6 +449,9 @@ class ItemListPage extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final rows = controller.visibleItems(auditList: audit);
     final letters = !controller.sortRecent;
+    final dense =
+        MediaQuery.sizeOf(context).width >= 430 &&
+        MediaQuery.sizeOf(context).width < 600;
     final groups = _groups(
       rows,
       letters,
@@ -502,53 +525,63 @@ class ItemListPage extends StatelessWidget {
             child: GlassPanel(
               blur: false,
               radius: 22,
-              child: NotificationListener<ScrollNotification>(
-                onNotification: (notification) {
-                  if (notification is OverscrollNotification &&
-                      notification.overscroll < 0 &&
-                      notification.metrics.pixels <= 0) {
-                    FocusManager.instance.primaryFocus?.unfocus();
-                    final field = FocusScope.of(context).focusedChild;
-                    if (field == null) {
-                      FocusScope.of(context).nextFocus();
-                    }
-                  }
-                  return false;
-                },
-                child: rows.isEmpty
-                    ? _EmptyVault(controller: controller, audit: audit)
-                    : CustomScrollView(
-                        controller: audit ? null : controller.listScroll,
-                        slivers: [
-                          for (final group in groups) ...[
-                            if (group.header.isNotEmpty)
-                              SliverPersistentHeader(
-                                pinned: true,
-                                delegate: _LetterHeader(group.header),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: (notification) {
+                      if (notification is OverscrollNotification &&
+                          notification.overscroll < 0 &&
+                          notification.metrics.pixels <= 0) {
+                        FocusManager.instance.primaryFocus?.unfocus();
+                        final field = FocusScope.of(context).focusedChild;
+                        if (field == null) {
+                          FocusScope.of(context).nextFocus();
+                        }
+                      }
+                      return false;
+                    },
+                    child: rows.isEmpty
+                        ? _EmptyVault(controller: controller, audit: audit)
+                        : CustomScrollView(
+                            controller: audit ? null : controller.listScroll,
+                            slivers: [
+                              for (final group in groups) ...[
+                                if (group.header.isNotEmpty)
+                                  SliverPersistentHeader(
+                                    pinned: true,
+                                    delegate: _LetterHeader(
+                                      group.header,
+                                      extent: dense ? 24 : 32,
+                                    ),
+                                  ),
+                                SliverList(
+                                  delegate: SliverChildBuilderDelegate((
+                                    context,
+                                    index,
+                                  ) {
+                                    final item = group.rows[index];
+                                    return _ItemRow(
+                                      key: ValueKey(item.id),
+                                      controller: controller,
+                                      item: item,
+                                      dense: dense,
+                                    );
+                                  }, childCount: group.rows.length),
+                                ),
+                              ],
+                              SliverPadding(
+                                padding: EdgeInsets.only(
+                                  bottom:
+                                      (hideSearch ? 24 : 88) +
+                                      MediaQuery.paddingOf(context).bottom,
+                                ),
                               ),
-                            SliverList(
-                              delegate: SliverChildBuilderDelegate((
-                                context,
-                                index,
-                              ) {
-                                final item = group.rows[index];
-                                return _ItemRow(
-                                  key: ValueKey(item.id),
-                                  controller: controller,
-                                  item: item,
-                                );
-                              }, childCount: group.rows.length),
-                            ),
-                          ],
-                          SliverPadding(
-                            padding: EdgeInsets.only(
-                              bottom:
-                                  (hideSearch ? 168 : 88) +
-                                  MediaQuery.paddingOf(context).bottom,
-                            ),
+                            ],
                           ),
-                        ],
-                      ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -611,10 +644,16 @@ class _EmptyVault extends StatelessWidget {
 }
 
 class _ItemRow extends StatelessWidget {
-  const _ItemRow({super.key, required this.controller, required this.item});
+  const _ItemRow({
+    super.key,
+    required this.controller,
+    required this.item,
+    this.dense = false,
+  });
 
   final VaultController controller;
   final ItemSummary item;
+  final bool dense;
 
   @override
   Widget build(BuildContext context) {
@@ -664,6 +703,14 @@ class _ItemRow extends StatelessWidget {
       child: PressScale(
         child: ListTile(
           selected: selected,
+          selectedTileColor: Theme.of(context).colorScheme.primary
+              .withValues(alpha: 0.16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          minTileHeight: dense ? 56 : null,
+          dense: dense,
+          visualDensity: dense ? VisualDensity.compact : null,
           leading: _LetterBadge(title: item.title, category: item.category),
           title: Text(item.title),
           subtitle: health != null
@@ -696,7 +743,7 @@ class _LetterBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final letter = title.isEmpty ? '?' : title.characters.first.toUpperCase();
+    final letter = title.isEmpty ? '?' : listGroupHeader(title);
     return Container(
       width: 36,
       height: 36,
@@ -718,15 +765,16 @@ class _LetterBadge extends StatelessWidget {
 }
 
 class _LetterHeader extends SliverPersistentHeaderDelegate {
-  _LetterHeader(this.letter);
+  _LetterHeader(this.letter, {this.extent = 32});
 
   final String letter;
+  final double extent;
 
   @override
-  double get minExtent => 32;
+  double get minExtent => extent;
 
   @override
-  double get maxExtent => 32;
+  double get maxExtent => extent;
 
   @override
   Widget build(
@@ -753,7 +801,7 @@ class _LetterHeader extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(covariant _LetterHeader oldDelegate) =>
-      letter != oldDelegate.letter;
+      letter != oldDelegate.letter || extent != oldDelegate.extent;
 }
 
 class BrowsePage extends StatelessWidget {
@@ -1858,9 +1906,10 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     }
     final reusedTitle = controller.reusedWith[item.id];
     return ListView(
+      clipBehavior: Clip.hardEdge,
       padding: barClearance(
         context,
-        const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
+        EdgeInsetsDirectional.fromSTEB(16, 8, 16, widget.readOnly ? 36 : 24),
       ),
       children: [
         Row(
@@ -1910,13 +1959,16 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                     children: [
                       Text(l10n.coverOneTimeCode),
                       Text(
-                        code.code,
+                        formatTotpCode(code.code),
                         style: Theme.of(context).textTheme.headlineSmall,
                       ),
                     ],
                   ),
                 ),
-                Text('${code.secondsRemaining}'),
+                TotpCountdownRing(
+                  remaining: code.secondsRemaining,
+                  period: code.period,
+                ),
               ],
             ),
           ),
@@ -1953,7 +2005,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                   child: _CopyTile(
                     icon: Icons.timer_outlined,
                     label: l10n.copyCode,
-                    detail: code.code,
+                    detail: formatTotpCode(code.code),
                     onTap: () => controller.copy(code!.code),
                   ),
                 ),
@@ -1980,11 +2032,12 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                     field.key != 'android_cert' &&
                     field.key != 'history' &&
                     field.key != 'password_history' &&
+                    !(widget.readOnly && field.key == 'notes') &&
                     field.value.isNotEmpty) ...[
                   _valueRow(context, l10n, field),
                   _DetailHairline(),
                 ],
-              if (item.tags.isNotEmpty) ...[
+              if (!widget.readOnly && item.tags.isNotEmpty) ...[
                 _DetailMetaRow(label: l10n.tags, value: item.tags.join(' · ')),
                 _DetailHairline(),
               ],
@@ -2542,9 +2595,7 @@ List<_Group> _groups(
 List<_Group> _letters(List<ItemSummary> rows) {
   final groups = <String, List<ItemSummary>>{};
   for (final row in rows) {
-    final letter = row.title.isEmpty
-        ? '#'
-        : row.title.characters.first.toUpperCase();
+    final letter = listGroupHeader(row.title);
     groups.putIfAbsent(letter, () => []).add(row);
   }
   return [

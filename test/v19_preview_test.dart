@@ -69,6 +69,23 @@ void main() {
           );
         });
         await tester.pump();
+        if (screen == 'detail' && size.width >= 600) {
+          final title = locale.languageCode == 'ko' ? '업무 VPN' : 'Work VPN';
+          final row = find.widgetWithText(ListTile, title);
+          if (row.evaluate().isEmpty) {
+            final list = find.descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            );
+            if (list.evaluate().isNotEmpty) {
+              await tester.scrollUntilVisible(row, 180, scrollable: list.first);
+              await tester.pump();
+            }
+          } else {
+            await tester.ensureVisible(row.first);
+            await tester.pump();
+          }
+        }
         await _savePng(tester, '$dir/$name');
       }
 
@@ -206,6 +223,16 @@ void main() {
             state: ui.DisplayFeatureState.postureFlat,
           ),
         ],
+      );
+      await shoot(
+        'v19-settings-main-dark-en.png',
+        screen: 'settings',
+        light: false,
+      );
+      await shoot(
+        'v19-settings-advanced-dark-en.png',
+        screen: 'advanced',
+        light: false,
       );
       await shoot(
         'v19-fold-tri-dark-en.png',

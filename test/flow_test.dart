@@ -68,10 +68,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.enterText(
-      find.descendant(
-        of: find.byType(AddItemSheet),
-        matching: find.byType(TextField),
-      ).first,
+      find
+          .descendant(
+            of: find.byType(AddItemSheet),
+            matching: find.byType(TextField),
+          )
+          .first,
       'Flow Bank',
     );
     await tester.tap(find.byTooltip('Generate password'));
@@ -91,8 +93,6 @@ void main() {
       await tester.pump();
     }
     await tester.tap(find.text('Settings'));
-    await tester.pump();
-    await tester.tap(find.text('Advanced'));
     await tester.pump();
     await tester.tap(find.text('Lock now'));
     await tester.pump();

@@ -743,5 +743,7 @@
   "coverGlanceHelp": "When the phone is folded shut, keep one-time codes on the cover. Passwords stay hidden. Off locks the vault.",
   "flexReadOnly": "Read-only top · Flex mode",
   "revealAction": "Reveal",
-  "coverCopy": "Copy"
+  "coverCopy": "Copy",
+  "privacyHeading": "Privacy",
+  "syncOff": "Off"
 }

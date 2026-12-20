@@ -601,5 +601,7 @@
   "coverGlanceHelp": "휴대폰을 접으면 커버에 일회용 코드만 남깁니다. 비밀번호는 숨깁니다. 끄면 보관함이 잠깁니다.",
   "flexReadOnly": "읽기 전용 위쪽 · Flex 모드",
   "revealAction": "보기",
-  "coverCopy": "복사"
+  "coverCopy": "복사",
+  "privacyHeading": "개인정보 보호",
+  "syncOff": "꺼짐"
 }

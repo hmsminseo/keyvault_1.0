@@ -13,6 +13,7 @@ import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:keyvault/src/vault_core.dart';
 import 'package:keyvault/src/kv_widgets.dart';
+import 'package:keyvault/src/list_index.dart';
 import 'package:keyvault/src/vault_pages.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -304,6 +305,7 @@ class _VaultShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final phone = spec.usesPhoneBar;
+    final split = spec.isDualPane || spec.isTriPane;
     final showPhoneBar = phone && !controller.canBack;
     final duration = MediaQuery.disableAnimationsOf(context)
         ? kReducedMotion
@@ -315,43 +317,49 @@ class _VaultShell extends StatelessWidget {
     return Scaffold(
       resizeToAvoidBottomInset: true,
       extendBody: showPhoneBar && !spec.isLargeSlab,
-      appBar: AppBar(
-        title: Text(vaultTitle(l10n, controller)),
-        leading: controller.backStaysInApp
-            ? IconButton(
-                tooltip: l10n.back,
-                onPressed: () {
-                  controller.handleBack();
-                },
-                icon: const Icon(Icons.arrow_back),
-              )
-            : null,
-      ),
-      body: _CopyToast(
-        controller: controller,
-        child: AnimatedSwitcher(
-          duration: duration,
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          transitionBuilder: (child, animation) {
-            return FadeTransition(opacity: animation, child: child);
-          },
-          child: KeyedSubtree(
-            key: ValueKey(
-              '${controller.section.name}-${controller.canBack}-'
-              '${controller.openItemId}-${controller.adding}-'
-              '${controller.settingsPage}-${controller.sharingPane.name}-'
-              '${controller.importPane.name}-'
-              '${controller.auditKind}-${controller.showingGenerator}',
+      appBar: split
+          ? null
+          : AppBar(
+              title: Text(vaultTitle(l10n, controller)),
+              leading: controller.backStaysInApp
+                  ? IconButton(
+                      tooltip: l10n.back,
+                      onPressed: () {
+                        controller.handleBack();
+                      },
+                      icon: const Icon(Icons.arrow_back),
+                    )
+                  : null,
             ),
-            child: phone
-                ? VaultBody(
-                    controller: controller,
-                    slot: VaultSlot.compact,
-                    desktop: false,
-                    hideSearch: spec.isLargeSlab,
-                  )
-                : _PaneRow(controller: controller, spec: spec),
+      body: SafeArea(
+        top: split,
+        bottom: false,
+        child: _CopyToast(
+          controller: controller,
+          child: AnimatedSwitcher(
+            duration: duration,
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, animation) {
+              return FadeTransition(opacity: animation, child: child);
+            },
+            child: KeyedSubtree(
+              key: ValueKey(
+                '${controller.section.name}-${controller.canBack}-'
+                '${controller.openItemId}-${controller.adding}-'
+                '${controller.settingsPage}-${controller.sharingPane.name}-'
+                '${controller.importPane.name}-'
+                '${controller.auditKind}-${controller.showingGenerator}',
+              ),
+              child: phone
+                  ? VaultBody(
+                      controller: controller,
+                      slot: VaultSlot.compact,
+                      desktop: false,
+                      hideSearch: spec.isLargeSlab,
+                    )
+                  : _PaneRow(controller: controller, spec: spec),
+            ),
           ),
         ),
       ),
@@ -374,6 +382,65 @@ class _VaultShell extends StatelessWidget {
               ],
             )
           : null,
+    );
+  }
+}
+
+String _flexCopyCodeLabel(AppLocalizations l10n, VaultController controller) {
+  final item = controller.readOpenItem(includeSecrets: true);
+  if (item == null) {
+    return l10n.copyCode;
+  }
+  final secret = fieldValue(item, 'totp');
+  if (secret.isEmpty) {
+    return l10n.copyCode;
+  }
+  try {
+    return '${l10n.copyCode}  ${formatTotpCode(controller.totp(secret).code)}';
+  } catch (_) {
+    return l10n.copyCode;
+  }
+}
+
+class _SlimRail extends StatelessWidget {
+  const _SlimRail({required this.controller});
+
+  final VaultController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    Widget dest(VaultSection section, IconData icon, String label) {
+      final selected = controller.section == section;
+      return IconButton(
+        tooltip: label,
+        onPressed: () => controller.showSection(section),
+        style: IconButton.styleFrom(
+          backgroundColor: selected
+              ? scheme.primary.withValues(alpha: 0.16)
+              : Colors.transparent,
+        ),
+        icon: Icon(
+          icon,
+          color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        const SizedBox(height: 8),
+        IconButton(
+          tooltip: l10n.addItem,
+          onPressed: () => _openAddSheet(context, controller),
+          icon: const Icon(Icons.add),
+        ),
+        dest(VaultSection.items, Icons.list_alt, l10n.allItems),
+        dest(VaultSection.browse, Icons.grid_view, l10n.browse),
+        dest(VaultSection.audit, Icons.health_and_safety_outlined, l10n.audit),
+        dest(VaultSection.settings, Icons.settings, l10n.settings),
+      ],
     );
   }
 }
@@ -428,10 +495,17 @@ class _PaneRow extends StatelessWidget {
       children: [
         SizedBox(
           width: leftWidth,
-          child: VaultBody(
-            controller: controller,
-            slot: VaultSlot.primary,
-            desktop: false,
+          child: Row(
+            children: [
+              SizedBox(width: 72, child: _SlimRail(controller: controller)),
+              Expanded(
+                child: VaultBody(
+                  controller: controller,
+                  slot: VaultSlot.primary,
+                  desktop: false,
+                ),
+              ),
+            ],
           ),
         ),
         SizedBox(width: gutter),
@@ -469,7 +543,7 @@ class _FlexShell extends StatelessWidget {
           SizedBox(
             height: topHeight,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -479,12 +553,14 @@ class _FlexShell extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Expanded(
-                    child: controller.showingGenerator
-                        ? GeneratorPage(controller: controller)
-                        : ItemDetailPage(
-                            controller: controller,
-                            readOnly: true,
-                          ),
+                    child: ClipRect(
+                      child: controller.showingGenerator
+                          ? GeneratorPage(controller: controller)
+                          : ItemDetailPage(
+                              controller: controller,
+                              readOnly: true,
+                            ),
+                    ),
                   ),
                 ],
               ),
@@ -499,7 +575,7 @@ class _FlexShell extends StatelessWidget {
                 children: [
                   if (controller.openItemId != null) ...[
                     KvFilledButton(
-                      label: l10n.copyCode,
+                      label: _flexCopyCodeLabel(l10n, controller),
                       icon: Icons.copy,
                       onPressed: () {
                         final item = controller.readOpenItem(
@@ -735,10 +811,25 @@ class _PhoneBar extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    selected ? filled : outlined,
-                    color: color,
-                    applyTextScaling: false,
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? Theme.of(context).colorScheme.primary
+                                .withValues(alpha: 0.16)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 4,
+                      ),
+                      child: Icon(
+                        selected ? filled : outlined,
+                        color: color,
+                        applyTextScaling: false,
+                      ),
+                    ),
                   ),
                   if (showLabel) ...[
                     const SizedBox(height: 2),

@@ -3358,6 +3358,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy'**
   String get coverCopy;
+
+  /// No description provided for @privacyHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get privacyHeading;
+
+  /// No description provided for @syncOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get syncOff;
 }
 
 class _AppLocalizationsDelegate

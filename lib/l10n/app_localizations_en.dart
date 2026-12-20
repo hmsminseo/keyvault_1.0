@@ -1782,4 +1782,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get coverCopy => 'Copy';
+
+  @override
+  String get privacyHeading => 'Privacy';
+
+  @override
+  String get syncOff => 'Off';
 }

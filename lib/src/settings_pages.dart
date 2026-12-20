@@ -99,7 +99,7 @@ class SettingsMenu extends StatelessWidget {
               title: l10n.settingsSync,
               subtitle: l10n.syncBackupValue(
                 controller.folderStatus == FolderSyncStatus.off
-                    ? l10n.comingSoon
+                    ? l10n.syncOff
                     : l10n.synced,
               ),
               onTap: () => controller.openSettings(SettingsPage.sync),
@@ -334,12 +334,15 @@ class SettingsPageBody extends StatelessWidget {
     return ListView(
       padding: _pagePadding(context),
       children: [
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.changeMasterPassword),
-          subtitle: Text(l10n.changeMasterPasswordHelp),
-          trailing: Icon(_settingsForward(context)),
-          onTap: () => _changePassword(context),
+        KvGroup(
+          children: [
+            ListTile(
+              title: Text(l10n.changeMasterPassword),
+              subtitle: Text(l10n.changeMasterPasswordHelp),
+              trailing: Icon(_settingsForward(context)),
+              onTap: () => _changePassword(context),
+            ),
+          ],
         ),
         KvSectionLabel(l10n.autoLock),
         KvGroup(
@@ -364,27 +367,29 @@ class SettingsPageBody extends StatelessWidget {
             ),
           ],
         ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.coverGlanceSetting),
-          subtitle: Text(l10n.coverGlanceHelp),
-          value: settings.coverTwoFactorGlance,
-          onChanged: (value) {
-            settings.coverTwoFactorGlance = value;
-            settings.save();
-            controller.refreshVisible();
-          },
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.biometric),
-          value: settings.biometricEnabled,
-          onChanged: (value) => controller.setBiometric(
-            enabled: value,
-            title: kAppName,
-            reason: l10n.biometricReason(kAppName),
-            cancel: l10n.cancel,
-          ),
+        KvGroup(
+          children: [
+            SwitchListTile(
+              title: Text(l10n.coverGlanceSetting),
+              subtitle: Text(l10n.coverGlanceHelp),
+              value: settings.coverTwoFactorGlance,
+              onChanged: (value) {
+                settings.coverTwoFactorGlance = value;
+                settings.save();
+                controller.refreshVisible();
+              },
+            ),
+            SwitchListTile(
+              title: Text(l10n.biometric),
+              value: settings.biometricEnabled,
+              onChanged: (value) => controller.setBiometric(
+                enabled: value,
+                title: kAppName,
+                reason: l10n.biometricReason(kAppName),
+                cancel: l10n.cancel,
+              ),
+            ),
+          ],
         ),
         Padding(
           padding: const EdgeInsets.only(top: 4, bottom: 8),
@@ -393,12 +398,15 @@ class SettingsPageBody extends StatelessWidget {
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
-        _section(context, l10n.displayHeading),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.hideSensitive),
-          value: settings.hideSensitiveFields,
-          onChanged: controller.setHideSensitiveFields,
+        KvSectionLabel(l10n.privacyHeading),
+        KvGroup(
+          children: [
+            SwitchListTile(
+              title: Text(l10n.hideSensitive),
+              value: settings.hideSensitiveFields,
+              onChanged: controller.setHideSensitiveFields,
+            ),
+          ],
         ),
         KvSectionLabel(l10n.clipboardHeading),
         Padding(
@@ -486,12 +494,6 @@ class SettingsPageBody extends StatelessWidget {
           l10n.autofillExactMatch,
           l10n.autofillExactMatchHelp,
         ),
-        _soon(
-          context,
-          l10n,
-          l10n.fillTotpAutomatically,
-          l10n.fillTotpAutomaticallyHelp,
-        ),
       ],
     );
   }
@@ -509,20 +511,6 @@ class SettingsPageBody extends StatelessWidget {
           subtitle: Text(l10n.backupHelp),
           trailing: Icon(_settingsForward(context)),
           onTap: () => _export(context),
-        ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.sharingKeys),
-          subtitle: Text(l10n.sharingKeysHelp),
-          trailing: Icon(_settingsForward(context)),
-          onTap: controller.openSharing,
-        ),
-        const KeystoreLine(),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.lockNow),
-          trailing: Icon(_settingsForward(context)),
-          onTap: controller.lock,
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,
@@ -639,13 +627,6 @@ class SettingsPageBody extends StatelessWidget {
       title: Text(title),
       subtitle: Text(help),
       trailing: Text(l10n.comingSoon),
-    );
-  }
-
-  Widget _section(BuildContext context, String text) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 20, bottom: 8),
-      child: Text(text, style: Theme.of(context).textTheme.titleSmall),
     );
   }
 

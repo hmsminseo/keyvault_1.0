@@ -4,6 +4,7 @@ import 'package:keyvault/app_name.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/kv_widgets.dart';
+import 'package:keyvault/src/list_index.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -161,13 +162,13 @@ class _CoverGlanceState extends State<CoverGlance> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              _spaced(primary.code),
+                              formatTotpCode(primary.code),
                               style: Theme.of(context).textTheme.headlineSmall,
                             ),
                           ],
                         ),
                       ),
-                      _CountdownRing(
+                      TotpCountdownRing(
                         remaining: primary.secondsRemaining,
                         period: primary.period,
                       ),
@@ -207,7 +208,7 @@ class _CoverGlanceState extends State<CoverGlance> {
                                       Text(favorites[i].title),
                                       const SizedBox(height: 8),
                                       Text(
-                                        _spaced(favorites[i].code),
+                                        formatTotpCode(favorites[i].code),
                                         style: Theme.of(context)
                                             .textTheme
                                             .titleLarge,
@@ -238,13 +239,6 @@ class _CoverGlanceState extends State<CoverGlance> {
       ),
     );
   }
-
-  String _spaced(String code) {
-    if (code.length < 6) {
-      return code;
-    }
-    return '${code.substring(0, 3)}  ${code.substring(3)}';
-  }
 }
 
 class CoverTotpRow {
@@ -261,8 +255,12 @@ class CoverTotpRow {
   final int secondsRemaining;
 }
 
-class _CountdownRing extends StatelessWidget {
-  const _CountdownRing({required this.remaining, required this.period});
+class TotpCountdownRing extends StatelessWidget {
+  const TotpCountdownRing({
+    super.key,
+    required this.remaining,
+    required this.period,
+  });
 
   final int remaining;
   final int period;

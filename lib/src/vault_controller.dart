@@ -1780,6 +1780,7 @@ class VaultController {
       'browse' => VaultSection.browse,
       'audit' => VaultSection.audit,
       'settings' ||
+      'advanced' ||
       'about' ||
       'security' ||
       'appearance' ||
@@ -1800,6 +1801,9 @@ class VaultController {
     };
     if (screen == 'about') {
       settingsPage = SettingsPage.about;
+    }
+    if (screen == 'advanced') {
+      settingsPage = SettingsPage.advanced;
     }
     if (screen == 'security') {
       settingsPage = SettingsPage.security;
@@ -1876,42 +1880,6 @@ class VaultController {
     }
     if (screen == 'fold-cover-2fa') {
       settings.coverTwoFactorGlance = true;
-      final id = sessionId;
-      if (id != null) {
-        for (final row in items) {
-          if (row.title != 'Example Bank' && row.title != 'Mail') {
-            continue;
-          }
-          final item = core.getItem(id, row.id);
-          core.saveItem(
-            id,
-            ItemInput(
-              id: row.id,
-              category: item.category,
-              favorite: true,
-              auditExcluded: item.auditExcluded,
-              tags: item.tags,
-              fields: [
-                for (final field in item.fields)
-                  FieldValue(
-                    key: field.key,
-                    value: field.key == 'totp'
-                        ? 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
-                        : field.value,
-                    sensitive: field.sensitive,
-                  ),
-                if (!item.fields.any((field) => field.key == 'totp'))
-                  const FieldValue(
-                    key: 'totp',
-                    value: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
-                    sensitive: true,
-                  ),
-              ],
-            ),
-          );
-        }
-        await _reload();
-      }
     }
     if (screen == 'generator') {
       section = VaultSection.audit;
@@ -1937,6 +1905,7 @@ class VaultController {
         notes: korean ? '예시 데이터' : 'Sample only',
         favorite: true,
         tags: ['work'],
+        totp: 'JBSWY3DPEHPK3PXP',
       ),
     );
     saved(
@@ -1946,6 +1915,8 @@ class VaultController {
         password: 'demo-mail-password',
         url: 'https://mail.example',
         tags: ['personal'],
+        favorite: true,
+        totp: 'KRSXG5CTMVRXEZLU',
       ),
     );
     saved(

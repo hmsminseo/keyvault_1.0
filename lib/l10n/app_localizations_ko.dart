@@ -1726,4 +1726,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get coverCopy => '복사';
+
+  @override
+  String get privacyHeading => '개인정보 보호';
+
+  @override
+  String get syncOff => '꺼짐';
 }

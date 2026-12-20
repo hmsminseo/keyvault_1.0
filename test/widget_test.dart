@@ -327,7 +327,7 @@ void main() {
     await tester.tap(find.byTooltip('Show password'));
     await tester.pump();
     expect(find.text('demo-vpn-password'), findsOneWidget);
-    expect(find.text('287082'), findsOneWidget);
+    expect(find.text('287 082'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pump();
@@ -1020,8 +1020,6 @@ void main() {
       biometrics: bio,
       biometric: true,
     );
-    await tester.tap(find.text('Advanced'));
-    await tester.pump();
     await tester.tap(find.text('Sharing keys'));
     await tester.pump(const Duration(milliseconds: 400));
     await _scrollTap(tester, 'Share an item');
@@ -1059,8 +1057,6 @@ void main() {
       locale: const Locale('en'),
       core: core,
     );
-    await tester.tap(find.text('Advanced'));
-    await tester.pump();
     await tester.tap(find.text('Sharing keys'));
     await tester.pump();
     await tester.pump();
@@ -1181,7 +1177,7 @@ void main() {
         matching: find.byType(Scrollable),
       );
       await tester.scrollUntilVisible(
-        find.text('Display'),
+        find.text('Privacy'),
         120,
         scrollable: securityList,
       );
@@ -1220,14 +1216,11 @@ void main() {
       _expectPngSize(File('$dir/sync-dark.png'), 412, 915);
 
       await openPage('Advanced');
-      expect(find.text('Sharing keys'), findsOneWidget);
-      expect(
-        find.text(
-          'Encrypt items with a key you share, to send them safely through any app.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Sharing keys'), findsNothing);
+      expect(find.text('Lock now'), findsNothing);
       await _savePng(tester, '$dir/advanced-dark.png');
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pump();
       await tester.tap(find.text('Sharing keys'));
       await tester.pump();
       await tester.pump();
@@ -1281,8 +1274,6 @@ void main() {
         light: true,
         locale: const Locale('en'),
       );
-      await tester.tap(find.text('Advanced'));
-      await tester.pump();
       await tester.tap(find.text('Sharing keys'));
       await tester.pump();
       await tester.pump();
@@ -1324,8 +1315,6 @@ void main() {
         locale: const Locale('en'),
         textScale: 1.3,
       );
-      await tester.tap(find.text('Advanced'));
-      await tester.pump();
       await tester.tap(find.text('Sharing keys'));
       await tester.pump();
       await tester.pump();
@@ -1341,8 +1330,6 @@ void main() {
         locale: const Locale('en'),
         core: expired,
       );
-      await tester.tap(find.text('Advanced'));
-      await tester.pump();
       await tester.tap(find.text('Sharing keys'));
       await tester.pump();
       await tester.pump();
@@ -1564,8 +1551,6 @@ void main() {
         locale: const Locale('en'),
         core: unverified,
       );
-      await tester.tap(find.text('Advanced'));
-      await tester.pump();
       await tester.tap(find.text('Sharing keys'));
       await tester.pump();
       await tester.pump();
@@ -1637,8 +1622,6 @@ void main() {
         light: false,
         locale: const Locale('en'),
       );
-      await tester.tap(find.text('Advanced'));
-      await tester.pump();
       await tester.tap(find.text('Sharing keys'));
       await tester.pump();
       await tester.pump();
@@ -2113,8 +2096,6 @@ void main() {
     ) async {
       await _pump(tester, screenshot: 'settings');
       recordSystemPops();
-      await tester.tap(find.text('Advanced'));
-      await tester.pump();
       await _scrollTap(tester, 'Sharing keys');
       expect(barTitle('My sharing key'), findsOneWidget);
       await _scrollTap(tester, 'Add a contact');
@@ -2129,7 +2110,7 @@ void main() {
       expect(barTitle('Share an item'), findsOneWidget);
       await systemBack(tester);
       await systemBack(tester);
-      expect(barTitle('Advanced'), findsOneWidget);
+      expect(barTitle('Settings'), findsOneWidget);
       expect(systemPops, isEmpty);
     });
 
@@ -3101,7 +3082,15 @@ class _FakeCore implements VaultCore {
 
   @override
   TotpView totpNow(String secret, int unixSeconds) {
-    return const TotpView(code: '287082', period: 30, secondsRemaining: 12);
+    if (secret.startsWith('GEZDGNBV')) {
+      return const TotpView(code: '287082', period: 30, secondsRemaining: 12);
+    }
+    final hash = secret.codeUnits.fold<int>(
+      17,
+      (sum, unit) => (sum * 33 + unit) & 0x7fffffff,
+    );
+    final code = (hash % 1000000).toString().padLeft(6, '0');
+    return TotpView(code: code, period: 30, secondsRemaining: 12);
   }
 
   @override
