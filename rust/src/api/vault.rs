@@ -13,6 +13,7 @@ use crate::core::folder;
 use crate::core::format::now_ms;
 use crate::core::generator::{self, PasswordOptions};
 use crate::core::hibp;
+use crate::core::icons;
 use crate::core::session;
 use crate::core::strength;
 use crate::core::totp;
@@ -27,6 +28,7 @@ pub struct ItemSummary {
     pub id: String,
     pub title: String,
     pub subtitle: String,
+    pub url: String,
     pub category: String,
     pub favorite: bool,
     pub has_totp: bool,
@@ -334,6 +336,7 @@ fn summary_out(row: vault::ItemRow) -> ItemSummary {
         id: row.id,
         title: row.title,
         subtitle: row.subtitle,
+        url: row.url,
         category: row.category,
         favorite: row.favorite,
         has_totp: row.has_totp,
@@ -1109,4 +1112,24 @@ pub fn attachment_limit_file() -> u64 {
 #[flutter_rust_bridge::frb(sync)]
 pub fn attachment_limit_vault() -> u64 {
     crate::core::attachments::MAX_VAULT_BYTES
+}
+
+/// Bare public host for a website icon lookup. Empty when the value is not usable.
+#[flutter_rust_bridge::frb(sync)]
+pub fn icon_bare_host(url: String) -> Option<String> {
+    icons::bare_host(&url)
+}
+
+/// Cached icon bytes, fetching over HTTPS only when `allow_network` is true.
+pub fn website_icon(
+    url: String,
+    cache_dir: String,
+    allow_network: bool,
+) -> Result<Option<Vec<u8>>, String> {
+    icons::website_icon(&url, Path::new(&cache_dir), allow_network).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn clear_icon_cache(cache_dir: String) -> Result<(), String> {
+    icons::clear_icon_cache(Path::new(&cache_dir)).map_err(Error::token)
 }

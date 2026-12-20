@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:keyvault/app_name.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
@@ -12,6 +14,7 @@ import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:keyvault/src/vault_core.dart';
+import 'package:keyvault/src/copy_toast.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/list_index.dart';
 import 'package:keyvault/src/vault_pages.dart';
@@ -252,37 +255,40 @@ class _Home extends StatelessWidget {
               spec.isMiniCover &&
               (controller.phase == VaultPhase.unlock ||
                   controller.phase == VaultPhase.ready);
-          return Stack(
-            children: [
-              if (cover)
-                CoverScreen(controller: controller)
-              else
-                switch (controller.phase) {
-                  VaultPhase.loading => Scaffold(
-                    body: Center(child: Text(l10n.working)),
-                  ),
-                  VaultPhase.welcome => WelcomeScreen(controller: controller),
-                  VaultPhase.create => CreateVaultScreen(
-                    controller: controller,
-                  ),
-                  VaultPhase.restore => RestoreScreen(controller: controller),
-                  VaultPhase.unlock => UnlockScreen(controller: controller),
-                  VaultPhase.biometric => BiometricOptInScreen(
-                    controller: controller,
-                  ),
-                  VaultPhase.ready => _VaultShell(
-                    controller: controller,
-                    motion: motion,
-                    spec: spec,
-                  ),
-                },
-              const Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: TamperBanner(),
-              ),
-            ],
+          return _CopyToast(
+            controller: controller,
+            child: Stack(
+              children: [
+                if (cover)
+                  CoverScreen(controller: controller)
+                else
+                  switch (controller.phase) {
+                    VaultPhase.loading => Scaffold(
+                      body: Center(child: Text(l10n.working)),
+                    ),
+                    VaultPhase.welcome => WelcomeScreen(controller: controller),
+                    VaultPhase.create => CreateVaultScreen(
+                      controller: controller,
+                    ),
+                    VaultPhase.restore => RestoreScreen(controller: controller),
+                    VaultPhase.unlock => UnlockScreen(controller: controller),
+                    VaultPhase.biometric => BiometricOptInScreen(
+                      controller: controller,
+                    ),
+                    VaultPhase.ready => _VaultShell(
+                      controller: controller,
+                      motion: motion,
+                      spec: spec,
+                    ),
+                  },
+                const Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: TamperBanner(),
+                ),
+              ],
+            ),
           );
         },
       ),
@@ -334,32 +340,29 @@ class _VaultShell extends StatelessWidget {
       body: SafeArea(
         top: split,
         bottom: false,
-        child: _CopyToast(
-          controller: controller,
-          child: AnimatedSwitcher(
-            duration: duration,
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (child, animation) {
-              return FadeTransition(opacity: animation, child: child);
-            },
-            child: KeyedSubtree(
-              key: ValueKey(
-                '${controller.section.name}-${controller.canBack}-'
-                '${controller.openItemId}-${controller.adding}-'
-                '${controller.settingsPage}-${controller.sharingPane.name}-'
-                '${controller.importPane.name}-'
-                '${controller.auditKind}-${controller.showingGenerator}',
-              ),
-              child: phone
-                  ? VaultBody(
-                      controller: controller,
-                      slot: VaultSlot.compact,
-                      desktop: false,
-                      hideSearch: spec.isLargeSlab,
-                    )
-                  : _PaneRow(controller: controller, spec: spec),
+        child: AnimatedSwitcher(
+          duration: duration,
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) {
+            return FadeTransition(opacity: animation, child: child);
+          },
+          child: KeyedSubtree(
+            key: ValueKey(
+              '${controller.section.name}-${controller.canBack}-'
+              '${controller.openItemId}-${controller.adding}-'
+              '${controller.settingsPage}-${controller.sharingPane.name}-'
+              '${controller.importPane.name}-'
+              '${controller.auditKind}-${controller.showingGenerator}',
             ),
+            child: phone
+                ? VaultBody(
+                    controller: controller,
+                    slot: VaultSlot.compact,
+                    desktop: false,
+                    hideSearch: spec.isLargeSlab,
+                  )
+                : _PaneRow(controller: controller, spec: spec),
           ),
         ),
       ),
@@ -589,7 +592,10 @@ class _FlexShell extends StatelessWidget {
                           return;
                         }
                         try {
-                          controller.copy(controller.totp(secret).code);
+                          controller.copy(
+                            controller.totp(secret).code,
+                            kind: CopyKind.otp,
+                          );
                         } catch (_) {}
                       },
                     ),
@@ -602,7 +608,7 @@ class _FlexShell extends StatelessWidget {
                         }
                         final secret = controller.readSecret(id, 'password');
                         if (secret != null) {
-                          controller.copy(secret);
+                          controller.copy(secret, kind: CopyKind.password);
                         }
                       },
                       child: Text(l10n.copyPassword),
@@ -617,7 +623,10 @@ class _FlexShell extends StatelessWidget {
                               if (item == null) {
                                 return;
                               }
-                              controller.copy(fieldValue(item, 'username'));
+                              controller.copy(
+                                fieldValue(item, 'username'),
+                                kind: CopyKind.username,
+                              );
                             },
                             child: Text(l10n.copyUsername),
                           ),
@@ -964,13 +973,36 @@ class _CopyToast extends StatefulWidget {
   State<_CopyToast> createState() => _CopyToastState();
 }
 
-class _CopyToastState extends State<_CopyToast> {
+class _CopyToastState extends State<_CopyToast>
+    with SingleTickerProviderStateMixin {
   late int _seen;
+  late final AnimationController _motion;
+  String? _message;
+  int _token = 0;
+  Timer? _hide;
 
   @override
   void initState() {
     super.initState();
     _seen = widget.controller.copyNotice;
+    _motion = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    );
+    if (_seen > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _show();
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _hide?.cancel();
+    _motion.dispose();
+    super.dispose();
   }
 
   @override
@@ -982,16 +1014,78 @@ class _CopyToastState extends State<_CopyToast> {
     }
     _seen = notice;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) {
+      if (mounted) {
+        _show();
+      }
+    });
+  }
+
+  String _label(AppLocalizations l10n) {
+    return switch (widget.controller.copyKind) {
+      CopyKind.password => l10n.passwordCopied,
+      CopyKind.username => l10n.usernameCopied,
+      CopyKind.otp => l10n.otpCopied,
+      CopyKind.cacheCleared => l10n.iconCacheCleared,
+      CopyKind.generic => l10n.copied,
+    };
+  }
+
+  Future<void> _show() async {
+    final token = ++_token;
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    setState(() => _message = _label(AppLocalizations.of(context)));
+    if (reduce) {
+      _motion.value = 1;
+    } else {
+      await _motion.forward(from: 0);
+    }
+    _hide?.cancel();
+    _hide = Timer(const Duration(seconds: 2), () async {
+      if (!mounted || token != _token) {
         return;
       }
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      messenger?.showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context).copied)),
-      );
+      if (reduce) {
+        _motion.value = 0;
+      } else {
+        await _motion.reverse();
+      }
+      if (mounted && token == _token) {
+        setState(() => _message = null);
+      }
     });
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    final message = _message;
+    return Stack(
+      children: [
+        widget.child,
+        if (message != null)
+          Positioned(
+            top: MediaQuery.paddingOf(context).top + 12,
+            left: 16,
+            right: 16,
+            child: IgnorePointer(
+              child: FadeTransition(
+                opacity: _motion,
+                child: SlideTransition(
+                  position:
+                      Tween<Offset>(
+                        begin: const Offset(0, -0.35),
+                        end: Offset.zero,
+                      ).animate(
+                        CurvedAnimation(
+                          parent: _motion,
+                          curve: Curves.easeOutCubic,
+                        ),
+                      ),
+                  child: Center(child: CopyToastBanner(message: message)),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }

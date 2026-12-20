@@ -319,6 +319,18 @@ class SettingsPageBody extends StatelessWidget {
               onChanged: controller.setShowSubtitles,
             ),
             SwitchListTile(
+              key: const Key('website-icons-toggle'),
+              title: Text(l10n.websiteIcons),
+              subtitle: Text(l10n.websiteIconsHelp),
+              value: settings.websiteIcons,
+              onChanged: controller.setWebsiteIcons,
+            ),
+            KvSettingsRow(
+              key: const Key('clear-icon-cache'),
+              title: l10n.clearIconCache,
+              onTap: controller.clearIconCache,
+            ),
+            SwitchListTile(
               title: Text(l10n.unlockSound),
               value: settings.unlockSound,
               onChanged: controller.setUnlockSound,
@@ -707,10 +719,7 @@ class SettingsPageBody extends StatelessWidget {
     };
   }
 
-  Future<String?> _askMasterPassword(
-    BuildContext context,
-    String? errorToken,
-  ) {
+  Future<String?> _askMasterPassword(BuildContext context, String? errorToken) {
     final l10n = AppLocalizations.of(context);
     final password = TextEditingController();
     return showDialog<String>(

@@ -156,6 +156,16 @@ abstract class VaultCore {
   void copyAttachments(BigInt sessionId, String destVault);
 
   Uint8List buildSyncManifest(BigInt sessionId, int nowMs);
+
+  String? iconBareHost(String url);
+
+  Future<Uint8List?> websiteIcon({
+    required String url,
+    required String cacheDir,
+    required bool allowNetwork,
+  });
+
+  void clearIconCache(String cacheDir);
 }
 
 class RustVaultCore implements VaultCore {
@@ -518,6 +528,27 @@ class RustVaultCore implements VaultCore {
   @override
   Uint8List buildSyncManifest(BigInt sessionId, int nowMs) {
     return rust.buildSyncManifest(sessionId: sessionId, nowMs: nowMs);
+  }
+
+  @override
+  String? iconBareHost(String url) => rust.iconBareHost(url: url);
+
+  @override
+  Future<Uint8List?> websiteIcon({
+    required String url,
+    required String cacheDir,
+    required bool allowNetwork,
+  }) {
+    return rust.websiteIcon(
+      url: url,
+      cacheDir: cacheDir,
+      allowNetwork: allowNetwork,
+    );
+  }
+
+  @override
+  void clearIconCache(String cacheDir) {
+    rust.clearIconCache(cacheDir: cacheDir);
   }
 }
 

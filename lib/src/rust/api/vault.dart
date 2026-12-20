@@ -604,6 +604,24 @@ BigInt attachmentLimitFile() =>
 BigInt attachmentLimitVault() =>
     RustLib.instance.api.crateApiVaultAttachmentLimitVault();
 
+/// Bare public host for a website icon lookup. Empty when the value is not usable.
+String? iconBareHost({required String url}) =>
+    RustLib.instance.api.crateApiVaultIconBareHost(url: url);
+
+/// Cached icon bytes, fetching over HTTPS only when `allow_network` is true.
+Future<Uint8List?> websiteIcon({
+  required String url,
+  required String cacheDir,
+  required bool allowNetwork,
+}) => RustLib.instance.api.crateApiVaultWebsiteIcon(
+  url: url,
+  cacheDir: cacheDir,
+  allowNetwork: allowNetwork,
+);
+
+void clearIconCache({required String cacheDir}) =>
+    RustLib.instance.api.crateApiVaultClearIconCache(cacheDir: cacheDir);
+
 class AppFill {
   /// `none`, `offers`, or `signer_changed`.
   final String status;
@@ -1064,6 +1082,7 @@ class ItemSummary {
   final String id;
   final String title;
   final String subtitle;
+  final String url;
   final String category;
   final bool favorite;
   final bool hasTotp;
@@ -1077,6 +1096,7 @@ class ItemSummary {
     required this.id,
     required this.title,
     required this.subtitle,
+    required this.url,
     required this.category,
     required this.favorite,
     required this.hasTotp,
@@ -1092,6 +1112,7 @@ class ItemSummary {
       id.hashCode ^
       title.hashCode ^
       subtitle.hashCode ^
+      url.hashCode ^
       category.hashCode ^
       favorite.hashCode ^
       hasTotp.hashCode ^
@@ -1109,6 +1130,7 @@ class ItemSummary {
           id == other.id &&
           title == other.title &&
           subtitle == other.subtitle &&
+          url == other.url &&
           category == other.category &&
           favorite == other.favorite &&
           hasTotp == other.hasTotp &&

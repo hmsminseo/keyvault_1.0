@@ -3574,6 +3574,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You have items expiring soon in Keyvault'**
   String get notifyExpiryBody;
+
+  /// No description provided for @websiteIcons.
+  ///
+  /// In en, this message translates to:
+  /// **'Website icons'**
+  String get websiteIcons;
+
+  /// No description provided for @websiteIconsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Off by default. When on, only bare domain names are requested.'**
+  String get websiteIconsHelp;
+
+  /// No description provided for @clearIconCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear icon cache'**
+  String get clearIconCache;
+
+  /// No description provided for @iconCacheCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon cache cleared'**
+  String get iconCacheCleared;
+
+  /// No description provided for @passwordCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Password copied'**
+  String get passwordCopied;
+
+  /// No description provided for @usernameCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Username copied'**
+  String get usernameCopied;
+
+  /// No description provided for @otpCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time code copied'**
+  String get otpCopied;
+
+  /// No description provided for @favorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get favorites;
+
+  /// No description provided for @auditReused.
+  ///
+  /// In en, this message translates to:
+  /// **'Reused'**
+  String get auditReused;
 }
 
 class _AppLocalizationsDelegate

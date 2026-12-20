@@ -637,5 +637,14 @@
   "attachmentTooLarge": "파일이 10 MB 제한을 넘습니다.",
   "attachmentVaultFull": "이 보관함의 첨부 용량이 100 MB에 도달했습니다.",
   "notifyExpiryTitle": "Keyvault",
-  "notifyExpiryBody": "Keyvault에 곧 만료되는 항목이 있습니다"
+  "notifyExpiryBody": "Keyvault에 곧 만료되는 항목이 있습니다",
+  "websiteIcons": "웹사이트 아이콘",
+  "websiteIconsHelp": "기본값은 꺼짐입니다. 켜면 도메인 이름만 요청합니다.",
+  "clearIconCache": "아이콘 캐시 지우기",
+  "iconCacheCleared": "아이콘 캐시를 지웠습니다",
+  "passwordCopied": "비밀번호를 복사했습니다",
+  "usernameCopied": "사용자 이름을 복사했습니다",
+  "otpCopied": "일회용 코드를 복사했습니다",
+  "favorites": "즐겨찾기",
+  "auditReused": "재사용"
 }

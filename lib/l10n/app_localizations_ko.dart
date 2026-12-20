@@ -1846,4 +1846,31 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get notifyExpiryBody => 'Keyvault에 곧 만료되는 항목이 있습니다';
+
+  @override
+  String get websiteIcons => '웹사이트 아이콘';
+
+  @override
+  String get websiteIconsHelp => '기본값은 꺼짐입니다. 켜면 도메인 이름만 요청합니다.';
+
+  @override
+  String get clearIconCache => '아이콘 캐시 지우기';
+
+  @override
+  String get iconCacheCleared => '아이콘 캐시를 지웠습니다';
+
+  @override
+  String get passwordCopied => '비밀번호를 복사했습니다';
+
+  @override
+  String get usernameCopied => '사용자 이름을 복사했습니다';
+
+  @override
+  String get otpCopied => '일회용 코드를 복사했습니다';
+
+  @override
+  String get favorites => '즐겨찾기';
+
+  @override
+  String get auditReused => '재사용';
 }

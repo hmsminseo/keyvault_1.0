@@ -1906,4 +1906,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notifyExpiryBody => 'You have items expiring soon in Keyvault';
+
+  @override
+  String get websiteIcons => 'Website icons';
+
+  @override
+  String get websiteIconsHelp =>
+      'Off by default. When on, only bare domain names are requested.';
+
+  @override
+  String get clearIconCache => 'Clear icon cache';
+
+  @override
+  String get iconCacheCleared => 'Icon cache cleared';
+
+  @override
+  String get passwordCopied => 'Password copied';
+
+  @override
+  String get usernameCopied => 'Username copied';
+
+  @override
+  String get otpCopied => 'One-time code copied';
+
+  @override
+  String get favorites => 'Favorites';
+
+  @override
+  String get auditReused => 'Reused';
 }

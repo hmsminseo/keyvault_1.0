@@ -13,6 +13,7 @@ import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_core.dart';
+import 'package:keyvault/src/website_icon.dart';
 
 enum VaultPhase { loading, welcome, create, restore, unlock, biometric, ready }
 
@@ -42,6 +43,8 @@ enum SettingsPage {
 enum ImportPane { sources, unlock, preview, done }
 
 enum SharingPane { mine, add, share, import }
+
+enum CopyKind { generic, password, username, otp, cacheCleared }
 
 const knownCategories = ['login', 'card', 'identity', 'note', 'password'];
 const countedAudits = ['weak', 'identical', 'old', 'totp', 'excluded'];
@@ -103,6 +106,29 @@ class VaultController {
   List<ItemSummary> auditRows = [];
   bool inForeground = true;
   int copyNotice = 0;
+  CopyKind copyKind = CopyKind.generic;
+  int iconEpoch = 0;
+  late final WebsiteIconLoader icons = WebsiteIconLoader(
+    hostOf: core.iconBareHost,
+    fetch:
+        ({
+          required String url,
+          required String cacheDir,
+          required bool allowNetwork,
+        }) => core.websiteIcon(
+          url: url,
+          cacheDir: cacheDir,
+          allowNetwork: allowNetwork,
+        ),
+    enabled: () => settings.websiteIcons,
+    cacheDir: () => iconCacheDir,
+  );
+
+  String get iconCacheDir {
+    final parent = File(vaultPath).parent.path;
+    return '$parent/icon-cache';
+  }
+
   AuditCounts audit = const AuditCounts(
     weak: 0,
     reused: 0,
@@ -132,6 +158,7 @@ class VaultController {
   String? categoryFilter;
   String? chipCategory;
   String? tagFilter;
+  bool favoritesOnlyFilter = false;
   String? auditKind;
   bool showingGenerator = false;
   String? errorToken;
@@ -803,6 +830,7 @@ class VaultController {
     showGeneratorOptions = false;
     categoryFilter = null;
     tagFilter = null;
+    favoritesOnlyFilter = false;
     auditKind = null;
     showingGenerator = false;
     settingsPage = null;
@@ -866,6 +894,7 @@ class VaultController {
       settingsPage != null ||
       categoryFilter != null ||
       tagFilter != null ||
+      favoritesOnlyFilter ||
       auditKind != null ||
       showingGenerator;
 
@@ -964,9 +993,10 @@ class VaultController {
       _notify();
       return;
     }
-    if (categoryFilter != null || tagFilter != null) {
+    if (categoryFilter != null || tagFilter != null || favoritesOnlyFilter) {
       categoryFilter = null;
       tagFilter = null;
+      favoritesOnlyFilter = false;
       _notify();
     }
   }
@@ -1218,6 +1248,7 @@ class VaultController {
   void openCategory(String category) {
     categoryFilter = category;
     tagFilter = null;
+    favoritesOnlyFilter = false;
     openItemId = null;
     query = '';
     _notify();
@@ -1226,6 +1257,16 @@ class VaultController {
   void openTag(String tag) {
     tagFilter = tag;
     categoryFilter = null;
+    favoritesOnlyFilter = false;
+    openItemId = null;
+    query = '';
+    _notify();
+  }
+
+  void openFavorites() {
+    favoritesOnlyFilter = true;
+    categoryFilter = null;
+    tagFilter = null;
     openItemId = null;
     query = '';
     _notify();
@@ -1486,6 +1527,9 @@ class VaultController {
         if (tagFilter != null && !item.tags.contains(tagFilter)) {
           return false;
         }
+        if (favoritesOnlyFilter && !item.favorite) {
+          return false;
+        }
       }
       if (fromRust || needle.isEmpty) {
         return true;
@@ -1697,7 +1741,7 @@ class VaultController {
     return core.totpNow(secret, seconds);
   }
 
-  Future<void> copy(String value) async {
+  Future<void> copy(String value, {CopyKind kind = CopyKind.generic}) async {
     const channel = MethodChannel('app.keyvault/clipboard');
     try {
       await channel.invokeMethod<void>('setSensitive', {'text': value});
@@ -1705,6 +1749,7 @@ class VaultController {
       await Clipboard.setData(ClipboardData(text: value));
     }
     HapticFeedback.selectionClick();
+    copyKind = kind;
     copyNotice++;
     _notify();
     final seconds = settings.clipboardClearSeconds;
@@ -1771,6 +1816,27 @@ class VaultController {
   Future<void> setShowSubtitles(bool value) async {
     settings.showSubtitles = value;
     await settings.save();
+    _notify();
+  }
+
+  Future<void> setWebsiteIcons(bool value) async {
+    settings.websiteIcons = value;
+    await settings.save();
+    if (!value) {
+      icons.clearMemory();
+    }
+    iconEpoch++;
+    _notify();
+  }
+
+  Future<void> clearIconCache() async {
+    try {
+      core.clearIconCache(iconCacheDir);
+    } catch (_) {}
+    icons.clearMemory();
+    iconEpoch++;
+    copyKind = CopyKind.cacheCleared;
+    copyNotice++;
     _notify();
   }
 
@@ -2011,6 +2077,7 @@ class VaultController {
       'security' ||
       'security-v20' ||
       'appearance' ||
+      'settings-icons' ||
       'sync' ||
       'sync-off' ||
       'sync-connected' ||
@@ -2040,7 +2107,7 @@ class VaultController {
         settings.expiryLeadDays = 30;
       }
     }
-    if (screen == 'appearance') {
+    if (screen == 'appearance' || screen == 'settings-icons') {
       settingsPage = SettingsPage.general;
     }
     if (screen == 'autofill') {
@@ -2138,6 +2205,16 @@ class VaultController {
       showingGenerator = true;
       generatedDraft = generateUsingSettings();
     }
+    if (screen == 'items' ||
+        screen == 'list' ||
+        screen == 'copy-toast' ||
+        screen == 'detail') {
+      settings.websiteIcons = true;
+    }
+    if (screen == 'copy-toast') {
+      copyKind = CopyKind.password;
+      copyNotice++;
+    }
     _notify();
   }
 
@@ -2229,12 +2306,7 @@ class VaultController {
       ),
     );
     try {
-      core.addAttachment(
-        id,
-        visa,
-        'card-front.jpg',
-        Uint8List(1260000),
-      );
+      core.addAttachment(id, visa, 'card-front.jpg', Uint8List(1260000));
       core.addAttachment(
         id,
         visa,

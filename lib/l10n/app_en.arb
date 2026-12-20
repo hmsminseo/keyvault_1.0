@@ -810,5 +810,14 @@
   "attachmentTooLarge": "That file is over the 10 MB limit.",
   "attachmentVaultFull": "Attachments in this vault are at the 100 MB limit.",
   "notifyExpiryTitle": "Keyvault",
-  "notifyExpiryBody": "You have items expiring soon in Keyvault"
+  "notifyExpiryBody": "You have items expiring soon in Keyvault",
+  "websiteIcons": "Website icons",
+  "websiteIconsHelp": "Off by default. When on, only bare domain names are requested.",
+  "clearIconCache": "Clear icon cache",
+  "iconCacheCleared": "Icon cache cleared",
+  "passwordCopied": "Password copied",
+  "usernameCopied": "Username copied",
+  "otpCopied": "One-time code copied",
+  "favorites": "Favorites",
+  "auditReused": "Reused"
 }

@@ -21,6 +21,7 @@ import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_core.dart';
+import 'package:keyvault/src/website_icon.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -307,10 +308,13 @@ void main() {
     expect(find.text('Mail'), findsOneWidget);
 
     final list = find.descendant(
-      of: find.byType(CustomScrollView),
+      of: find.byWidgetPredicate(
+        (widget) =>
+            widget is ListView && widget.scrollDirection == Axis.vertical,
+      ),
       matching: find.byType(Scrollable),
     );
-    final workVpn = find.widgetWithText(ListTile, 'Work VPN');
+    final workVpn = find.text('Work VPN');
     await tester.scrollUntilVisible(workVpn, 400, scrollable: list);
     for (var step = 0; step < 8; step++) {
       final dy = tester.getTopLeft(workVpn).dy;
@@ -334,10 +338,12 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Audit'));
     await tester.pump();
-    final auditList = find.descendant(
-      of: find.byType(ListView),
-      matching: find.byType(Scrollable),
-    );
+    final auditList = find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
     await tester.scrollUntilVisible(
       find.text('Password Generator'),
       200,
@@ -1536,7 +1542,10 @@ void main() {
         locale: const Locale('en'),
       );
       final itemScroll = find.descendant(
-        of: find.byType(CustomScrollView),
+        of: find.byWidgetPredicate(
+          (widget) =>
+              widget is ListView && widget.scrollDirection == Axis.vertical,
+        ),
         matching: find.byType(Scrollable),
       );
       await tester.scrollUntilVisible(
@@ -1544,7 +1553,7 @@ void main() {
         300,
         scrollable: itemScroll,
       );
-      await tester.drag(itemScroll, const Offset(0, -360));
+      await tester.drag(itemScroll.first, const Offset(0, -360));
       await tester.pump();
       await tester.tap(find.text('Visa'));
       await tester.pump();
@@ -2186,7 +2195,11 @@ void main() {
       expect(find.text('백업 잠금 해제'), findsOneWidget);
       expect(find.text('키 파일 추가(선택)'), findsOneWidget);
 
-      await _pump(tester, screenshot: 'import-sources', locale: const Locale('ko'));
+      await _pump(
+        tester,
+        screenshot: 'import-sources',
+        locale: const Locale('ko'),
+      );
       expect(find.text('KeePass / KeePassXC'), findsOneWidget);
       expect(find.text('암호화된 보관함(.kdbx)'), findsOneWidget);
 
@@ -3146,6 +3159,7 @@ class _FakeCore implements VaultCore {
       id: item.id,
       title: value('title'),
       subtitle: subtitle,
+      url: value('url'),
       category: item.category,
       favorite: item.favorite,
       hasTotp: value('totp').isNotEmpty,
@@ -3359,7 +3373,8 @@ class _FakeCore implements VaultCore {
 
   @override
   ImportInspectResult inspectImportFile(String source, Uint8List bytes) {
-    final encrypted = source == 'keepass' ||
+    final encrypted =
+        source == 'keepass' ||
         (bytes.isNotEmpty && bytes.first == 0x03) ||
         String.fromCharCodes(bytes.take(2)) == 'PK';
     return ImportInspectResult(
@@ -3443,9 +3458,11 @@ class _FakeCore implements VaultCore {
       throw Exception('invalid_input');
     }
     final today = DateTime.fromMillisecondsSinceEpoch(nowMs, isUtc: true);
-    final days = DateTime.utc(date.year, date.month, date.day)
-        .difference(DateTime.utc(today.year, today.month, today.day))
-        .inDays;
+    final days = DateTime.utc(
+      date.year,
+      date.month,
+      date.day,
+    ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
     return ExpiryStatus(
       expiresAt: expiresAt,
       daysRemaining: days,
@@ -3522,6 +3539,60 @@ class _FakeCore implements VaultCore {
   Uint8List buildSyncManifest(BigInt sessionId, int nowMs) {
     return Uint8List.fromList(const [0x4b, 0x56, 0x53, 0x4d, 2, 0]);
   }
+
+  @override
+  String? iconBareHost(String url) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) {
+      return null;
+    }
+    var rest = trimmed;
+    final scheme = rest.indexOf('://');
+    if (scheme >= 0) {
+      rest = rest.substring(scheme + 3);
+    }
+    final at = rest.indexOf('@');
+    if (at >= 0) {
+      rest = rest.substring(at + 1);
+    }
+    rest = rest.split(RegExp(r'[/?#]')).first;
+    final colon = rest.lastIndexOf(':');
+    if (colon > 0 && int.tryParse(rest.substring(colon + 1)) != null) {
+      rest = rest.substring(0, colon);
+    }
+    rest = rest.toLowerCase();
+    if (!rest.contains('.') ||
+        rest == 'localhost' ||
+        rest.endsWith('.local') ||
+        rest.endsWith('.internal') ||
+        rest.endsWith('.lan')) {
+      return null;
+    }
+    return rest;
+  }
+
+  @override
+  Future<Uint8List?> websiteIcon({
+    required String url,
+    required String cacheDir,
+    required bool allowNetwork,
+  }) async {
+    if (!allowNetwork) {
+      return websiteIconCache[url] ?? websiteIconCache[iconBareHost(url) ?? ''];
+    }
+    return websiteIconCache[url] ??
+        websiteIconCache[iconBareHost(url) ?? ''] ??
+        kTestIconPng;
+  }
+
+  @override
+  void clearIconCache(String cacheDir) {
+    websiteIconCache.clear();
+    clearedIconCache = true;
+  }
+
+  final Map<String, Uint8List> websiteIconCache = {};
+  bool clearedIconCache = false;
 }
 
 class _SavePicker extends FilePickerPlatform {

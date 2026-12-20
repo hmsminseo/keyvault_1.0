@@ -176,7 +176,10 @@ class _CoverGlanceState extends State<CoverGlance> {
                       SizedBox(
                         height: 48,
                         child: FilledButton.icon(
-                          onPressed: () => widget.controller.copy(primary.code),
+                          onPressed: () => widget.controller.copy(
+                            primary.code,
+                            kind: CopyKind.otp,
+                          ),
                           icon: const Icon(Icons.copy, size: 18),
                           label: Text(l10n.coverCopy),
                         ),
@@ -198,8 +201,10 @@ class _CoverGlanceState extends State<CoverGlance> {
                                 radius: 18,
                                 padding: const EdgeInsets.all(12),
                                 child: InkWell(
-                                  onTap: () =>
-                                      widget.controller.copy(favorites[i].code),
+                                  onTap: () => widget.controller.copy(
+                                    favorites[i].code,
+                                    kind: CopyKind.otp,
+                                  ),
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,

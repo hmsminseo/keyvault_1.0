@@ -84,6 +84,7 @@ class SettingsStore {
     this.expiryReminders = false,
     this.expiryLeadDays = 30,
     this.travelMode = false,
+    this.websiteIcons = false,
   });
 
   /// In-memory settings for tests and screenshots.
@@ -109,7 +110,8 @@ class SettingsStore {
       coverTwoFactorGlance = false,
       expiryReminders = false,
       expiryLeadDays = 30,
-      travelMode = false;
+      travelMode = false,
+      websiteIcons = false;
 
   /// Seconds before an idle vault locks. Zero means the next idle check.
   static const timeouts = <int>[0, 30, 60, 300, 900];
@@ -175,6 +177,9 @@ class SettingsStore {
   /// When true, only travel-safe items are shown.
   bool travelMode;
 
+  /// Fetch website icons. Off until the user opts in. Only bare domains are sent.
+  bool websiteIcons;
+
   static const expiryLeadChoices = <int>[7, 14, 30];
 
   static Future<SettingsStore> load() async {
@@ -212,6 +217,7 @@ class SettingsStore {
       expiryReminders: prefs.getBool('expiry_reminders') ?? false,
       expiryLeadDays: _leadDays(prefs.getInt('expiry_lead_days')),
       travelMode: prefs.getBool('travel_mode') ?? false,
+      websiteIcons: prefs.getBool('website_icons') ?? false,
       generator: GeneratorSettings(
         passphrase: prefs.getBool('gen_passphrase') ?? defaults.passphrase,
         length: prefs.getInt('gen_length') ?? defaults.length,
@@ -252,6 +258,7 @@ class SettingsStore {
     await prefs.setBool('expiry_reminders', expiryReminders);
     await prefs.setInt('expiry_lead_days', expiryLeadDays);
     await prefs.setBool('travel_mode', travelMode);
+    await prefs.setBool('website_icons', websiteIcons);
     if (folderName == null || folderName!.isEmpty) {
       await prefs.remove('folder_name');
     } else {
