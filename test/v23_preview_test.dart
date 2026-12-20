@@ -31,11 +31,25 @@ void main() {
         await material.load();
       });
 
+      Future<void> waitForIcons() async {
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 40));
+          if (find.byKey(const Key('item-badge-icon')).evaluate().isNotEmpty) {
+            break;
+          }
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 16)),
+          );
+        }
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+
       Future<void> shoot(
         String name, {
         required String screen,
         required bool light,
         Size size = const Size(412, 915),
+        bool waitIcons = false,
       }) async {
         await pumpKeyvaultForPreview(
           tester,
@@ -43,7 +57,11 @@ void main() {
           light: light,
           size: size,
         );
-        await tester.pump(const Duration(milliseconds: 400));
+        if (waitIcons) {
+          await waitForIcons();
+        } else {
+          await tester.pump(const Duration(milliseconds: 400));
+        }
         await _savePng(tester, '$dir/$name');
       }
 
@@ -72,6 +90,25 @@ void main() {
         screen: 'security',
         light: false,
         size: const Size(1280, 800),
+      );
+      await shoot(
+        'all_items_v23_dark_phone.png',
+        screen: 'list',
+        light: false,
+        waitIcons: true,
+      );
+      await shoot(
+        'all_items_v23_light_phone.png',
+        screen: 'list',
+        light: true,
+        waitIcons: true,
+      );
+      await shoot(
+        'all_items_v23_dark_desktop.png',
+        screen: 'list',
+        light: false,
+        size: const Size(1280, 800),
+        waitIcons: true,
       );
     },
     skip: (Platform.environment['KEYVAULT_V23_SHOTS'] ?? '').isEmpty,

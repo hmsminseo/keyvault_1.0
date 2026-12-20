@@ -65,7 +65,9 @@ void main() {
     expect((badge.decoration as BoxDecoration).shape, BoxShape.circle);
   });
 
-  testWidgets('cached website icons render in a circular badge', (tester) async {
+  testWidgets('cached website icons render in a circular badge', (
+    tester,
+  ) async {
     await pumpKeyvaultForPreview(tester, screenshot: 'list', light: false);
     await _waitForIcons(tester);
     expect(find.byKey(const Key('item-badge-icon')), findsWidgets);
@@ -80,6 +82,22 @@ void main() {
     );
     expect(backing.color, websiteIconBacking(Brightness.dark));
     expect(backing.color, isNot(KvColors.badgeLogin));
+    final image = tester.widget<RawImage>(
+      find.byKey(const Key('item-badge-icon')).first,
+    );
+    expect(image.fit, BoxFit.cover);
+    expect(image.width, 36);
+    expect(image.height, 36);
+    expect(
+      find.descendant(
+        of: find.ancestor(
+          of: find.byKey(const Key('item-badge-icon')).first,
+          matching: find.byType(ClipOval),
+        ),
+        matching: find.byType(Padding),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('search field text sits on the same centerline as the icon', (
@@ -91,10 +109,7 @@ void main() {
     final icon = tester.getRect(find.byIcon(Icons.search).first);
     expect(hint.center.dy, closeTo(icon.center.dy, 1.5));
     expect(field.center.dy, closeTo(icon.center.dy, 2));
-    await tester.enterText(
-      find.byKey(const Key('item-search-field')),
-      'Mail',
-    );
+    await tester.enterText(find.byKey(const Key('item-search-field')), 'Mail');
     await tester.pump();
     final typed = tester.getRect(find.text('Mail').first);
     expect(typed.center.dy, closeTo(icon.center.dy, 2));

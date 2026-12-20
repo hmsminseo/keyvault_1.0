@@ -487,12 +487,7 @@ class ItemListPage extends StatelessWidget {
     final dense =
         MediaQuery.sizeOf(context).width >= 430 &&
         MediaQuery.sizeOf(context).width < 600;
-    final groups = _groups(
-      rows,
-      letters,
-      controller.favoritesFirst,
-      l10n.favorite,
-    );
+    final groups = _groups(rows, letters, !audit, l10n.favorites);
     final chips = [
       (null, '${l10n.filterAll} ${controller.items.length}'),
       ('login', '${l10n.logins} ${controller.countCategory('login')}'),
@@ -2868,21 +2863,22 @@ typedef _Group = ({String header, List<ItemSummary> rows});
 List<_Group> _groups(
   List<ItemSummary> rows,
   bool letters,
-  bool favoritesFirst,
+  bool pinFavorites,
   String favorites,
 ) {
-  if (!letters) {
-    return [(header: '', rows: rows)];
-  }
-  if (favoritesFirst) {
-    final favorite = rows.where((row) => row.favorite).toList();
-    final rest = rows.where((row) => !row.favorite).toList();
-    return [
-      if (favorite.isNotEmpty) (header: favorites, rows: favorite),
-      ..._letters(rest),
-    ];
-  }
-  return _letters(rows);
+  final favorite = pinFavorites
+      ? rows.where((row) => row.favorite).toList()
+      : const <ItemSummary>[];
+  final rest = pinFavorites
+      ? rows.where((row) => !row.favorite).toList()
+      : rows;
+  final grouped = !letters
+      ? [if (rest.isNotEmpty) (header: '', rows: rest)]
+      : _letters(rest);
+  return [
+    if (favorite.isNotEmpty) (header: favorites, rows: favorite),
+    ...grouped,
+  ];
 }
 
 List<_Group> _letters(List<ItemSummary> rows) {

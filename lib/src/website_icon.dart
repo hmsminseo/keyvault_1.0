@@ -213,14 +213,13 @@ class _ItemBadgeState extends State<ItemBadge> {
       child: ClipOval(
         child: ColoredBox(
           color: backing,
-          child: Padding(
-            padding: const EdgeInsets.all(5),
-            child: RawImage(
-              key: const Key('item-badge-icon'),
-              image: image,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.medium,
-            ),
+          child: RawImage(
+            key: const Key('item-badge-icon'),
+            image: image,
+            width: 36,
+            height: 36,
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.medium,
           ),
         ),
       ),

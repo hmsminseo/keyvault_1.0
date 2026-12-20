@@ -36,4 +36,18 @@ void main() {
     expect(find.text('Emergency Recovery Key'), findsOneWidget);
     expect(find.text('Security'), findsNothing);
   });
+
+  testWidgets('all items pins a Favorites card and keeps each item once', (
+    tester,
+  ) async {
+    await pumpKeyvaultForPreview(tester, screenshot: 'list', light: false);
+    expect(find.text('Favorites'), findsOneWidget);
+    expect(find.text('Example Bank'), findsOneWidget);
+    expect(find.text('Mail'), findsOneWidget);
+    final favorites = tester.getTopLeft(find.text('Favorites'));
+    final bank = tester.getTopLeft(find.text('Example Bank'));
+    final visa = tester.getTopLeft(find.text('Visa'));
+    expect(favorites.dy, lessThan(bank.dy));
+    expect(bank.dy, lessThan(visa.dy));
+  });
 }
