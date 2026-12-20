@@ -732,5 +732,16 @@
   "importFileKeep": "Delete the export file yourself. This phone could not remove it.",
   "importPlaintextWarning": "The export is plaintext. Delete it when the import finishes.",
   "encryptedBitwarden": "Encrypted Bitwarden import is planned for later. Export an unencrypted JSON or CSV file.",
-  "importRejected": "Rejected"
+  "importRejected": "Rejected",
+  "coverLockedTitle": "Vault locked",
+  "coverPasswordsHidden": "Passwords hidden on cover",
+  "coverTouchFor2fa": "Touch sensor for 2FA",
+  "coverQuickCopy": "2FA Quick Copy",
+  "coverOneTimeCode": "One-time code",
+  "coverNoCodes": "No one-time codes saved",
+  "coverGlanceSetting": "Cover screen 2FA glance",
+  "coverGlanceHelp": "When the phone is folded shut, keep one-time codes on the cover. Passwords stay hidden. Off locks the vault.",
+  "flexReadOnly": "Read-only top · Flex mode",
+  "revealAction": "Reveal",
+  "coverCopy": "Copy"
 }

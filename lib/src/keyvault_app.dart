@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:keyvault/app_name.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
+import 'package:keyvault/src/adaptive_layout.dart';
 import 'package:keyvault/src/biometric_store.dart';
+import 'package:keyvault/src/cover_screen.dart';
 import 'package:keyvault/src/device_status.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/screens.dart';
@@ -10,6 +12,7 @@ import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:keyvault/src/vault_core.dart';
+import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/vault_pages.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,6 +58,7 @@ class KeyvaultApp extends StatefulWidget {
 class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
   late final VaultController _controller;
   final _navigatorKey = GlobalKey<NavigatorState>();
+  Size? _lastSize;
 
   @override
   void initState() {
@@ -104,6 +108,28 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
       return true;
     }
     return false;
+  }
+
+  @override
+  void didChangeMetrics() {
+    final view = WidgetsBinding.instance.platformDispatcher.views.first;
+    final size = view.physicalSize / view.devicePixelRatio;
+    final previous = _lastSize;
+    _lastSize = size;
+    if (previous == null) {
+      return;
+    }
+    final wasCover =
+        previous.width < kMiniCoverMaxWidth &&
+        previous.height < kMiniCoverMaxHeight;
+    final isCover =
+        size.width < kMiniCoverMaxWidth && size.height < kMiniCoverMaxHeight;
+    if (!wasCover &&
+        isCover &&
+        _controller.phase == VaultPhase.ready &&
+        !_controller.settings.coverTwoFactorGlance) {
+      _controller.lock();
+    }
   }
 
   @override
@@ -215,52 +241,80 @@ class _Home extends StatelessWidget {
           SystemNavigator.pop();
         }
       },
-      child: Stack(
-        children: [
-          switch (controller.phase) {
-            VaultPhase.loading => Scaffold(
-              body: Center(child: Text(l10n.working)),
-            ),
-            VaultPhase.welcome => WelcomeScreen(controller: controller),
-            VaultPhase.create => CreateVaultScreen(controller: controller),
-            VaultPhase.restore => RestoreScreen(controller: controller),
-            VaultPhase.unlock => UnlockScreen(controller: controller),
-            VaultPhase.biometric => BiometricOptInScreen(
-              controller: controller,
-            ),
-            VaultPhase.ready => _VaultShell(
-              controller: controller,
-              motion: motion,
-            ),
-          },
-          const Positioned(top: 0, left: 0, right: 0, child: TamperBanner()),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final spec = resolveAdaptive(
+            Size(constraints.maxWidth, constraints.maxHeight),
+            MediaQuery.displayFeaturesOf(context),
+          );
+          final cover =
+              spec.isMiniCover &&
+              (controller.phase == VaultPhase.unlock ||
+                  controller.phase == VaultPhase.ready);
+          return Stack(
+            children: [
+              if (cover)
+                CoverScreen(controller: controller)
+              else
+                switch (controller.phase) {
+                  VaultPhase.loading => Scaffold(
+                    body: Center(child: Text(l10n.working)),
+                  ),
+                  VaultPhase.welcome => WelcomeScreen(controller: controller),
+                  VaultPhase.create => CreateVaultScreen(
+                    controller: controller,
+                  ),
+                  VaultPhase.restore => RestoreScreen(controller: controller),
+                  VaultPhase.unlock => UnlockScreen(controller: controller),
+                  VaultPhase.biometric => BiometricOptInScreen(
+                    controller: controller,
+                  ),
+                  VaultPhase.ready => _VaultShell(
+                    controller: controller,
+                    motion: motion,
+                    spec: spec,
+                  ),
+                },
+              const Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: TamperBanner(),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
 class _VaultShell extends StatelessWidget {
-  const _VaultShell({required this.controller, required this.motion});
+  const _VaultShell({
+    required this.controller,
+    required this.motion,
+    required this.spec,
+  });
 
   final VaultController controller;
   final Duration motion;
+  final AdaptiveSpec spec;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final compact = width < 700;
-    final desktop = width >= 1100;
-    final showSecondary =
-        desktop ||
-        (!compact && controller.openItemId != null && !controller.adding);
-    // Pushed screens (add, edit, detail, and the other drills) are full screen
-    // on a phone. The floating bar stays on the four top-level tabs.
-    final showPhoneBar = compact && !controller.canBack;
+    final phone = spec.usesPhoneBar;
+    final showPhoneBar = phone && !controller.canBack;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? kReducedMotion
+        : motion;
+    if (spec.flexMode &&
+        (controller.openItemId != null || controller.showingGenerator)) {
+      return _FlexShell(controller: controller, spec: spec);
+    }
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      extendBody: showPhoneBar,
+      extendBody: showPhoneBar && !spec.isLargeSlab,
       appBar: AppBar(
         title: Text(vaultTitle(l10n, controller)),
         leading: controller.backStaysInApp
@@ -276,9 +330,12 @@ class _VaultShell extends StatelessWidget {
       body: _CopyToast(
         controller: controller,
         child: AnimatedSwitcher(
-          duration: motion,
+          duration: duration,
           switchInCurve: Curves.easeOutCubic,
           switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) {
+            return FadeTransition(opacity: animation, child: child);
+          },
           child: KeyedSubtree(
             key: ValueKey(
               '${controller.section.name}-${controller.canBack}-'
@@ -287,40 +344,246 @@ class _VaultShell extends StatelessWidget {
               '${controller.importPane.name}-'
               '${controller.auditKind}-${controller.showingGenerator}',
             ),
-            child: compact
+            child: phone
                 ? VaultBody(
                     controller: controller,
                     slot: VaultSlot.compact,
                     desktop: false,
+                    hideSearch: spec.isLargeSlab,
                   )
-                : Row(
-                    children: [
-                      _Rail(controller: controller),
-                      Expanded(
-                        child: VaultBody(
-                          controller: controller,
-                          slot: VaultSlot.primary,
-                          desktop: desktop,
-                        ),
-                      ),
-                      if (showSecondary) ...[
-                        const VerticalDivider(width: 1),
-                        Expanded(
-                          child: VaultBody(
-                            controller: controller,
-                            slot: VaultSlot.secondary,
-                            desktop: desktop,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                : _PaneRow(controller: controller, spec: spec),
           ),
         ),
       ),
       bottomNavigationBar: showPhoneBar
-          ? _PhoneBar(controller: controller)
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (spec.isLargeSlab &&
+                    controller.section == VaultSection.items &&
+                    !controller.canBack)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: ItemSearchField(
+                      controller: controller,
+                      showSort: true,
+                      hint: l10n.searchItems(controller.items.length),
+                    ),
+                  ),
+                _PhoneBar(controller: controller),
+              ],
+            )
           : null,
+    );
+  }
+}
+
+class _PaneRow extends StatelessWidget {
+  const _PaneRow({required this.controller, required this.spec});
+
+  final VaultController controller;
+  final AdaptiveSpec spec;
+
+  @override
+  Widget build(BuildContext context) {
+    if (spec.isTriPane) {
+      final folds = spec.verticalFolds;
+      final leftGutter = hingeGutter(
+        folds.isEmpty ? null : folds.first,
+        kTriHingeGutter,
+      );
+      final rightGutter = hingeGutter(
+        folds.length > 1 ? folds[1] : null,
+        kTriHingeGutter,
+      );
+      return Row(
+        children: [
+          SizedBox(width: 360, child: _Rail(controller: controller)),
+          SizedBox(width: leftGutter),
+          SizedBox(
+            width: 400,
+            child: VaultBody(
+              controller: controller,
+              slot: VaultSlot.primary,
+              desktop: true,
+            ),
+          ),
+          SizedBox(width: rightGutter),
+          Expanded(
+            child: VaultBody(
+              controller: controller,
+              slot: VaultSlot.secondary,
+              desktop: true,
+            ),
+          ),
+        ],
+      );
+    }
+    final fold = spec.verticalFolds.isEmpty ? null : spec.verticalFolds.first;
+    final gutter = hingeGutter(fold, kDualHingeGutter);
+    final leftWidth = fold == null
+        ? (spec.size.width - gutter) / 2
+        : fold.bounds.left;
+    return Row(
+      children: [
+        SizedBox(
+          width: leftWidth,
+          child: VaultBody(
+            controller: controller,
+            slot: VaultSlot.primary,
+            desktop: false,
+          ),
+        ),
+        SizedBox(width: gutter),
+        Expanded(
+          child: VaultBody(
+            controller: controller,
+            slot: VaultSlot.secondary,
+            desktop: false,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FlexShell extends StatelessWidget {
+  const _FlexShell({required this.controller, required this.spec});
+
+  final VaultController controller;
+  final AdaptiveSpec spec;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final feature = spec.flexFeature!;
+    final topHeight = (feature.bounds.top - kFlexPaneInset).clamp(
+      80.0,
+      spec.size.height,
+    );
+    final bottomTop = feature.bounds.bottom + kFlexPaneInset;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Column(
+        children: [
+          SizedBox(
+            height: topHeight,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    l10n.flexReadOnly,
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: controller.showingGenerator
+                        ? GeneratorPage(controller: controller)
+                        : ItemDetailPage(
+                            controller: controller,
+                            readOnly: true,
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(height: (bottomTop - topHeight).clamp(kFlexHingeGutter, 80)),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (controller.openItemId != null) ...[
+                    KvFilledButton(
+                      label: l10n.copyCode,
+                      icon: Icons.copy,
+                      onPressed: () {
+                        final item = controller.readOpenItem(
+                          includeSecrets: true,
+                        );
+                        if (item == null) {
+                          return;
+                        }
+                        final secret = fieldValue(item, 'totp');
+                        if (secret.isEmpty) {
+                          return;
+                        }
+                        try {
+                          controller.copy(controller.totp(secret).code);
+                        } catch (_) {}
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: () {
+                        final id = controller.openItemId;
+                        if (id == null) {
+                          return;
+                        }
+                        final secret = controller.readSecret(id, 'password');
+                        if (secret != null) {
+                          controller.copy(secret);
+                        }
+                      },
+                      child: Text(l10n.copyPassword),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              final item = controller.readOpenItem();
+                              if (item == null) {
+                                return;
+                              }
+                              controller.copy(fieldValue(item, 'username'));
+                            },
+                            child: Text(l10n.copyUsername),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              controller.revealPassword =
+                                  !controller.revealPassword;
+                              controller.refreshVisible();
+                            },
+                            child: Text(l10n.revealAction),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const Spacer(),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: controller.handleBack,
+                          child: Text(l10n.allItems),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: controller.lock,
+                          child: Text(l10n.lockNow),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -577,10 +840,22 @@ Future<void> _openAddSheet(
   BuildContext context,
   VaultController controller,
 ) async {
+  final spec = resolveAdaptive(
+    MediaQuery.sizeOf(context),
+    MediaQuery.displayFeaturesOf(context),
+  );
+  final paneWidth = spec.isTriPane
+      ? 400.0
+      : spec.isDualPane
+      ? (spec.verticalFolds.isEmpty
+            ? spec.size.width / 2
+            : spec.verticalFolds.first.bounds.left)
+      : spec.size.width;
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
+    constraints: BoxConstraints(maxWidth: paneWidth),
     barrierColor: Theme.of(context).brightness == Brightness.dark
         ? KvColors.scrimDark
         : KvColors.scrimLight,

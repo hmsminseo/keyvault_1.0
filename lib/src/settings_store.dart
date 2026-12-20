@@ -73,6 +73,7 @@ class SettingsStore {
     this.autoSync = false,
     this.folderName,
     this.folderUri,
+    this.coverTwoFactorGlance = false,
   });
 
   /// In-memory settings for tests and screenshots.
@@ -94,7 +95,8 @@ class SettingsStore {
       generator = GeneratorSettings.defaults(),
       persist = false,
       biometricAsked = false,
-      autoSync = false;
+      autoSync = false,
+      coverTwoFactorGlance = false;
 
   /// Seconds before an idle vault locks. Zero means the next idle check.
   static const timeouts = <int>[0, 30, 60, 300, 900];
@@ -148,6 +150,9 @@ class SettingsStore {
   /// Persistable SAF tree URI. Null when folder sync is off.
   String? folderUri;
 
+  /// When true, folding a Flip shut keeps a 2FA glance instead of locking.
+  bool coverTwoFactorGlance;
+
   static Future<SettingsStore> load() async {
     final prefs = await SharedPreferences.getInstance();
     final language = prefs.getString('language');
@@ -179,6 +184,7 @@ class SettingsStore {
       autoSync: prefs.getBool('auto_sync') ?? false,
       folderName: prefs.getString('folder_name'),
       folderUri: prefs.getString('folder_uri'),
+      coverTwoFactorGlance: prefs.getBool('cover_2fa_glance') ?? false,
       generator: GeneratorSettings(
         passphrase: prefs.getBool('gen_passphrase') ?? defaults.passphrase,
         length: prefs.getInt('gen_length') ?? defaults.length,
@@ -215,6 +221,7 @@ class SettingsStore {
     await prefs.setInt('audit_max_age_days', auditMaxAgeDays);
     await prefs.setBool('biometric_asked', biometricAsked);
     await prefs.setBool('auto_sync', autoSync);
+    await prefs.setBool('cover_2fa_glance', coverTwoFactorGlance);
     if (folderName == null || folderName!.isEmpty) {
       await prefs.remove('folder_name');
     } else {

@@ -176,11 +176,13 @@ class VaultBody extends StatelessWidget {
     required this.controller,
     required this.slot,
     required this.desktop,
+    this.hideSearch = false,
   });
 
   final VaultController controller;
   final VaultSlot slot;
   final bool desktop;
+  final bool hideSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -188,12 +190,34 @@ class VaultBody extends StatelessWidget {
       if (controller.openItemId != null && !controller.adding) {
         return ItemDetailPage(controller: controller);
       }
+      if (controller.showingGenerator) {
+        return GeneratorPage(controller: controller);
+      }
+      if (controller.auditKind != null) {
+        if (onlineAudits.contains(controller.auditKind)) {
+          return _OnlineLater(kind: controller.auditKind!);
+        }
+        return ItemListPage(
+          controller: controller,
+          audit: true,
+          showSort: false,
+        );
+      }
+      if (controller.settingsPage == SettingsPage.importPasswords) {
+        return ImportPage(controller: controller);
+      }
+      if (controller.settingsPage != null) {
+        return SettingsPageBody(controller: controller);
+      }
       return _Hint(controller: controller);
     }
     final preferList =
         slot == VaultSlot.primary &&
-        controller.openItemId != null &&
-        !controller.adding;
+        !controller.adding &&
+        (controller.openItemId != null ||
+            controller.showingGenerator ||
+            controller.auditKind != null ||
+            controller.settingsPage != null);
     return _stack(preferList: preferList);
   }
 
@@ -228,7 +252,12 @@ class VaultBody extends StatelessWidget {
     }
     if ((controller.categoryFilter != null || controller.tagFilter != null) &&
         !preferList) {
-      return ItemListPage(controller: controller, audit: false, showSort: true);
+      return ItemListPage(
+        controller: controller,
+        audit: false,
+        showSort: true,
+        hideSearch: hideSearch,
+      );
     }
     if (preferList) {
       if (controller.auditKind != null &&
@@ -239,13 +268,24 @@ class VaultBody extends StatelessWidget {
           showSort: false,
         );
       }
-      return ItemListPage(controller: controller, audit: false, showSort: true);
+      return switch (controller.section) {
+        VaultSection.items => ItemListPage(
+          controller: controller,
+          audit: false,
+          showSort: true,
+          hideSearch: hideSearch,
+        ),
+        VaultSection.browse => BrowsePage(controller: controller),
+        VaultSection.audit => AuditPage(controller: controller),
+        VaultSection.settings => SettingsMenu(controller: controller),
+      };
     }
     return switch (controller.section) {
       VaultSection.items => ItemListPage(
         controller: controller,
         audit: false,
         showSort: true,
+        hideSearch: hideSearch,
       ),
       VaultSection.browse => BrowsePage(controller: controller),
       VaultSection.audit => AuditPage(controller: controller),
@@ -376,11 +416,13 @@ class ItemListPage extends StatelessWidget {
     required this.controller,
     required this.audit,
     required this.showSort,
+    this.hideSearch = false,
   });
 
   final VaultController controller;
   final bool audit;
   final bool showSort;
+  final bool hideSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -405,7 +447,7 @@ class ItemListPage extends StatelessWidget {
     ];
     return Column(
       children: [
-        if (!audit)
+        if (!hideSearch && !audit)
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 0),
             child: Row(
@@ -425,7 +467,7 @@ class ItemListPage extends StatelessWidget {
               ],
             ),
           )
-        else
+        else if (!hideSearch)
           ItemSearchField(controller: controller, showSort: showSort),
         if (!audit)
           SizedBox(
@@ -451,7 +493,12 @@ class ItemListPage extends StatelessWidget {
           ),
         Expanded(
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
+            padding: EdgeInsetsDirectional.fromSTEB(
+              16,
+              8,
+              16,
+              hideSearch ? 8 : 0,
+            ),
             child: GlassPanel(
               blur: false,
               radius: 22,
@@ -471,6 +518,7 @@ class ItemListPage extends StatelessWidget {
                 child: rows.isEmpty
                     ? _EmptyVault(controller: controller, audit: audit)
                     : CustomScrollView(
+                        controller: audit ? null : controller.listScroll,
                         slivers: [
                           for (final group in groups) ...[
                             if (group.header.isNotEmpty)
@@ -494,7 +542,9 @@ class ItemListPage extends StatelessWidget {
                           ],
                           SliverPadding(
                             padding: EdgeInsets.only(
-                              bottom: 88 + MediaQuery.paddingOf(context).bottom,
+                              bottom:
+                                  (hideSearch ? 168 : 88) +
+                                  MediaQuery.paddingOf(context).bottom,
                             ),
                           ),
                         ],
@@ -1743,9 +1793,14 @@ class _CopyTile extends StatelessWidget {
 }
 
 class ItemDetailPage extends StatefulWidget {
-  const ItemDetailPage({super.key, required this.controller});
+  const ItemDetailPage({
+    super.key,
+    required this.controller,
+    this.readOnly = false,
+  });
 
   final VaultController controller;
+  final bool readOnly;
 
   @override
   State<ItemDetailPage> createState() => _ItemDetailPageState();
@@ -1834,51 +1889,77 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                 ],
               ),
             ),
-            IconButton(
-              tooltip: l10n.favorite,
-              onPressed: controller.toggleFavorite,
-              icon: Icon(item.favorite ? Icons.star : Icons.star_border),
+            if (!widget.readOnly)
+              IconButton(
+                tooltip: l10n.favorite,
+                onPressed: controller.toggleFavorite,
+                icon: Icon(item.favorite ? Icons.star : Icons.star_border),
+              ),
+          ],
+        ),
+        if (widget.readOnly && code != null) ...[
+          const SizedBox(height: 16),
+          GlassPanel(
+            radius: 18,
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l10n.coverOneTimeCode),
+                      Text(
+                        code.code,
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                    ],
+                  ),
+                ),
+                Text('${code.secondsRemaining}'),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
         const SizedBox(height: 16),
-        Row(
-          children: [
-            if (fieldValue(item, 'username').isNotEmpty)
-              Expanded(
-                child: _CopyTile(
-                  icon: Icons.person_outline,
-                  label: l10n.copyUsername,
-                  onTap: () => controller.copy(fieldValue(item, 'username')),
+        if (!widget.readOnly)
+          Row(
+            children: [
+              if (fieldValue(item, 'username').isNotEmpty)
+                Expanded(
+                  child: _CopyTile(
+                    icon: Icons.person_outline,
+                    label: l10n.copyUsername,
+                    onTap: () => controller.copy(fieldValue(item, 'username')),
+                  ),
                 ),
-              ),
-            if (fieldValue(item, 'password').isNotEmpty) ...[
-              const SizedBox(width: 8),
-              Expanded(
-                child: _CopyTile(
-                  icon: Icons.password,
-                  label: l10n.copyPassword,
-                  onTap: () async {
-                    final value =
-                        controller.readSecret(item.id, 'password') ?? '';
-                    await controller.copy(value);
-                  },
+              if (fieldValue(item, 'password').isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _CopyTile(
+                    icon: Icons.password,
+                    label: l10n.copyPassword,
+                    onTap: () async {
+                      final value =
+                          controller.readSecret(item.id, 'password') ?? '';
+                      await controller.copy(value);
+                    },
+                  ),
                 ),
-              ),
+              ],
+              if (code != null) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _CopyTile(
+                    icon: Icons.timer_outlined,
+                    label: l10n.copyCode,
+                    detail: code.code,
+                    onTap: () => controller.copy(code!.code),
+                  ),
+                ),
+              ],
             ],
-            if (code != null) ...[
-              const SizedBox(width: 8),
-              Expanded(
-                child: _CopyTile(
-                  icon: Icons.timer_outlined,
-                  label: l10n.copyCode,
-                  detail: code.code,
-                  onTap: () => controller.copy(code!.code),
-                ),
-              ),
-            ],
-          ],
-        ),
+          ),
         if (reusedTitle != null) ...[
           const SizedBox(height: 12),
           KvBanner(
@@ -1907,7 +1988,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                 _DetailMetaRow(label: l10n.tags, value: item.tags.join(' · ')),
                 _DetailHairline(),
               ],
-              if (item.category == 'login' || item.category == 'password') ...[
+              if (!widget.readOnly &&
+                  (item.category == 'login' ||
+                      item.category == 'password')) ...[
                 _DetailMetaRow(
                   label: l10n.passwordHistory,
                   value: controller.openPasswordHistory().isEmpty
@@ -1920,34 +2003,37 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                 ),
                 _DetailHairline(),
               ],
-              _DetailMetaRow(
-                label: l10n.shareWithContact,
-                value: l10n.shareWithContactHelp,
-                trailing: Icon(kvForward(context)),
-                onTap: controller.openSharing,
-              ),
+              if (!widget.readOnly)
+                _DetailMetaRow(
+                  label: l10n.shareWithContact,
+                  value: l10n.shareWithContactHelp,
+                  trailing: Icon(kvForward(context)),
+                  onTap: controller.openSharing,
+                ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton.tonal(
-                onPressed: controller.beginEdit,
-                child: Text(l10n.editItem),
+        if (!widget.readOnly) ...[
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonal(
+                  onPressed: controller.beginEdit,
+                  child: Text(l10n.editItem),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            TextButton(
-              onPressed: () => _confirmDelete(context),
-              child: Text(
-                l10n.deleteLogin,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              const SizedBox(width: 12),
+              TextButton(
+                onPressed: () => _confirmDelete(context),
+                child: Text(
+                  l10n.deleteLogin,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -1970,7 +2056,10 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         (field.key == 'password' ||
             field.key == 'cvv' ||
             field.key == 'number');
-    final hidden = mask && (field.key != 'password' || !_reveal);
+    final revealed = widget.readOnly
+        ? widget.controller.revealPassword
+        : _reveal;
+    final hidden = mask && (field.key != 'password' || !revealed);
     final shown = switch (field.key) {
       'password' => hidden ? field.value : (_password ?? field.value),
       'cvv' when hidden => '•••',
@@ -2014,7 +2103,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
               ],
             ),
           ),
-          if (field.key == 'password')
+          if (!widget.readOnly && field.key == 'password')
             IconButton(
               tooltip: _reveal ? l10n.hidePassword : l10n.showPassword,
               onPressed: () {
@@ -2030,7 +2119,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
               },
               icon: Icon(_reveal ? Icons.visibility_off : Icons.visibility),
             ),
-          if (field.key == 'username' || field.key == 'password')
+          if (!widget.readOnly &&
+              (field.key == 'username' || field.key == 'password'))
             IconButton(
               tooltip: field.key == 'username'
                   ? l10n.copyUsername

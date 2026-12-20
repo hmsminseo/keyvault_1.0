@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:keyvault/src/vault_pages.dart';
 
 import 'widget_test.dart' show pumpKeyvaultForPreview;
@@ -38,12 +39,16 @@ void main() {
         required bool light,
         Locale locale = const Locale('en'),
         bool openHistory = false,
+        Size size = const Size(412, 915),
+        List<ui.DisplayFeature> displayFeatures = const [],
       }) async {
         await pumpKeyvaultForPreview(
           tester,
           screenshot: screen,
           light: light,
           locale: locale,
+          size: size,
+          displayFeatures: displayFeatures,
         );
         if (openHistory) {
           final history = find.text(
@@ -56,6 +61,14 @@ void main() {
           expect(find.byType(PasswordHistorySheet), findsOneWidget);
         }
         await tester.pump(const Duration(milliseconds: 400));
+        final markContext = tester.element(find.byType(MaterialApp));
+        await tester.runAsync(() {
+          return precacheImage(
+            const AssetImage('assets/brand/c3_key_shield.png'),
+            markContext,
+          );
+        });
+        await tester.pump();
         await _savePng(tester, '$dir/$name');
       }
 
@@ -129,6 +142,88 @@ void main() {
         'v19-sync-connected-light-en.png',
         screen: 'sync-connected',
         light: true,
+      );
+      await shoot(
+        'v19-fold-mini-cover-dark-en.png',
+        screen: 'fold-cover-locked',
+        light: false,
+        size: const Size(360, 340),
+      );
+      await shoot(
+        'v19-fold-mini-cover-2fa-dark-en.png',
+        screen: 'fold-cover-2fa',
+        light: false,
+        size: const Size(360, 340),
+      );
+      await shoot(
+        'v19-fold-flex-dark-en.png',
+        screen: 'detail',
+        light: false,
+        size: const Size(412, 980),
+        displayFeatures: const [
+          ui.DisplayFeature(
+            bounds: Rect.fromLTWH(0, 476, 412, 28),
+            type: ui.DisplayFeatureType.hinge,
+            state: ui.DisplayFeatureState.postureHalfOpened,
+          ),
+        ],
+      );
+      await shoot(
+        'v19-fold-ultra-dark-en.png',
+        screen: 'list',
+        light: false,
+        size: const Size(440, 956),
+      );
+      await shoot(
+        'v19-fold-ultra-light-en.png',
+        screen: 'list',
+        light: true,
+        size: const Size(440, 956),
+      );
+      await shoot(
+        'v19-fold-dual-dark-en.png',
+        screen: 'detail',
+        light: false,
+        size: const Size(840, 904),
+        displayFeatures: const [
+          ui.DisplayFeature(
+            bounds: Rect.fromLTWH(406, 0, 28, 904),
+            type: ui.DisplayFeatureType.hinge,
+            state: ui.DisplayFeatureState.postureFlat,
+          ),
+        ],
+      );
+      await shoot(
+        'v19-fold-dual-dark-ko.png',
+        screen: 'detail',
+        light: false,
+        locale: const Locale('ko'),
+        size: const Size(840, 904),
+        displayFeatures: const [
+          ui.DisplayFeature(
+            bounds: Rect.fromLTWH(406, 0, 28, 904),
+            type: ui.DisplayFeatureType.hinge,
+            state: ui.DisplayFeatureState.postureFlat,
+          ),
+        ],
+      );
+      await shoot(
+        'v19-fold-tri-dark-en.png',
+        screen: 'detail',
+        light: false,
+        size: const Size(1180, 880),
+        displayFeatures: const [
+          ui.DisplayFeature(
+            bounds: Rect.fromLTWH(360, 0, 24, 880),
+            type: ui.DisplayFeatureType.hinge,
+            state: ui.DisplayFeatureState.postureFlat,
+          ),
+          ui.DisplayFeature(
+            bounds: Rect.fromLTWH(784, 0, 24, 880),
+            type: ui.DisplayFeatureType.hinge,
+            state: ui.DisplayFeatureState.postureFlat,
+          ),
+        ],
       );
     },
     skip: (Platform.environment['KEYVAULT_V19_SHOTS'] ?? '').isEmpty,

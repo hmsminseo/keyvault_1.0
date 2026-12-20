@@ -2616,20 +2616,24 @@ Future<void> pumpKeyvaultForPreview(
   required String screenshot,
   required bool light,
   Locale locale = const Locale('en'),
+  Size size = const Size(412, 915),
+  List<ui.DisplayFeature> displayFeatures = const [],
 }) {
   final vaultFile = File('/tmp/keyvault-widget-test-missing.keyvault');
-  if (screenshot == 'unlock') {
+  if (screenshot == 'unlock' || screenshot == 'fold-cover-locked') {
     vaultFile.writeAsStringSync('lock');
   } else if (vaultFile.existsSync()) {
     vaultFile.deleteSync();
   }
   return _pump(
     tester,
-    screenshot: screenshot,
+    screenshot: screenshot == 'fold-cover-locked' ? 'unlock' : screenshot,
     lightOnly: false,
     liquidGlass: true,
     light: light,
     locale: locale,
+    size: size,
+    displayFeatures: displayFeatures,
   );
 }
 
@@ -2641,6 +2645,7 @@ Future<void> _pump(
   double textScale = 1,
   TextDirection? direction,
   Size size = const Size(412, 915),
+  List<ui.DisplayFeature> displayFeatures = const [],
   bool lightOnly = true,
   bool liquidGlass = false,
   bool light = false,
@@ -2653,9 +2658,11 @@ Future<void> _pump(
   await tester.binding.setSurfaceSize(size);
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
+  tester.view.displayFeatures = displayFeatures;
   addTearDown(() {
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
+    tester.view.resetDisplayFeatures();
     tester.binding.setSurfaceSize(null);
   });
   final vaultFile = File('/tmp/keyvault-widget-test-missing.keyvault');

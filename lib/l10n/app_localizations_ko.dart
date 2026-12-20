@@ -1692,4 +1692,38 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get importRejected => '거부';
+
+  @override
+  String get coverLockedTitle => '보관함 잠김';
+
+  @override
+  String get coverPasswordsHidden => '커버에서는 비밀번호를 숨깁니다';
+
+  @override
+  String get coverTouchFor2fa => '2FA를 위해 센서를 터치하세요';
+
+  @override
+  String get coverQuickCopy => '2FA 빠른 복사';
+
+  @override
+  String get coverOneTimeCode => '일회용 코드';
+
+  @override
+  String get coverNoCodes => '저장된 일회용 코드가 없습니다';
+
+  @override
+  String get coverGlanceSetting => '커버 화면 2FA 보기';
+
+  @override
+  String get coverGlanceHelp =>
+      '휴대폰을 접으면 커버에 일회용 코드만 남깁니다. 비밀번호는 숨깁니다. 끄면 보관함이 잠깁니다.';
+
+  @override
+  String get flexReadOnly => '읽기 전용 위쪽 · Flex 모드';
+
+  @override
+  String get revealAction => '보기';
+
+  @override
+  String get coverCopy => '복사';
 }

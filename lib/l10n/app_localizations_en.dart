@@ -1748,4 +1748,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importRejected => 'Rejected';
+
+  @override
+  String get coverLockedTitle => 'Vault locked';
+
+  @override
+  String get coverPasswordsHidden => 'Passwords hidden on cover';
+
+  @override
+  String get coverTouchFor2fa => 'Touch sensor for 2FA';
+
+  @override
+  String get coverQuickCopy => '2FA Quick Copy';
+
+  @override
+  String get coverOneTimeCode => 'One-time code';
+
+  @override
+  String get coverNoCodes => 'No one-time codes saved';
+
+  @override
+  String get coverGlanceSetting => 'Cover screen 2FA glance';
+
+  @override
+  String get coverGlanceHelp =>
+      'When the phone is folded shut, keep one-time codes on the cover. Passwords stay hidden. Off locks the vault.';
+
+  @override
+  String get flexReadOnly => 'Read-only top · Flex mode';
+
+  @override
+  String get revealAction => 'Reveal';
+
+  @override
+  String get coverCopy => 'Copy';
 }

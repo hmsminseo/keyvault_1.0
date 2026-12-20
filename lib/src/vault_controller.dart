@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/biometric_store.dart';
+import 'package:keyvault/src/cover_screen.dart';
 import 'package:keyvault/src/folder_sync.dart' as folder;
 import 'package:keyvault/src/secure_screen.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
@@ -65,6 +66,7 @@ class VaultController {
   final String vaultPath;
 
   final List<void Function()> _listeners = [];
+  final ScrollController listScroll = ScrollController();
   VaultPhase phase = VaultPhase.loading;
   VaultSection section = VaultSection.items;
   SettingsPage? settingsPage;
@@ -391,6 +393,7 @@ class VaultController {
     if (id != null) {
       core.lock(id);
     }
+    listScroll.dispose();
   }
 
   void bumpActivity() {
@@ -1440,6 +1443,32 @@ class VaultController {
     return core.generatePassphrase(words, separator);
   }
 
+  List<CoverTotpRow> coverTotpRows() {
+    final rows = <CoverTotpRow>[];
+    final ordered = [
+      ...items.where((item) => item.favorite && item.hasTotp),
+      ...items.where((item) => item.hasTotp && !item.favorite),
+    ];
+    for (final item in ordered) {
+      final secret = readSecret(item.id, 'totp') ?? '';
+      if (secret.isEmpty) {
+        continue;
+      }
+      try {
+        final view = totp(secret);
+        rows.add(
+          CoverTotpRow(
+            title: item.title,
+            code: view.code,
+            period: view.period,
+            secondsRemaining: view.secondsRemaining,
+          ),
+        );
+      } catch (_) {}
+    }
+    return rows;
+  }
+
   TotpView totp(String secret) {
     final seconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     return core.totpNow(secret, seconds);
@@ -1766,6 +1795,7 @@ class VaultController {
       'import-sources' ||
       'import-preview' ||
       'import-done' => VaultSection.settings,
+      'fold-cover-2fa' => VaultSection.items,
       _ => VaultSection.items,
     };
     if (screen == 'about') {
@@ -1842,6 +1872,45 @@ class VaultController {
           skipped: 2,
         );
         importFileDeleted = true;
+      }
+    }
+    if (screen == 'fold-cover-2fa') {
+      settings.coverTwoFactorGlance = true;
+      final id = sessionId;
+      if (id != null) {
+        for (final row in items) {
+          if (row.title != 'Example Bank' && row.title != 'Mail') {
+            continue;
+          }
+          final item = core.getItem(id, row.id);
+          core.saveItem(
+            id,
+            ItemInput(
+              id: row.id,
+              category: item.category,
+              favorite: true,
+              auditExcluded: item.auditExcluded,
+              tags: item.tags,
+              fields: [
+                for (final field in item.fields)
+                  FieldValue(
+                    key: field.key,
+                    value: field.key == 'totp'
+                        ? 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
+                        : field.value,
+                    sensitive: field.sensitive,
+                  ),
+                if (!item.fields.any((field) => field.key == 'totp'))
+                  const FieldValue(
+                    key: 'totp',
+                    value: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+                    sensitive: true,
+                  ),
+              ],
+            ),
+          );
+        }
+        await _reload();
       }
     }
     if (screen == 'generator') {

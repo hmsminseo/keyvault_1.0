@@ -3292,6 +3292,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Rejected'**
   String get importRejected;
+
+  /// No description provided for @coverLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault locked'**
+  String get coverLockedTitle;
+
+  /// No description provided for @coverPasswordsHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords hidden on cover'**
+  String get coverPasswordsHidden;
+
+  /// No description provided for @coverTouchFor2fa.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch sensor for 2FA'**
+  String get coverTouchFor2fa;
+
+  /// No description provided for @coverQuickCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'2FA Quick Copy'**
+  String get coverQuickCopy;
+
+  /// No description provided for @coverOneTimeCode.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time code'**
+  String get coverOneTimeCode;
+
+  /// No description provided for @coverNoCodes.
+  ///
+  /// In en, this message translates to:
+  /// **'No one-time codes saved'**
+  String get coverNoCodes;
+
+  /// No description provided for @coverGlanceSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover screen 2FA glance'**
+  String get coverGlanceSetting;
+
+  /// No description provided for @coverGlanceHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'When the phone is folded shut, keep one-time codes on the cover. Passwords stay hidden. Off locks the vault.'**
+  String get coverGlanceHelp;
+
+  /// No description provided for @flexReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only top · Flex mode'**
+  String get flexReadOnly;
+
+  /// No description provided for @revealAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal'**
+  String get revealAction;
+
+  /// No description provided for @coverCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get coverCopy;
 }
 
 class _AppLocalizationsDelegate

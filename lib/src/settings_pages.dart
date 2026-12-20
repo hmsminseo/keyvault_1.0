@@ -366,6 +366,17 @@ class SettingsPageBody extends StatelessWidget {
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
+          title: Text(l10n.coverGlanceSetting),
+          subtitle: Text(l10n.coverGlanceHelp),
+          value: settings.coverTwoFactorGlance,
+          onChanged: (value) {
+            settings.coverTwoFactorGlance = value;
+            settings.save();
+            controller.refreshVisible();
+          },
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
           title: Text(l10n.biometric),
           value: settings.biometricEnabled,
           onChanged: (value) => controller.setBiometric(
