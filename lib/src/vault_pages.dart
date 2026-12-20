@@ -1613,6 +1613,68 @@ class _PreviewKeyboard extends StatelessWidget {
   }
 }
 
+class _DetailHairline extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Divider(
+      height: 1,
+      thickness: 1,
+      indent: 16,
+      endIndent: 16,
+      color: Theme.of(context).colorScheme.outlineVariant,
+    );
+  }
+}
+
+class _DetailMetaRow extends StatelessWidget {
+  const _DetailMetaRow({
+    required this.label,
+    required this.value,
+    this.trailing,
+    this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 12, 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    value,
+                    style: Theme.of(context).textTheme.bodyLarge
+                        ?.copyWith(fontSize: 16),
+                  ),
+                ],
+              ),
+            ),
+            ?trailing,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _CopyTile extends StatelessWidget {
   const _CopyTile({
     required this.icon,
@@ -1647,11 +1709,18 @@ class _CopyTile extends StatelessWidget {
                 else
                   Icon(icon),
                 const SizedBox(height: 4),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface,
+                      fontSize: 12,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -1817,16 +1886,17 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                     field.key != 'totp' &&
                     field.key != 'android_package' &&
                     field.key != 'android_cert' &&
-                    field.value.isNotEmpty)
+                    field.value.isNotEmpty) ...[
                   _valueRow(context, l10n, field),
-              if (item.tags.isNotEmpty)
-                ListTile(
-                  title: Text(l10n.tags),
-                  subtitle: Text(item.tags.join(' · ')),
-                ),
-              ListTile(
-                title: Text(l10n.shareWithContact),
-                subtitle: Text(l10n.shareWithContactHelp),
+                  _DetailHairline(),
+                ],
+              if (item.tags.isNotEmpty) ...[
+                _DetailMetaRow(label: l10n.tags, value: item.tags.join(' · ')),
+                _DetailHairline(),
+              ],
+              _DetailMetaRow(
+                label: l10n.shareWithContact,
+                value: l10n.shareWithContactHelp,
                 trailing: Icon(kvForward(context)),
                 onTap: controller.openSharing,
               ),
@@ -1881,8 +1951,14 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
       'number' when hidden => _maskCard(field.value),
       _ => field.value,
     };
+    final secret =
+        field.key == 'password' ||
+        field.key == 'username' ||
+        field.key == 'url' ||
+        field.key == 'number' ||
+        field.key == 'cvv';
     return Padding(
-      padding: const EdgeInsetsDirectional.only(bottom: 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 8, 12),
       child: Row(
         children: [
           Expanded(
@@ -1891,9 +1967,24 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
               children: [
                 Text(
                   fieldLabel(l10n, field.key),
-                  style: Theme.of(context).textTheme.labelLarge,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 12.5,
+                  ),
                 ),
-                Text(shown),
+                const SizedBox(height: 2),
+                Directionality(
+                  textDirection: secret
+                      ? TextDirection.ltr
+                      : Directionality.of(context),
+                  child: Text(
+                    shown,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      fontSize: 16,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
