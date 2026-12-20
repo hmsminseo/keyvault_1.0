@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:keyvault/app_name.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
@@ -695,7 +696,7 @@ class _HexBlocks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodyLarge?.copyWith(
-      fontFamily: 'monospace',
+      fontFamily: 'KeyvaultMono',
       fontFamilyFallback: const ['KeyvaultSans'],
       letterSpacing: 0.6,
       fontWeight: FontWeight.w600,
@@ -793,31 +794,10 @@ class _VerifyBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: verified ? scheme.outlineVariant : scheme.outline,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            verified ? Icons.check : Icons.info_outline,
-            size: 14,
-            color: scheme.onSurface,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            verified ? l10n.sharingVerified : l10n.sharingNotVerified,
-            style: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(color: scheme.onSurface),
-          ),
-        ],
-      ),
+    return StatusPill(
+      label: verified ? l10n.sharingVerified : l10n.sharingNotVerified,
+      tone: verified ? StatusTone.ok : StatusTone.warn,
+      icon: verified ? Icons.check : Icons.warning_amber_rounded,
     );
   }
 }

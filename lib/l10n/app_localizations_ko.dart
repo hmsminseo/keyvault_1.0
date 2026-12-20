@@ -1205,4 +1205,379 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get travelHonest =>
       '안전하다고 표시하지 않은 항목은 이 휴대폰에서 지워집니다. 이 휴대폰에 남은 사본은 암호화되어 있어도, 보관함을 억지로 연 사람을 막지 못합니다.';
+
+  @override
+  String get locked => '잠김';
+
+  @override
+  String searchItems(int count) {
+    return '항목 $count개 검색';
+  }
+
+  @override
+  String get filterAll => '전체';
+
+  @override
+  String get weakPassword => '취약한 비밀번호';
+
+  @override
+  String get reusedPassword => '재사용된 비밀번호';
+
+  @override
+  String reusedWith(String title) {
+    return '$title와(과) 재사용됨';
+  }
+
+  @override
+  String samePasswordAs(String title) {
+    return '$title와(과) 같은 비밀번호';
+  }
+
+  @override
+  String get changeAction => '변경';
+
+  @override
+  String get copyCode => '코드 복사';
+
+  @override
+  String get passwordsMatch => '비밀번호가 일치합니다';
+
+  @override
+  String get noRecovery =>
+      '복구 수단은 없습니다. 마스터 비밀번호를 잊으면 누구도 이 보관함을 열 수 없습니다. 백업을 보관하세요.';
+
+  @override
+  String stepOf(int step, int total) {
+    return '$total단계 중 $step단계';
+  }
+
+  @override
+  String get biometricStepTitle => '지문으로 잠금 해제할까요?';
+
+  @override
+  String get biometricStepBody => '터치로 Keyvault를 엽니다. 마스터 비밀번호도 항상 사용할 수 있습니다.';
+
+  @override
+  String get biometricStayInAndroid =>
+      '지문은 Android에 남습니다. Keyvault는 지문을 보지 않습니다.';
+
+  @override
+  String get biometricAfterRestart => '다시 시작한 뒤에는 마스터 비밀번호를 한 번 묻습니다.';
+
+  @override
+  String get biometricChangeLater => '설정 > 보안에서 언제든 바꿀 수 있습니다.';
+
+  @override
+  String get turnOnFingerprint => '지문 켜기';
+
+  @override
+  String get notNow => '나중에';
+
+  @override
+  String get appearance => '화면 모양';
+
+  @override
+  String get settingsAppearanceHelp => '어둡게 · Liquid Glass';
+
+  @override
+  String get lockNowShort => '지금 잠그기';
+
+  @override
+  String vaultEncryptedOnDevice(int count) {
+    return '항목 $count개 · 이 기기에 암호화되어 저장됨';
+  }
+
+  @override
+  String securityValue(String timeout) {
+    return '자동 잠금 $timeout · 마스터 비밀번호';
+  }
+
+  @override
+  String get autofillOffHelp => 'Android가 다른 앱에서 저장된 로그인을 제안하게 합니다.';
+
+  @override
+  String syncBackupValue(String status) {
+    return '폴더 동기화 · $status';
+  }
+
+  @override
+  String sharingContactsCount(int count) {
+    return '연락처 $count명';
+  }
+
+  @override
+  String get advancedHelp => '백업, 유출 확인, 모두 지우기';
+
+  @override
+  String get aboutHelp => '릴리스 노트, 라이선스, 개인정보';
+
+  @override
+  String get languageValueSystem => '시스템 언어';
+
+  @override
+  String get syncing => '동기화 중…';
+
+  @override
+  String get syncError => '동기화 오류';
+
+  @override
+  String get syncFailed => '동기화 실패';
+
+  @override
+  String get syncFailedBody => '폴더에 쓰지 못했습니다. 이 휴대폰의 보관함은 그대로이며 계속 사용할 수 있습니다.';
+
+  @override
+  String get retryNow => '지금 다시 시도';
+
+  @override
+  String retryingIn(int seconds) {
+    return '$seconds초 후 다시 시도';
+  }
+
+  @override
+  String get unavailable => '사용할 수 없음';
+
+  @override
+  String get synced => '동기화됨';
+
+  @override
+  String get chooseFolder => '폴더 선택';
+
+  @override
+  String get folderPermissionNote => 'Keyvault는 이 폴더만 읽고 씁니다. 새 권한은 없습니다.';
+
+  @override
+  String get stopSyncingHelp => '동기화를 중지하면 폴더 권한을 놓고 파일은 그대로 둡니다.';
+
+  @override
+  String get restoreAsNew => '새 보관함으로 복원';
+
+  @override
+  String get keepPhoneCopy => '휴대폰 사본 유지';
+
+  @override
+  String get rollbackTitle => '폴더 사본이 더 오래되었습니다';
+
+  @override
+  String get rollbackBody =>
+      '이 파일은 이 휴대폰이 마지막으로 쓴 파일보다 오래되었습니다. 동기화 앱이 예전 사본을 되돌렸을 수 있습니다. 휴대폰 사본을 유지했습니다.';
+
+  @override
+  String conflictBanner(int count) {
+    return '항목 $count개가 두 기기에서 바뀌었습니다. 더 새로운 편집을 남겼고, 다른 버전은 백업 1에 있습니다.';
+  }
+
+  @override
+  String get review => '검토';
+
+  @override
+  String get lastResult => '마지막 결과';
+
+  @override
+  String lastResultSummary(int added, int updated) {
+    return '$added개 추가 · $updated개 업데이트';
+  }
+
+  @override
+  String get syncReadFolder => '폴더 사본 읽기';
+
+  @override
+  String get syncMergeItems => '항목 병합';
+
+  @override
+  String get syncWriteFile => '암호화된 파일 쓰기';
+
+  @override
+  String mergingItems(int count) {
+    return '항목 $count개 병합 중';
+  }
+
+  @override
+  String get restoreFolderStepsTitle => '다음 단계';
+
+  @override
+  String get restoreFolderStep1 => 'Keyvault가 폴더의 파일을 엽니다';
+
+  @override
+  String get restoreFolderStep2 => '마스터 비밀번호로 이 휴대폰에서 잠금을 해제합니다';
+
+  @override
+  String get restoreFolderStep3 => '이 휴대폰의 보관함이 바뀝니다';
+
+  @override
+  String get restoreReplaceWarning => '선택한 파일로 이 기기의 보관함을 바꿀까요? 되돌릴 수 없습니다.';
+
+  @override
+  String get backupUsesTodayPassword =>
+      '백업은 오늘 쓰는 마스터 비밀번호로 열립니다. 파일을 안전한 곳에 두세요.';
+
+  @override
+  String get lastBackupNever => '마지막 백업 · 없음';
+
+  @override
+  String auditNeedAttention(int need, int total) {
+    return '로그인 $total개 중 $need개가 확인이 필요합니다';
+  }
+
+  @override
+  String get fixAction => '수정';
+
+  @override
+  String get fixNext => '다음 수정';
+
+  @override
+  String get checksHeading => '검사';
+
+  @override
+  String get oldPasswords => '오래된 비밀번호';
+
+  @override
+  String get twoFaSetUp => '2단계 인증 설정됨';
+
+  @override
+  String get excludedFromAuditRow => '점검에서 제외';
+
+  @override
+  String get emptyVaultTitle => '아직 항목이 없습니다';
+
+  @override
+  String get emptyVaultBody => '첫 로그인을 추가하세요. 모든 내용은 이 휴대폰에서 암호화됩니다.';
+
+  @override
+  String get addItemHelp => '사용자 이름, 비밀번호, 웹사이트';
+
+  @override
+  String get importBackupHelp => '암호화된 Keyvault 파일 열기';
+
+  @override
+  String get setupHeading => '설정';
+
+  @override
+  String get turnOnAutofill => '자동 완성 켜기';
+
+  @override
+  String get turnOnAutofillHelp => '다른 앱에서 로그인 채우기';
+
+  @override
+  String get fingerprintUnlock => '지문 잠금 해제';
+
+  @override
+  String get backUpToFolder => '폴더에 백업';
+
+  @override
+  String get backUpToFolderHelp => '암호화된 사본을 둡니다';
+
+  @override
+  String locksAgain(String timeout) {
+    return '백그라운드에서 $timeout 후 다시 잠깁니다';
+  }
+
+  @override
+  String get wrongPasswordHint =>
+      '마스터 비밀번호가 올바르지 않습니다. 키보드 언어를 확인한 뒤 다시 시도하세요.';
+
+  @override
+  String get tooManyTries => '시도 횟수 초과';
+
+  @override
+  String get tooManyTriesBody => '안전을 위해 잠시 기다린 뒤 다시 시도하세요.';
+
+  @override
+  String get fingerprintAfterWait => '대기가 끝나면 지문을 다시 사용할 수 있습니다.';
+
+  @override
+  String get autofillStep1 => 'Android 설정 열기';
+
+  @override
+  String get autofillStep2 => '비밀번호 및 계정, 그다음 자동 완성 서비스';
+
+  @override
+  String get autofillStep3 => 'Keyvault 선택';
+
+  @override
+  String get autofillWhatYouSee => '표시되는 화면 · Android';
+
+  @override
+  String get autofillNone => '없음';
+
+  @override
+  String get autofillTrustFill => '잠금 해제 후에만 채웁니다';
+
+  @override
+  String get autofillTrustMatch => '저장한 앱이나 사이트에서만 사용합니다';
+
+  @override
+  String get autofillTrustLocal => '이 휴대폰 밖으로 나가지 않습니다';
+
+  @override
+  String get chooseAnotherFile => '다른 파일 선택';
+
+  @override
+  String get encryptedLabel => '암호화됨';
+
+  @override
+  String get previewHeading => '미리보기';
+
+  @override
+  String get themeHelpGlass => '서리 낀 표면입니다. 위의 밝게, 어둡게, 시스템 선택을 따릅니다.';
+
+  @override
+  String get newItem => '새 항목';
+
+  @override
+  String get syncFinished => '동기화 완료';
+
+  @override
+  String get folderCopyOlder => '폴더 사본이 더 오래되었습니다';
+
+  @override
+  String get openAudit => '점검 열기';
+
+  @override
+  String get lockAction => '잠금';
+
+  @override
+  String get allGood => '양호';
+
+  @override
+  String weakCount(int count) {
+    return '취약 $count';
+  }
+
+  @override
+  String reusedCount(int count) {
+    return '재사용 $count';
+  }
+
+  @override
+  String okCount(int count) {
+    return '양호 $count';
+  }
+
+  @override
+  String get autofillMatches => '자동 완성 일치';
+
+  @override
+  String get shareWithContact => '연락처와 공유';
+
+  @override
+  String get shareWithContactHelp => '상대의 공유 키로 잠급니다';
+
+  @override
+  String get website => '웹사이트';
+
+  @override
+  String get oneTimeSetup => '일회용 코드 설정 키';
+
+  @override
+  String get optional => '선택 사항';
+
+  @override
+  String get addANote => '메모 추가';
+
+  @override
+  String get generatorInline => '생성기 옵션';
+
+  @override
+  String get useInThisLogin => '이 로그인에 사용';
 }

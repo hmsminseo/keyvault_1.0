@@ -21,7 +21,11 @@
   "passwordsDoNotMatch": "The passwords do not match.",
   "passwordTooShort": "Use at least {min} characters.",
   "@passwordTooShort": {
-    "placeholders": {"min": {"type": "int"}}
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
   },
   "createVaultButton": "Create vault",
   "strengthEmpty": "Enter a password",
@@ -36,7 +40,11 @@
   "wrongPassword": "That master password is not correct.",
   "lockedOut": "Try again in {seconds} seconds.",
   "@lockedOut": {
-    "placeholders": {"seconds": {"type": "int"}}
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
   },
   "damagedVault": "This vault file is damaged.",
   "tamperedVault": "This vault file failed its integrity check.",
@@ -72,7 +80,11 @@
   "totpCode": "Authentication code",
   "totpRemaining": "{seconds} seconds remaining",
   "@totpRemaining": {
-    "placeholders": {"seconds": {"type": "int"}}
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
   },
   "passwordMode": "Password",
   "passphraseMode": "Passphrase",
@@ -122,7 +134,11 @@
   "back": "Back",
   "biometricReason": "Confirm it is you to unlock {appName}.",
   "@biometricReason": {
-    "placeholders": {"appName": {"type": "String"}}
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
   },
   "loginDetails": "Login details",
   "working": "Working",
@@ -164,7 +180,13 @@
   "settingsAbout": "About",
   "autofillLater": "Autofill arrives in a later version. This build does not use the network.",
   "aboutVersion": "Version {version}",
-  "@aboutVersion": {"placeholders": {"version": {"type": "String"}}},
+  "@aboutVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "aboutBody": "The vault stays on this device. The master password is never stored.",
   "helpBody": "Items are encrypted on this device. Weak, reused, and old passwords are checked offline. Compromised-password and breach checks need a network service and are not in this version.",
   "theme": "Theme",
@@ -180,7 +202,13 @@
   "auditAge": "Password age",
   "auditAgeHelp": "Passwords older than this are listed as old.",
   "auditAgeDays": "{days} days",
-  "@auditAgeDays": {"placeholders": {"days": {"type": "int"}}},
+  "@auditAgeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "chooseCategory": "Choose a category",
   "noItems": "No items yet",
   "retryBiometric": "Retry biometric unlock",
@@ -313,7 +341,11 @@
   "breachResultsNone": "None of the saved passwords appeared in known breaches.",
   "breachResultsCount": "{count} saved passwords appeared in known breaches.",
   "@breachResultsCount": {
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "keystoreTitle": "Key storage",
   "keystoreStrongbox": "StrongBox",
@@ -341,7 +373,11 @@
   "autofillSaveBody": "Keep this sign-in on this device. Nothing is sent.",
   "autofillSaveFor": "For {app}",
   "@autofillSaveFor": {
-    "placeholders": {"app": {"type": "String"}}
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
   },
   "autofillSignerTitle": "This app's signature changed",
   "autofillSignerBody": "The app asking to be filled is not the one you linked. Keyvault will not offer that login.",
@@ -405,5 +441,245 @@
   "travelMode": "Travel mode",
   "travelSafe": "Safe for travel",
   "attachCaps": "10 MB per file · 100 MB total",
-  "travelHonest": "Items that are not marked safe are removed from this phone. A copy on this phone, even encrypted, does not stop someone who forces the vault open."
+  "travelHonest": "Items that are not marked safe are removed from this phone. A copy on this phone, even encrypted, does not stop someone who forces the vault open.",
+  "locked": "Locked",
+  "searchItems": "Search {count} items",
+  "@searchItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filterAll": "All",
+  "weakPassword": "Weak password",
+  "reusedPassword": "Reused password",
+  "reusedWith": "Reused with {title}",
+  "@reusedWith": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "samePasswordAs": "Same password as {title}",
+  "@samePasswordAs": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "changeAction": "Change",
+  "copyCode": "Copy code",
+  "passwordsMatch": "Passwords match",
+  "noRecovery": "There is no recovery. If you forget the master password, nobody can open this vault. Keep a backup.",
+  "stepOf": "Step {step} of {total}",
+  "@stepOf": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "biometricStepTitle": "Unlock with your fingerprint?",
+  "biometricStepBody": "Open Keyvault with a touch. The master password always works too.",
+  "biometricStayInAndroid": "Fingerprints stay in Android. Keyvault never sees them.",
+  "biometricAfterRestart": "After a restart, Keyvault asks for the master password once.",
+  "biometricChangeLater": "Change this any time in Settings, Security.",
+  "turnOnFingerprint": "Turn on fingerprint",
+  "notNow": "Not now",
+  "appearance": "Appearance",
+  "settingsAppearanceHelp": "Dark · Liquid Glass",
+  "lockNowShort": "Lock now",
+  "vaultEncryptedOnDevice": "{count} items · Encrypted on this device",
+  "@vaultEncryptedOnDevice": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "securityValue": "Auto-lock {timeout} · Master password",
+  "@securityValue": {
+    "placeholders": {
+      "timeout": {
+        "type": "String"
+      }
+    }
+  },
+  "autofillOffHelp": "Let Android offer saved logins in other apps.",
+  "syncBackupValue": "Folder sync · {status}",
+  "@syncBackupValue": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "sharingContactsCount": "{count} contacts",
+  "@sharingContactsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "advancedHelp": "Backup, breach check, erase",
+  "aboutHelp": "Release notes, licences, privacy",
+  "languageValueSystem": "System language",
+  "syncing": "Syncing…",
+  "syncError": "Sync error",
+  "syncFailed": "Sync failed",
+  "syncFailedBody": "Keyvault could not write to the folder. Your vault on this phone is fine and still works.",
+  "retryNow": "Retry now",
+  "retryingIn": "Retrying in {seconds} s",
+  "@retryingIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "unavailable": "Unavailable",
+  "synced": "Synced",
+  "chooseFolder": "Choose a folder",
+  "folderPermissionNote": "Keyvault only reads and writes this folder. No new permission.",
+  "stopSyncingHelp": "Stop syncing releases the folder permission and leaves the files.",
+  "restoreAsNew": "Restore as new",
+  "keepPhoneCopy": "Keep phone copy",
+  "rollbackTitle": "The folder copy is older",
+  "rollbackBody": "This file is older than the last one this phone wrote. A sync app may have restored an old copy. Your phone copy was kept.",
+  "conflictBanner": "{count} item changed on both devices. The newer edit was kept. The other version is in backup 1.",
+  "@conflictBanner": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "review": "Review",
+  "lastResult": "Last result",
+  "lastResultSummary": "{added} added · {updated} updated",
+  "@lastResultSummary": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "updated": {
+        "type": "int"
+      }
+    }
+  },
+  "syncReadFolder": "Read the folder copy",
+  "syncMergeItems": "Merge items",
+  "syncWriteFile": "Write the encrypted file",
+  "mergingItems": "Merging {count} items",
+  "@mergingItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "restoreFolderStepsTitle": "What happens next",
+  "restoreFolderStep1": "Keyvault opens the file from the folder",
+  "restoreFolderStep2": "Your master password unlocks it on this phone",
+  "restoreFolderStep3": "The vault on this phone is replaced",
+  "restoreReplaceWarning": "Replace the vault on this device with the selected file? This cannot be undone.",
+  "backupUsesTodayPassword": "A backup opens with the master password you use today. Keep the file somewhere safe.",
+  "lastBackupNever": "Last backup · Never",
+  "auditNeedAttention": "{need} of {total} logins need attention",
+  "@auditNeedAttention": {
+    "placeholders": {
+      "need": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "fixAction": "Fix",
+  "fixNext": "Fix next",
+  "checksHeading": "Checks",
+  "oldPasswords": "Old passwords",
+  "twoFaSetUp": "2FA set up",
+  "excludedFromAuditRow": "Excluded from audit",
+  "emptyVaultTitle": "No items yet",
+  "emptyVaultBody": "Add your first login. Everything stays encrypted on this phone.",
+  "addItemHelp": "Username, password and website",
+  "importBackupHelp": "Open an encrypted Keyvault file",
+  "setupHeading": "Set up",
+  "turnOnAutofill": "Turn on Autofill",
+  "turnOnAutofillHelp": "Fill logins in other apps",
+  "fingerprintUnlock": "Fingerprint unlock",
+  "backUpToFolder": "Back up to a folder",
+  "backUpToFolderHelp": "Keeps an encrypted copy",
+  "locksAgain": "Locks again after {timeout} in the background",
+  "@locksAgain": {
+    "placeholders": {
+      "timeout": {
+        "type": "String"
+      }
+    }
+  },
+  "wrongPasswordHint": "That master password is not correct. Check your keyboard language and try again.",
+  "tooManyTries": "Too many tries",
+  "tooManyTriesBody": "For your safety, wait a moment before trying again.",
+  "fingerprintAfterWait": "Your fingerprint works again after the wait.",
+  "autofillStep1": "Open Android settings",
+  "autofillStep2": "Passwords and accounts, then Autofill service",
+  "autofillStep3": "Choose Keyvault",
+  "autofillWhatYouSee": "What you will see · Android",
+  "autofillNone": "None",
+  "autofillTrustFill": "Fills only after you unlock",
+  "autofillTrustMatch": "Only in the app or site you saved it for",
+  "autofillTrustLocal": "Nothing leaves this phone",
+  "chooseAnotherFile": "Choose another file",
+  "encryptedLabel": "Encrypted",
+  "previewHeading": "Preview",
+  "themeHelpGlass": "Frosted surfaces. Uses the Light, Dark, or System choice above.",
+  "newItem": "New item",
+  "syncFinished": "Sync finished",
+  "folderCopyOlder": "The folder copy is older",
+  "openAudit": "Open Audit",
+  "lockAction": "Lock",
+  "allGood": "OK",
+  "weakCount": "{count} Weak",
+  "@weakCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reusedCount": "{count} Reused",
+  "@reusedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "okCount": "{count} OK",
+  "@okCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "autofillMatches": "Autofill matches",
+  "shareWithContact": "Share with a contact",
+  "shareWithContactHelp": "Locked to their sharing key",
+  "website": "Website",
+  "oneTimeSetup": "One-time code setup key",
+  "optional": "Optional",
+  "addANote": "Add a note",
+  "generatorInline": "Generator options",
+  "useInThisLogin": "Use in this login"
 }

@@ -6,7 +6,9 @@ import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/autofill_flow.dart';
 import 'package:keyvault/src/breach_prompt.dart';
 import 'package:keyvault/src/device_status.dart';
+import 'package:keyvault/src/folder_sync_page.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/mh2_mark.dart';
 import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/sharing_pages.dart';
@@ -22,29 +24,190 @@ class SettingsMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final rows = [
-      (SettingsPage.general, l10n.settingsGeneral, Icons.tune),
-      (SettingsPage.security, l10n.settingsSecurity, Icons.lock_outline),
-      (SettingsPage.autofill, l10n.settingsAutofill, Icons.password),
-      (SettingsPage.sync, l10n.settingsSync, Icons.sync),
-      (SettingsPage.advanced, l10n.settingsAdvanced, Icons.build_outlined),
-      (SettingsPage.about, l10n.settingsAbout, Icons.info_outline),
-    ];
-    return GlassPanel(
-      blur: false,
-      child: ListView(
-        children: [
-          for (final row in rows)
-            ListTile(
-              leading: Icon(row.$3),
-              title: Text(row.$2),
-              trailing: Icon(_settingsForward(context)),
-              onTap: () => controller.openSettings(row.$1),
+    final timeout = switch (controller.settings.autoLockSeconds) {
+      0 => l10n.lockImmediately,
+      30 => l10n.seconds30,
+      300 => l10n.minutes5,
+      900 => l10n.minutes15,
+      _ => l10n.minute1,
+    };
+    final themeLabel = switch (controller.settings.theme) {
+      AppThemeChoice.light => l10n.themeLight,
+      AppThemeChoice.system => l10n.themeSystem,
+      AppThemeChoice.dark => l10n.themeDark,
+    };
+    return ListView(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 96),
+      children: [
+        GlassPanel(
+          radius: 22,
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+          child: Row(
+            children: [
+              const Icon(Icons.shield_outlined),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      kAppName,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      l10n.vaultEncryptedOnDevice(controller.items.length),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: controller.lock,
+                icon: const Icon(Icons.lock_outline, size: 18),
+                label: Text(l10n.lockNowShort),
+              ),
+            ],
+          ),
+        ),
+        KvSectionLabel(l10n.sectionSecurity),
+        KvGroup(
+          children: [
+            KvSettingsRow(
+              icon: Icons.lock_outline,
+              title: l10n.settingsSecurity,
+              subtitle: l10n.securityValue(timeout),
+              onTap: () => controller.openSettings(SettingsPage.security),
             ),
-        ],
-      ),
+            KvSettingsRow(
+              icon: Icons.password,
+              title: l10n.settingsAutofill,
+              subtitle: l10n.autofillOffHelp,
+              trailing: StatusPill(
+                label: l10n.autofillStatusOff,
+                tone: StatusTone.warn,
+                icon: Icons.warning_amber_rounded,
+              ),
+              onTap: () => controller.openSettings(SettingsPage.autofill),
+            ),
+          ],
+        ),
+        KvSectionLabel(l10n.sectionVault),
+        KvGroup(
+          children: [
+            KvSettingsRow(
+              icon: Icons.sync,
+              title: l10n.settingsSync,
+              subtitle: l10n.syncBackupValue(
+                controller.folderStatus == FolderSyncStatus.off
+                    ? l10n.comingSoon
+                    : l10n.synced,
+              ),
+              onTap: () => controller.openSettings(SettingsPage.sync),
+            ),
+            KvSettingsRow(
+              icon: Icons.ios_share,
+              title: l10n.sharingKeys,
+              subtitle: l10n.sharingContactsCount(
+                controller.sharingContacts.length,
+              ),
+              onTap: controller.openSharing,
+            ),
+            KvSettingsRow(
+              icon: Icons.build_outlined,
+              title: l10n.settingsAdvanced,
+              subtitle: l10n.advancedHelp,
+              onTap: () => controller.openSettings(SettingsPage.advanced),
+            ),
+          ],
+        ),
+        KvSectionLabel(l10n.sectionGeneral),
+        KvGroup(
+          children: [
+            KvSettingsRow(
+              icon: Icons.palette_outlined,
+              title: l10n.appearance,
+              subtitle: controller.settings.liquidGlass
+                  ? '$themeLabel · ${l10n.themeGlass}'
+                  : themeLabel,
+              onTap: () => controller.openSettings(SettingsPage.general),
+            ),
+            KvSettingsRow(
+              icon: Icons.language,
+              title: l10n.language,
+              subtitle: switch (controller.settings.languageCode) {
+                'en' => l10n.languageEnglish,
+                'ko' => l10n.languageKorean,
+                _ => l10n.languageSystem,
+              },
+              onTap: () => _languageSheet(context, controller),
+            ),
+            KvSettingsRow(
+              icon: Icons.info_outline,
+              title: l10n.settingsAbout,
+              subtitle: l10n.aboutHelp,
+              onTap: () => controller.openSettings(SettingsPage.about),
+            ),
+          ],
+        ),
+      ],
     );
   }
+}
+
+Future<void> _languageSheet(
+  BuildContext context,
+  VaultController controller,
+) async {
+  final l10n = AppLocalizations.of(context);
+  await showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    builder: (context) {
+      return GlassPanel(
+        radius: 28,
+        blur: true,
+        padding: const EdgeInsets.fromLTRB(8, 12, 8, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const SizedBox(height: 12),
+            KvRadioRow(
+              label: l10n.languageSystem,
+              selected: controller.settings.languageCode == null,
+              onTap: () {
+                controller.setLanguage(null);
+                Navigator.pop(context);
+              },
+            ),
+            KvRadioRow(
+              label: l10n.languageEnglish,
+              selected: controller.settings.languageCode == 'en',
+              onTap: () {
+                controller.setLanguage('en');
+                Navigator.pop(context);
+              },
+            ),
+            KvRadioRow(
+              label: l10n.languageKorean,
+              selected: controller.settings.languageCode == 'ko',
+              onTap: () {
+                controller.setLanguage('ko');
+                Navigator.pop(context);
+              },
+            ),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 class SettingsPageBody extends StatelessWidget {
@@ -59,7 +222,10 @@ class SettingsPageBody extends StatelessWidget {
       SettingsPage.general => _general(context, l10n),
       SettingsPage.security => _security(context, l10n),
       SettingsPage.autofill => _autofill(context, l10n),
-      SettingsPage.sync => _sync(context, l10n),
+      SettingsPage.sync => FolderSyncPage(
+        controller: controller,
+        restore: controller.restoreFolderPreview,
+      ),
       SettingsPage.advanced => _advanced(context, l10n),
       SettingsPage.about => _about(context, l10n),
       SettingsPage.sharing => SharingPage(controller: controller),
@@ -72,83 +238,84 @@ class SettingsPageBody extends StatelessWidget {
     return ListView(
       padding: _pagePadding(context),
       children: [
-        _label(context, l10n.theme),
-        DropdownButtonFormField<AppThemeChoice>(
-          initialValue: settings.theme,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: l10n.theme),
-          items: [
-            DropdownMenuItem(
-              value: AppThemeChoice.dark,
-              child: Text(l10n.themeDark),
-            ),
-            DropdownMenuItem(
-              value: AppThemeChoice.light,
-              child: Text(l10n.themeLight),
-            ),
-            DropdownMenuItem(
-              value: AppThemeChoice.system,
-              child: Text(l10n.themeSystem),
-            ),
-          ],
-          onChanged: (value) {
-            if (value != null) {
-              controller.setTheme(value);
-            }
-          },
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.themeGlass),
-          subtitle: Text(l10n.themeGlassHelp),
-          value: settings.liquidGlass,
-          onChanged: controller.setLiquidGlass,
-        ),
-        Semantics(
-          label: l10n.reduceTransparency,
-          hint: l10n.reduceTransparencyHelp,
-          toggled: settings.reduceTransparency,
-          enabled: true,
-          onTap: () =>
-              controller.setReduceTransparency(!settings.reduceTransparency),
-          child: ExcludeSemantics(
-            child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.reduceTransparency),
-              value: settings.reduceTransparency,
-              onChanged: controller.setReduceTransparency,
-            ),
+        GlassPanel(
+          radius: 22,
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l10n.theme, style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 8),
+              SegmentedButton<AppThemeChoice>(
+                segments: [
+                  ButtonSegment(
+                    value: AppThemeChoice.dark,
+                    label: Text(l10n.themeDark),
+                    icon: const Icon(Icons.dark_mode_outlined),
+                  ),
+                  ButtonSegment(
+                    value: AppThemeChoice.light,
+                    label: Text(l10n.themeLight),
+                    icon: const Icon(Icons.light_mode_outlined),
+                  ),
+                  ButtonSegment(
+                    value: AppThemeChoice.system,
+                    label: Text(l10n.themeSystem),
+                    icon: const Icon(Icons.brightness_auto_outlined),
+                  ),
+                ],
+                selected: {settings.theme},
+                onSelectionChanged: (value) => controller.setTheme(value.first),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<String?>(
-          initialValue: settings.languageCode,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: l10n.language),
-          items: [
-            DropdownMenuItem(value: null, child: Text(l10n.languageSystem)),
-            DropdownMenuItem(value: 'en', child: Text(l10n.languageEnglish)),
-            DropdownMenuItem(value: 'ko', child: Text(l10n.languageKorean)),
+        const SizedBox(height: 12),
+        KvGroup(
+          children: [
+            SwitchListTile(
+              title: Text(l10n.themeGlass),
+              subtitle: Text(l10n.themeGlassHelp),
+              value: settings.liquidGlass,
+              onChanged: controller.setLiquidGlass,
+            ),
+            Semantics(
+              label: l10n.reduceTransparency,
+              hint: l10n.reduceTransparencyHelp,
+              toggled: settings.reduceTransparency,
+              enabled: true,
+              onTap: () => controller.setReduceTransparency(
+                !settings.reduceTransparency,
+              ),
+              child: ExcludeSemantics(
+                child: SwitchListTile(
+                  title: Text(l10n.reduceTransparency),
+                  value: settings.reduceTransparency,
+                  onChanged: controller.setReduceTransparency,
+                ),
+              ),
+            ),
           ],
-          onChanged: controller.setLanguage,
         ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.unlockSound),
-          value: settings.unlockSound,
-          onChanged: controller.setUnlockSound,
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.showItemCounts),
-          value: settings.showItemCounts,
-          onChanged: controller.setShowItemCounts,
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.showSubtitles),
-          value: settings.showSubtitles,
-          onChanged: controller.setShowSubtitles,
+        KvSectionLabel(l10n.displayHeading),
+        KvGroup(
+          children: [
+            SwitchListTile(
+              title: Text(l10n.showItemCounts),
+              value: settings.showItemCounts,
+              onChanged: controller.setShowItemCounts,
+            ),
+            SwitchListTile(
+              title: Text(l10n.showSubtitles),
+              value: settings.showSubtitles,
+              onChanged: controller.setShowSubtitles,
+            ),
+            SwitchListTile(
+              title: Text(l10n.unlockSound),
+              value: settings.unlockSound,
+              onChanged: controller.setUnlockSound,
+            ),
+          ],
         ),
       ],
     );
@@ -166,29 +333,28 @@ class SettingsPageBody extends StatelessWidget {
           trailing: Icon(_settingsForward(context)),
           onTap: () => _changePassword(context),
         ),
-        _section(context, l10n.autoLock),
-        DropdownButtonFormField<int>(
-          initialValue: _knownTimeout(settings.autoLockSeconds),
-          isExpanded: true,
-          decoration: InputDecoration(labelText: l10n.lockAfter),
-          items: [
-            for (final seconds in SettingsStore.timeouts)
-              DropdownMenuItem(
-                value: seconds,
-                child: Text(_timeoutLabel(l10n, seconds)),
+        KvSectionLabel(l10n.autoLock),
+        KvGroup(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Text(
+                l10n.autoLockHelp,
+                style: Theme.of(context).textTheme.bodySmall,
               ),
+            ),
+            for (final seconds in SettingsStore.timeouts)
+              KvRadioRow(
+                label: _timeoutLabel(l10n, seconds),
+                selected: _knownTimeout(settings.autoLockSeconds) == seconds,
+                onTap: () => controller.setAutoLock(seconds),
+              ),
+            SwitchListTile(
+              title: Text(l10n.lockOnLeave),
+              value: settings.lockOnLeave,
+              onChanged: controller.setLockOnLeave,
+            ),
           ],
-          onChanged: (value) {
-            if (value != null) {
-              controller.setAutoLock(value);
-            }
-          },
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.lockOnLeave),
-          value: settings.lockOnLeave,
-          onChanged: controller.setLockOnLeave,
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
@@ -215,24 +381,28 @@ class SettingsPageBody extends StatelessWidget {
           value: settings.hideSensitiveFields,
           onChanged: controller.setHideSensitiveFields,
         ),
-        _section(context, l10n.clipboardHeading),
-        DropdownButtonFormField<int>(
-          initialValue: _knownClipboard(settings.clipboardClearSeconds),
-          isExpanded: true,
-          decoration: InputDecoration(labelText: l10n.clearClipboard),
-          items: [
-            for (final seconds in SettingsStore.clipboardTimeouts)
-              DropdownMenuItem(
-                value: seconds,
-                child: Text(_clipboardLabel(l10n, seconds)),
-              ),
-          ],
-          onChanged: (value) {
-            if (value != null) {
-              controller.setClipboardClear(value);
-            }
-          },
+        KvSectionLabel(l10n.clipboardHeading),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(l10n.clearClipboard),
         ),
+        GlassPanel(
+          radius: 22,
+          padding: const EdgeInsets.all(12),
+          child: SegmentedButton<int>(
+            segments: [
+              for (final seconds in SettingsStore.clipboardTimeouts)
+                ButtonSegment(
+                  value: seconds,
+                  label: Text(_clipboardLabel(l10n, seconds)),
+                ),
+            ],
+            selected: {_knownClipboard(settings.clipboardClearSeconds)},
+            onSelectionChanged: (value) =>
+                controller.setClipboardClear(value.first),
+          ),
+        ),
+        const KeystoreLine(),
         if (controller.errorToken != null)
           Padding(
             padding: const EdgeInsetsDirectional.only(top: 12),
@@ -252,7 +422,34 @@ class SettingsPageBody extends StatelessWidget {
     return ListView(
       padding: _pagePadding(context),
       children: [
+        Text(
+          l10n.autofillOnboardingTitle,
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        const SizedBox(height: 8),
         Text(l10n.autofillIntro),
+        const SizedBox(height: 16),
+        KvGroup(
+          children: [
+            KvSettingsRow(title: '1  ${l10n.autofillStep1}'),
+            KvSettingsRow(title: '2  ${l10n.autofillStep2}'),
+            KvSettingsRow(title: '3  ${l10n.autofillStep3}'),
+          ],
+        ),
+        const SizedBox(height: 12),
+        KvGroup(
+          children: [
+            KvSettingsRow(
+              icon: Icons.lock_outline,
+              title: l10n.autofillTrustFill,
+            ),
+            KvSettingsRow(icon: Icons.link, title: l10n.autofillTrustMatch),
+            KvSettingsRow(
+              icon: Icons.shield_outlined,
+              title: l10n.autofillTrustLocal,
+            ),
+          ],
+        ),
         const SizedBox(height: 12),
         const AutofillServiceRow(),
         const SizedBox(height: 8),
@@ -276,17 +473,6 @@ class SettingsPageBody extends StatelessWidget {
           l10n.fillTotpAutomatically,
           l10n.fillTotpAutomaticallyHelp,
         ),
-      ],
-    );
-  }
-
-  Widget _sync(BuildContext context, AppLocalizations l10n) {
-    return ListView(
-      padding: _pagePadding(context),
-      children: [
-        _soon(context, l10n, l10n.driveSync, l10n.driveSyncHelp),
-        _soon(context, l10n, l10n.wifiSync, l10n.wifiSyncHelp),
-        _soon(context, l10n, l10n.driveRestore, l10n.driveRestoreHelp),
       ],
     );
   }
@@ -441,13 +627,6 @@ class SettingsPageBody extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 20, bottom: 8),
       child: Text(text, style: Theme.of(context).textTheme.titleSmall),
-    );
-  }
-
-  Widget _label(BuildContext context, String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
     );
   }
 

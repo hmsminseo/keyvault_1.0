@@ -2410,6 +2410,678 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Items that are not marked safe are removed from this phone. A copy on this phone, even encrypted, does not stop someone who forces the vault open.'**
   String get travelHonest;
+
+  /// No description provided for @locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get locked;
+
+  /// No description provided for @searchItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Search {count} items'**
+  String searchItems(int count);
+
+  /// No description provided for @filterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get filterAll;
+
+  /// No description provided for @weakPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak password'**
+  String get weakPassword;
+
+  /// No description provided for @reusedPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Reused password'**
+  String get reusedPassword;
+
+  /// No description provided for @reusedWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Reused with {title}'**
+  String reusedWith(String title);
+
+  /// No description provided for @samePasswordAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Same password as {title}'**
+  String samePasswordAs(String title);
+
+  /// No description provided for @changeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get changeAction;
+
+  /// No description provided for @copyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code'**
+  String get copyCode;
+
+  /// No description provided for @passwordsMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords match'**
+  String get passwordsMatch;
+
+  /// No description provided for @noRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no recovery. If you forget the master password, nobody can open this vault. Keep a backup.'**
+  String get noRecovery;
+
+  /// No description provided for @stepOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {step} of {total}'**
+  String stepOf(int step, int total);
+
+  /// No description provided for @biometricStepTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with your fingerprint?'**
+  String get biometricStepTitle;
+
+  /// No description provided for @biometricStepBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Keyvault with a touch. The master password always works too.'**
+  String get biometricStepBody;
+
+  /// No description provided for @biometricStayInAndroid.
+  ///
+  /// In en, this message translates to:
+  /// **'Fingerprints stay in Android. Keyvault never sees them.'**
+  String get biometricStayInAndroid;
+
+  /// No description provided for @biometricAfterRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'After a restart, Keyvault asks for the master password once.'**
+  String get biometricAfterRestart;
+
+  /// No description provided for @biometricChangeLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Change this any time in Settings, Security.'**
+  String get biometricChangeLater;
+
+  /// No description provided for @turnOnFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on fingerprint'**
+  String get turnOnFingerprint;
+
+  /// No description provided for @notNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get notNow;
+
+  /// No description provided for @appearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get appearance;
+
+  /// No description provided for @settingsAppearanceHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark · Liquid Glass'**
+  String get settingsAppearanceHelp;
+
+  /// No description provided for @lockNowShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock now'**
+  String get lockNowShort;
+
+  /// No description provided for @vaultEncryptedOnDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items · Encrypted on this device'**
+  String vaultEncryptedOnDevice(int count);
+
+  /// No description provided for @securityValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-lock {timeout} · Master password'**
+  String securityValue(String timeout);
+
+  /// No description provided for @autofillOffHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Let Android offer saved logins in other apps.'**
+  String get autofillOffHelp;
+
+  /// No description provided for @syncBackupValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder sync · {status}'**
+  String syncBackupValue(String status);
+
+  /// No description provided for @sharingContactsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} contacts'**
+  String sharingContactsCount(int count);
+
+  /// No description provided for @advancedHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup, breach check, erase'**
+  String get advancedHelp;
+
+  /// No description provided for @aboutHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Release notes, licences, privacy'**
+  String get aboutHelp;
+
+  /// No description provided for @languageValueSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System language'**
+  String get languageValueSystem;
+
+  /// No description provided for @syncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get syncing;
+
+  /// No description provided for @syncError.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync error'**
+  String get syncError;
+
+  /// No description provided for @syncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed'**
+  String get syncFailed;
+
+  /// No description provided for @syncFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyvault could not write to the folder. Your vault on this phone is fine and still works.'**
+  String get syncFailedBody;
+
+  /// No description provided for @retryNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry now'**
+  String get retryNow;
+
+  /// No description provided for @retryingIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrying in {seconds} s'**
+  String retryingIn(int seconds);
+
+  /// No description provided for @unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get unavailable;
+
+  /// No description provided for @synced.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced'**
+  String get synced;
+
+  /// No description provided for @chooseFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a folder'**
+  String get chooseFolder;
+
+  /// No description provided for @folderPermissionNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyvault only reads and writes this folder. No new permission.'**
+  String get folderPermissionNote;
+
+  /// No description provided for @stopSyncingHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop syncing releases the folder permission and leaves the files.'**
+  String get stopSyncingHelp;
+
+  /// No description provided for @restoreAsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore as new'**
+  String get restoreAsNew;
+
+  /// No description provided for @keepPhoneCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep phone copy'**
+  String get keepPhoneCopy;
+
+  /// No description provided for @rollbackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The folder copy is older'**
+  String get rollbackTitle;
+
+  /// No description provided for @rollbackBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is older than the last one this phone wrote. A sync app may have restored an old copy. Your phone copy was kept.'**
+  String get rollbackBody;
+
+  /// No description provided for @conflictBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} item changed on both devices. The newer edit was kept. The other version is in backup 1.'**
+  String conflictBanner(int count);
+
+  /// No description provided for @review.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get review;
+
+  /// No description provided for @lastResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Last result'**
+  String get lastResult;
+
+  /// No description provided for @lastResultSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{added} added · {updated} updated'**
+  String lastResultSummary(int added, int updated);
+
+  /// No description provided for @syncReadFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the folder copy'**
+  String get syncReadFolder;
+
+  /// No description provided for @syncMergeItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge items'**
+  String get syncMergeItems;
+
+  /// No description provided for @syncWriteFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the encrypted file'**
+  String get syncWriteFile;
+
+  /// No description provided for @mergingItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Merging {count} items'**
+  String mergingItems(int count);
+
+  /// No description provided for @restoreFolderStepsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What happens next'**
+  String get restoreFolderStepsTitle;
+
+  /// No description provided for @restoreFolderStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyvault opens the file from the folder'**
+  String get restoreFolderStep1;
+
+  /// No description provided for @restoreFolderStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Your master password unlocks it on this phone'**
+  String get restoreFolderStep2;
+
+  /// No description provided for @restoreFolderStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault on this phone is replaced'**
+  String get restoreFolderStep3;
+
+  /// No description provided for @restoreReplaceWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the vault on this device with the selected file? This cannot be undone.'**
+  String get restoreReplaceWarning;
+
+  /// No description provided for @backupUsesTodayPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'A backup opens with the master password you use today. Keep the file somewhere safe.'**
+  String get backupUsesTodayPassword;
+
+  /// No description provided for @lastBackupNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Last backup · Never'**
+  String get lastBackupNever;
+
+  /// No description provided for @auditNeedAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'{need} of {total} logins need attention'**
+  String auditNeedAttention(int need, int total);
+
+  /// No description provided for @fixAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix'**
+  String get fixAction;
+
+  /// No description provided for @fixNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix next'**
+  String get fixNext;
+
+  /// No description provided for @checksHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Checks'**
+  String get checksHeading;
+
+  /// No description provided for @oldPasswords.
+  ///
+  /// In en, this message translates to:
+  /// **'Old passwords'**
+  String get oldPasswords;
+
+  /// No description provided for @twoFaSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'2FA set up'**
+  String get twoFaSetUp;
+
+  /// No description provided for @excludedFromAuditRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded from audit'**
+  String get excludedFromAuditRow;
+
+  /// No description provided for @emptyVaultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No items yet'**
+  String get emptyVaultTitle;
+
+  /// No description provided for @emptyVaultBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your first login. Everything stays encrypted on this phone.'**
+  String get emptyVaultBody;
+
+  /// No description provided for @addItemHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Username, password and website'**
+  String get addItemHelp;
+
+  /// No description provided for @importBackupHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open an encrypted Keyvault file'**
+  String get importBackupHelp;
+
+  /// No description provided for @setupHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get setupHeading;
+
+  /// No description provided for @turnOnAutofill.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Autofill'**
+  String get turnOnAutofill;
+
+  /// No description provided for @turnOnAutofillHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill logins in other apps'**
+  String get turnOnAutofillHelp;
+
+  /// No description provided for @fingerprintUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Fingerprint unlock'**
+  String get fingerprintUnlock;
+
+  /// No description provided for @backUpToFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up to a folder'**
+  String get backUpToFolder;
+
+  /// No description provided for @backUpToFolderHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps an encrypted copy'**
+  String get backUpToFolderHelp;
+
+  /// No description provided for @locksAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Locks again after {timeout} in the background'**
+  String locksAgain(String timeout);
+
+  /// No description provided for @wrongPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'That master password is not correct. Check your keyboard language and try again.'**
+  String get wrongPasswordHint;
+
+  /// No description provided for @tooManyTries.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many tries'**
+  String get tooManyTries;
+
+  /// No description provided for @tooManyTriesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'For your safety, wait a moment before trying again.'**
+  String get tooManyTriesBody;
+
+  /// No description provided for @fingerprintAfterWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Your fingerprint works again after the wait.'**
+  String get fingerprintAfterWait;
+
+  /// No description provided for @autofillStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Android settings'**
+  String get autofillStep1;
+
+  /// No description provided for @autofillStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords and accounts, then Autofill service'**
+  String get autofillStep2;
+
+  /// No description provided for @autofillStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Keyvault'**
+  String get autofillStep3;
+
+  /// No description provided for @autofillWhatYouSee.
+  ///
+  /// In en, this message translates to:
+  /// **'What you will see · Android'**
+  String get autofillWhatYouSee;
+
+  /// No description provided for @autofillNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get autofillNone;
+
+  /// No description provided for @autofillTrustFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Fills only after you unlock'**
+  String get autofillTrustFill;
+
+  /// No description provided for @autofillTrustMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Only in the app or site you saved it for'**
+  String get autofillTrustMatch;
+
+  /// No description provided for @autofillTrustLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing leaves this phone'**
+  String get autofillTrustLocal;
+
+  /// No description provided for @chooseAnotherFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another file'**
+  String get chooseAnotherFile;
+
+  /// No description provided for @encryptedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted'**
+  String get encryptedLabel;
+
+  /// No description provided for @previewHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get previewHeading;
+
+  /// No description provided for @themeHelpGlass.
+  ///
+  /// In en, this message translates to:
+  /// **'Frosted surfaces. Uses the Light, Dark, or System choice above.'**
+  String get themeHelpGlass;
+
+  /// No description provided for @newItem.
+  ///
+  /// In en, this message translates to:
+  /// **'New item'**
+  String get newItem;
+
+  /// No description provided for @syncFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync finished'**
+  String get syncFinished;
+
+  /// No description provided for @folderCopyOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'The folder copy is older'**
+  String get folderCopyOlder;
+
+  /// No description provided for @openAudit.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Audit'**
+  String get openAudit;
+
+  /// No description provided for @lockAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock'**
+  String get lockAction;
+
+  /// No description provided for @allGood.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get allGood;
+
+  /// No description provided for @weakCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Weak'**
+  String weakCount(int count);
+
+  /// No description provided for @reusedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Reused'**
+  String reusedCount(int count);
+
+  /// No description provided for @okCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} OK'**
+  String okCount(int count);
+
+  /// No description provided for @autofillMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Autofill matches'**
+  String get autofillMatches;
+
+  /// No description provided for @shareWithContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Share with a contact'**
+  String get shareWithContact;
+
+  /// No description provided for @shareWithContactHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked to their sharing key'**
+  String get shareWithContactHelp;
+
+  /// No description provided for @website.
+  ///
+  /// In en, this message translates to:
+  /// **'Website'**
+  String get website;
+
+  /// No description provided for @oneTimeSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time code setup key'**
+  String get oneTimeSetup;
+
+  /// No description provided for @optional.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional'**
+  String get optional;
+
+  /// No description provided for @addANote.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a note'**
+  String get addANote;
+
+  /// No description provided for @generatorInline.
+  ///
+  /// In en, this message translates to:
+  /// **'Generator options'**
+  String get generatorInline;
+
+  /// No description provided for @useInThisLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Use in this login'**
+  String get useInThisLogin;
 }
 
 class _AppLocalizationsDelegate

@@ -69,6 +69,9 @@ class SettingsStore {
     required this.auditMaxAgeDays,
     required this.generator,
     this.persist = true,
+    this.biometricAsked = false,
+    this.autoSync = false,
+    this.folderName,
   });
 
   /// In-memory settings for tests and screenshots.
@@ -88,7 +91,9 @@ class SettingsStore {
       allowScreenshots = false,
       auditMaxAgeDays = 180,
       generator = GeneratorSettings.defaults(),
-      persist = false;
+      persist = false,
+      biometricAsked = false,
+      autoSync = false;
 
   /// Seconds before an idle vault locks. Zero means the next idle check.
   static const timeouts = <int>[0, 30, 60, 300, 900];
@@ -130,6 +135,15 @@ class SettingsStore {
   final GeneratorSettings generator;
   final bool persist;
 
+  /// True after the first-time biometric opt-in was answered on this device.
+  bool biometricAsked;
+
+  /// One global Auto sync switch. Off until a folder is chosen.
+  bool autoSync;
+
+  /// Display name of the chosen sync folder. Null when folder sync is off.
+  String? folderName;
+
   static Future<SettingsStore> load() async {
     final prefs = await SharedPreferences.getInstance();
     final language = prefs.getString('language');
@@ -157,6 +171,9 @@ class SettingsStore {
       clipboardClearSeconds: prefs.getInt('clipboard_clear_seconds') ?? 30,
       allowScreenshots: prefs.getBool('allow_screenshots') ?? false,
       auditMaxAgeDays: prefs.getInt('audit_max_age_days') ?? 180,
+      biometricAsked: prefs.getBool('biometric_asked') ?? false,
+      autoSync: prefs.getBool('auto_sync') ?? false,
+      folderName: prefs.getString('folder_name'),
       generator: GeneratorSettings(
         passphrase: prefs.getBool('gen_passphrase') ?? defaults.passphrase,
         length: prefs.getInt('gen_length') ?? defaults.length,
@@ -191,6 +208,13 @@ class SettingsStore {
     await prefs.setInt('clipboard_clear_seconds', clipboardClearSeconds);
     await prefs.setBool('allow_screenshots', allowScreenshots);
     await prefs.setInt('audit_max_age_days', auditMaxAgeDays);
+    await prefs.setBool('biometric_asked', biometricAsked);
+    await prefs.setBool('auto_sync', autoSync);
+    if (folderName == null || folderName!.isEmpty) {
+      await prefs.remove('folder_name');
+    } else {
+      await prefs.setString('folder_name', folderName!);
+    }
     if (languageCode == null) {
       await prefs.remove('language');
     } else {

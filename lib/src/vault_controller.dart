@@ -9,7 +9,17 @@ import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/vault_core.dart';
 
-enum VaultPhase { loading, welcome, create, restore, unlock, ready }
+enum VaultPhase { loading, welcome, create, restore, unlock, biometric, ready }
+
+enum FolderSyncStatus {
+  off,
+  connected,
+  syncing,
+  error,
+  conflict,
+  rollback,
+  unavailable,
+}
 
 enum VaultSection { items, browse, audit, settings }
 
@@ -78,10 +88,21 @@ class VaultController {
     totp: 0,
     excluded: 0,
   );
+  Set<String> weakIds = {};
+  Set<String> reusedIds = {};
+  Map<String, String> reusedWith = {};
+  FolderSyncStatus folderStatus = FolderSyncStatus.off;
+  bool autoSync = false;
+  String? folderName;
+  bool folderSyncPreview = false;
+  bool restoreFolderPreview = false;
+  bool addSheetOpen = false;
+  bool pendingBiometricAfterRestore = false;
   String query = '';
   bool favoritesFirst = false;
   bool sortRecent = false;
   String? categoryFilter;
+  String? chipCategory;
   String? tagFilter;
   String? auditKind;
   bool showingGenerator = false;
@@ -263,6 +284,7 @@ class VaultController {
     await _run(() async {
       core.restoreBackup(src, vaultPath, password);
       pendingRestorePath = null;
+      pendingBiometricAfterRestore = !settings.biometricAsked;
       phase = VaultPhase.unlock;
     });
   }
@@ -309,24 +331,65 @@ class VaultController {
     await _run(() async {
       final info = await core.createVault(vaultPath, password);
       sessionId = info.sessionId;
-      phase = VaultPhase.ready;
       _active = _now();
       await _reload();
+      phase = await _nextAfterSetup();
     });
-    if (phase == VaultPhase.ready && errorToken == null) {
+    if ((phase == VaultPhase.ready || phase == VaultPhase.biometric) &&
+        errorToken == null) {
       _unlockFeedback(sound: false);
     }
+  }
+
+  Future<VaultPhase> _nextAfterSetup() async {
+    if (settings.biometricAsked) {
+      return VaultPhase.ready;
+    }
+    try {
+      if (await biometrics.isAvailable) {
+        return VaultPhase.biometric;
+      }
+    } catch (_) {}
+    settings.biometricAsked = true;
+    await settings.save();
+    return VaultPhase.ready;
+  }
+
+  Future<void> finishBiometricStep({
+    required bool enable,
+    String title = 'Keyvault',
+    String reason = 'Confirm it is you to unlock Keyvault.',
+    String cancel = 'Cancel',
+  }) async {
+    settings.biometricAsked = true;
+    await settings.save();
+    if (enable) {
+      await setBiometric(
+        enabled: true,
+        title: title,
+        reason: reason,
+        cancel: cancel,
+      );
+    }
+    pendingBiometricAfterRestore = false;
+    phase = VaultPhase.ready;
+    _notify();
   }
 
   Future<void> unlock(String password) async {
     await _run(() async {
       final info = await core.unlockVault(vaultPath, password);
       sessionId = info.sessionId;
-      phase = VaultPhase.ready;
       biometricNeedsPassword = false;
       errorToken = null;
       _active = _now();
       await _reload();
+      if (pendingBiometricAfterRestore && !settings.biometricAsked) {
+        phase = await _nextAfterSetup();
+        pendingBiometricAfterRestore = false;
+      } else {
+        phase = VaultPhase.ready;
+      }
     });
     if (phase == VaultPhase.ready && errorToken == null) {
       _unlockFeedback(sound: true);
@@ -369,10 +432,15 @@ class VaultController {
             await _run(() async {
               final info = await core.unlockWithKey(vaultPath, key);
               sessionId = info.sessionId;
-              phase = VaultPhase.ready;
               biometricNeedsPassword = false;
               _active = _now();
               await _reload();
+              if (pendingBiometricAfterRestore && !settings.biometricAsked) {
+                phase = await _nextAfterSetup();
+                pendingBiometricAfterRestore = false;
+              } else {
+                phase = VaultPhase.ready;
+              }
             });
             if (phase == VaultPhase.ready) {
               _unlockFeedback(sound: true);
@@ -570,7 +638,7 @@ class VaultController {
   /// lock screen, and All Items, where Android should move the task back.
   bool get backStaysInApp => switch (phase) {
     VaultPhase.loading || VaultPhase.welcome || VaultPhase.unlock => false,
-    VaultPhase.create || VaultPhase.restore => true,
+    VaultPhase.create || VaultPhase.restore || VaultPhase.biometric => true,
     VaultPhase.ready => canBack || section != VaultSection.items,
   };
 
@@ -584,6 +652,9 @@ class VaultController {
       case VaultPhase.create:
       case VaultPhase.restore:
         showWelcome();
+        return true;
+      case VaultPhase.biometric:
+        finishBiometricStep(enable: false);
         return true;
       case VaultPhase.ready:
         if (canBack) {
@@ -960,6 +1031,9 @@ class VaultController {
             item.category != categoryFilter) {
           return false;
         }
+        if (chipCategory != null && item.category != chipCategory) {
+          return false;
+        }
         if (tagFilter != null && !item.tags.contains(tagFilter)) {
           return false;
         }
@@ -981,6 +1055,10 @@ class VaultController {
       return a.title.toLowerCase().compareTo(b.title.toLowerCase());
     });
     return rows;
+  }
+
+  void refreshVisible() {
+    _notify();
   }
 
   int countCategory(String category) {
@@ -1403,7 +1481,22 @@ class VaultController {
   Future<void> _prepareScreenshot(String screen) async {
     seedSharingPreview = true;
     prefillPassword = screen == 'create' ? 'Screenshot-demo-password-1' : null;
-    if (screen == 'create' || screen == 'welcome' || screen == 'restore') {
+    if (screen == 'create' ||
+        screen == 'welcome' ||
+        screen == 'restore' ||
+        screen == 'biometric' ||
+        screen == 'biometric-restore') {
+      if (screen == 'biometric' || screen == 'biometric-restore') {
+        final info = await core.createVault(
+          vaultPath,
+          'Screenshot-demo-password-1',
+        );
+        sessionId = info.sessionId;
+        phase = VaultPhase.biometric;
+        pendingBiometricAfterRestore = screen == 'biometric-restore';
+        _notify();
+        return;
+      }
       phase = switch (screen) {
         'create' => VaultPhase.create,
         'restore' => VaultPhase.restore,
@@ -1428,11 +1521,54 @@ class VaultController {
     section = switch (screen) {
       'browse' => VaultSection.browse,
       'audit' => VaultSection.audit,
-      'settings' || 'about' => VaultSection.settings,
+      'settings' ||
+      'about' ||
+      'security' ||
+      'appearance' ||
+      'sync' ||
+      'sync-off' ||
+      'sync-connected' ||
+      'sync-syncing' ||
+      'sync-error' ||
+      'sync-conflict' ||
+      'sync-restore' ||
+      'sharing' ||
+      'autofill' => VaultSection.settings,
       _ => VaultSection.items,
     };
     if (screen == 'about') {
       settingsPage = SettingsPage.about;
+    }
+    if (screen == 'security') {
+      settingsPage = SettingsPage.security;
+    }
+    if (screen == 'appearance') {
+      settingsPage = SettingsPage.general;
+    }
+    if (screen == 'autofill') {
+      settingsPage = SettingsPage.autofill;
+    }
+    if (screen == 'sharing') {
+      openSharing();
+    }
+    if (screen.startsWith('sync')) {
+      settingsPage = SettingsPage.sync;
+      folderSyncPreview = true;
+      restoreFolderPreview = screen == 'sync-restore';
+      folderStatus = switch (screen) {
+        'sync-connected' => FolderSyncStatus.connected,
+        'sync-syncing' => FolderSyncStatus.syncing,
+        'sync-error' => FolderSyncStatus.error,
+        'sync-conflict' => FolderSyncStatus.conflict,
+        'sync-restore' => FolderSyncStatus.connected,
+        _ => FolderSyncStatus.off,
+      };
+      if (folderStatus != FolderSyncStatus.off) {
+        folderName = 'Documents / Keyvault';
+        autoSync = true;
+        settings.folderName = folderName;
+        settings.autoSync = true;
+      }
     }
     await _reload();
     if (screen == 'add') {
@@ -1572,6 +1708,22 @@ class VaultController {
     items = core.listItems(id);
     _applyQuery();
     audit = core.auditCounts(id, _nowMs, settings.auditMaxAgeDays);
+    final weak = core.auditItems(id, 'weak', _nowMs, settings.auditMaxAgeDays);
+    final reused = core.auditItems(
+      id,
+      'identical',
+      _nowMs,
+      settings.auditMaxAgeDays,
+    );
+    weakIds = {for (final row in weak) row.id};
+    reusedIds = {for (final row in reused) row.id};
+    reusedWith = {};
+    for (final row in reused) {
+      final other = reused.where((item) => item.id != row.id);
+      if (other.isNotEmpty) {
+        reusedWith[row.id] = other.first.title;
+      }
+    }
     if (auditKind != null && countedAudits.contains(auditKind)) {
       auditRows = core.auditItems(
         id,

@@ -1245,4 +1245,391 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get travelHonest =>
       'Items that are not marked safe are removed from this phone. A copy on this phone, even encrypted, does not stop someone who forces the vault open.';
+
+  @override
+  String get locked => 'Locked';
+
+  @override
+  String searchItems(int count) {
+    return 'Search $count items';
+  }
+
+  @override
+  String get filterAll => 'All';
+
+  @override
+  String get weakPassword => 'Weak password';
+
+  @override
+  String get reusedPassword => 'Reused password';
+
+  @override
+  String reusedWith(String title) {
+    return 'Reused with $title';
+  }
+
+  @override
+  String samePasswordAs(String title) {
+    return 'Same password as $title';
+  }
+
+  @override
+  String get changeAction => 'Change';
+
+  @override
+  String get copyCode => 'Copy code';
+
+  @override
+  String get passwordsMatch => 'Passwords match';
+
+  @override
+  String get noRecovery =>
+      'There is no recovery. If you forget the master password, nobody can open this vault. Keep a backup.';
+
+  @override
+  String stepOf(int step, int total) {
+    return 'Step $step of $total';
+  }
+
+  @override
+  String get biometricStepTitle => 'Unlock with your fingerprint?';
+
+  @override
+  String get biometricStepBody =>
+      'Open Keyvault with a touch. The master password always works too.';
+
+  @override
+  String get biometricStayInAndroid =>
+      'Fingerprints stay in Android. Keyvault never sees them.';
+
+  @override
+  String get biometricAfterRestart =>
+      'After a restart, Keyvault asks for the master password once.';
+
+  @override
+  String get biometricChangeLater =>
+      'Change this any time in Settings, Security.';
+
+  @override
+  String get turnOnFingerprint => 'Turn on fingerprint';
+
+  @override
+  String get notNow => 'Not now';
+
+  @override
+  String get appearance => 'Appearance';
+
+  @override
+  String get settingsAppearanceHelp => 'Dark · Liquid Glass';
+
+  @override
+  String get lockNowShort => 'Lock now';
+
+  @override
+  String vaultEncryptedOnDevice(int count) {
+    return '$count items · Encrypted on this device';
+  }
+
+  @override
+  String securityValue(String timeout) {
+    return 'Auto-lock $timeout · Master password';
+  }
+
+  @override
+  String get autofillOffHelp => 'Let Android offer saved logins in other apps.';
+
+  @override
+  String syncBackupValue(String status) {
+    return 'Folder sync · $status';
+  }
+
+  @override
+  String sharingContactsCount(int count) {
+    return '$count contacts';
+  }
+
+  @override
+  String get advancedHelp => 'Backup, breach check, erase';
+
+  @override
+  String get aboutHelp => 'Release notes, licences, privacy';
+
+  @override
+  String get languageValueSystem => 'System language';
+
+  @override
+  String get syncing => 'Syncing…';
+
+  @override
+  String get syncError => 'Sync error';
+
+  @override
+  String get syncFailed => 'Sync failed';
+
+  @override
+  String get syncFailedBody =>
+      'Keyvault could not write to the folder. Your vault on this phone is fine and still works.';
+
+  @override
+  String get retryNow => 'Retry now';
+
+  @override
+  String retryingIn(int seconds) {
+    return 'Retrying in $seconds s';
+  }
+
+  @override
+  String get unavailable => 'Unavailable';
+
+  @override
+  String get synced => 'Synced';
+
+  @override
+  String get chooseFolder => 'Choose a folder';
+
+  @override
+  String get folderPermissionNote =>
+      'Keyvault only reads and writes this folder. No new permission.';
+
+  @override
+  String get stopSyncingHelp =>
+      'Stop syncing releases the folder permission and leaves the files.';
+
+  @override
+  String get restoreAsNew => 'Restore as new';
+
+  @override
+  String get keepPhoneCopy => 'Keep phone copy';
+
+  @override
+  String get rollbackTitle => 'The folder copy is older';
+
+  @override
+  String get rollbackBody =>
+      'This file is older than the last one this phone wrote. A sync app may have restored an old copy. Your phone copy was kept.';
+
+  @override
+  String conflictBanner(int count) {
+    return '$count item changed on both devices. The newer edit was kept. The other version is in backup 1.';
+  }
+
+  @override
+  String get review => 'Review';
+
+  @override
+  String get lastResult => 'Last result';
+
+  @override
+  String lastResultSummary(int added, int updated) {
+    return '$added added · $updated updated';
+  }
+
+  @override
+  String get syncReadFolder => 'Read the folder copy';
+
+  @override
+  String get syncMergeItems => 'Merge items';
+
+  @override
+  String get syncWriteFile => 'Write the encrypted file';
+
+  @override
+  String mergingItems(int count) {
+    return 'Merging $count items';
+  }
+
+  @override
+  String get restoreFolderStepsTitle => 'What happens next';
+
+  @override
+  String get restoreFolderStep1 => 'Keyvault opens the file from the folder';
+
+  @override
+  String get restoreFolderStep2 =>
+      'Your master password unlocks it on this phone';
+
+  @override
+  String get restoreFolderStep3 => 'The vault on this phone is replaced';
+
+  @override
+  String get restoreReplaceWarning =>
+      'Replace the vault on this device with the selected file? This cannot be undone.';
+
+  @override
+  String get backupUsesTodayPassword =>
+      'A backup opens with the master password you use today. Keep the file somewhere safe.';
+
+  @override
+  String get lastBackupNever => 'Last backup · Never';
+
+  @override
+  String auditNeedAttention(int need, int total) {
+    return '$need of $total logins need attention';
+  }
+
+  @override
+  String get fixAction => 'Fix';
+
+  @override
+  String get fixNext => 'Fix next';
+
+  @override
+  String get checksHeading => 'Checks';
+
+  @override
+  String get oldPasswords => 'Old passwords';
+
+  @override
+  String get twoFaSetUp => '2FA set up';
+
+  @override
+  String get excludedFromAuditRow => 'Excluded from audit';
+
+  @override
+  String get emptyVaultTitle => 'No items yet';
+
+  @override
+  String get emptyVaultBody =>
+      'Add your first login. Everything stays encrypted on this phone.';
+
+  @override
+  String get addItemHelp => 'Username, password and website';
+
+  @override
+  String get importBackupHelp => 'Open an encrypted Keyvault file';
+
+  @override
+  String get setupHeading => 'Set up';
+
+  @override
+  String get turnOnAutofill => 'Turn on Autofill';
+
+  @override
+  String get turnOnAutofillHelp => 'Fill logins in other apps';
+
+  @override
+  String get fingerprintUnlock => 'Fingerprint unlock';
+
+  @override
+  String get backUpToFolder => 'Back up to a folder';
+
+  @override
+  String get backUpToFolderHelp => 'Keeps an encrypted copy';
+
+  @override
+  String locksAgain(String timeout) {
+    return 'Locks again after $timeout in the background';
+  }
+
+  @override
+  String get wrongPasswordHint =>
+      'That master password is not correct. Check your keyboard language and try again.';
+
+  @override
+  String get tooManyTries => 'Too many tries';
+
+  @override
+  String get tooManyTriesBody =>
+      'For your safety, wait a moment before trying again.';
+
+  @override
+  String get fingerprintAfterWait =>
+      'Your fingerprint works again after the wait.';
+
+  @override
+  String get autofillStep1 => 'Open Android settings';
+
+  @override
+  String get autofillStep2 => 'Passwords and accounts, then Autofill service';
+
+  @override
+  String get autofillStep3 => 'Choose Keyvault';
+
+  @override
+  String get autofillWhatYouSee => 'What you will see · Android';
+
+  @override
+  String get autofillNone => 'None';
+
+  @override
+  String get autofillTrustFill => 'Fills only after you unlock';
+
+  @override
+  String get autofillTrustMatch => 'Only in the app or site you saved it for';
+
+  @override
+  String get autofillTrustLocal => 'Nothing leaves this phone';
+
+  @override
+  String get chooseAnotherFile => 'Choose another file';
+
+  @override
+  String get encryptedLabel => 'Encrypted';
+
+  @override
+  String get previewHeading => 'Preview';
+
+  @override
+  String get themeHelpGlass =>
+      'Frosted surfaces. Uses the Light, Dark, or System choice above.';
+
+  @override
+  String get newItem => 'New item';
+
+  @override
+  String get syncFinished => 'Sync finished';
+
+  @override
+  String get folderCopyOlder => 'The folder copy is older';
+
+  @override
+  String get openAudit => 'Open Audit';
+
+  @override
+  String get lockAction => 'Lock';
+
+  @override
+  String get allGood => 'OK';
+
+  @override
+  String weakCount(int count) {
+    return '$count Weak';
+  }
+
+  @override
+  String reusedCount(int count) {
+    return '$count Reused';
+  }
+
+  @override
+  String okCount(int count) {
+    return '$count OK';
+  }
+
+  @override
+  String get autofillMatches => 'Autofill matches';
+
+  @override
+  String get shareWithContact => 'Share with a contact';
+
+  @override
+  String get shareWithContactHelp => 'Locked to their sharing key';
+
+  @override
+  String get website => 'Website';
+
+  @override
+  String get oneTimeSetup => 'One-time code setup key';
+
+  @override
+  String get optional => 'Optional';
+
+  @override
+  String get addANote => 'Add a note';
+
+  @override
+  String get generatorInline => 'Generator options';
+
+  @override
+  String get useInThisLogin => 'Use in this login';
 }

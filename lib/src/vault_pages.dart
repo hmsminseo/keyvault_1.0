@@ -5,6 +5,8 @@ import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/autofill_flow.dart';
 import 'package:keyvault/src/generator_controls.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/kv_tokens.dart';
+import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_pages.dart';
 import 'package:keyvault/src/theme.dart';
@@ -120,7 +122,7 @@ String auditLabel(AppLocalizations l10n, String kind) {
 
 String settingsLabel(AppLocalizations l10n, SettingsPage page) {
   return switch (page) {
-    SettingsPage.general => l10n.settingsGeneral,
+    SettingsPage.general => l10n.appearance,
     SettingsPage.security => l10n.settingsSecurity,
     SettingsPage.autofill => l10n.settingsAutofill,
     SettingsPage.sync => l10n.settingsSync,
@@ -152,12 +154,12 @@ IconData categoryIcon(String category) {
 
 Color categoryColor(String category) {
   return switch (category) {
-    'login' => const Color(0xFF3D7EFF),
-    'card' => const Color(0xFFD98A2B),
-    'identity' => const Color(0xFF7A5AF5),
-    'note' => const Color(0xFF2F9E6B),
-    'password' => const Color(0xFF1AA6B7),
-    _ => const Color(0xFF8B909A),
+    'login' => KvColors.badgeLogin,
+    'card' => KvColors.badgeCard,
+    'identity' => KvColors.badgeIdentity,
+    'note' => KvColors.badgeNote,
+    'password' => KvColors.badgePassword,
+    _ => KvColors.badgeOther,
   };
 }
 
@@ -291,27 +293,33 @@ class ItemSearchField extends StatelessWidget {
     super.key,
     required this.controller,
     this.showSort = false,
+    this.hint,
   });
 
   final VaultController controller;
   final bool showSort;
+  final String? hint;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(0, 8, 0, 8),
       child: GlassPanel(
         blur: true,
-        radius: 16,
+        radius: 24,
         child: Row(
           children: [
             Expanded(
               child: TextField(
                 decoration: InputDecoration(
-                  hintText: l10n.searchLabel,
+                  hintText: hint ?? l10n.searchLabel,
                   prefixIcon: const Icon(Icons.search),
                   isDense: true,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
                 ),
                 onChanged: controller.setQuery,
               ),
@@ -374,70 +382,167 @@ class ItemListPage extends StatelessWidget {
       controller.favoritesFirst,
       l10n.favorite,
     );
+    final chips = [
+      (null, '${l10n.filterAll} ${controller.items.length}'),
+      ('login', '${l10n.logins} ${controller.countCategory('login')}'),
+      ('card', '${l10n.categoryCard} ${controller.countCategory('card')}'),
+      (
+        'identity',
+        '${l10n.categoryIdentity} ${controller.countCategory('identity')}',
+      ),
+      ('note', '${l10n.categoryNote} ${controller.countCategory('note')}'),
+    ];
     return Column(
       children: [
-        ItemSearchField(controller: controller, showSort: showSort),
-        Expanded(
-          child: GlassPanel(
-            blur: false,
-            child: NotificationListener<ScrollNotification>(
-              onNotification: (notification) {
-                if (notification is OverscrollNotification &&
-                    notification.overscroll < 0 &&
-                    notification.metrics.pixels <= 0) {
-                  FocusManager.instance.primaryFocus?.unfocus();
-                  final field = FocusScope.of(context).focusedChild;
-                  if (field == null) {
-                    // Pulling down at the top moves focus to the search field.
-                    FocusScope.of(context).nextFocus();
-                  }
-                }
-                return false;
-              },
-              child: rows.isEmpty
-                  ? Padding(
-                      padding: EdgeInsets.only(
-                        bottom: MediaQuery.paddingOf(context).bottom,
-                      ),
-                      child: Center(
-                        child: Text(
-                          controller.query.isEmpty
-                              ? l10n.noItems
-                              : l10n.noMatches,
-                        ),
-                      ),
-                    )
-                  : CustomScrollView(
-                      slivers: [
-                        for (final group in groups) ...[
-                          if (group.header.isNotEmpty)
-                            SliverPersistentHeader(
-                              pinned: true,
-                              delegate: _LetterHeader(group.header),
-                            ),
-                          SliverList(
-                            delegate: SliverChildBuilderDelegate((
-                              context,
-                              index,
-                            ) {
-                              final item = group.rows[index];
-                              return _ItemRow(
-                                key: ValueKey(item.id),
-                                controller: controller,
-                                item: item,
-                              );
-                            }, childCount: group.rows.length),
-                          ),
-                        ],
-                        SliverPadding(
-                          padding: EdgeInsets.only(
-                            bottom: MediaQuery.paddingOf(context).bottom,
-                          ),
-                        ),
-                      ],
+        if (!audit)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: ItemSearchField(
+                    controller: controller,
+                    showSort: showSort,
+                    hint: l10n.searchItems(controller.items.length),
+                  ),
+                ),
+                IconButton(
+                  tooltip: l10n.lockAction,
+                  onPressed: controller.lock,
+                  icon: const Icon(Icons.lock_outline),
+                ),
+              ],
+            ),
+          )
+        else
+          ItemSearchField(controller: controller, showSort: showSort),
+        if (!audit)
+          SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4),
+              children: [
+                for (final chip in chips)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: FilterChip(
+                      label: Text(chip.$2),
+                      selected: controller.chipCategory == chip.$1,
+                      onSelected: (_) {
+                        controller.chipCategory = chip.$1;
+                        controller.refreshVisible();
+                      },
                     ),
+                  ),
+              ],
             ),
           ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
+            child: GlassPanel(
+              blur: false,
+              radius: 22,
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (notification) {
+                  if (notification is OverscrollNotification &&
+                      notification.overscroll < 0 &&
+                      notification.metrics.pixels <= 0) {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    final field = FocusScope.of(context).focusedChild;
+                    if (field == null) {
+                      FocusScope.of(context).nextFocus();
+                    }
+                  }
+                  return false;
+                },
+                child: rows.isEmpty
+                    ? _EmptyVault(controller: controller, audit: audit)
+                    : CustomScrollView(
+                        slivers: [
+                          for (final group in groups) ...[
+                            if (group.header.isNotEmpty)
+                              SliverPersistentHeader(
+                                pinned: true,
+                                delegate: _LetterHeader(group.header),
+                              ),
+                            SliverList(
+                              delegate: SliverChildBuilderDelegate((
+                                context,
+                                index,
+                              ) {
+                                final item = group.rows[index];
+                                return _ItemRow(
+                                  key: ValueKey(item.id),
+                                  controller: controller,
+                                  item: item,
+                                );
+                              }, childCount: group.rows.length),
+                            ),
+                          ],
+                          SliverPadding(
+                            padding: EdgeInsets.only(
+                              bottom: 88 + MediaQuery.paddingOf(context).bottom,
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _EmptyVault extends StatelessWidget {
+  const _EmptyVault({required this.controller, required this.audit});
+
+  final VaultController controller;
+  final bool audit;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    if (audit || controller.query.isNotEmpty) {
+      return Center(
+        child: Text(controller.query.isEmpty ? l10n.noItems : l10n.noMatches),
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 88),
+      children: [
+        Text(
+          l10n.emptyVaultTitle,
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        const SizedBox(height: 8),
+        Text(l10n.emptyVaultBody),
+        const SizedBox(height: 16),
+        KvGroup(
+          children: [
+            KvSettingsRow(
+              icon: Icons.add,
+              title: l10n.addItem,
+              subtitle: l10n.addItemHelp,
+              onTap: () {
+                showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (_) => AddItemSheet(controller: controller),
+                );
+              },
+            ),
+            KvSettingsRow(
+              icon: Icons.file_open_outlined,
+              title: l10n.importBackup,
+              subtitle: l10n.importBackupHelp,
+              onTap: () {},
+            ),
+          ],
         ),
       ],
     );
@@ -454,6 +559,13 @@ class _ItemRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final selected = controller.openItemId == item.id;
     final l10n = AppLocalizations.of(context);
+    final weak = controller.weakIds.contains(item.id);
+    final reused = controller.reusedIds.contains(item.id);
+    final health = weak
+        ? l10n.weakPassword
+        : reused
+        ? l10n.reusedPassword
+        : null;
     return Dismissible(
       key: ValueKey('swipe-${item.id}'),
       confirmDismiss: (direction) async {
@@ -493,12 +605,20 @@ class _ItemRow extends StatelessWidget {
           selected: selected,
           leading: _LetterBadge(title: item.title, category: item.category),
           title: Text(item.title),
-          subtitle:
-              controller.settings.showSubtitles && item.subtitle.isNotEmpty
+          subtitle: health != null
+              ? Text(
+                  item.subtitle.isEmpty ? health : '$health · ${item.subtitle}',
+                  style: TextStyle(
+                    color: weak
+                        ? Theme.of(context).colorScheme.error
+                        : KvStatus.of(context).warning,
+                  ),
+                )
+              : controller.settings.showSubtitles && item.subtitle.isNotEmpty
               ? Text(item.subtitle)
               : null,
           trailing: item.favorite
-              ? const Icon(Icons.star, color: Color(0xFFE2B340))
+              ? Icon(Icons.star, color: KvStatus.of(context).warning)
               : null,
           onTap: () => controller.openItem(item.id),
         ),
@@ -517,8 +637,8 @@ class _LetterBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final letter = title.isEmpty ? '?' : title.characters.first.toUpperCase();
     return Container(
-      width: 40,
-      height: 40,
+      width: 36,
+      height: 36,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: categoryColor(category),
@@ -529,6 +649,7 @@ class _LetterBadge extends StatelessWidget {
         style: const TextStyle(
           color: Colors.white,
           fontWeight: FontWeight.w700,
+          fontSize: 16,
         ),
       ),
     );
@@ -693,170 +814,110 @@ class AuditPage extends StatelessWidget {
     final needle = controller.query.trim().toLowerCase();
     bool show(String title) =>
         needle.isEmpty || title.toLowerCase().contains(needle);
-    return Column(
+    final logins = controller.items.where((row) => row.category == 'login');
+    final need = {...controller.weakIds, ...controller.reusedIds}.length;
+    final total = logins.length;
+    final flagged = controller.items
+        .where(
+          (row) =>
+              controller.weakIds.contains(row.id) ||
+              controller.reusedIds.contains(row.id),
+        )
+        .toList();
+    return ListView(
+      padding: barClearance(
+        context,
+        const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 96),
+      ),
       children: [
-        ItemSearchField(controller: controller),
-        Expanded(
-          child: ListView(
-            padding: barClearance(
-              context,
-              const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 24),
-            ),
-            children: [
-              _group(context, l10n.sectionPasswords, [
-                if (show(l10n.auditWeak))
-                  _tile(
-                    context,
-                    l10n.auditWeak,
-                    '${counts.weak}',
-                    'weak',
-                    const Color(0xFFE15B64),
-                  ),
-                if (show(l10n.auditIdentical))
-                  _tile(
-                    context,
-                    l10n.auditIdentical,
-                    '${counts.reused}',
-                    'identical',
-                    const Color(0xFFE2B340),
-                  ),
-                if (show(l10n.auditOld))
-                  _tile(
-                    context,
-                    l10n.auditOld,
-                    '${counts.old}',
-                    'old',
-                    const Color(0xFFD98A2B),
-                  ),
-                if (show(l10n.auditCompromised))
-                  _tile(
-                    context,
-                    l10n.auditCompromised,
-                    l10n.checkOnlineSoon,
-                    'compromised',
-                    const Color(0xFF7A5AF5),
-                  ),
-              ]),
-              _group(context, l10n.sectionWebsites, [
-                if (show(l10n.auditBreached))
-                  _tile(
-                    context,
-                    l10n.auditBreached,
-                    l10n.checkOnlineSoon,
-                    'breached',
-                    const Color(0xFFE15B64),
-                  ),
-                if (show(l10n.auditTotp))
-                  _tile(
-                    context,
-                    l10n.auditTotp,
-                    '${counts.totp}',
-                    'totp',
-                    const Color(0xFF2F9E6B),
-                  ),
-              ]),
-              const SizedBox(height: 8),
-              _group(context, '', [
-                if (show(l10n.auditExcluded))
-                  _tile(
-                    context,
-                    l10n.auditExcluded,
-                    '${counts.excluded}',
-                    'excluded',
-                    const Color(0xFF8B909A),
-                  ),
-                if (show(l10n.passwordGenerator))
-                  _tile(
-                    context,
-                    l10n.passwordGenerator,
-                    '',
-                    'generator',
-                    const Color(0xFF3D7EFF),
-                  ),
-              ]),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _group(BuildContext context, String title, List<Widget> tiles) {
-    if (tiles.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (title.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-        ],
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 640 ? 3 : 2;
-            final width = (constraints.maxWidth - 12 * (columns - 1)) / columns;
-            return Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                for (final tile in tiles) SizedBox(width: width, child: tile),
-              ],
-            );
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _tile(
-    BuildContext context,
-    String title,
-    String detail,
-    String kind,
-    Color accent,
-  ) {
-    final tile = Material(
-      color: vaultGlass(context)
-          ? Colors.transparent
-          : Theme.of(context).colorScheme.surfaceContainer,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => controller.openAudit(kind),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 92),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: BorderDirectional(
-              start: BorderSide(color: accent, width: 4),
-            ),
-          ),
+        GlassPanel(
+          radius: 22,
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: Theme.of(context).textTheme.titleSmall),
+              Text(
+                l10n.auditNeedAttention(need, total == 0 ? 1 : total),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  minHeight: 8,
+                  value: total == 0 ? 0 : (total - need) / total,
+                  color: KvStatus.of(context).success,
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                ),
+              ),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      detail,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const Icon(Icons.expand_more),
-                ],
+              Text(
+                '${l10n.weakCount(counts.weak)} · ${l10n.reusedCount(counts.reused)} · ${l10n.okCount((total - need).clamp(0, total))}',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
           ),
         ),
-      ),
+        KvSectionLabel(l10n.fixNext),
+        KvGroup(
+          children: [
+            for (final item in flagged)
+              KvSettingsRow(
+                title: item.title,
+                subtitle: controller.weakIds.contains(item.id)
+                    ? l10n.weakPassword
+                    : l10n.reusedWith(
+                        controller.reusedWith[item.id] ?? item.title,
+                      ),
+                icon: Icons.warning_amber_rounded,
+                trailing: TextButton(
+                  onPressed: () => controller.openItem(item.id),
+                  child: Text(l10n.fixAction),
+                ),
+                onTap: () => controller.openItem(item.id),
+              ),
+          ],
+        ),
+        KvSectionLabel(l10n.checksHeading),
+        KvGroup(
+          children: [
+            if (show(l10n.auditWeak))
+              KvSettingsRow(
+                icon: Icons.warning_amber_rounded,
+                title: l10n.auditWeak,
+                trailing: Text('${counts.weak}'),
+                onTap: () => controller.openAudit('weak'),
+              ),
+            if (show(l10n.oldPasswords))
+              KvSettingsRow(
+                icon: Icons.check_circle_outline,
+                title: l10n.oldPasswords,
+                trailing: Text('${counts.old}'),
+                onTap: () => controller.openAudit('old'),
+              ),
+            if (show(l10n.twoFaSetUp))
+              KvSettingsRow(
+                icon: Icons.info_outline,
+                title: l10n.twoFaSetUp,
+                trailing: Text('${counts.totp}'),
+                onTap: () => controller.openAudit('totp'),
+              ),
+            if (show(l10n.excludedFromAuditRow))
+              KvSettingsRow(
+                icon: Icons.info_outline,
+                title: l10n.excludedFromAuditRow,
+                trailing: Text('${counts.excluded}'),
+                onTap: () => controller.openAudit('excluded'),
+              ),
+            KvSettingsRow(
+              icon: Icons.password,
+              title: l10n.passwordGenerator,
+              onTap: () => controller.openAudit('generator'),
+            ),
+          ],
+        ),
+      ],
     );
-    return GlassPanel(blur: true, radius: 16, pressable: true, child: tile);
   }
 }
 
@@ -1056,6 +1117,10 @@ class _ItemFormState extends State<ItemForm> {
     );
     if (!ok && mounted) {
       setState(() {});
+      return;
+    }
+    if (widget.quick && mounted) {
+      Navigator.of(context).maybePop();
     }
   }
 
@@ -1548,6 +1613,55 @@ class _PreviewKeyboard extends StatelessWidget {
   }
 }
 
+class _CopyTile extends StatelessWidget {
+  const _CopyTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.detail,
+  });
+
+  final IconData icon;
+  final String label;
+  final String? detail;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return PressScale(
+      child: GlassPanel(
+        radius: 16,
+        pressable: true,
+        child: InkWell(
+          onTap: () {
+            HapticFeedback.lightImpact();
+            onTap();
+          },
+          child: SizedBox(
+            height: 64,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (detail != null)
+                  Text(detail!, style: kvMono(context, size: 16))
+                else
+                  Icon(icon),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class ItemDetailPage extends StatefulWidget {
   const ItemDetailPage({super.key, required this.controller});
 
@@ -1607,6 +1721,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         code = null;
       }
     }
+    final reusedTitle = controller.reusedWith[item.id];
     return ListView(
       padding: barClearance(
         context,
@@ -1621,9 +1736,22 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(
-                fieldValue(item, 'title'),
-                style: Theme.of(context).textTheme.headlineSmall,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    fieldValue(item, 'title'),
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  Text(
+                    [
+                      categoryLabel(l10n, item.category),
+                      if (fieldValue(item, 'url').isNotEmpty)
+                        fieldValue(item, 'url').replaceFirst('https://', ''),
+                    ].join(' · '),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
               ),
             ),
             IconButton(
@@ -1633,32 +1761,96 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        Text(categoryLabel(l10n, item.category)),
-        if (item.tags.isNotEmpty) Text(item.tags.join(', ')),
-        if (code != null) ...[
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            if (fieldValue(item, 'username').isNotEmpty)
+              Expanded(
+                child: _CopyTile(
+                  icon: Icons.person_outline,
+                  label: l10n.copyUsername,
+                  onTap: () => controller.copy(fieldValue(item, 'username')),
+                ),
+              ),
+            if (fieldValue(item, 'password').isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: _CopyTile(
+                  icon: Icons.password,
+                  label: l10n.copyPassword,
+                  onTap: () async {
+                    final value =
+                        controller.readSecret(item.id, 'password') ?? '';
+                    await controller.copy(value);
+                  },
+                ),
+              ),
+            ],
+            if (code != null) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: _CopyTile(
+                  icon: Icons.timer_outlined,
+                  label: l10n.copyCode,
+                  detail: code.code,
+                  onTap: () => controller.copy(code!.code),
+                ),
+              ),
+            ],
+          ],
+        ),
+        if (reusedTitle != null) ...[
           const SizedBox(height: 12),
-          Text(l10n.totpCode, style: Theme.of(context).textTheme.labelLarge),
-          Text(code.code, style: Theme.of(context).textTheme.headlineMedium),
-          Text(l10n.totpRemaining(code.secondsRemaining)),
+          KvBanner(
+            text: l10n.samePasswordAs(reusedTitle),
+            tone: StatusTone.warn,
+            icon: Icons.warning_amber_rounded,
+          ),
         ],
         const SizedBox(height: 12),
-        for (final field in item.fields)
-          if (field.key != 'title' &&
-              field.key != 'totp' &&
-              field.key != 'android_package' &&
-              field.key != 'android_cert' &&
-              field.value.isNotEmpty)
-            _valueRow(context, l10n, field),
-        const SizedBox(height: 16),
-        OutlinedButton(
-          onPressed: controller.beginEdit,
-          child: Text(l10n.editItem),
+        GlassPanel(
+          radius: 22,
+          child: Column(
+            children: [
+              for (final field in item.fields)
+                if (field.key != 'title' &&
+                    field.key != 'totp' &&
+                    field.key != 'android_package' &&
+                    field.key != 'android_cert' &&
+                    field.value.isNotEmpty)
+                  _valueRow(context, l10n, field),
+              if (item.tags.isNotEmpty)
+                ListTile(
+                  title: Text(l10n.tags),
+                  subtitle: Text(item.tags.join(' · ')),
+                ),
+              ListTile(
+                title: Text(l10n.shareWithContact),
+                subtitle: Text(l10n.shareWithContactHelp),
+                trailing: Icon(kvForward(context)),
+                onTap: controller.openSharing,
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          onPressed: () => _confirmDelete(context),
-          child: Text(l10n.deleteLogin),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.tonal(
+                onPressed: controller.beginEdit,
+                child: Text(l10n.editItem),
+              ),
+            ),
+            const SizedBox(width: 12),
+            TextButton(
+              onPressed: () => _confirmDelete(context),
+              child: Text(
+                l10n.deleteLogin,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -1831,12 +2023,57 @@ class _GeneratorPageState extends State<GeneratorPage> {
         ),
         if (_error != null) ...[const SizedBox(height: 8), Text(_error!)],
         const SizedBox(height: 8),
+        GlassPanel(
+          radius: 22,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: SelectableText(
+                  _value,
+                  style: kvMono(context, size: 24, weight: FontWeight.w600),
+                ),
+              ),
+              if (_value.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                StrengthMeter(
+                  score: controller.strength(_value),
+                  label: strengthLabel(
+                    l10n,
+                    _value,
+                    controller.strength(_value),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _value.isEmpty
+                          ? null
+                          : () => controller.copy(_value),
+                      child: Text(l10n.copyPassword),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.tonal(
+                      onPressed: _generate,
+                      child: Text(l10n.regenerate),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
         Text(
           l10n.generatedValue,
           style: Theme.of(context).textTheme.labelLarge,
         ),
-        const SizedBox(height: 8),
-        SelectableText(_value, style: Theme.of(context).textTheme.titleLarge),
         if (_value.isNotEmpty) ...[
           const SizedBox(height: 12),
           Builder(
@@ -1850,8 +2087,6 @@ class _GeneratorPageState extends State<GeneratorPage> {
           ),
         ],
         const SizedBox(height: 16),
-        FilledButton(onPressed: _generate, child: Text(l10n.generate)),
-        const SizedBox(height: 8),
         OutlinedButton(
           onPressed: _value.isEmpty
               ? null

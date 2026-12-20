@@ -11,6 +11,7 @@ import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:keyvault/src/vault_core.dart';
 import 'package:keyvault/src/vault_pages.dart';
+import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 class KeyvaultApp extends StatefulWidget {
@@ -224,6 +225,9 @@ class _Home extends StatelessWidget {
             VaultPhase.create => CreateVaultScreen(controller: controller),
             VaultPhase.restore => RestoreScreen(controller: controller),
             VaultPhase.unlock => UnlockScreen(controller: controller),
+            VaultPhase.biometric => BiometricOptInScreen(
+              controller: controller,
+            ),
             VaultPhase.ready => _VaultShell(
               controller: controller,
               motion: motion,
@@ -400,7 +404,7 @@ class _PhoneBar extends StatelessWidget {
               height: kAddButtonSize,
               child: IconButton(
                 tooltip: l10n.addItem,
-                onPressed: controller.beginAdd,
+                onPressed: () => _openAddSheet(context, controller),
                 icon: Icon(
                   Icons.add,
                   color: Theme.of(context).colorScheme.onSurface,
@@ -410,7 +414,7 @@ class _PhoneBar extends StatelessWidget {
           )
         : FloatingActionButton(
             tooltip: l10n.addItem,
-            onPressed: controller.beginAdd,
+            onPressed: () => _openAddSheet(context, controller),
             elevation: 6,
             shape: const CircleBorder(),
             child: const Icon(Icons.add),
@@ -440,8 +444,20 @@ class _PhoneBar extends StatelessWidget {
   ) {
     final selected = controller.section == section;
     final color = selected
-        ? Theme.of(context).colorScheme.primary
+        ? Theme.of(context).colorScheme.onSurface
         : Theme.of(context).colorScheme.onSurfaceVariant;
+    final filled = switch (section) {
+      VaultSection.items => Icons.list_alt,
+      VaultSection.browse => Icons.grid_view,
+      VaultSection.audit => Icons.health_and_safety,
+      VaultSection.settings => Icons.settings,
+    };
+    final outlined = switch (section) {
+      VaultSection.items => Icons.list_alt_outlined,
+      VaultSection.browse => Icons.grid_view_outlined,
+      VaultSection.audit => Icons.health_and_safety_outlined,
+      VaultSection.settings => Icons.settings_outlined,
+    };
     return Expanded(
       child: PressScale(
         child: Tooltip(
@@ -455,14 +471,24 @@ class _PhoneBar extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon, color: color, applyTextScaling: false),
+                  Icon(
+                    selected ? filled : outlined,
+                    color: color,
+                    applyTextScaling: false,
+                  ),
                   if (showLabel) ...[
                     const SizedBox(height: 2),
                     Text(
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: color, fontSize: 11),
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 11,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                      ),
                     ),
                   ],
                 ],
@@ -505,7 +531,7 @@ class _Rail extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 8),
         child: FloatingActionButton(
           tooltip: l10n.addItem,
-          onPressed: controller.beginAdd,
+          onPressed: () => _openAddSheet(context, controller),
           elevation: 4,
           shape: const CircleBorder(),
           child: const Icon(Icons.add),
@@ -544,6 +570,21 @@ class _Rail extends StatelessWidget {
             ),
     );
   }
+}
+
+Future<void> _openAddSheet(
+  BuildContext context,
+  VaultController controller,
+) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    barrierColor: Theme.of(context).brightness == Brightness.dark
+        ? KvColors.scrimDark
+        : KvColors.scrimLight,
+    builder: (_) => AddItemSheet(controller: controller),
+  );
 }
 
 class _CopyToast extends StatefulWidget {

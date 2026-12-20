@@ -21,7 +21,11 @@
   "passwordsDoNotMatch": "비밀번호가 일치하지 않습니다.",
   "passwordTooShort": "{min}자 이상 입력하세요.",
   "@passwordTooShort": {
-    "placeholders": {"min": {"type": "int"}}
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
   },
   "createVaultButton": "보관함 만들기",
   "strengthEmpty": "비밀번호를 입력하세요",
@@ -36,7 +40,11 @@
   "wrongPassword": "마스터 비밀번호가 올바르지 않습니다.",
   "lockedOut": "{seconds}초 후에 다시 시도하세요.",
   "@lockedOut": {
-    "placeholders": {"seconds": {"type": "int"}}
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
   },
   "damagedVault": "보관함 파일이 손상되었습니다.",
   "tamperedVault": "보관함 파일의 무결성 검사에 실패했습니다.",
@@ -72,7 +80,11 @@
   "totpCode": "인증 코드",
   "totpRemaining": "{seconds}초 남음",
   "@totpRemaining": {
-    "placeholders": {"seconds": {"type": "int"}}
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
   },
   "passwordMode": "비밀번호",
   "passphraseMode": "암호문",
@@ -122,7 +134,11 @@
   "back": "뒤로",
   "biometricReason": "{appName} 잠금을 해제하려면 본인 확인이 필요합니다.",
   "@biometricReason": {
-    "placeholders": {"appName": {"type": "String"}}
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
   },
   "loginDetails": "로그인 세부 정보",
   "working": "처리 중",
@@ -164,7 +180,13 @@
   "settingsAbout": "정보",
   "autofillLater": "자동 입력은 이후 버전에서 제공됩니다. 이 빌드는 네트워크를 사용하지 않습니다.",
   "aboutVersion": "버전 {version}",
-  "@aboutVersion": {"placeholders": {"version": {"type": "String"}}},
+  "@aboutVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "aboutBody": "보관함은 이 기기에 있습니다. 마스터 비밀번호는 저장되지 않습니다.",
   "helpBody": "항목은 이 기기에서 암호화됩니다. 취약하고, 재사용되고, 오래된 비밀번호는 오프라인으로 확인합니다. 유출 비밀번호와 침해 확인은 네트워크가 필요하며 이 버전에는 없습니다.",
   "theme": "테마",
@@ -180,7 +202,13 @@
   "auditAge": "비밀번호 기간",
   "auditAgeHelp": "이 기간보다 오래된 비밀번호를 오래된 항목으로 표시합니다.",
   "auditAgeDays": "{days}일",
-  "@auditAgeDays": {"placeholders": {"days": {"type": "int"}}},
+  "@auditAgeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "chooseCategory": "분류 선택",
   "noItems": "항목 없음",
   "retryBiometric": "생체 인증 다시 시도",
@@ -313,7 +341,11 @@
   "breachResultsNone": "저장된 비밀번호 중 알려진 유출에 있는 것은 없습니다.",
   "breachResultsCount": "저장된 비밀번호 {count}개가 알려진 유출에 있습니다.",
   "@breachResultsCount": {
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "keystoreTitle": "키 저장소",
   "keystoreStrongbox": "StrongBox",
@@ -341,7 +373,11 @@
   "autofillSaveBody": "이 로그인을 이 기기에 보관합니다. 아무것도 보내지 않습니다.",
   "autofillSaveFor": "{app}용",
   "@autofillSaveFor": {
-    "placeholders": {"app": {"type": "String"}}
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
   },
   "autofillSignerTitle": "이 앱의 서명이 바뀌었습니다",
   "autofillSignerBody": "채우기를 요청한 앱은 연결해 둔 앱이 아닙니다. Keyvault는 그 로그인을 제안하지 않습니다.",
@@ -405,5 +441,117 @@
   "travelMode": "여행 모드",
   "travelSafe": "여행에 안전",
   "attachCaps": "파일당 10 MB · 전체 100 MB",
-  "travelHonest": "안전하다고 표시하지 않은 항목은 이 휴대폰에서 지워집니다. 이 휴대폰에 남은 사본은 암호화되어 있어도, 보관함을 억지로 연 사람을 막지 못합니다."
+  "travelHonest": "안전하다고 표시하지 않은 항목은 이 휴대폰에서 지워집니다. 이 휴대폰에 남은 사본은 암호화되어 있어도, 보관함을 억지로 연 사람을 막지 못합니다.",
+  "locked": "잠김",
+  "searchItems": "항목 {count}개 검색",
+  "filterAll": "전체",
+  "weakPassword": "취약한 비밀번호",
+  "reusedPassword": "재사용된 비밀번호",
+  "reusedWith": "{title}와(과) 재사용됨",
+  "samePasswordAs": "{title}와(과) 같은 비밀번호",
+  "changeAction": "변경",
+  "copyCode": "코드 복사",
+  "passwordsMatch": "비밀번호가 일치합니다",
+  "noRecovery": "복구 수단은 없습니다. 마스터 비밀번호를 잊으면 누구도 이 보관함을 열 수 없습니다. 백업을 보관하세요.",
+  "stepOf": "{total}단계 중 {step}단계",
+  "biometricStepTitle": "지문으로 잠금 해제할까요?",
+  "biometricStepBody": "터치로 Keyvault를 엽니다. 마스터 비밀번호도 항상 사용할 수 있습니다.",
+  "biometricStayInAndroid": "지문은 Android에 남습니다. Keyvault는 지문을 보지 않습니다.",
+  "biometricAfterRestart": "다시 시작한 뒤에는 마스터 비밀번호를 한 번 묻습니다.",
+  "biometricChangeLater": "설정 > 보안에서 언제든 바꿀 수 있습니다.",
+  "turnOnFingerprint": "지문 켜기",
+  "notNow": "나중에",
+  "appearance": "화면 모양",
+  "settingsAppearanceHelp": "어둡게 · Liquid Glass",
+  "lockNowShort": "지금 잠그기",
+  "vaultEncryptedOnDevice": "항목 {count}개 · 이 기기에 암호화되어 저장됨",
+  "securityValue": "자동 잠금 {timeout} · 마스터 비밀번호",
+  "autofillOffHelp": "Android가 다른 앱에서 저장된 로그인을 제안하게 합니다.",
+  "syncBackupValue": "폴더 동기화 · {status}",
+  "sharingContactsCount": "연락처 {count}명",
+  "advancedHelp": "백업, 유출 확인, 모두 지우기",
+  "aboutHelp": "릴리스 노트, 라이선스, 개인정보",
+  "languageValueSystem": "시스템 언어",
+  "syncing": "동기화 중…",
+  "syncError": "동기화 오류",
+  "syncFailed": "동기화 실패",
+  "syncFailedBody": "폴더에 쓰지 못했습니다. 이 휴대폰의 보관함은 그대로이며 계속 사용할 수 있습니다.",
+  "retryNow": "지금 다시 시도",
+  "retryingIn": "{seconds}초 후 다시 시도",
+  "unavailable": "사용할 수 없음",
+  "synced": "동기화됨",
+  "chooseFolder": "폴더 선택",
+  "folderPermissionNote": "Keyvault는 이 폴더만 읽고 씁니다. 새 권한은 없습니다.",
+  "stopSyncingHelp": "동기화를 중지하면 폴더 권한을 놓고 파일은 그대로 둡니다.",
+  "restoreAsNew": "새 보관함으로 복원",
+  "keepPhoneCopy": "휴대폰 사본 유지",
+  "rollbackTitle": "폴더 사본이 더 오래되었습니다",
+  "rollbackBody": "이 파일은 이 휴대폰이 마지막으로 쓴 파일보다 오래되었습니다. 동기화 앱이 예전 사본을 되돌렸을 수 있습니다. 휴대폰 사본을 유지했습니다.",
+  "conflictBanner": "항목 {count}개가 두 기기에서 바뀌었습니다. 더 새로운 편집을 남겼고, 다른 버전은 백업 1에 있습니다.",
+  "review": "검토",
+  "lastResult": "마지막 결과",
+  "lastResultSummary": "{added}개 추가 · {updated}개 업데이트",
+  "syncReadFolder": "폴더 사본 읽기",
+  "syncMergeItems": "항목 병합",
+  "syncWriteFile": "암호화된 파일 쓰기",
+  "mergingItems": "항목 {count}개 병합 중",
+  "restoreFolderStepsTitle": "다음 단계",
+  "restoreFolderStep1": "Keyvault가 폴더의 파일을 엽니다",
+  "restoreFolderStep2": "마스터 비밀번호로 이 휴대폰에서 잠금을 해제합니다",
+  "restoreFolderStep3": "이 휴대폰의 보관함이 바뀝니다",
+  "restoreReplaceWarning": "선택한 파일로 이 기기의 보관함을 바꿀까요? 되돌릴 수 없습니다.",
+  "backupUsesTodayPassword": "백업은 오늘 쓰는 마스터 비밀번호로 열립니다. 파일을 안전한 곳에 두세요.",
+  "lastBackupNever": "마지막 백업 · 없음",
+  "auditNeedAttention": "로그인 {total}개 중 {need}개가 확인이 필요합니다",
+  "fixAction": "수정",
+  "fixNext": "다음 수정",
+  "checksHeading": "검사",
+  "oldPasswords": "오래된 비밀번호",
+  "twoFaSetUp": "2단계 인증 설정됨",
+  "excludedFromAuditRow": "점검에서 제외",
+  "emptyVaultTitle": "아직 항목이 없습니다",
+  "emptyVaultBody": "첫 로그인을 추가하세요. 모든 내용은 이 휴대폰에서 암호화됩니다.",
+  "addItemHelp": "사용자 이름, 비밀번호, 웹사이트",
+  "importBackupHelp": "암호화된 Keyvault 파일 열기",
+  "setupHeading": "설정",
+  "turnOnAutofill": "자동 완성 켜기",
+  "turnOnAutofillHelp": "다른 앱에서 로그인 채우기",
+  "fingerprintUnlock": "지문 잠금 해제",
+  "backUpToFolder": "폴더에 백업",
+  "backUpToFolderHelp": "암호화된 사본을 둡니다",
+  "locksAgain": "백그라운드에서 {timeout} 후 다시 잠깁니다",
+  "wrongPasswordHint": "마스터 비밀번호가 올바르지 않습니다. 키보드 언어를 확인한 뒤 다시 시도하세요.",
+  "tooManyTries": "시도 횟수 초과",
+  "tooManyTriesBody": "안전을 위해 잠시 기다린 뒤 다시 시도하세요.",
+  "fingerprintAfterWait": "대기가 끝나면 지문을 다시 사용할 수 있습니다.",
+  "autofillStep1": "Android 설정 열기",
+  "autofillStep2": "비밀번호 및 계정, 그다음 자동 완성 서비스",
+  "autofillStep3": "Keyvault 선택",
+  "autofillWhatYouSee": "표시되는 화면 · Android",
+  "autofillNone": "없음",
+  "autofillTrustFill": "잠금 해제 후에만 채웁니다",
+  "autofillTrustMatch": "저장한 앱이나 사이트에서만 사용합니다",
+  "autofillTrustLocal": "이 휴대폰 밖으로 나가지 않습니다",
+  "chooseAnotherFile": "다른 파일 선택",
+  "encryptedLabel": "암호화됨",
+  "previewHeading": "미리보기",
+  "themeHelpGlass": "서리 낀 표면입니다. 위의 밝게, 어둡게, 시스템 선택을 따릅니다.",
+  "newItem": "새 항목",
+  "syncFinished": "동기화 완료",
+  "folderCopyOlder": "폴더 사본이 더 오래되었습니다",
+  "openAudit": "점검 열기",
+  "lockAction": "잠금",
+  "allGood": "양호",
+  "weakCount": "취약 {count}",
+  "reusedCount": "재사용 {count}",
+  "okCount": "양호 {count}",
+  "autofillMatches": "자동 완성 일치",
+  "shareWithContact": "연락처와 공유",
+  "shareWithContactHelp": "상대의 공유 키로 잠급니다",
+  "website": "웹사이트",
+  "oneTimeSetup": "일회용 코드 설정 키",
+  "optional": "선택 사항",
+  "addANote": "메모 추가",
+  "generatorInline": "생성기 옵션",
+  "useInThisLogin": "이 로그인에 사용"
 }
