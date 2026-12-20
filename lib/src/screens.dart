@@ -8,6 +8,7 @@ import 'package:keyvault/src/device_status.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/mh2_mark.dart';
+import 'package:keyvault/src/security_pages.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -906,86 +907,101 @@ class _UnlockScreenState extends State<UnlockScreen> {
                       Text(l10n.tooManyTriesBody, textAlign: TextAlign.center),
                       const SizedBox(height: 16),
                     ],
-                    TextField(
-                      controller: _password,
-                      focusNode: _focus,
-                      obscureText: _obscure,
-                      enabled: !lockedOut,
-                      enableIMEPersonalizedLearning: false,
-                      enableSuggestions: false,
-                      autocorrect: false,
-                      keyboardType: TextInputType.visiblePassword,
-                      autofocus: !promptFirst,
-                      decoration: InputDecoration(
-                        labelText: l10n.masterPassword,
-                        errorText: controller.errorToken == 'wrong_password'
-                            ? l10n.wrongPasswordHint
-                            : null,
-                        suffixIcon: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (biometricOn && fallback)
+                    if (controller.recoveryPane)
+                      UnlockRecoveryPane(controller: controller)
+                    else ...[
+                      TextField(
+                        controller: _password,
+                        focusNode: _focus,
+                        obscureText: _obscure,
+                        enabled: !lockedOut,
+                        enableIMEPersonalizedLearning: false,
+                        enableSuggestions: false,
+                        autocorrect: false,
+                        keyboardType: TextInputType.visiblePassword,
+                        autofocus: !promptFirst,
+                        decoration: InputDecoration(
+                          labelText: l10n.masterPassword,
+                          errorText: controller.errorToken == 'wrong_password'
+                              ? l10n.wrongPasswordHint
+                              : null,
+                          suffixIcon: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (biometricOn && fallback)
+                                IconButton(
+                                  tooltip: l10n.retryBiometric,
+                                  onPressed: controller.busy
+                                      ? null
+                                      : () => controller.unlockWithBiometrics(
+                                          title: kAppName,
+                                          reason: l10n.biometricReason(
+                                            kAppName,
+                                          ),
+                                          cancel: l10n.cancel,
+                                        ),
+                                  icon: const Icon(Icons.fingerprint),
+                                ),
                               IconButton(
-                                tooltip: l10n.retryBiometric,
-                                onPressed: controller.busy
-                                    ? null
-                                    : () => controller.unlockWithBiometrics(
-                                        title: kAppName,
-                                        reason: l10n.biometricReason(kAppName),
-                                        cancel: l10n.cancel,
-                                      ),
-                                icon: const Icon(Icons.fingerprint),
+                                tooltip: _obscure
+                                    ? l10n.showPassword
+                                    : l10n.hidePassword,
+                                onPressed: () =>
+                                    setState(() => _obscure = !_obscure),
+                                icon: Icon(
+                                  _obscure
+                                      ? Icons.visibility
+                                      : Icons.visibility_off,
+                                ),
                               ),
-                            IconButton(
-                              tooltip: _obscure
-                                  ? l10n.showPassword
-                                  : l10n.hidePassword,
-                              onPressed: () =>
-                                  setState(() => _obscure = !_obscure),
-                              icon: Icon(
-                                _obscure
-                                    ? Icons.visibility
-                                    : Icons.visibility_off,
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
+                        onSubmitted: (_) => controller.unlock(_password.text),
                       ),
-                      onSubmitted: (_) => controller.unlock(_password.text),
-                    ),
-                    if (controller.errorToken != null &&
-                        controller.errorToken != 'wrong_password')
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(top: 12),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            explainToken(
-                              l10n,
-                              controller.errorToken,
-                              controller.core.minMasterLength,
+                      if (controller.errorToken != null &&
+                          controller.errorToken != 'wrong_password')
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(top: 12),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              explainToken(
+                                l10n,
+                                controller.errorToken,
+                                controller.core.minMasterLength,
+                              ),
                             ),
                           ),
                         ),
+                      const SizedBox(height: 24),
+                      if (controller.busy)
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 16),
+                          child: LinearProgressIndicator(),
+                        ),
+                      KvFilledButton(
+                        label: controller.busy
+                            ? l10n.working
+                            : l10n.unlockButton,
+                        onPressed: controller.busy || lockedOut
+                            ? null
+                            : () => controller.unlock(_password.text),
                       ),
-                    const SizedBox(height: 24),
-                    if (controller.busy)
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: 16),
-                        child: LinearProgressIndicator(),
+                      const SizedBox(height: 12),
+                      TextButton(
+                        onPressed: controller.busy || lockedOut
+                            ? null
+                            : () => controller.beginRecoveryUnlock(),
+                        child: Text(l10n.useRecoveryKey),
                       ),
-                    KvFilledButton(
-                      label: controller.busy ? l10n.working : l10n.unlockButton,
-                      onPressed: controller.busy || lockedOut
-                          ? null
-                          : () => controller.unlock(_password.text),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      l10n.locksAgain(l10n.minute1),
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+                      const SizedBox(height: 12),
+                      Text(
+                        l10n.locksAgain(l10n.minute1),
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
                   ],
                 ),
               ),

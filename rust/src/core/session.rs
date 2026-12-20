@@ -102,11 +102,34 @@ pub(crate) fn unlock_session(
         return Err(Error::NotFound);
     };
     match format::unlock_with_password(&bytes, &password) {
+        Ok(mut opened) => {
+            clear_lockout(path)?;
+            migrate_legacy_if_needed(path, &bytes, &mut opened)?;
+            Ok(insert(path, opened))
+        }
+        Err(Error::WrongPassword) => {
+            note_failure(path, clock)?;
+            Err(Error::WrongPassword)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+pub(crate) fn unlock_session_with_recovery(
+    path: &Path,
+    recovery_key: SecretString,
+    clock: AttemptClock,
+) -> Result<u64, Error> {
+    enforce_lockout(path, clock)?;
+    let Some(bytes) = FileVaultStore::new(path).read_sealed()? else {
+        return Err(Error::NotFound);
+    };
+    match format::unlock_with_recovery(&bytes, recovery_key.expose_secret()) {
         Ok(opened) => {
             clear_lockout(path)?;
             Ok(insert(path, opened))
         }
-        Err(Error::WrongPassword) => {
+        Err(Error::WrongPassword) | Err(Error::InvalidInput) => {
             note_failure(path, clock)?;
             Err(Error::WrongPassword)
         }
@@ -118,8 +141,9 @@ pub(crate) fn unlock_with_vault_key(path: &Path, key: VaultKey) -> Result<u64, E
     let Some(bytes) = FileVaultStore::new(path).read_sealed()? else {
         return Err(Error::NotFound);
     };
-    let opened = format::unlock_with_key(&bytes, &key)?;
+    let mut opened = format::unlock_with_key(&bytes, &key)?;
     clear_lockout(path)?;
+    migrate_legacy_if_needed(path, &bytes, &mut opened)?;
     Ok(insert(path, opened))
 }
 
@@ -197,7 +221,101 @@ pub(crate) fn change_master_password(id: u64, new_password: SecretString) -> Res
     let mut map = sessions();
     let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
     format::change_password(&mut session.opened, &new_password)?;
-    persist(session)
+    persist_header(session)
+}
+
+pub(crate) struct VaultSecurity {
+    pub(crate) format_v2: bool,
+    pub(crate) kdf_m_kib: u32,
+    pub(crate) kdf_t: u32,
+    pub(crate) kdf_p: u32,
+    pub(crate) kdf_preset: String,
+    pub(crate) has_recovery_key: bool,
+}
+
+pub(crate) fn vault_security(id: u64) -> Result<VaultSecurity, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let kdf = session.opened.kdf_params()?;
+    let preset = crate::core::crypto::KdfPreset::from_params(kdf.m_kib, kdf.t, kdf.p)
+        .map(|preset| preset.as_str().to_string())
+        .unwrap_or_else(|| "custom".to_string());
+    Ok(VaultSecurity {
+        format_v2: !session.opened.migrated_from_legacy,
+        kdf_m_kib: kdf.m_kib,
+        kdf_t: kdf.t,
+        kdf_p: kdf.p,
+        kdf_preset: preset,
+        has_recovery_key: session.opened.has_recovery_slot(),
+    })
+}
+
+pub(crate) fn inspect_vault_security(path: &Path) -> Result<VaultSecurity, Error> {
+    let Some(bytes) = FileVaultStore::new(path).read_sealed()? else {
+        return Err(Error::NotFound);
+    };
+    let (kdf, format_v2, has_recovery_key) = format::inspect_kdf(&bytes)?;
+    let preset = crate::core::crypto::KdfPreset::from_params(kdf.m_kib, kdf.t, kdf.p)
+        .map(|preset| preset.as_str().to_string())
+        .unwrap_or_else(|| "custom".to_string());
+    Ok(VaultSecurity {
+        format_v2,
+        kdf_m_kib: kdf.m_kib,
+        kdf_t: kdf.t,
+        kdf_p: kdf.p,
+        kdf_preset: preset,
+        has_recovery_key,
+    })
+}
+
+pub(crate) fn generate_recovery_key(
+    id: u64,
+) -> Result<crate::core::session::RecoveryReveal, Error> {
+    let recovery = crate::core::recovery::RecoveryKey::generate()?;
+    let grouped = recovery.grouped().to_string();
+    let qr = recovery.qr()?;
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    format::set_recovery_slot(&mut session.opened, &recovery)?;
+    persist_header(session)?;
+    Ok(RecoveryReveal {
+        grouped,
+        qr_size: qr.size,
+        qr_dark: qr.dark,
+    })
+}
+
+pub(crate) struct RecoveryReveal {
+    pub(crate) grouped: String,
+    pub(crate) qr_size: u16,
+    pub(crate) qr_dark: Vec<bool>,
+}
+
+pub(crate) fn upgrade_vault_kdf(
+    id: u64,
+    password: SecretString,
+    preset: &str,
+    clock: AttemptClock,
+) -> Result<(), Error> {
+    confirm_master_password(
+        id,
+        SecretString::from(password.expose_secret().to_string()),
+        clock,
+    )?;
+    let preset = crate::core::crypto::KdfPreset::parse(preset)?;
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    format::upgrade_kdf(&mut session.opened, &password, preset)?;
+    persist_header(session)
+}
+
+pub(crate) fn benchmark_kdf(preset: &str) -> Result<u64, Error> {
+    let preset = crate::core::crypto::KdfPreset::parse(preset)?;
+    let params = crate::core::crypto::KdfParams::from_preset(preset)?;
+    let password = SecretString::from("benchmark-master-password".to_string());
+    let started = std::time::Instant::now();
+    let _ = crate::core::crypto::derive_kek(&password, &params)?;
+    Ok(started.elapsed().as_millis() as u64)
 }
 
 pub(crate) fn list_items(id: u64, query: &ItemQuery) -> Result<Vec<ItemRow>, Error> {
@@ -456,11 +574,11 @@ pub(crate) fn export_vault(id: u64, dest: &Path) -> Result<(), Error> {
     let bytes = if session.travel_mode {
         let visible = session.opened.body.clone();
         merge_hidden_from_disk(session)?;
-        let sealed = format::seal(&session.opened);
+        let sealed = format::seal(&mut session.opened);
         session.opened.body = visible;
         sealed?
     } else {
-        format::seal(&session.opened)?
+        format::seal(&mut session.opened)?
     };
     write_private_atomic(dest, &bytes)?;
     let ids = live_ids_for_cleanup(session)?;
@@ -800,8 +918,8 @@ fn create_with_kdf(
     now_ms: i64,
 ) -> Result<u64, Error> {
     strength::accept_master_password(password.expose_secret())?;
-    let opened = format::create_vault(&password, kdf, now_ms)?;
-    let bytes = format::seal(&opened)?;
+    let mut opened = format::create_vault(&password, kdf, now_ms)?;
+    let bytes = format::seal(&mut opened)?;
     FileVaultStore::new(path).write_sealed(&bytes)?;
     clear_lockout(path)?;
     Ok(insert(path, opened))
@@ -822,19 +940,52 @@ fn insert(path: &Path, opened: OpenedVault) -> u64 {
 }
 
 fn persist(session: &mut SessionInner) -> Result<(), Error> {
+    session.opened.mark_payload_dirty();
+    persist_header(session)?;
+    attachments::remove_orphans(&session.path, &live_ids_for_cleanup(session)?)?;
+    Ok(())
+}
+
+fn persist_header(session: &mut SessionInner) -> Result<(), Error> {
     if session.travel_mode {
         let visible = session.opened.body.clone();
         merge_hidden_from_disk(session)?;
-        let sealed = format::seal(&session.opened);
+        session.opened.mark_payload_dirty();
+        let sealed = format::seal(&mut session.opened);
         session.opened.body = visible;
         let bytes = sealed?;
         FileVaultStore::new(&session.path).write_sealed(&bytes)?;
     } else {
-        let bytes = format::seal(&session.opened)?;
+        let bytes = format::seal_keep_payload(&mut session.opened)?;
         FileVaultStore::new(&session.path).write_sealed(&bytes)?;
     }
-    attachments::remove_orphans(&session.path, &live_ids_for_cleanup(session)?)?;
     Ok(())
+}
+
+fn migrate_legacy_if_needed(
+    path: &Path,
+    original: &[u8],
+    opened: &mut OpenedVault,
+) -> Result<(), Error> {
+    if !opened.migrated_from_legacy {
+        return Ok(());
+    }
+    write_premigration_backup(path, original)?;
+    opened.mark_payload_dirty();
+    let bytes = format::seal(opened)?;
+    FileVaultStore::new(path).write_sealed(&bytes)?;
+    Ok(())
+}
+
+fn write_premigration_backup(path: &Path, original: &[u8]) -> Result<(), Error> {
+    let stamp = format::now_ms();
+    let mut name = path
+        .file_name()
+        .unwrap_or_else(|| std::ffi::OsStr::new("vault.keyvault"))
+        .to_os_string();
+    name.push(format!(".pre-v2-{stamp}"));
+    let backup = path.with_file_name(name);
+    write_private_atomic(&backup, original)
 }
 
 fn merge_hidden_from_disk(session: &mut SessionInner) -> Result<(), Error> {
@@ -1127,16 +1278,14 @@ fn clear_lockout(vault: &Path) -> Result<(), Error> {
 }
 
 fn delay_secs(failures: u32) -> u64 {
+    // The first three misses are free. The fourth starts 5, 10, 20, 40, 60.
     match failures {
-        0 => 0,
-        1 => 1,
-        2 => 2,
-        3 => 4,
-        4 => 8,
-        n => {
-            let shift = (n - 5).min(4);
-            (5u64 << shift).min(60)
-        }
+        0..=3 => 0,
+        4 => 5,
+        5 => 10,
+        6 => 20,
+        7 => 40,
+        _ => 60,
     }
 }
 
@@ -1170,11 +1319,22 @@ mod tests {
         lock_session(id);
         assert_eq!(vault_id(id).unwrap_err(), Error::SessionExpired);
 
+        for wall in [10_000, 10_100, 10_200] {
+            assert_eq!(
+                unlock_session(
+                    &path,
+                    pw("not-the-master-password"),
+                    AttemptClock::wall(wall),
+                )
+                .unwrap_err(),
+                Error::WrongPassword
+            );
+        }
         assert_eq!(
             unlock_session(
                 &path,
                 pw("not-the-master-password"),
-                AttemptClock::wall(10_000),
+                AttemptClock::wall(10_300),
             )
             .unwrap_err(),
             Error::WrongPassword
@@ -1183,7 +1343,7 @@ mod tests {
             unlock_session(
                 &path,
                 pw("not-the-master-password"),
-                AttemptClock::wall(10_500),
+                AttemptClock::wall(10_400),
             )
             .unwrap_err(),
             Error::LockedOut(_)
@@ -1306,5 +1466,68 @@ mod tests {
             .unwrap_err(),
             Error::SessionExpired
         );
+    }
+
+    #[test]
+    fn legacy_unlock_writes_a_premigration_backup_and_v2_file() {
+        let scratch = Scratch::new();
+        let path = scratch.vault();
+        let id = fast_create(&path);
+        let vault_id = vault_id(id).unwrap();
+        lock_session(id);
+        let current = fs::read(&path).unwrap();
+        let opened =
+            format::unlock_with_password(&current, &pw("correct horse battery staple")).unwrap();
+        let body = serde_json::to_vec(&opened.body).unwrap();
+        let legacy = format::seal_legacy(&opened, 2, &body).unwrap();
+        fs::write(&path, &legacy).unwrap();
+        assert!(format::is_legacy_file(&legacy).unwrap());
+
+        let id = unlock_session(
+            &path,
+            pw("correct horse battery staple"),
+            AttemptClock::wall(2_000),
+        )
+        .unwrap();
+        assert_eq!(super::vault_id(id).unwrap(), vault_id);
+        let rewritten = fs::read(&path).unwrap();
+        assert!(!format::is_legacy_file(&rewritten).unwrap());
+        let backups: Vec<_> = fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .filter_map(|entry| entry.ok())
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| name.contains(".pre-v2-"))
+            .collect();
+        assert_eq!(backups.len(), 1);
+        let backup = path.parent().unwrap().join(&backups[0]);
+        assert_eq!(fs::read(&backup).unwrap(), legacy);
+        lock_session(id);
+    }
+
+    #[test]
+    fn recovery_key_unlocks_and_rotation_invalidates_the_old_key() {
+        let scratch = Scratch::new();
+        let path = scratch.vault();
+        let id = fast_create(&path);
+        let reveal = generate_recovery_key(id).unwrap();
+        assert!(reveal.grouped.contains('-'));
+        assert!(reveal.qr_size > 0);
+        lock_session(id);
+
+        let id =
+            unlock_session_with_recovery(&path, pw(&reveal.grouped), AttemptClock::wall(3_000))
+                .unwrap();
+        let rotated = generate_recovery_key(id).unwrap();
+        lock_session(id);
+        assert_eq!(
+            unlock_session_with_recovery(&path, pw(&reveal.grouped), AttemptClock::wall(4_000))
+                .unwrap_err(),
+            Error::WrongPassword
+        );
+        let id =
+            unlock_session_with_recovery(&path, pw(&rotated.grouped), AttemptClock::wall(5_000))
+                .unwrap();
+        assert!(vault_id(id).is_ok());
+        lock_session(id);
     }
 }

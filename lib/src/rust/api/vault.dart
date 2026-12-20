@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `attempt_clock`, `contact_out`, `field_out`, `info`, `summary_out`
+// These functions are ignored because they are not marked as `pub`: `attempt_clock`, `contact_out`, `field_out`, `info`, `security_out`, `summary_out`
 
 Future<SessionInfo> createVault({
   required String path,
@@ -26,6 +26,20 @@ Future<SessionInfo> unlockVault({
 }) => RustLib.instance.api.crateApiVaultUnlockVault(
   path: path,
   password: password,
+  wallMs: wallMs,
+  elapsedMs: elapsedMs,
+  bootCount: bootCount,
+);
+
+Future<SessionInfo> unlockVaultWithRecovery({
+  required String path,
+  required String recoveryKey,
+  required PlatformInt64 wallMs,
+  required BigInt elapsedMs,
+  required int bootCount,
+}) => RustLib.instance.api.crateApiVaultUnlockVaultWithRecovery(
+  path: path,
+  recoveryKey: recoveryKey,
   wallMs: wallMs,
   elapsedMs: elapsedMs,
   bootCount: bootCount,
@@ -66,6 +80,34 @@ Future<void> changeMasterPassword({
   sessionId: sessionId,
   newPassword: newPassword,
 );
+
+VaultSecurityView vaultSecurity({required BigInt sessionId}) =>
+    RustLib.instance.api.crateApiVaultVaultSecurity(sessionId: sessionId);
+
+VaultSecurityView inspectVaultSecurity({required String path}) =>
+    RustLib.instance.api.crateApiVaultInspectVaultSecurity(path: path);
+
+Future<RecoveryKeyView> generateRecoveryKey({required BigInt sessionId}) =>
+    RustLib.instance.api.crateApiVaultGenerateRecoveryKey(sessionId: sessionId);
+
+Future<void> upgradeVaultKdf({
+  required BigInt sessionId,
+  required String password,
+  required String preset,
+  required PlatformInt64 wallMs,
+  required BigInt elapsedMs,
+  required int bootCount,
+}) => RustLib.instance.api.crateApiVaultUpgradeVaultKdf(
+  sessionId: sessionId,
+  password: password,
+  preset: preset,
+  wallMs: wallMs,
+  elapsedMs: elapsedMs,
+  bootCount: bootCount,
+);
+
+Future<BigInt> benchmarkKdf({required String preset}) =>
+    RustLib.instance.api.crateApiVaultBenchmarkKdf(preset: preset);
 
 List<ItemSummary> listItems({
   required BigInt sessionId,
@@ -1201,6 +1243,30 @@ class PasswordRequest {
           excludeAmbiguous == other.excludeAmbiguous;
 }
 
+class RecoveryKeyView {
+  final String grouped;
+  final int qrSize;
+  final List<bool> qrDark;
+
+  const RecoveryKeyView({
+    required this.grouped,
+    required this.qrSize,
+    required this.qrDark,
+  });
+
+  @override
+  int get hashCode => grouped.hashCode ^ qrSize.hashCode ^ qrDark.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RecoveryKeyView &&
+          runtimeType == other.runtimeType &&
+          grouped == other.grouped &&
+          qrSize == other.qrSize &&
+          qrDark == other.qrDark;
+}
+
 class SaveResult {
   final String id;
   final bool updated;
@@ -1370,4 +1436,43 @@ class TotpView {
           code == other.code &&
           period == other.period &&
           secondsRemaining == other.secondsRemaining;
+}
+
+class VaultSecurityView {
+  final bool formatV2;
+  final int kdfMKib;
+  final int kdfT;
+  final int kdfP;
+  final String kdfPreset;
+  final bool hasRecoveryKey;
+
+  const VaultSecurityView({
+    required this.formatV2,
+    required this.kdfMKib,
+    required this.kdfT,
+    required this.kdfP,
+    required this.kdfPreset,
+    required this.hasRecoveryKey,
+  });
+
+  @override
+  int get hashCode =>
+      formatV2.hashCode ^
+      kdfMKib.hashCode ^
+      kdfT.hashCode ^
+      kdfP.hashCode ^
+      kdfPreset.hashCode ^
+      hasRecoveryKey.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is VaultSecurityView &&
+          runtimeType == other.runtimeType &&
+          formatV2 == other.formatV2 &&
+          kdfMKib == other.kdfMKib &&
+          kdfT == other.kdfT &&
+          kdfP == other.kdfP &&
+          kdfPreset == other.kdfPreset &&
+          hasRecoveryKey == other.hasRecoveryKey;
 }

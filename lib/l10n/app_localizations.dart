@@ -3628,6 +3628,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reused'**
   String get auditReused;
+
+  /// No description provided for @encryptionAndRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Encryption & Recovery'**
+  String get encryptionAndRecovery;
+
+  /// No description provided for @vaultFormatLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault Format'**
+  String get vaultFormatLabel;
+
+  /// No description provided for @vaultFormatV2.
+  ///
+  /// In en, this message translates to:
+  /// **'v2'**
+  String get vaultFormatV2;
+
+  /// No description provided for @vaultFormatLegacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy'**
+  String get vaultFormatLegacy;
+
+  /// No description provided for @kdfPresetLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Argon2id KDF'**
+  String get kdfPresetLabel;
+
+  /// No description provided for @kdfPresetSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{preset} · {memory} KiB · {passes} passes · {lanes} lanes'**
+  String kdfPresetSummary(String preset, int memory, int passes, int lanes);
+
+  /// No description provided for @kdfStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get kdfStandard;
+
+  /// No description provided for @kdfStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong'**
+  String get kdfStrong;
+
+  /// No description provided for @kdfHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get kdfHigh;
+
+  /// No description provided for @kdfCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get kdfCustom;
+
+  /// No description provided for @benchmarkAndUpgradeKdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Benchmark & Upgrade KDF'**
+  String get benchmarkAndUpgradeKdf;
+
+  /// No description provided for @kdfUpgradeHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Measure unlock time on this device, then re-wrap the password slot with the chosen preset.'**
+  String get kdfUpgradeHelp;
+
+  /// No description provided for @benchmarkKdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Benchmark'**
+  String get benchmarkKdf;
+
+  /// No description provided for @upgradeKdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade KDF'**
+  String get upgradeKdf;
+
+  /// No description provided for @kdfBenchmarkResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock derivation took {millis} ms.'**
+  String kdfBenchmarkResult(int millis);
+
+  /// No description provided for @emergencyRecoveryKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency Recovery Key'**
+  String get emergencyRecoveryKey;
+
+  /// No description provided for @recoveryKeyReady.
+  ///
+  /// In en, this message translates to:
+  /// **'A recovery key is stored as a wrapped slot.'**
+  String get recoveryKeyReady;
+
+  /// No description provided for @recoveryKeyMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate a recovery key so you can unlock if the master password is lost.'**
+  String get recoveryKeyMissing;
+
+  /// No description provided for @generateRecoveryKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate recovery key'**
+  String get generateRecoveryKey;
+
+  /// No description provided for @rotateRecoveryKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate recovery key'**
+  String get rotateRecoveryKey;
+
+  /// No description provided for @recoveryKeyHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Write this key down and keep it offline. Keyvault never stores the plaintext recovery key.'**
+  String get recoveryKeyHelp;
+
+  /// No description provided for @copyRecoveryKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy recovery key'**
+  String get copyRecoveryKey;
+
+  /// No description provided for @savedRecoveryKey.
+  ///
+  /// In en, this message translates to:
+  /// **'I saved my recovery key'**
+  String get savedRecoveryKey;
+
+  /// No description provided for @useRecoveryKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Use recovery key'**
+  String get useRecoveryKey;
+
+  /// No description provided for @recoveryUnlockHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the emergency recovery key for this vault.'**
+  String get recoveryUnlockHelp;
+
+  /// No description provided for @recoveryKeyField.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery key'**
+  String get recoveryKeyField;
+
+  /// No description provided for @unlockWithRecoveryKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with recovery key'**
+  String get unlockWithRecoveryKey;
+
+  /// No description provided for @useMasterPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Use master password'**
+  String get useMasterPassword;
+
+  /// No description provided for @wrongRecoveryKey.
+  ///
+  /// In en, this message translates to:
+  /// **'That recovery key is not correct.'**
+  String get wrongRecoveryKey;
+
+  /// No description provided for @recoverySetNewPasswordHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault is open. You can set a new master password now.'**
+  String get recoverySetNewPasswordHelp;
+
+  /// No description provided for @setNewMasterPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Set new master password'**
+  String get setNewMasterPassword;
+
+  /// No description provided for @skipNewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep current master password'**
+  String get skipNewPassword;
 }
 
 class _AppLocalizationsDelegate

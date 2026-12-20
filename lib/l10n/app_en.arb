@@ -819,5 +819,51 @@
   "usernameCopied": "Username copied",
   "otpCopied": "One-time code copied",
   "favorites": "Favorites",
-  "auditReused": "Reused"
+  "auditReused": "Reused",
+  "encryptionAndRecovery": "Encryption & Recovery",
+  "vaultFormatLabel": "Vault Format",
+  "vaultFormatV2": "v2",
+  "vaultFormatLegacy": "Legacy",
+  "kdfPresetLabel": "Argon2id KDF",
+  "kdfPresetSummary": "{preset} · {memory} KiB · {passes} passes · {lanes} lanes",
+  "@kdfPresetSummary": {
+    "placeholders": {
+      "preset": { "type": "String" },
+      "memory": { "type": "int" },
+      "passes": { "type": "int" },
+      "lanes": { "type": "int" }
+    }
+  },
+  "kdfStandard": "Standard",
+  "kdfStrong": "Strong",
+  "kdfHigh": "High",
+  "kdfCustom": "Custom",
+  "benchmarkAndUpgradeKdf": "Benchmark & Upgrade KDF",
+  "kdfUpgradeHelp": "Measure unlock time on this device, then re-wrap the password slot with the chosen preset.",
+  "benchmarkKdf": "Benchmark",
+  "upgradeKdf": "Upgrade KDF",
+  "kdfBenchmarkResult": "Unlock derivation took {millis} ms.",
+  "@kdfBenchmarkResult": {
+    "placeholders": {
+      "millis": { "type": "int" }
+    }
+  },
+  "emergencyRecoveryKey": "Emergency Recovery Key",
+  "recoveryKeyReady": "A recovery key is stored as a wrapped slot.",
+  "recoveryKeyMissing": "Generate a recovery key so you can unlock if the master password is lost.",
+  "generateRecoveryKey": "Generate recovery key",
+  "rotateRecoveryKey": "Rotate recovery key",
+  "recoveryKeyHelp": "Write this key down and keep it offline. Keyvault never stores the plaintext recovery key.",
+  "copyRecoveryKey": "Copy recovery key",
+  "savedRecoveryKey": "I saved my recovery key",
+  "useRecoveryKey": "Use recovery key",
+  "recoveryUnlockHelp": "Enter the emergency recovery key for this vault.",
+  "recoveryKeyField": "Recovery key",
+  "unlockWithRecoveryKey": "Unlock with recovery key",
+  "useMasterPassword": "Use master password",
+  "wrongRecoveryKey": "That recovery key is not correct.",
+  "recoverySetNewPasswordHelp": "The vault is open. You can set a new master password now.",
+  "newMasterPassword": "New master password",
+  "setNewMasterPassword": "Set new master password",
+  "skipNewPassword": "Keep current master password"
 }

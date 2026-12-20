@@ -128,6 +128,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PasswordRequest dco_decode_password_request(dynamic raw);
 
   @protected
+  RecoveryKeyView dco_decode_recovery_key_view(dynamic raw);
+
+  @protected
   SaveResult dco_decode_save_result(dynamic raw);
 
   @protected
@@ -159,6 +162,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void dco_decode_unit(dynamic raw);
+
+  @protected
+  VaultSecurityView dco_decode_vault_security_view(dynamic raw);
 
   @protected
   String sse_decode_String(SseDeserializer deserializer);
@@ -277,6 +283,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PasswordRequest sse_decode_password_request(SseDeserializer deserializer);
 
   @protected
+  RecoveryKeyView sse_decode_recovery_key_view(SseDeserializer deserializer);
+
+  @protected
   SaveResult sse_decode_save_result(SseDeserializer deserializer);
 
   @protected
@@ -308,6 +317,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
+
+  @protected
+  VaultSecurityView sse_decode_vault_security_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   void sse_encode_String(String self, SseSerializer serializer);
@@ -466,6 +480,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_recovery_key_view(
+    RecoveryKeyView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_save_result(SaveResult self, SseSerializer serializer);
 
   @protected
@@ -500,6 +520,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_vault_security_view(
+    VaultSecurityView self,
+    SseSerializer serializer,
+  );
 }
 
 // Section: wire_class

@@ -135,6 +135,21 @@ pub async fn unlock_vault(
         .map_err(Error::token)
 }
 
+pub async fn unlock_vault_with_recovery(
+    path: String,
+    mut recovery_key: String,
+    wall_ms: i64,
+    elapsed_ms: u64,
+    boot_count: u32,
+) -> Result<SessionInfo, String> {
+    let secret = SecretString::from(recovery_key.clone());
+    recovery_key.zeroize();
+    let clock = attempt_clock(wall_ms, elapsed_ms, boot_count);
+    session::unlock_session_with_recovery(Path::new(&path), secret, clock)
+        .and_then(info)
+        .map_err(Error::token)
+}
+
 pub async fn confirm_master_password(
     session_id: u64,
     password: String,
@@ -179,6 +194,73 @@ pub fn copy_vault_key(session_id: u64) -> Result<Vec<u8>, String> {
 pub async fn change_master_password(session_id: u64, new_password: String) -> Result<(), String> {
     let new_password = SecretString::from(new_password);
     session::change_master_password(session_id, new_password).map_err(Error::token)
+}
+
+pub struct VaultSecurityView {
+    pub format_v2: bool,
+    pub kdf_m_kib: u32,
+    pub kdf_t: u32,
+    pub kdf_p: u32,
+    pub kdf_preset: String,
+    pub has_recovery_key: bool,
+}
+
+pub struct RecoveryKeyView {
+    pub grouped: String,
+    pub qr_size: u16,
+    pub qr_dark: Vec<bool>,
+}
+
+fn security_out(view: session::VaultSecurity) -> VaultSecurityView {
+    VaultSecurityView {
+        format_v2: view.format_v2,
+        kdf_m_kib: view.kdf_m_kib,
+        kdf_t: view.kdf_t,
+        kdf_p: view.kdf_p,
+        kdf_preset: view.kdf_preset,
+        has_recovery_key: view.has_recovery_key,
+    }
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn vault_security(session_id: u64) -> Result<VaultSecurityView, String> {
+    session::vault_security(session_id)
+        .map(security_out)
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn inspect_vault_security(path: String) -> Result<VaultSecurityView, String> {
+    session::inspect_vault_security(Path::new(&path))
+        .map(security_out)
+        .map_err(Error::token)
+}
+
+pub async fn generate_recovery_key(session_id: u64) -> Result<RecoveryKeyView, String> {
+    session::generate_recovery_key(session_id)
+        .map(|reveal| RecoveryKeyView {
+            grouped: reveal.grouped,
+            qr_size: reveal.qr_size,
+            qr_dark: reveal.qr_dark,
+        })
+        .map_err(Error::token)
+}
+
+pub async fn upgrade_vault_kdf(
+    session_id: u64,
+    password: String,
+    preset: String,
+    wall_ms: i64,
+    elapsed_ms: u64,
+    boot_count: u32,
+) -> Result<(), String> {
+    let password = SecretString::from(password);
+    let clock = attempt_clock(wall_ms, elapsed_ms, boot_count);
+    session::upgrade_vault_kdf(session_id, password, &preset, clock).map_err(Error::token)
+}
+
+pub async fn benchmark_kdf(preset: String) -> Result<u64, String> {
+    session::benchmark_kdf(&preset).map_err(Error::token)
 }
 
 #[flutter_rust_bridge::frb(sync)]

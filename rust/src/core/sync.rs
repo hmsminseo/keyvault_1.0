@@ -51,12 +51,16 @@ pub(crate) fn merge_sealed_vaults(
     let local_open = format::unlock_with_key(local, key)?;
     let remote_open = format::unlock_with_key(remote, key)?;
     let merged = merge_bodies(&local_open.body, &remote_open.body)?;
-    let opened = OpenedVault {
+    let mut opened = OpenedVault {
         header: local_open.header,
         body: merged,
         key: local_open.key,
+        payload_nonce: local_open.payload_nonce,
+        payload_ct: Vec::new(),
+        reuse_payload: false,
+        migrated_from_legacy: false,
     };
-    format::seal(&opened)
+    format::seal(&mut opened)
 }
 
 /// Pull, merge, and push sealed bytes. A transport fills a [`VaultSync`]
@@ -487,10 +491,11 @@ mod tests {
 
     #[test]
     fn sync_merges_both_sides_and_a_password_change_does_not_fork_the_key() {
-        let local_open = opened_with("Local");
+        let mut local_open = opened_with("Local");
         let local_id = local_open.body.items[0].id.clone();
         let mut remote_open =
-            format::unlock_with_key(&format::seal(&local_open).unwrap(), &local_open.key).unwrap();
+            format::unlock_with_key(&format::seal(&mut local_open).unwrap(), &local_open.key)
+                .unwrap();
         remote_open
             .body
             .upsert(login_draft("Remote", "ada", "other", "", "", None), 30)
@@ -499,10 +504,10 @@ mod tests {
         assert_eq!(local_open.key.as_bytes(), remote_open.key.as_bytes());
 
         let mut store = MemoryVaultStore {
-            bytes: Some(format::seal(&local_open).unwrap()),
+            bytes: Some(format::seal(&mut local_open).unwrap()),
         };
         let mut remote = MemorySync {
-            bytes: Some(format::seal(&remote_open).unwrap()),
+            bytes: Some(format::seal(&mut remote_open).unwrap()),
         };
         sync_once(&mut store, &mut remote, &local_open.key).unwrap();
         let merged = format::unlock_with_password(
@@ -630,7 +635,8 @@ mod tests {
 
     #[test]
     fn a_stale_revision_does_not_overwrite_the_folder() {
-        let vault = format::seal(&opened_with("Bank")).unwrap();
+        let mut bank = opened_with("Bank");
+        let vault = format::seal(&mut bank).unwrap();
         let mut folder = MemoryFolder::new();
         let WriteOutcome::Stored { revision } =
             folder.write("vault.keyvault", &vault, Some(0)).unwrap()

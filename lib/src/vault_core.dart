@@ -166,6 +166,55 @@ abstract class VaultCore {
   });
 
   void clearIconCache(String cacheDir);
+
+  Future<rust.SessionInfo> unlockVaultWithRecovery(
+    String path,
+    String recoveryKey,
+  );
+
+  VaultSecurityInfo vaultSecurity(BigInt sessionId);
+
+  VaultSecurityInfo inspectVaultSecurity(String path);
+
+  Future<RecoveryKeyReveal> generateRecoveryKey(BigInt sessionId);
+
+  Future<void> upgradeVaultKdf(
+    BigInt sessionId,
+    String password,
+    String preset,
+  );
+
+  Future<int> benchmarkKdf(String preset);
+}
+
+class VaultSecurityInfo {
+  const VaultSecurityInfo({
+    required this.formatV2,
+    required this.kdfMKib,
+    required this.kdfT,
+    required this.kdfP,
+    required this.kdfPreset,
+    required this.hasRecoveryKey,
+  });
+
+  final bool formatV2;
+  final int kdfMKib;
+  final int kdfT;
+  final int kdfP;
+  final String kdfPreset;
+  final bool hasRecoveryKey;
+}
+
+class RecoveryKeyReveal {
+  const RecoveryKeyReveal({
+    required this.grouped,
+    required this.qrSize,
+    required this.qrDark,
+  });
+
+  final String grouped;
+  final int qrSize;
+  final List<bool> qrDark;
 }
 
 class RustVaultCore implements VaultCore {
@@ -549,6 +598,80 @@ class RustVaultCore implements VaultCore {
   @override
   void clearIconCache(String cacheDir) {
     rust.clearIconCache(cacheDir: cacheDir);
+  }
+
+  @override
+  Future<rust.SessionInfo> unlockVaultWithRecovery(
+    String path,
+    String recoveryKey,
+  ) async {
+    final clock = await AttemptSample.now();
+    return rust.unlockVaultWithRecovery(
+      path: path,
+      recoveryKey: recoveryKey,
+      wallMs: clock.wallMs,
+      elapsedMs: clock.elapsedMs,
+      bootCount: clock.bootCount,
+    );
+  }
+
+  @override
+  VaultSecurityInfo vaultSecurity(BigInt sessionId) {
+    final view = rust.vaultSecurity(sessionId: sessionId);
+    return VaultSecurityInfo(
+      formatV2: view.formatV2,
+      kdfMKib: view.kdfMKib,
+      kdfT: view.kdfT,
+      kdfP: view.kdfP,
+      kdfPreset: view.kdfPreset,
+      hasRecoveryKey: view.hasRecoveryKey,
+    );
+  }
+
+  @override
+  VaultSecurityInfo inspectVaultSecurity(String path) {
+    final view = rust.inspectVaultSecurity(path: path);
+    return VaultSecurityInfo(
+      formatV2: view.formatV2,
+      kdfMKib: view.kdfMKib,
+      kdfT: view.kdfT,
+      kdfP: view.kdfP,
+      kdfPreset: view.kdfPreset,
+      hasRecoveryKey: view.hasRecoveryKey,
+    );
+  }
+
+  @override
+  Future<RecoveryKeyReveal> generateRecoveryKey(BigInt sessionId) async {
+    final view = await rust.generateRecoveryKey(sessionId: sessionId);
+    return RecoveryKeyReveal(
+      grouped: view.grouped,
+      qrSize: view.qrSize,
+      qrDark: view.qrDark,
+    );
+  }
+
+  @override
+  Future<void> upgradeVaultKdf(
+    BigInt sessionId,
+    String password,
+    String preset,
+  ) async {
+    final clock = await AttemptSample.now();
+    return rust.upgradeVaultKdf(
+      sessionId: sessionId,
+      password: password,
+      preset: preset,
+      wallMs: clock.wallMs,
+      elapsedMs: clock.elapsedMs,
+      bootCount: clock.bootCount,
+    );
+  }
+
+  @override
+  Future<int> benchmarkKdf(String preset) async {
+    final millis = await rust.benchmarkKdf(preset: preset);
+    return millis.toInt();
   }
 }
 

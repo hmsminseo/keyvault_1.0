@@ -13,6 +13,7 @@ pub(crate) mod hibp;
 pub(crate) mod history;
 pub(crate) mod icons;
 pub(crate) mod import;
+pub(crate) mod recovery;
 pub(crate) mod session;
 pub(crate) mod share;
 pub(crate) mod store;

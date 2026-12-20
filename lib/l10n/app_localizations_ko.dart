@@ -1873,4 +1873,107 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get auditReused => '재사용';
+
+  @override
+  String get encryptionAndRecovery => '암호화 및 복구';
+
+  @override
+  String get vaultFormatLabel => '보관함 형식';
+
+  @override
+  String get vaultFormatV2 => 'v2';
+
+  @override
+  String get vaultFormatLegacy => '이전 형식';
+
+  @override
+  String get kdfPresetLabel => 'Argon2id KDF';
+
+  @override
+  String kdfPresetSummary(String preset, int memory, int passes, int lanes) {
+    return '$preset · $memory KiB · $passes회 · $lanes레인';
+  }
+
+  @override
+  String get kdfStandard => '표준';
+
+  @override
+  String get kdfStrong => '강력';
+
+  @override
+  String get kdfHigh => '최고';
+
+  @override
+  String get kdfCustom => '사용자 지정';
+
+  @override
+  String get benchmarkAndUpgradeKdf => 'KDF 측정 및 업그레이드';
+
+  @override
+  String get kdfUpgradeHelp =>
+      '이 기기에서 잠금 해제 시간을 측정한 뒤, 고른 설정으로 비밀번호 슬롯만 다시 감쌉니다.';
+
+  @override
+  String get benchmarkKdf => '측정';
+
+  @override
+  String get upgradeKdf => 'KDF 업그레이드';
+
+  @override
+  String kdfBenchmarkResult(int millis) {
+    return '잠금 해제 유도에 $millis ms가 걸렸습니다.';
+  }
+
+  @override
+  String get emergencyRecoveryKey => '긴급 복구 키';
+
+  @override
+  String get recoveryKeyReady => '복구 키가 감싸진 슬롯으로 저장되어 있습니다.';
+
+  @override
+  String get recoveryKeyMissing => '마스터 비밀번호를 잃었을 때 열 수 있도록 복구 키를 만드세요.';
+
+  @override
+  String get generateRecoveryKey => '복구 키 만들기';
+
+  @override
+  String get rotateRecoveryKey => '복구 키 교체';
+
+  @override
+  String get recoveryKeyHelp =>
+      '이 키를 적어 두고 오프라인에 보관하세요. Keyvault는 복구 키 원문을 저장하지 않습니다.';
+
+  @override
+  String get copyRecoveryKey => '복구 키 복사';
+
+  @override
+  String get savedRecoveryKey => '복구 키를 저장했습니다';
+
+  @override
+  String get useRecoveryKey => '복구 키 사용';
+
+  @override
+  String get recoveryUnlockHelp => '이 보관함의 긴급 복구 키를 입력하세요.';
+
+  @override
+  String get recoveryKeyField => '복구 키';
+
+  @override
+  String get unlockWithRecoveryKey => '복구 키로 잠금 해제';
+
+  @override
+  String get useMasterPassword => '마스터 비밀번호 사용';
+
+  @override
+  String get wrongRecoveryKey => '복구 키가 올바르지 않습니다.';
+
+  @override
+  String get recoverySetNewPasswordHelp =>
+      '보관함이 열렸습니다. 지금 새 마스터 비밀번호를 정할 수 있습니다.';
+
+  @override
+  String get setNewMasterPassword => '새 마스터 비밀번호 설정';
+
+  @override
+  String get skipNewPassword => '현재 마스터 비밀번호 유지';
 }

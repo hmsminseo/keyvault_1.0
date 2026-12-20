@@ -10,6 +10,7 @@ import 'package:keyvault/src/folder_sync_page.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/mh2_mark.dart';
+import 'package:keyvault/src/security_pages.dart';
 import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/sharing_pages.dart';
 import 'package:keyvault/src/theme.dart';
@@ -356,6 +357,7 @@ class SettingsPageBody extends StatelessWidget {
             ),
           ],
         ),
+        EncryptionRecoverySection(controller: controller),
         KvSectionLabel(l10n.autoLock),
         KvGroup(
           children: [

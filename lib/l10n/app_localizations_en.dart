@@ -1934,4 +1934,109 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditReused => 'Reused';
+
+  @override
+  String get encryptionAndRecovery => 'Encryption & Recovery';
+
+  @override
+  String get vaultFormatLabel => 'Vault Format';
+
+  @override
+  String get vaultFormatV2 => 'v2';
+
+  @override
+  String get vaultFormatLegacy => 'Legacy';
+
+  @override
+  String get kdfPresetLabel => 'Argon2id KDF';
+
+  @override
+  String kdfPresetSummary(String preset, int memory, int passes, int lanes) {
+    return '$preset · $memory KiB · $passes passes · $lanes lanes';
+  }
+
+  @override
+  String get kdfStandard => 'Standard';
+
+  @override
+  String get kdfStrong => 'Strong';
+
+  @override
+  String get kdfHigh => 'High';
+
+  @override
+  String get kdfCustom => 'Custom';
+
+  @override
+  String get benchmarkAndUpgradeKdf => 'Benchmark & Upgrade KDF';
+
+  @override
+  String get kdfUpgradeHelp =>
+      'Measure unlock time on this device, then re-wrap the password slot with the chosen preset.';
+
+  @override
+  String get benchmarkKdf => 'Benchmark';
+
+  @override
+  String get upgradeKdf => 'Upgrade KDF';
+
+  @override
+  String kdfBenchmarkResult(int millis) {
+    return 'Unlock derivation took $millis ms.';
+  }
+
+  @override
+  String get emergencyRecoveryKey => 'Emergency Recovery Key';
+
+  @override
+  String get recoveryKeyReady => 'A recovery key is stored as a wrapped slot.';
+
+  @override
+  String get recoveryKeyMissing =>
+      'Generate a recovery key so you can unlock if the master password is lost.';
+
+  @override
+  String get generateRecoveryKey => 'Generate recovery key';
+
+  @override
+  String get rotateRecoveryKey => 'Rotate recovery key';
+
+  @override
+  String get recoveryKeyHelp =>
+      'Write this key down and keep it offline. Keyvault never stores the plaintext recovery key.';
+
+  @override
+  String get copyRecoveryKey => 'Copy recovery key';
+
+  @override
+  String get savedRecoveryKey => 'I saved my recovery key';
+
+  @override
+  String get useRecoveryKey => 'Use recovery key';
+
+  @override
+  String get recoveryUnlockHelp =>
+      'Enter the emergency recovery key for this vault.';
+
+  @override
+  String get recoveryKeyField => 'Recovery key';
+
+  @override
+  String get unlockWithRecoveryKey => 'Unlock with recovery key';
+
+  @override
+  String get useMasterPassword => 'Use master password';
+
+  @override
+  String get wrongRecoveryKey => 'That recovery key is not correct.';
+
+  @override
+  String get recoverySetNewPasswordHelp =>
+      'The vault is open. You can set a new master password now.';
+
+  @override
+  String get setNewMasterPassword => 'Set new master password';
+
+  @override
+  String get skipNewPassword => 'Keep current master password';
 }

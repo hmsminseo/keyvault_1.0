@@ -362,6 +362,11 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Security').last);
     await tester.pump();
+    await tester.scrollUntilVisible(
+      find.text('Biometric unlock'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Biometric unlock'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pump();
@@ -405,6 +410,11 @@ void main() {
     expect(find.text('설정'), findsWidgets);
     await tester.tap(find.text('보안').last);
     await tester.pump();
+    await tester.scrollUntilVisible(
+      find.text('생체 인증 잠금 해제'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('생체 인증 잠금 해제'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -2673,7 +2683,9 @@ Future<void> pumpKeyvaultForPreview(
   List<ui.DisplayFeature> displayFeatures = const [],
 }) {
   final vaultFile = File('/tmp/keyvault-widget-test-missing.keyvault');
-  if (screenshot == 'unlock' || screenshot == 'fold-cover-locked') {
+  if (screenshot == 'unlock' ||
+      screenshot == 'unlock-recovery' ||
+      screenshot == 'fold-cover-locked') {
     vaultFile.writeAsStringSync('lock');
   } else if (vaultFile.existsSync()) {
     vaultFile.deleteSync();
@@ -3591,6 +3603,62 @@ class _FakeCore implements VaultCore {
     websiteIconCache.clear();
     clearedIconCache = true;
   }
+
+  bool hasRecovery = false;
+
+  @override
+  Future<SessionInfo> unlockVaultWithRecovery(
+    String path,
+    String recoveryKey,
+  ) async {
+    return SessionInfo(sessionId: _session, vaultId: 'vault');
+  }
+
+  @override
+  VaultSecurityInfo vaultSecurity(BigInt sessionId) {
+    return VaultSecurityInfo(
+      formatV2: true,
+      kdfMKib: 65536,
+      kdfT: 3,
+      kdfP: 4,
+      kdfPreset: 'standard',
+      hasRecoveryKey: hasRecovery,
+    );
+  }
+
+  @override
+  VaultSecurityInfo inspectVaultSecurity(String path) =>
+      vaultSecurity(_session);
+
+  @override
+  Future<RecoveryKeyReveal> generateRecoveryKey(BigInt sessionId) async {
+    hasRecovery = true;
+    const size = 21;
+    return RecoveryKeyReveal(
+      grouped:
+          'D6R4-0N3S-7K2M-9QWP-H4TX-B8YJ-C5VA-E1FG-2N6R-K9MD-3QWH-P7TX-B4YJ-C8',
+      qrSize: size,
+      qrDark: [
+        for (var y = 0; y < size; y++)
+          for (var x = 0; x < size; x++)
+            x == 0 ||
+                y == 0 ||
+                x == size - 1 ||
+                y == size - 1 ||
+                (x + y).isEven,
+      ],
+    );
+  }
+
+  @override
+  Future<void> upgradeVaultKdf(
+    BigInt sessionId,
+    String password,
+    String preset,
+  ) async {}
+
+  @override
+  Future<int> benchmarkKdf(String preset) async => 42;
 
   final Map<String, Uint8List> websiteIconCache = {};
   bool clearedIconCache = false;

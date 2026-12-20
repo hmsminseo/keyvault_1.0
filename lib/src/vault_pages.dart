@@ -12,6 +12,7 @@ import 'package:keyvault/src/cover_screen.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/list_index.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
+import 'package:keyvault/src/security_pages.dart';
 import 'package:keyvault/src/settings_pages.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/tile_grid.dart';
@@ -233,6 +234,9 @@ class VaultBody extends StatelessWidget {
     if (controller.settingsPage == SettingsPage.importPasswords) {
       return ImportPage(controller: controller);
     }
+    if (controller.recoveryScreen) {
+      return RecoveryKeyScreen(controller: controller);
+    }
     if (controller.settingsPage != null) {
       return SettingsPageBody(controller: controller);
     }
@@ -264,6 +268,9 @@ class VaultBody extends StatelessWidget {
     if (controller.settingsPage == SettingsPage.importPasswords &&
         !preferList) {
       return ImportPage(controller: controller);
+    }
+    if (controller.recoveryScreen && !preferList) {
+      return RecoveryKeyScreen(controller: controller);
     }
     if (controller.settingsPage != null && !preferList) {
       return SettingsPageBody(controller: controller);

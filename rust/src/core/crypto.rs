@@ -6,10 +6,10 @@
 //! re-wraps the vault key and re-seals the single payload. Items are not
 //! re-keyed one by one.
 //!
-//! Mobile defaults follow the second recommended option in RFC 9106:
-//! Argon2id, m = 64 MiB, t = 3, p = 1, 32-byte output, 16-byte salt,
-//! version 0x13. A file must use that set. Tests may use a 32 KiB, one-pass
-//! set. Larger requests, including 256 MiB or 10 passes, are rejected.
+//! New vaults use the Standard Argon2id preset: m = 64 MiB, t = 3, p = 4,
+//! 32-byte output, 16-byte salt, version 0x13. Strong and High raise memory
+//! and time. Older files may still use p = 1. Tests may use a 32 KiB,
+//! one-pass set. A file cannot ask for more than 256 MiB or 10 passes.
 
 use argon2::{Algorithm, Argon2, Params, Version};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
@@ -21,11 +21,67 @@ use super::error::Error;
 
 pub(crate) const DEFAULT_M_KIB: u32 = 65_536;
 pub(crate) const DEFAULT_T_COST: u32 = 3;
-pub(crate) const DEFAULT_P_COST: u32 = 1;
+pub(crate) const DEFAULT_P_COST: u32 = 4;
+pub(crate) const STRONG_M_KIB: u32 = 131_072;
+pub(crate) const STRONG_T_COST: u32 = 3;
+pub(crate) const STRONG_P_COST: u32 = 4;
+pub(crate) const HIGH_M_KIB: u32 = 262_144;
+pub(crate) const HIGH_T_COST: u32 = 4;
+pub(crate) const HIGH_P_COST: u32 = 4;
+pub(crate) const MAX_M_KIB: u32 = 262_144;
+pub(crate) const MAX_T_COST: u32 = 10;
+pub(crate) const MAX_P_COST: u32 = 8;
 pub(crate) const SALT_LEN: usize = 16;
 pub(crate) const KEY_LEN: usize = 32;
 pub(crate) const NONCE_LEN: usize = 24;
 pub(crate) const MIN_MASTER_CHARS: usize = 12;
+
+/// Named Argon2id presets shown in Settings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum KdfPreset {
+    Standard,
+    Strong,
+    High,
+}
+
+impl KdfPreset {
+    pub(crate) fn parse(name: &str) -> Result<Self, Error> {
+        match name {
+            "standard" => Ok(Self::Standard),
+            "strong" => Ok(Self::Strong),
+            "high" => Ok(Self::High),
+            _ => Err(Error::InvalidInput),
+        }
+    }
+
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Standard => "standard",
+            Self::Strong => "strong",
+            Self::High => "high",
+        }
+    }
+
+    pub(crate) fn params(self) -> (u32, u32, u32) {
+        match self {
+            Self::Standard => (DEFAULT_M_KIB, DEFAULT_T_COST, DEFAULT_P_COST),
+            Self::Strong => (STRONG_M_KIB, STRONG_T_COST, STRONG_P_COST),
+            Self::High => (HIGH_M_KIB, HIGH_T_COST, HIGH_P_COST),
+        }
+    }
+
+    pub(crate) fn from_params(m_kib: u32, t: u32, p: u32) -> Option<Self> {
+        if (m_kib, t, p) == Self::Standard.params() {
+            Some(Self::Standard)
+        } else if (m_kib, t, p) == Self::Strong.params() {
+            Some(Self::Strong)
+        } else if (m_kib, t, p) == Self::High.params() {
+            Some(Self::High)
+        } else {
+            None
+        }
+    }
+}
 
 /// Argon2id parameters stored in the vault header.
 #[derive(Clone, PartialEq, Eq)]
@@ -38,14 +94,14 @@ pub(crate) struct KdfParams {
 
 impl KdfParams {
     pub(crate) fn mobile_default() -> Result<Self, Error> {
+        Self::from_preset(KdfPreset::Standard)
+    }
+
+    pub(crate) fn from_preset(preset: KdfPreset) -> Result<Self, Error> {
         let mut salt = [0u8; SALT_LEN];
         fill_random(&mut salt)?;
-        Ok(Self {
-            m_kib: DEFAULT_M_KIB,
-            t: DEFAULT_T_COST,
-            p: DEFAULT_P_COST,
-            salt,
-        })
+        let (m_kib, t, p) = preset.params();
+        Ok(Self { m_kib, t, p, salt })
     }
 
     #[cfg(test)]
@@ -61,27 +117,23 @@ impl KdfParams {
     }
 
     pub(crate) fn validate(&self) -> Result<(), Error> {
-        // The fuzzer must not be able to request the mobile memory cost.
-        let mobile = !cfg!(feature = "fuzzing")
-            && self.m_kib == DEFAULT_M_KIB
-            && self.t == DEFAULT_T_COST
-            && self.p == DEFAULT_P_COST;
-        // Tests and the fuzzer use a tiny parameter set. A vault file may
-        // not ask for 256 MiB or ten passes.
-        let fast = cfg!(any(test, feature = "fast-kdf", feature = "fuzzing"))
-            && self.m_kib == 32
-            && self.t == 1
-            && self.p == 1;
-        if mobile || fast {
-            Ok(())
-        } else {
-            Err(Error::Damaged)
+        if self.m_kib == 0 || self.t == 0 || self.p == 0 {
+            return Err(Error::Damaged);
         }
+        if self.m_kib > MAX_M_KIB || self.t > MAX_T_COST || self.p > MAX_P_COST {
+            return Err(Error::Damaged);
+        }
+        // The fuzzer stays on the tiny set so a crafted file cannot demand
+        // the mobile memory cost.
+        if cfg!(feature = "fuzzing") && !(self.m_kib == 32 && self.t == 1 && self.p == 1) {
+            return Err(Error::Damaged);
+        }
+        Ok(())
     }
 }
 
 /// Random vault key. The bytes are wiped when this value is dropped.
-#[derive(Clone)]
+#[derive(Clone, zeroize::Zeroize, zeroize::ZeroizeOnDrop)]
 pub(crate) struct VaultKey(Zeroizing<[u8; KEY_LEN]>);
 
 impl VaultKey {
@@ -227,19 +279,31 @@ mod tests {
     #[test]
     fn hostile_kdf_params_are_rejected() {
         let mut params = KdfParams::fast_for_tests().unwrap();
-        params.m_kib = 256 * 1024;
-        params.t = 10;
-        params.p = 4;
+        params.m_kib = 256 * 1024 + 1;
+        params.t = 11;
+        params.p = 9;
         assert!(params.validate().is_err());
+        let mut legacy = KdfParams::fast_for_tests().unwrap();
+        legacy.m_kib = DEFAULT_M_KIB;
+        legacy.t = DEFAULT_T_COST;
+        legacy.p = 1;
+        assert!(legacy.validate().is_ok());
+        assert!(KdfParams::from_preset(KdfPreset::High)
+            .unwrap()
+            .validate()
+            .is_ok());
     }
 
     #[test]
-    fn mobile_defaults_match_rfc9106_second_recommendation() {
+    fn mobile_defaults_match_standard_preset() {
         assert_eq!(DEFAULT_M_KIB, 65_536);
         assert_eq!(DEFAULT_T_COST, 3);
-        assert_eq!(DEFAULT_P_COST, 1);
+        assert_eq!(DEFAULT_P_COST, 4);
         assert_eq!(SALT_LEN, 16);
         assert_eq!(KEY_LEN, 32);
+        assert_eq!(KdfPreset::Standard.params(), (65_536, 3, 4));
+        assert_eq!(KdfPreset::Strong.params(), (131_072, 3, 4));
+        assert_eq!(KdfPreset::High.params(), (262_144, 4, 4));
     }
 
     /// RFC 9106 section 5.3 Argon2id version 19 vector.

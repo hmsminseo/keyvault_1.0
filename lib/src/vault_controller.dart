@@ -9,6 +9,7 @@ import 'package:keyvault/src/cover_screen.dart';
 import 'package:keyvault/src/folder_sync.dart' as folder;
 import 'package:keyvault/src/reminders.dart';
 import 'package:keyvault/src/secure_screen.dart';
+import 'package:keyvault/src/security_pages.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/theme.dart';
@@ -630,6 +631,134 @@ class VaultController {
     _notify();
   }
 
+  void refreshVaultSecurity() {
+    final id = sessionId;
+    if (id == null) {
+      try {
+        vaultSecurity = core.inspectVaultSecurity(vaultPath);
+      } catch (_) {
+        vaultSecurity = previewSecurity();
+      }
+      return;
+    }
+    try {
+      vaultSecurity = core.vaultSecurity(id);
+    } catch (_) {
+      vaultSecurity = previewSecurity(
+        recovery: vaultSecurity?.hasRecoveryKey ?? false,
+      );
+    }
+  }
+
+  void beginRecoveryUnlock() {
+    recoveryPane = true;
+    recoveryUnlocked = false;
+    errorToken = null;
+    enforceSecureScreen();
+    _notify();
+  }
+
+  void cancelRecoveryUnlock() {
+    recoveryPane = false;
+    recoveryUnlocked = false;
+    errorToken = null;
+    restoreSecureScreen();
+    _notify();
+  }
+
+  Future<void> unlockWithRecovery(String recoveryKey) async {
+    await _run(() async {
+      final info = await core.unlockVaultWithRecovery(vaultPath, recoveryKey);
+      sessionId = info.sessionId;
+      biometricNeedsPassword = false;
+      errorToken = null;
+      recoveryUnlocked = true;
+      _active = _now();
+      await _applyTravelMode();
+      await _reload();
+      refreshVaultSecurity();
+    });
+  }
+
+  Future<void> finishRecoveryUnlock({
+    String? newPassword,
+    String? confirm,
+  }) async {
+    if (newPassword != null && newPassword.isNotEmpty) {
+      if (newPassword != confirm) {
+        errorToken = 'mismatch';
+        _notify();
+        return;
+      }
+      final id = sessionId;
+      if (id == null) {
+        return;
+      }
+      await _run(() async {
+        await core.changeMasterPassword(id, newPassword);
+      });
+      if (errorToken != null) {
+        return;
+      }
+    }
+    recoveryPane = false;
+    recoveryUnlocked = false;
+    phase = VaultPhase.ready;
+    restoreSecureScreen();
+    _unlockFeedback(sound: true);
+    _notify();
+  }
+
+  void openRecoveryKey() {
+    recoveryScreen = true;
+    recoveryReveal = null;
+    enforceSecureScreen();
+    refreshVaultSecurity();
+    _notify();
+  }
+
+  Future<void> generateRecoveryKey() async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    await _run(() async {
+      recoveryReveal = await core.generateRecoveryKey(id);
+      refreshVaultSecurity();
+    });
+  }
+
+  void closeRecoveryKey() {
+    recoveryReveal = null;
+    recoveryScreen = false;
+    restoreSecureScreen();
+    _notify();
+  }
+
+  Future<int> benchmarkKdf(String preset) async {
+    try {
+      return await core.benchmarkKdf(preset);
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      _notify();
+      return 0;
+    }
+  }
+
+  Future<void> upgradeKdf({
+    required String password,
+    required String preset,
+  }) async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    await _run(() async {
+      await core.upgradeVaultKdf(id, password, preset);
+      refreshVaultSecurity();
+    });
+  }
+
   Future<void> unlock(String password) async {
     await _run(() async {
       final info = await core.unlockVault(vaultPath, password);
@@ -647,6 +776,9 @@ class VaultController {
       }
     });
     if (phase == VaultPhase.ready && errorToken == null) {
+      recoveryPane = false;
+      recoveryUnlocked = false;
+      restoreSecureScreen();
       _unlockFeedback(sound: true);
       if (autoSync) {
         await syncConnectedFolder();
@@ -761,6 +893,10 @@ class VaultController {
     showingGenerator = false;
     settingsPage = null;
     settingsReturn = null;
+    recoveryScreen = false;
+    recoveryReveal = null;
+    recoveryPane = false;
+    recoveryUnlocked = false;
     sharePreview = null;
     sharePackage = null;
     stagedCard = null;
@@ -892,6 +1028,7 @@ class VaultController {
       adding ||
       openItemId != null ||
       settingsPage != null ||
+      recoveryScreen ||
       categoryFilter != null ||
       tagFilter != null ||
       favoritesOnlyFilter ||
@@ -912,6 +1049,10 @@ class VaultController {
       case VaultPhase.loading:
       case VaultPhase.welcome:
       case VaultPhase.unlock:
+        if (recoveryPane && !recoveryUnlocked) {
+          cancelRecoveryUnlock();
+          return true;
+        }
         return false;
       case VaultPhase.create:
       case VaultPhase.restore:
@@ -984,12 +1125,19 @@ class VaultController {
       _notify();
       return;
     }
+    if (recoveryScreen) {
+      if (recoveryReveal == null) {
+        closeRecoveryKey();
+      }
+      return;
+    }
     if (settingsPage != null) {
       final returning = settingsPage == SettingsPage.sharing
           ? settingsReturn
           : null;
       settingsPage = returning;
       settingsReturn = null;
+      restoreSecureScreen();
       _notify();
       return;
     }
@@ -1272,9 +1420,33 @@ class VaultController {
     _notify();
   }
 
+  VaultSecurityInfo? vaultSecurity;
+  RecoveryKeyReveal? recoveryReveal;
+  bool recoveryPane = false;
+  bool recoveryUnlocked = false;
+  bool recoveryScreen = false;
+
+  void enforceSecureScreen() {
+    SecureWindow.setSecure(true);
+  }
+
+  void restoreSecureScreen() {
+    if (recoveryScreen ||
+        recoveryPane ||
+        settingsPage == SettingsPage.security) {
+      SecureWindow.setSecure(true);
+      return;
+    }
+    SecureWindow.setSecure(!settings.allowScreenshots);
+  }
+
   void openSettings(SettingsPage page) {
     settingsReturn = null;
     settingsPage = page;
+    if (page == SettingsPage.security) {
+      enforceSecureScreen();
+      refreshVaultSecurity();
+    }
     if (page == SettingsPage.importPasswords) {
       importPane = ImportPane.sources;
       importPreview = null;
@@ -2063,8 +2235,11 @@ class VaultController {
     if (screen != 'unlock') {
       _seedScreenshotItems();
     }
-    if (screen == 'unlock') {
+    if (screen == 'unlock' || screen == 'unlock-recovery') {
       lock();
+      if (screen == 'unlock-recovery') {
+        beginRecoveryUnlock();
+      }
       return;
     }
     phase = VaultPhase.ready;
@@ -2076,6 +2251,7 @@ class VaultController {
       'about' ||
       'security' ||
       'security-v20' ||
+      'recovery-key' ||
       'appearance' ||
       'settings-icons' ||
       'sync' ||
@@ -2100,11 +2276,19 @@ class VaultController {
     if (screen == 'advanced') {
       settingsPage = SettingsPage.advanced;
     }
-    if (screen == 'security' || screen == 'security-v20') {
+    if (screen == 'security' ||
+        screen == 'security-v20' ||
+        screen == 'recovery-key') {
       settingsPage = SettingsPage.security;
+      refreshVaultSecurity();
+      enforceSecureScreen();
       if (screen == 'security-v20') {
         settings.expiryReminders = true;
         settings.expiryLeadDays = 30;
+      }
+      if (screen == 'recovery-key') {
+        openRecoveryKey();
+        await generateRecoveryKey();
       }
     }
     if (screen == 'appearance' || screen == 'settings-icons') {
