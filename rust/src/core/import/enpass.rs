@@ -132,26 +132,43 @@ pub(crate) fn parse_encrypted(
 
 fn extract_vault(bytes: &[u8]) -> Result<(Vec<u8>, Option<Vec<u8>>), Error> {
     if zip::is_zip(bytes) {
-        let db = zip::read_entry(bytes, "vault.enpassdb")?.ok_or(Error::InvalidInput)?;
-        let json = zip::read_entry(bytes, "vault.json")?;
+        let (path, db) =
+            zip::read_entry_suffix(bytes, &["vault.enpassdb", ".enpassdb", ".enpassvault"])?
+                .ok_or(Error::InvalidInput)?;
+        let json = zip::read_sibling(bytes, &path, "vault.json")?;
         return Ok((db, json));
     }
     Ok((bytes.to_vec(), None))
 }
 
 fn kdf_iterations(vault_json: Option<&[u8]>) -> Vec<u32> {
+    let mut rounds = Vec::new();
     if let Some(bytes) = vault_json {
         if let Ok(text) = std::str::from_utf8(bytes) {
+            let text = text.strip_prefix('\u{feff}').unwrap_or(text);
             if let Ok(value) = serde_json::from_str::<serde_json::Value>(text) {
-                if let Some(iter) = value.get("kdf_iter").and_then(|v| v.as_u64()) {
+                if let Some(iter) = json_u32(value.get("kdf_iter")) {
                     if iter > 0 && iter <= 5_000_000 {
-                        return vec![iter as u32];
+                        rounds.push(iter);
                     }
                 }
             }
         }
     }
-    ITER_FALLBACKS.to_vec()
+    for fallback in ITER_FALLBACKS {
+        if !rounds.contains(&fallback) {
+            rounds.push(fallback);
+        }
+    }
+    rounds
+}
+
+fn json_u32(value: Option<&serde_json::Value>) -> Option<u32> {
+    let value = value?;
+    if let Some(number) = value.as_u64() {
+        return u32::try_from(number).ok();
+    }
+    value.as_str()?.trim().parse().ok()
 }
 
 fn keyfile_material(bytes: &[u8]) -> Result<Vec<u8>, Error> {
@@ -194,24 +211,6 @@ fn parse_sqlite(bytes: &[u8]) -> Result<ParsedImport, Error> {
             .col(row, "note")
             .map(SqlValue::as_text)
             .unwrap_or_default();
-        let category = items
-            .col(row, "category")
-            .map(SqlValue::as_text)
-            .unwrap_or_default()
-            .to_ascii_lowercase();
-        let template = items
-            .col(row, "template")
-            .map(SqlValue::as_text)
-            .unwrap_or_default()
-            .to_ascii_lowercase();
-        let looks_login = category.is_empty()
-            || category.contains("login")
-            || category.contains("password")
-            || template.contains("login");
-        if !looks_login {
-            parsed.skipped += 1;
-            continue;
-        }
         let item_key = items
             .col(row, "key")
             .map(SqlValue::as_blob)
@@ -272,7 +271,12 @@ fn parse_sqlite(bytes: &[u8]) -> Result<ParsedImport, Error> {
                 totp = value;
             }
         }
-        if password.is_empty() && username.is_empty() && url.is_empty() {
+        if password.is_empty()
+            && username.is_empty()
+            && url.is_empty()
+            && totp.is_empty()
+            && notes.trim().is_empty()
+        {
             parsed.skipped += 1;
             continue;
         }

@@ -105,7 +105,9 @@ class _RestoreScreenState extends State<RestoreScreen> {
 
   Future<void> _pick() async {
     final l10n = AppLocalizations.of(context);
-    final picked = await FilePicker.pickFile(dialogTitle: l10n.restoreFile);
+    final picked = await widget.controller.runWithAutoLockSuppressed(
+      () => FilePicker.pickFile(dialogTitle: l10n.restoreFile),
+    );
     if (picked == null || !mounted) {
       return;
     }

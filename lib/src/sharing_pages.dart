@@ -122,7 +122,11 @@ class _Mine extends StatelessWidget {
                   label: l10n.sharingExport,
                   onPressed: () {
                     _confirmed(context, controller, () {
-                      return _save(card.card, 'keyvault-sharing-key.kvpk');
+                      return _save(
+                        controller,
+                        card.card,
+                        'keyvault-sharing-key.kvpk',
+                      );
                     });
                   },
                 ),
@@ -298,7 +302,9 @@ class _AddContactState extends State<_AddContact> {
 
   Future<void> _open(BuildContext context) async {
     try {
-      final picked = await FilePicker.pickFile();
+      final picked = await widget.controller.runWithAutoLockSuppressed(
+        FilePicker.pickFile,
+      );
       if (picked == null) {
         return;
       }
@@ -425,7 +431,11 @@ class _ShareItem extends StatelessWidget {
                   icon: Icons.file_download_outlined,
                   label: l10n.sharingSaveFile,
                   onPressed: () =>
-                      _save(packaged.bytes, 'keyvault-share.kvshare'),
+                      _save(
+                        controller,
+                        packaged.bytes,
+                        'keyvault-share.kvshare',
+                      ),
                 ),
               ],
             ),
@@ -567,7 +577,9 @@ class _ImportItemState extends State<_ImportItem> {
 
   Future<void> _open(BuildContext context) async {
     try {
-      final picked = await FilePicker.pickFile();
+      final picked = await widget.controller.runWithAutoLockSuppressed(
+        FilePicker.pickFile,
+      );
       if (picked == null) {
         return;
       }
@@ -1231,6 +1243,8 @@ class _PasswordPromptState extends State<_PasswordPrompt> {
   }
 }
 
-Future<void> _save(Uint8List bytes, String name) {
-  return FilePicker.saveFile(dialogTitle: name, fileName: name, bytes: bytes);
+Future<void> _save(VaultController controller, Uint8List bytes, String name) {
+  return controller.runWithAutoLockSuppressed(
+    () => FilePicker.saveFile(dialogTitle: name, fileName: name, bytes: bytes),
+  );
 }

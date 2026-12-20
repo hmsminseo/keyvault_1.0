@@ -25,6 +25,64 @@ pub(crate) fn read_entry(bytes: &[u8], name: &str) -> Result<Option<Vec<u8>>, Er
     Ok(None)
 }
 
+/// Case-insensitive suffix match, including files stored in subdirectories.
+pub(crate) fn read_entry_suffix(
+    bytes: &[u8],
+    suffixes: &[&str],
+) -> Result<Option<(String, Vec<u8>)>, Error> {
+    if !is_zip(bytes) {
+        return Ok(None);
+    }
+    let entries = list_entries(bytes)?;
+    for suffix in suffixes {
+        let needle = suffix.to_ascii_lowercase();
+        for entry in &entries {
+            let name = entry.name.replace('\\', "/");
+            let lower = name.to_ascii_lowercase();
+            if lower == needle || lower.ends_with(&format!("/{needle}")) || lower.ends_with(&needle)
+            {
+                return Ok(Some((name, extract(bytes, entry)?)));
+            }
+        }
+    }
+    Ok(None)
+}
+
+pub(crate) fn read_sibling(
+    bytes: &[u8],
+    sibling_of: &str,
+    file_name: &str,
+) -> Result<Option<Vec<u8>>, Error> {
+    if !is_zip(bytes) {
+        return Ok(None);
+    }
+    let normalized = sibling_of.replace('\\', "/");
+    let parent = normalized
+        .rsplit_once('/')
+        .map(|(dir, _)| dir)
+        .unwrap_or("");
+    let candidate = if parent.is_empty() {
+        file_name.to_string()
+    } else {
+        format!("{parent}/{file_name}")
+    };
+    if let Some(bytes) = read_entry_ci(bytes, &candidate)? {
+        return Ok(Some(bytes));
+    }
+    Ok(read_entry_suffix(bytes, &[file_name])?.map(|(_, data)| data))
+}
+
+fn read_entry_ci(bytes: &[u8], name: &str) -> Result<Option<Vec<u8>>, Error> {
+    let entries = list_entries(bytes)?;
+    let needle = name.replace('\\', "/").to_ascii_lowercase();
+    for entry in entries {
+        if entry.name.replace('\\', "/").to_ascii_lowercase() == needle {
+            return Ok(Some(extract(bytes, &entry)?));
+        }
+    }
+    Ok(None)
+}
+
 pub(crate) fn has_entry(bytes: &[u8], name: &str) -> bool {
     read_entry(bytes, name).ok().flatten().is_some()
 }

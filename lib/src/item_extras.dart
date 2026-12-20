@@ -218,7 +218,9 @@ class AttachmentsCard extends StatelessWidget {
   }
 
   Future<void> _attach(BuildContext context) async {
-    final picked = await FilePicker.pickFile();
+    final picked = await controller.runWithAutoLockSuppressed(
+      FilePicker.pickFile,
+    );
     if (picked == null) {
       return;
     }

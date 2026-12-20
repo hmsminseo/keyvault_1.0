@@ -963,6 +963,31 @@ mod tests {
     }
 
     #[test]
+    fn real_sqlcipher_v3_enpassbackup_decrypts() {
+        let backup = include_bytes!("fixtures/real-enpass-v3.enpassbackup");
+        let parsed = parse_with_secret(
+            ImportSource::Enpass,
+            backup,
+            Some("enpass-real-master"),
+            None,
+        )
+        .unwrap();
+        assert_eq!(parsed.logins.len(), 30);
+        let first = parsed
+            .logins
+            .iter()
+            .find(|login| login.title == "Item 0")
+            .unwrap();
+        assert_eq!(first.username, "user0");
+        assert_eq!(first.password, "secret0");
+        assert!(parsed.logins.iter().any(|login| login.title == "Item 29"));
+        assert_eq!(
+            parse_with_secret(ImportSource::Enpass, backup, Some("wrong"), None).unwrap_err(),
+            Error::WrongPassword
+        );
+    }
+
+    #[test]
     fn enpass_json_strips_utf8_bom() {
         let json = "\u{feff}{\"items\":[{\"title\":\"A\",\"category\":\"login\",\"username\":\"u\",\"password\":\"p\",\"url\":\"https://a.example\"}]}";
         let parsed = parse_export(ImportSource::Enpass, json.as_bytes()).unwrap();

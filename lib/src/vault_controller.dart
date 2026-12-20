@@ -160,6 +160,10 @@ class VaultController {
   bool _leaveDuringGrace = false;
   Timer? _graceTimer;
 
+  /// Nested system pickers and save dialogs. While this is above zero,
+  /// leaving the app must not lock the vault.
+  int _externalPickerDepth = 0;
+
   static const _promptLeaveGrace = Duration(seconds: 1);
 
   void addListener(void Function() listener) => _listeners.add(listener);
@@ -188,11 +192,41 @@ class VaultController {
   /// True while a biometric dialog is up, and for a short time after it
   /// closes, so its own pause is not treated as leaving the app.
   bool get suppressesLeave {
-    if (_promptInFlight || suppressLock) {
+    if (_promptInFlight || suppressLock || _externalPickerDepth > 0) {
       return true;
     }
     final until = _suppressLeaveUntil;
     return until != null && _now().isBefore(until);
+  }
+
+  /// Runs [action] while a system file, folder, or save picker is open.
+  ///
+  /// The picker backgrounds Keyvault. Lock-when-leaving must wait until the
+  /// picker returns, including when it throws.
+  Future<T> runWithAutoLockSuppressed<T>(Future<T> Function() action) async {
+    beginExternalPicker();
+    try {
+      return await action();
+    } finally {
+      endExternalPicker();
+    }
+  }
+
+  void beginExternalPicker() {
+    _externalPickerDepth += 1;
+  }
+
+  void endExternalPicker() {
+    if (_externalPickerDepth > 0) {
+      _externalPickerDepth -= 1;
+    }
+    if (_externalPickerDepth > 0) {
+      return;
+    }
+    _suppressLeaveUntil = _now().add(_promptLeaveGrace);
+    if (_leaveDuringGrace) {
+      noteLeaveDuringGrace();
+    }
   }
 
   void _releaseBiometricDialog() {
@@ -211,6 +245,9 @@ class VaultController {
     inForeground = false;
     _leaveDuringGrace = true;
     _graceTimer?.cancel();
+    if (_externalPickerDepth > 0 || _promptInFlight || suppressLock) {
+      return;
+    }
     final until = _suppressLeaveUntil;
     final wait = until == null ? Duration.zero : until.difference(_now());
     _graceTimer = Timer(wait.isNegative ? Duration.zero : wait, () {
@@ -221,7 +258,7 @@ class VaultController {
 
   /// Locks if a background event was saved and the biometric pause is over.
   bool finishPendingLeave() {
-    if (!_leaveDuringGrace || inForeground) {
+    if (!_leaveDuringGrace || inForeground || suppressesLeave) {
       return false;
     }
     final until = _suppressLeaveUntil;
@@ -291,7 +328,7 @@ class VaultController {
       return;
     }
     try {
-      final picked = await folder.pickSyncFolder();
+      final picked = await runWithAutoLockSuppressed(folder.pickSyncFolder);
       if (picked == null) {
         return;
       }
@@ -406,7 +443,9 @@ class VaultController {
 
   Future<void> restoreFromPickedFolder() async {
     try {
-      final picked = await folder.pickSyncFolder(restore: true);
+      final picked = await runWithAutoLockSuppressed(
+        () => folder.pickSyncFolder(restore: true),
+      );
       if (picked == null) {
         return;
       }

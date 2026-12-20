@@ -98,8 +98,8 @@ class _ImportSources extends StatelessWidget {
       return;
     }
     final l10n = AppLocalizations.of(context);
-    final picked = await FilePicker.pickFile(
-      dialogTitle: l10n.importChooseFile,
+    final picked = await controller.runWithAutoLockSuppressed(
+      () => FilePicker.pickFile(dialogTitle: l10n.importChooseFile),
     );
     if (picked == null) {
       return;
@@ -231,8 +231,10 @@ class _ImportUnlockState extends State<_ImportUnlock> {
   }
 
   Future<void> _pickKeyfile() async {
-    final picked = await FilePicker.pickFile(
-      dialogTitle: AppLocalizations.of(context).importAddKeyfile,
+    final picked = await widget.controller.runWithAutoLockSuppressed(
+      () => FilePicker.pickFile(
+        dialogTitle: AppLocalizations.of(context).importAddKeyfile,
+      ),
     );
     if (picked == null) {
       return;

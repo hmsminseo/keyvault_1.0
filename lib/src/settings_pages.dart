@@ -946,10 +946,12 @@ class SettingsPageBody extends StatelessWidget {
       return;
     }
     final bytes = await tmp.readAsBytes();
-    await FilePicker.saveFile(
-      dialogTitle: l10n.exportBackup,
-      fileName: 'keyvault-backup.keyvault',
-      bytes: bytes,
+    await controller.runWithAutoLockSuppressed(
+      () => FilePicker.saveFile(
+        dialogTitle: l10n.exportBackup,
+        fileName: 'keyvault-backup.keyvault',
+        bytes: bytes,
+      ),
     );
     if (tmp.existsSync()) {
       await tmp.delete();

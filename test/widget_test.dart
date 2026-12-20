@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -599,6 +600,34 @@ void main() {
       expect(bio.reveals, 2);
     },
   );
+
+  testWidgets('a system picker does not lock the vault when leaving', (
+    tester,
+  ) async {
+    final settings = SettingsStore.memory()..lockOnLeave = true;
+    var now = DateTime(2026, 1, 1, 12);
+    final controller = VaultController(
+      core: _FakeCore(),
+      settings: settings,
+      biometrics: UnavailableBiometric(),
+      vaultPath: '/tmp/keyvault-picker-missing.keyvault',
+      trackIdle: false,
+      now: () => now,
+    );
+    controller.phase = VaultPhase.ready;
+    final gate = Completer<void>();
+    final picker = controller.runWithAutoLockSuppressed(() => gate.future);
+    controller.noteLeaveDuringGrace();
+    expect(controller.finishPendingLeave(), isFalse);
+    expect(controller.phase, VaultPhase.ready);
+    gate.complete();
+    await picker;
+    expect(controller.phase, VaultPhase.ready);
+    now = now.add(const Duration(seconds: 2));
+    expect(controller.finishPendingLeave(), isTrue);
+    expect(controller.phase, isNot(VaultPhase.ready));
+    controller.cancelPendingLeave();
+  });
 
   testWidgets('a background during the biometric pause locks when it ends', (
     tester,
