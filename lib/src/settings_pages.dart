@@ -367,6 +367,7 @@ class SettingsPageBody extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 16),
         KvGroup(
           children: [
             SwitchListTile(
