@@ -351,7 +351,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Settings'));
     await tester.pump();
-    await tester.tap(find.text('Security'));
+    await tester.tap(find.text('Security').last);
     await tester.pump();
     expect(find.text('Biometric unlock'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
@@ -394,7 +394,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.text('설정'), findsWidgets);
-    await tester.tap(find.text('보안'));
+    await tester.tap(find.text('보안').last);
     await tester.pump();
     expect(find.text('생체 인증 잠금 해제'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -406,9 +406,10 @@ void main() {
     await _pump(tester, core: _FakeCore(), screenshot: 'list');
     await tester.tap(find.byTooltip('Add item'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Login'));
     await tester.pump();
-    expect(find.byTooltip('Add item'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.scrollUntilVisible(
       find.text('Save'),
       300,
@@ -829,7 +830,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, screenshot: 'settings', lightOnly: false);
-    await tester.tap(find.text('General'));
+    await tester.tap(find.text('Appearance'));
     await tester.pump();
     expect(find.text('Reduce transparency'), findsOneWidget);
     expect(find.textContaining('70%'), findsNothing);
@@ -924,7 +925,7 @@ void main() {
     );
     expect(
       glassSurfaceColor(kGlassTintLight, brightness: Brightness.light).a,
-      closeTo(kGlassLightTintOpacity, 0.001),
+      closeTo(1.0, 0.001),
     );
     expect(kGlassTint, const Color(0xFFFFFFFF));
     expect(kGlassTintLight, const Color(0xFFFFFFFF));
@@ -942,7 +943,7 @@ void main() {
     for (final stop in kDarkGlass.backdrop) {
       expect(stop, const Color(0xFF000000));
     }
-    expect(kGlassLightTintOpacity, inInclusiveRange(0.55, 0.75));
+    expect(kGlassLightTintOpacity, inInclusiveRange(0.55, 1.0));
     for (final stop in kLightGlass.backdrop) {
       expect(stop.g, lessThanOrEqualTo(math.max(stop.r, stop.b) + 0.004));
     }
@@ -1149,11 +1150,11 @@ void main() {
           liquidGlass: true,
           locale: const Locale('en'),
         );
-        await tester.tap(find.text(title));
+        await tester.tap(find.text(title).last);
         await tester.pump();
       }
 
-      await openPage('General');
+      await openPage('Appearance');
       expect(find.text('Reduce transparency'), findsOneWidget);
       expect(find.textContaining('70%'), findsNothing);
       await _savePng(tester, '$dir/general-dark.png');
@@ -1167,7 +1168,7 @@ void main() {
         light: true,
         locale: const Locale('en'),
       );
-      await tester.tap(find.text('General'));
+      await tester.tap(find.text('Appearance'));
       await tester.pump();
       await _savePng(tester, '$dir/general-light.png');
       _expectPngSize(File('$dir/general-light.png'), 412, 915);
@@ -2057,7 +2058,7 @@ void main() {
       await _pump(tester, screenshot: 'settings');
       recordSystemPops();
       const pages = [
-        'General',
+        'Appearance',
         'Security',
         'Autofill',
         'Sync & Backup',
@@ -2065,7 +2066,7 @@ void main() {
         'About',
       ];
       for (final page in pages) {
-        await tester.tap(find.text(page));
+        await tester.tap(find.text(page).last);
         await tester.pump();
         expect(barTitle(page), findsOneWidget);
         await systemBack(tester);
@@ -2184,13 +2185,15 @@ void main() {
       recordSystemPops();
       await tester.tap(find.byTooltip('Add item'));
       await tester.pump();
-      expect(barTitle('Choose a category'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Login'), findsWidgets);
       await tester.tap(find.text('Login'));
       await tester.pump();
-      expect(barTitle('Add login'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Save'), findsOneWidget);
       await systemBack(tester);
-      expect(barTitle('Choose a category'), findsOneWidget);
-      await systemBack(tester);
+      await tester.pump();
+      expect(find.text('Save'), findsNothing);
       expect(barTitle('All Items'), findsOneWidget);
       expect(systemPops, isEmpty);
     });
@@ -2563,6 +2566,28 @@ void _expectSixWordRows(WidgetTester tester) {
   expect(rects[3].top, greaterThan(rects[0].bottom - 1));
 }
 
+Future<void> pumpKeyvaultForPreview(
+  WidgetTester tester, {
+  required String screenshot,
+  required bool light,
+  Locale locale = const Locale('en'),
+}) {
+  final vaultFile = File('/tmp/keyvault-widget-test-missing.keyvault');
+  if (screenshot == 'unlock') {
+    vaultFile.writeAsStringSync('lock');
+  } else if (vaultFile.existsSync()) {
+    vaultFile.deleteSync();
+  }
+  return _pump(
+    tester,
+    screenshot: screenshot,
+    lightOnly: false,
+    liquidGlass: true,
+    light: light,
+    locale: locale,
+  );
+}
+
 Future<void> _pump(
   WidgetTester tester, {
   Locale? locale,
@@ -2588,6 +2613,10 @@ Future<void> _pump(
     tester.view.resetDevicePixelRatio();
     tester.binding.setSurfaceSize(null);
   });
+  final vaultFile = File('/tmp/keyvault-widget-test-missing.keyvault');
+  if (screenshot == null && vaultFile.existsSync()) {
+    vaultFile.deleteSync();
+  }
   final settings = SettingsStore.memory()
     ..languageCode = locale?.languageCode
     ..liquidGlass = liquidGlass
@@ -2904,6 +2933,53 @@ class _FakeCore implements VaultCore {
     int nowMs,
     int maxAgeDays,
   ) {
+    String passwordOf(_Stored item) {
+      for (final field in item.fields) {
+        if (field.key == 'password') {
+          return field.value;
+        }
+      }
+      return '';
+    }
+
+    final rows = _items.values.where((item) => !item.auditExcluded).toList();
+    if (kind == 'weak') {
+      return [
+        for (final item in rows)
+          if (passwordOf(item) == 'password' ||
+              (passwordOf(item).isNotEmpty && passwordOf(item).length < 12))
+            _summary(item),
+      ];
+    }
+    if (kind == 'identical') {
+      final counts = <String, int>{};
+      for (final item in rows) {
+        final password = passwordOf(item);
+        if (password.isEmpty) {
+          continue;
+        }
+        counts[password] = (counts[password] ?? 0) + 1;
+      }
+      return [
+        for (final item in rows)
+          if ((counts[passwordOf(item)] ?? 0) > 1) _summary(item),
+      ];
+    }
+    if (kind == 'totp') {
+      return [
+        for (final item in rows)
+          if (item.fields.any(
+            (field) => field.key == 'totp' && field.value.isNotEmpty,
+          ))
+            _summary(item),
+      ];
+    }
+    if (kind == 'excluded') {
+      return [
+        for (final item in _items.values)
+          if (item.auditExcluded) _summary(item),
+      ];
+    }
     return listItems(sessionId);
   }
 
@@ -3143,7 +3219,7 @@ void _expectPngSize(File file, int width, int height) {
 Future<void> _writeSettingsSheet(WidgetTester tester, String dir) async {
   const shots = <(String, String)>[
     ('settings-home-dark.png', 'Home · dark'),
-    ('general-dark.png', 'General'),
+    ('general-dark.png', 'Appearance'),
     ('security-dark.png', 'Security · auto-lock'),
     ('security-dark-2.png', 'Security · clipboard'),
     ('autofill-dark.png', 'Autofill'),

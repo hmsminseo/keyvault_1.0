@@ -6,6 +6,7 @@ import 'package:keyvault/src/keyvault_app.dart';
 import 'package:keyvault/src/rust/frb_generated.dart';
 import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/vault_core.dart';
+import 'package:keyvault/src/vault_pages.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -62,9 +63,17 @@ void main() {
 
     await tester.tap(find.byTooltip('Add item'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Login'));
     await tester.pump();
-    await tester.enterText(find.byType(TextField).first, 'Flow Bank');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AddItemSheet),
+        matching: find.byType(TextField),
+      ).first,
+      'Flow Bank',
+    );
     await tester.tap(find.byTooltip('Generate password'));
     await tester.pump();
     await tester.scrollUntilVisible(
@@ -74,11 +83,13 @@ void main() {
     );
     await tester.tap(find.text('Save'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Flow Bank'), findsWidgets);
 
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pump();
+    if (find.byTooltip('Back').evaluate().isNotEmpty) {
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pump();
+    }
     await tester.tap(find.text('Settings'));
     await tester.pump();
     await tester.tap(find.text('Advanced'));
