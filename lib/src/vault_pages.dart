@@ -550,7 +550,7 @@ class ItemListPage extends StatelessWidget {
                               for (final group in groups) ...[
                                 if (group.header.isNotEmpty)
                                   SliverPersistentHeader(
-                                    pinned: true,
+                                    pinned: false,
                                     delegate: _LetterHeader(
                                       group.header,
                                       extent: dense ? 24 : 32,
