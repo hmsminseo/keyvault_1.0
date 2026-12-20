@@ -1676,7 +1676,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importFromApp => 'Import from another app';
 
   @override
-  String get importFromAppHelp => 'Chrome, Bitwarden, Enpass, or 1Password';
+  String get importFromAppHelp =>
+      'Chrome, Bitwarden, Enpass, 1Password, or KeePass';
 
   @override
   String get importSourceTitle => 'Import passwords';
@@ -1689,26 +1690,62 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importChrome => 'Chrome / Google Password Manager';
 
   @override
-  String get importChromeHelp =>
-      'CSV export with name, url, username, and password';
+  String get importChromeHelp => 'CSV';
 
   @override
   String get importBitwarden => 'Bitwarden';
 
   @override
-  String get importBitwardenHelp => 'Unencrypted JSON or CSV';
+  String get importBitwardenHelp => 'Encrypted or plain JSON, CSV';
 
   @override
   String get importEnpass => 'Enpass';
 
   @override
-  String get importEnpassHelp => 'JSON export';
+  String get importEnpassHelp =>
+      'Encrypted backup (.enpassbackup, .enpassvault) or JSON';
 
   @override
   String get importOnePassword => '1Password';
 
   @override
-  String get importOnePasswordHelp => 'CSV export';
+  String get importOnePasswordHelp => '.1pux archive or CSV';
+
+  @override
+  String get importKeePass => 'KeePass / KeePassXC';
+
+  @override
+  String get importKeePassHelp => 'Encrypted vault (.kdbx)';
+
+  @override
+  String get importUnlockTitle => 'Unlock backup';
+
+  @override
+  String get importUnlockBody =>
+      'Enter the master password for this export. Decryption stays on this phone.';
+
+  @override
+  String get importMasterPassword => 'Master password';
+
+  @override
+  String get importAddKeyfile => 'Add keyfile (optional)';
+
+  @override
+  String get importClearKeyfile => 'Remove keyfile';
+
+  @override
+  String get importDecryptPreview => 'Decrypt and preview';
+
+  @override
+  String get importWrongPassword => 'That password did not open this backup.';
+
+  @override
+  String get importBitwardenAccountEncrypted =>
+      'This Bitwarden file is locked to the account. Export a password-protected encrypted JSON file.';
+
+  @override
+  String get importInvalidFile =>
+      'That file could not be read as this app\'s export.';
 
   @override
   String get importChooseFile => 'Choose export file';
@@ -1744,7 +1781,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get encryptedBitwarden =>
-      'Encrypted Bitwarden import is planned for later. Export an unencrypted JSON or CSV file.';
+      'This Bitwarden file is locked to the account. Export a password-protected encrypted JSON file.';
 
   @override
   String get importRejected => 'Rejected';

@@ -399,6 +399,14 @@ void clearPasswordHistory({required BigInt sessionId, required String id}) =>
       id: id,
     );
 
+ImportInspectResult inspectImportFile({
+  required String source,
+  required List<int> bytes,
+}) => RustLib.instance.api.crateApiVaultInspectImportFile(
+  source: source,
+  bytes: bytes,
+);
+
 ImportPreviewView previewImport({
   required BigInt sessionId,
   required String source,
@@ -407,6 +415,20 @@ ImportPreviewView previewImport({
   sessionId: sessionId,
   source: source,
   bytes: bytes,
+);
+
+ImportPreviewView previewImportWithPassword({
+  required BigInt sessionId,
+  required String source,
+  required List<int> bytes,
+  required String password,
+  required List<int> keyfileBytes,
+}) => RustLib.instance.api.crateApiVaultPreviewImportWithPassword(
+  sessionId: sessionId,
+  source: source,
+  bytes: bytes,
+  password: password,
+  keyfileBytes: keyfileBytes,
 );
 
 ImportResultView commitImport({
@@ -846,6 +868,31 @@ class FillLookup {
           usernames == other.usernames &&
           savedCert == other.savedCert &&
           seenCert == other.seenCert;
+}
+
+class ImportInspectResult {
+  final bool encrypted;
+  final bool needsPassword;
+  final bool supportsKeyfile;
+
+  const ImportInspectResult({
+    required this.encrypted,
+    required this.needsPassword,
+    required this.supportsKeyfile,
+  });
+
+  @override
+  int get hashCode =>
+      encrypted.hashCode ^ needsPassword.hashCode ^ supportsKeyfile.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ImportInspectResult &&
+          runtimeType == other.runtimeType &&
+          encrypted == other.encrypted &&
+          needsPassword == other.needsPassword &&
+          supportsKeyfile == other.supportsKeyfile;
 }
 
 class ImportPreviewView {

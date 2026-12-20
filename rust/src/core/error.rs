@@ -38,9 +38,12 @@ pub enum Error {
     /// The share's authenticated creation time is too far ahead of this clock.
     #[error("share_not_yet_valid")]
     ShareNotYetValid,
-    /// Encrypted Bitwarden JSON is a later slice.
-    #[error("encrypted_bitwarden")]
-    EncryptedBitwarden,
+    /// Account-restricted Bitwarden JSON cannot be opened with a password.
+    #[error("bitwarden_account_encrypted")]
+    BitwardenAccountEncrypted,
+    /// The selected export is encrypted and needs a master password.
+    #[error("needs_password")]
+    NeedsPassword,
 }
 
 impl Error {

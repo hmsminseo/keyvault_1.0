@@ -1624,7 +1624,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get importFromApp => '다른 앱에서 가져오기';
 
   @override
-  String get importFromAppHelp => 'Chrome, Bitwarden, Enpass 또는 1Password';
+  String get importFromAppHelp =>
+      'Chrome, Bitwarden, Enpass, 1Password 또는 KeePass';
 
   @override
   String get importSourceTitle => '비밀번호 가져오기';
@@ -1636,25 +1637,60 @@ class AppLocalizationsKo extends AppLocalizations {
   String get importChrome => 'Chrome / Google 비밀번호 관리자';
 
   @override
-  String get importChromeHelp => 'name, url, username, password가 있는 CSV';
+  String get importChromeHelp => 'CSV';
 
   @override
   String get importBitwarden => 'Bitwarden';
 
   @override
-  String get importBitwardenHelp => '암호화되지 않은 JSON 또는 CSV';
+  String get importBitwardenHelp => '암호화되었거나 일반 JSON, CSV';
 
   @override
   String get importEnpass => 'Enpass';
 
   @override
-  String get importEnpassHelp => 'JSON 내보내기';
+  String get importEnpassHelp => '암호화된 백업(.enpassbackup, .enpassvault) 또는 JSON';
 
   @override
   String get importOnePassword => '1Password';
 
   @override
-  String get importOnePasswordHelp => 'CSV 내보내기';
+  String get importOnePasswordHelp => '.1pux 보관 파일 또는 CSV';
+
+  @override
+  String get importKeePass => 'KeePass / KeePassXC';
+
+  @override
+  String get importKeePassHelp => '암호화된 보관함(.kdbx)';
+
+  @override
+  String get importUnlockTitle => '백업 잠금 해제';
+
+  @override
+  String get importUnlockBody =>
+      '이 내보내기의 마스터 비밀번호를 입력하세요. 복호화는 이 휴대폰에서만 이루어집니다.';
+
+  @override
+  String get importMasterPassword => '마스터 비밀번호';
+
+  @override
+  String get importAddKeyfile => '키 파일 추가(선택)';
+
+  @override
+  String get importClearKeyfile => '키 파일 지우기';
+
+  @override
+  String get importDecryptPreview => '잠금 해제 후 미리보기';
+
+  @override
+  String get importWrongPassword => '이 백업을 열 수 있는 비밀번호가 아닙니다.';
+
+  @override
+  String get importBitwardenAccountEncrypted =>
+      '이 Bitwarden 파일은 계정에 묶여 있습니다. 비밀번호로 보호된 암호화 JSON으로 내보내세요.';
+
+  @override
+  String get importInvalidFile => '이 앱의 내보내기 파일로 읽을 수 없습니다.';
 
   @override
   String get importChooseFile => '내보내기 파일 선택';
@@ -1688,7 +1724,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get encryptedBitwarden =>
-      '암호화된 Bitwarden 가져오기는 나중에 지원합니다. 암호화되지 않은 JSON 또는 CSV를 내보내세요.';
+      '이 Bitwarden 파일은 계정에 묶여 있습니다. 비밀번호로 보호된 암호화 JSON으로 내보내세요.';
 
   @override
   String get importRejected => '거부';

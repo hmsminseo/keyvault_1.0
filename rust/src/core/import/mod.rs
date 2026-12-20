@@ -1,6 +1,15 @@
 //! Import logins from other password managers. Parsing, duplicate
 //! detection, and the preview stay here. Dart only shows the counts.
 
+mod bitwarden;
+mod enpass;
+mod kcrypto;
+mod keepass;
+mod onepassword;
+mod sqlcipher;
+mod sqlite;
+mod zip;
+
 use zeroize::Zeroize;
 
 use super::autofill;
@@ -8,7 +17,7 @@ use super::csv::{self, MAX_FIELD_CHARS};
 use super::error::Error;
 use super::vault::{blank_fields, Field, ItemDraft, VaultBody};
 
-pub(crate) const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
+pub(crate) const MAX_FILE_BYTES: usize = 32 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ImportSource {
@@ -16,6 +25,7 @@ pub(crate) enum ImportSource {
     Bitwarden,
     Enpass,
     OnePassword,
+    KeePass,
 }
 
 impl ImportSource {
@@ -25,6 +35,7 @@ impl ImportSource {
             "bitwarden" => Ok(Self::Bitwarden),
             "enpass" => Ok(Self::Enpass),
             "onepassword" => Ok(Self::OnePassword),
+            "keepass" => Ok(Self::KeePass),
             _ => Err(Error::InvalidInput),
         }
     }
@@ -35,8 +46,16 @@ impl ImportSource {
             Self::Bitwarden => "bitwarden",
             Self::Enpass => "enpass",
             Self::OnePassword => "onepassword",
+            Self::KeePass => "keepass",
         }
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ImportInspect {
+    pub(crate) encrypted: bool,
+    pub(crate) needs_password: bool,
+    pub(crate) supports_keyfile: bool,
 }
 
 #[derive(Clone)]
@@ -91,17 +110,130 @@ impl std::fmt::Debug for ParsedImport {
     }
 }
 
-pub(crate) fn parse_export(source: ImportSource, bytes: &[u8]) -> Result<ParsedImport, Error> {
+pub(crate) fn inspect(source: ImportSource, bytes: &[u8]) -> Result<ImportInspect, Error> {
     if bytes.len() > MAX_FILE_BYTES {
         return Err(Error::TooLarge);
     }
-    let text = std::str::from_utf8(bytes).map_err(|_| Error::InvalidInput)?;
-    match source {
-        ImportSource::Chrome => parse_chrome(text),
-        ImportSource::Bitwarden => parse_bitwarden(text),
-        ImportSource::Enpass => parse_enpass(text),
-        ImportSource::OnePassword => parse_onepassword(text),
+    if bytes.is_empty() {
+        return Err(Error::InvalidInput);
     }
+    match source {
+        ImportSource::Chrome => Ok(plain_inspect()),
+        ImportSource::OnePassword => Ok(plain_inspect()),
+        ImportSource::KeePass => {
+            if keepass::is_kdbx(bytes) {
+                Ok(ImportInspect {
+                    encrypted: true,
+                    needs_password: true,
+                    supports_keyfile: true,
+                })
+            } else {
+                Err(Error::InvalidInput)
+            }
+        }
+        ImportSource::Enpass => {
+            if enpass::looks_encrypted(bytes) {
+                Ok(ImportInspect {
+                    encrypted: true,
+                    needs_password: true,
+                    supports_keyfile: enpass::inspect_needs_keyfile(),
+                })
+            } else {
+                Ok(plain_inspect())
+            }
+        }
+        ImportSource::Bitwarden => {
+            if let Ok(text) = std::str::from_utf8(bytes) {
+                match bitwarden::encrypted_kind(text) {
+                    Some(bitwarden::EncryptedKind::Password) => Ok(ImportInspect {
+                        encrypted: true,
+                        needs_password: true,
+                        supports_keyfile: false,
+                    }),
+                    Some(bitwarden::EncryptedKind::Account) => {
+                        Err(Error::BitwardenAccountEncrypted)
+                    }
+                    None => Ok(plain_inspect()),
+                }
+            } else {
+                Err(Error::InvalidInput)
+            }
+        }
+    }
+}
+
+fn plain_inspect() -> ImportInspect {
+    ImportInspect {
+        encrypted: false,
+        needs_password: false,
+        supports_keyfile: false,
+    }
+}
+
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn parse_export(source: ImportSource, bytes: &[u8]) -> Result<ParsedImport, Error> {
+    parse_with_secret(source, bytes, None, None)
+}
+
+pub(crate) fn parse_with_secret(
+    source: ImportSource,
+    bytes: &[u8],
+    password: Option<&str>,
+    keyfile: Option<&[u8]>,
+) -> Result<ParsedImport, Error> {
+    if bytes.len() > MAX_FILE_BYTES {
+        return Err(Error::TooLarge);
+    }
+    match source {
+        ImportSource::Chrome => {
+            let text = utf8(bytes)?;
+            parse_chrome(text)
+        }
+        ImportSource::Bitwarden => parse_bitwarden_bytes(bytes, password),
+        ImportSource::Enpass => parse_enpass_bytes(bytes, password, keyfile),
+        ImportSource::OnePassword => parse_onepassword_bytes(bytes),
+        ImportSource::KeePass => {
+            let password = password.ok_or(Error::NeedsPassword)?;
+            keepass::parse(bytes, password, keyfile)
+        }
+    }
+}
+
+fn utf8(bytes: &[u8]) -> Result<&str, Error> {
+    std::str::from_utf8(bytes).map_err(|_| Error::InvalidInput)
+}
+
+fn parse_bitwarden_bytes(bytes: &[u8], password: Option<&str>) -> Result<ParsedImport, Error> {
+    let text = utf8(bytes)?;
+    match bitwarden::encrypted_kind(text) {
+        Some(bitwarden::EncryptedKind::Account) => Err(Error::BitwardenAccountEncrypted),
+        Some(bitwarden::EncryptedKind::Password) => {
+            let password = password.ok_or(Error::NeedsPassword)?;
+            bitwarden::parse_encrypted(text, password)
+        }
+        None => parse_bitwarden(text),
+    }
+}
+
+fn parse_enpass_bytes(
+    bytes: &[u8],
+    password: Option<&str>,
+    keyfile: Option<&[u8]>,
+) -> Result<ParsedImport, Error> {
+    if enpass::looks_encrypted(bytes) {
+        let password = password.ok_or(Error::NeedsPassword)?;
+        return enpass::parse_encrypted(bytes, password, keyfile);
+    }
+    let text = utf8(bytes)?;
+    enpass::parse_json(text)
+}
+
+fn parse_onepassword_bytes(bytes: &[u8]) -> Result<ParsedImport, Error> {
+    if onepassword::looks_1pux(bytes) {
+        return onepassword::parse_1pux(bytes);
+    }
+    let text = utf8(bytes)?;
+    parse_onepassword(text)
 }
 
 pub(crate) fn preview(body: &VaultBody, parsed: &ParsedImport) -> ImportPreview {
@@ -228,116 +360,7 @@ fn parse_bitwarden(text: &str) -> Result<ParsedImport, Error> {
 }
 
 fn parse_bitwarden_json(text: &str) -> Result<ParsedImport, Error> {
-    let value: serde_json::Value = serde_json::from_str(text).map_err(|_| Error::InvalidInput)?;
-    if value.get("encrypted").and_then(|flag| flag.as_bool()) == Some(true) {
-        return Err(Error::EncryptedBitwarden);
-    }
-    if value.get("data").and_then(|data| data.as_str()).is_some() && value.get("items").is_none() {
-        return Err(Error::EncryptedBitwarden);
-    }
-    let items = value
-        .get("items")
-        .and_then(|items| items.as_array())
-        .ok_or(Error::InvalidInput)?;
-    let mut parsed = empty_parsed(ImportSource::Bitwarden);
-    for item in items {
-        if parsed.logins.len() + parsed.skipped as usize >= csv::MAX_ROWS {
-            return Err(Error::TooLarge);
-        }
-        let kind = item.get("type").and_then(|kind| kind.as_u64()).unwrap_or(1);
-        if kind != 1 {
-            parsed.skipped += 1;
-            continue;
-        }
-        let login = item.get("login");
-        let title = json_str(item, "name");
-        let username = login
-            .map(|login| json_str(login, "username"))
-            .unwrap_or_default();
-        let password = login
-            .map(|login| json_str(login, "password"))
-            .unwrap_or_default();
-        let totp = login
-            .map(|login| json_str(login, "totp"))
-            .unwrap_or_default();
-        let url = login
-            .and_then(|login| login.get("uris"))
-            .and_then(|uris| uris.as_array())
-            .and_then(|uris| uris.first())
-            .map(|uri| json_str(uri, "uri"))
-            .unwrap_or_default();
-        let notes = json_str(item, "notes");
-        push_login(&mut parsed, title, username, password, url, notes, totp);
-    }
-    Ok(parsed)
-}
-
-fn parse_enpass(text: &str) -> Result<ParsedImport, Error> {
-    let value: serde_json::Value = serde_json::from_str(text).map_err(|_| Error::InvalidInput)?;
-    let items = value
-        .get("items")
-        .and_then(|items| items.as_array())
-        .ok_or(Error::InvalidInput)?;
-    let mut parsed = empty_parsed(ImportSource::Enpass);
-    for item in items {
-        if parsed.logins.len() + parsed.skipped as usize >= csv::MAX_ROWS {
-            return Err(Error::TooLarge);
-        }
-        let category = json_str(item, "category").to_ascii_lowercase();
-        let template = json_str(item, "template").to_ascii_lowercase();
-        let looks_login = category.is_empty()
-            || category.contains("login")
-            || category.contains("password")
-            || template.contains("login")
-            || item.get("fields").is_some();
-        if !looks_login {
-            parsed.skipped += 1;
-            continue;
-        }
-        let title = first_nonempty(&[json_str(item, "title"), json_str(item, "name")]);
-        let mut username = String::new();
-        let mut password = String::new();
-        let mut url = String::new();
-        let mut totp = String::new();
-        if let Some(fields) = item.get("fields").and_then(|fields| fields.as_array()) {
-            for field in fields {
-                let kind = first_nonempty(&[
-                    json_str(field, "type"),
-                    json_str(field, "label"),
-                    json_str(field, "name"),
-                ])
-                .to_ascii_lowercase();
-                let value = json_str(field, "value");
-                if username.is_empty()
-                    && (kind.contains("user") || kind.contains("email") || kind == "login")
-                {
-                    username = value;
-                } else if password.is_empty() && kind.contains("password") {
-                    password = value;
-                } else if url.is_empty() && (kind.contains("url") || kind.contains("website")) {
-                    url = value;
-                } else if totp.is_empty() && (kind.contains("totp") || kind.contains("otp")) {
-                    totp = value;
-                }
-            }
-        }
-        if username.is_empty() {
-            username = json_str(item, "username");
-        }
-        if password.is_empty() {
-            password = json_str(item, "password");
-        }
-        if url.is_empty() {
-            url = first_nonempty(&[json_str(item, "url"), json_str(item, "website")]);
-        }
-        let notes = first_nonempty(&[json_str(item, "note"), json_str(item, "notes")]);
-        if password.is_empty() && username.is_empty() && url.is_empty() {
-            parsed.skipped += 1;
-            continue;
-        }
-        push_login(&mut parsed, title, username, password, url, notes, totp);
-    }
-    Ok(parsed)
+    bitwarden::parse_plain_json(text)
 }
 
 struct CsvColumns<'a> {
@@ -400,7 +423,7 @@ fn parse_login_csv(
     Ok(parsed)
 }
 
-fn push_login(
+pub(crate) fn push_login(
     parsed: &mut ParsedImport,
     title: String,
     username: String,
@@ -513,7 +536,7 @@ fn draft_from_login(login: &ImportLogin) -> ItemDraft {
     }
 }
 
-fn empty_parsed(source: ImportSource) -> ParsedImport {
+pub(crate) fn empty_parsed(source: ImportSource) -> ParsedImport {
     ParsedImport {
         source,
         logins: Vec::new(),
@@ -522,7 +545,7 @@ fn empty_parsed(source: ImportSource) -> ParsedImport {
     }
 }
 
-fn json_str(value: &serde_json::Value, key: &str) -> String {
+pub(crate) fn json_str(value: &serde_json::Value, key: &str) -> String {
     match value.get(key) {
         Some(serde_json::Value::String(text)) => text.clone(),
         Some(serde_json::Value::Number(number)) => number.to_string(),
@@ -530,7 +553,7 @@ fn json_str(value: &serde_json::Value, key: &str) -> String {
     }
 }
 
-fn first_nonempty(values: &[String]) -> String {
+pub(crate) fn first_nonempty(values: &[String]) -> String {
     values
         .iter()
         .find(|value| !value.trim().is_empty())
@@ -617,11 +640,21 @@ mod tests {
     }
 
     #[test]
-    fn encrypted_bitwarden_json_is_rejected() {
-        let json = r#"{"encrypted":true,"passwordProtected":true,"data":"2.abc|def|ghi"}"#;
+    fn encrypted_bitwarden_json_needs_password() {
+        let json = r#"{"encrypted":true,"passwordProtected":true,"salt":"c2FsdA==","encKeyValidation_DO_NOT_EDIT":"2.abc|def|ghi","data":"2.abc|def|ghi"}"#;
         let err = parse_export(ImportSource::Bitwarden, json.as_bytes()).unwrap_err();
-        assert_eq!(err, Error::EncryptedBitwarden);
-        assert_eq!(err.token(), "encrypted_bitwarden");
+        assert_eq!(err, Error::NeedsPassword);
+        let inspect = inspect(ImportSource::Bitwarden, json.as_bytes()).unwrap();
+        assert!(inspect.encrypted);
+        assert!(inspect.needs_password);
+    }
+
+    #[test]
+    fn account_restricted_bitwarden_json_is_rejected() {
+        let json = r#"{"encrypted":true,"encKeyValidation_DO_NOT_EDIT":"2.abc|def|ghi","data":"2.abc|def|ghi"}"#;
+        let err = parse_export(ImportSource::Bitwarden, json.as_bytes()).unwrap_err();
+        assert_eq!(err, Error::BitwardenAccountEncrypted);
+        assert_eq!(err.token(), "bitwarden_account_encrypted");
     }
 
     #[test]
@@ -690,6 +723,8 @@ mod tests {
         let _ = parse_export(ImportSource::Bitwarden, b"{");
         let _ = parse_export(ImportSource::Enpass, b"[]");
         let _ = parse_export(ImportSource::OnePassword, b"not,csv,really");
+        let _ = parse_export(ImportSource::KeePass, b"\x03\xd9\xa2\x9a");
+        let _ = parse_with_secret(ImportSource::KeePass, b"nope", Some("pw"), None);
     }
 
     #[test]
@@ -699,5 +734,238 @@ mod tests {
             parse_export(ImportSource::Chrome, &big).unwrap_err(),
             Error::TooLarge
         );
+    }
+
+    fn sample_keepass_xml() -> &'static str {
+        r#"<?xml version="1.0" encoding="utf-8"?>
+<KeePassFile><Root>
+<Group><Name>Root</Name>
+<Entry>
+<String><Key>Title</Key><Value>Mail</Value></String>
+<String><Key>UserName</Key><Value>ada</Value></String>
+<String><Key>Password</Key><Value Protected="True">PROTECT(secret)</Value></String>
+<String><Key>URL</Key><Value>https://mail.example</Value></String>
+<String><Key>Notes</Key><Value>note</Value></String>
+<String><Key>otp</Key><Value>otpauth://totp/Mail?secret=JBSWY3DPEHPK3PXP</Value></String>
+</Entry>
+<Group><Name>Recycle Bin</Name>
+<Entry>
+<String><Key>Title</Key><Value>Trash</Value></String>
+<String><Key>UserName</Key><Value>old</Value></String>
+<String><Key>Password</Key><Value Protected="True">PROTECT(gone)</Value></String>
+</Entry>
+</Group>
+</Group>
+</Root></KeePassFile>"#
+    }
+
+    #[test]
+    fn keepass_kdbx31_and_v4_password_and_keyfile() {
+        let xml = sample_keepass_xml();
+        let v3 = keepass::write_kdbx(xml, "master-password", None, false, false, false);
+        let parsed =
+            parse_with_secret(ImportSource::KeePass, &v3, Some("master-password"), None).unwrap();
+        assert_eq!(parsed.logins.len(), 1);
+        assert_eq!(parsed.logins[0].title, "Mail");
+        assert_eq!(parsed.logins[0].password, "secret");
+        assert_eq!(
+            parse_with_secret(ImportSource::KeePass, &v3, Some("wrong"), None).unwrap_err(),
+            Error::WrongPassword
+        );
+
+        let keyfile = b"0123456789abcdef0123456789abcdef";
+        let v4 = keepass::write_kdbx(xml, "master-password", Some(keyfile), true, true, true);
+        let parsed = parse_with_secret(
+            ImportSource::KeePass,
+            &v4,
+            Some("master-password"),
+            Some(keyfile),
+        )
+        .unwrap();
+        assert_eq!(parsed.logins[0].username, "ada");
+        assert_eq!(
+            parse_with_secret(ImportSource::KeePass, &v4, Some("master-password"), None)
+                .unwrap_err(),
+            Error::WrongPassword
+        );
+        let inspect = inspect(ImportSource::KeePass, &v4).unwrap();
+        assert!(inspect.encrypted && inspect.supports_keyfile);
+    }
+
+    #[test]
+    fn bitwarden_password_protected_pbkdf2_and_argon2() {
+        let plain = r#"{"encrypted":false,"items":[{"type":1,"name":"Cafe","notes":"n","login":{"username":"mina","password":"pw","uris":[{"uri":"https://cafe.example"}]}}]}"#;
+        let pbkdf = bitwarden::encrypt_export(plain, "export-password", false);
+        let parsed = parse_with_secret(
+            ImportSource::Bitwarden,
+            pbkdf.as_bytes(),
+            Some("export-password"),
+            None,
+        )
+        .unwrap();
+        assert_eq!(parsed.logins[0].title, "Cafe");
+        assert_eq!(
+            parse_with_secret(
+                ImportSource::Bitwarden,
+                pbkdf.as_bytes(),
+                Some("nope"),
+                None
+            )
+            .unwrap_err(),
+            Error::WrongPassword
+        );
+
+        let argon = bitwarden::encrypt_export(plain, "export-password", true);
+        let parsed = parse_with_secret(
+            ImportSource::Bitwarden,
+            argon.as_bytes(),
+            Some("export-password"),
+            None,
+        )
+        .unwrap();
+        assert_eq!(parsed.logins[0].username, "mina");
+    }
+
+    #[test]
+    fn onepassword_1pux_reads_active_logins() {
+        let data = r#"{
+          "accounts":[{"vaults":[{"items":[
+            {"state":"active","overview":{"title":"Bank","url":"https://bank.example"},
+             "details":{"loginFields":[{"designation":"username","value":"ada"},{"designation":"password","value":"secret"}],
+             "notesPlain":"hello","sections":[{"fields":[{"title":"TOTP","value":{"totp":"otpauth://totp/Bank?secret=JBSWY3DPEHPK3PXP"}}]}]}},
+            {"state":"archived","overview":{"title":"Old"},"details":{"loginFields":[{"designation":"password","value":"x"}]}}
+          ]}]}]
+        }"#;
+        let archive = zip::write_stored(&[("export.data", data.as_bytes())]);
+        let parsed = parse_export(ImportSource::OnePassword, &archive).unwrap();
+        assert_eq!(parsed.logins.len(), 1);
+        assert_eq!(parsed.logins[0].title, "Bank");
+        assert_eq!(parsed.skipped, 1);
+        assert!(parsed.logins[0].totp.contains("otpauth://"));
+    }
+
+    fn enpass_plain_db(page_size: usize) -> Vec<u8> {
+        use sqlite::SqlValue;
+        sqlite::write_simple_db(
+            page_size,
+            if page_size == 4096 { 80 } else { 48 },
+            &[
+                (
+                    "item",
+                    "CREATE TABLE item(uuid TEXT, title TEXT, note TEXT, favorite INTEGER, category TEXT, template TEXT, trashed INTEGER, deleted INTEGER, key BLOB)",
+                    vec![vec![
+                        SqlValue::Text("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee".into()),
+                        SqlValue::Text("메일".into()),
+                        SqlValue::Text("메모".into()),
+                        SqlValue::Int(1),
+                        SqlValue::Text("login".into()),
+                        SqlValue::Text("login.default".into()),
+                        SqlValue::Int(0),
+                        SqlValue::Int(0),
+                        SqlValue::Blob(Vec::new()),
+                    ]],
+                ),
+                (
+                    "itemfield",
+                    "CREATE TABLE itemfield(item_uuid TEXT, type TEXT, label TEXT, value TEXT, deleted INTEGER, sensitive INTEGER)",
+                    vec![
+                        vec![
+                            SqlValue::Text("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee".into()),
+                            SqlValue::Text("username".into()),
+                            SqlValue::Text("Username".into()),
+                            SqlValue::Text("ada".into()),
+                            SqlValue::Int(0),
+                            SqlValue::Int(0),
+                        ],
+                        vec![
+                            SqlValue::Text("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee".into()),
+                            SqlValue::Text("password".into()),
+                            SqlValue::Text("Password".into()),
+                            SqlValue::Text("secret".into()),
+                            SqlValue::Int(0),
+                            SqlValue::Int(0),
+                        ],
+                        vec![
+                            SqlValue::Text("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee".into()),
+                            SqlValue::Text("url".into()),
+                            SqlValue::Text("URL".into()),
+                            SqlValue::Text("https://mail.example".into()),
+                            SqlValue::Int(0),
+                            SqlValue::Int(0),
+                        ],
+                    ],
+                ),
+            ],
+        )
+    }
+
+    fn seal_enpass(
+        plain: &[u8],
+        password: &str,
+        keyfile: Option<&[u8]>,
+        rounds: u32,
+        v4: bool,
+    ) -> Vec<u8> {
+        let salt = [0x11u8; 16];
+        let mut db = plain.to_vec();
+        db[..16].copy_from_slice(&salt);
+        let mut secret = password.as_bytes().to_vec();
+        if let Some(keyfile) = keyfile {
+            if let Ok(text) = std::str::from_utf8(keyfile) {
+                if let Some(start) = text.to_ascii_lowercase().find("<key>") {
+                    let rest = &text[start + 5..];
+                    if let Some(end) = rest.to_ascii_lowercase().find("</key>") {
+                        secret.extend_from_slice(&kcrypto::hex_decode(rest[..end].trim()).unwrap());
+                    }
+                } else {
+                    secret.extend_from_slice(keyfile);
+                }
+            } else {
+                secret.extend_from_slice(keyfile);
+            }
+        }
+        let mut derived = [0u8; 64];
+        kcrypto::pbkdf2_sha512(&secret, &salt, rounds, &mut derived);
+        let mut key = [0u8; 32];
+        key.copy_from_slice(&derived[..32]);
+        let profile = if v4 { sqlcipher::V4 } else { sqlcipher::V3 };
+        sqlcipher::encrypt_raw(&db, &key, salt, profile)
+    }
+
+    #[test]
+    fn enpass_sqlcipher_backup_and_raw_vault() {
+        let v3_plain = enpass_plain_db(1024);
+        let v3 = seal_enpass(&v3_plain, "enpass-master", None, 100_000, false);
+        let parsed =
+            parse_with_secret(ImportSource::Enpass, &v3, Some("enpass-master"), None).unwrap();
+        assert_eq!(parsed.logins[0].title, "메일");
+        assert_eq!(parsed.logins[0].password, "secret");
+        assert_eq!(
+            parse_with_secret(ImportSource::Enpass, &v3, Some("wrong"), None).unwrap_err(),
+            Error::WrongPassword
+        );
+
+        let key_xml = br#"<?xml version="1.0"?><Keyfile><key>00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff</key></Keyfile>"#;
+        let v4_plain = enpass_plain_db(4096);
+        let v4 = seal_enpass(&v4_plain, "enpass-master", Some(key_xml), 320_000, true);
+        let vault_json = br#"{"kdf_iter":320000}"#;
+        let backup = zip::write_stored(&[("vault.enpassdb", &v4), ("vault.json", vault_json)]);
+        let parsed = parse_with_secret(
+            ImportSource::Enpass,
+            &backup,
+            Some("enpass-master"),
+            Some(key_xml),
+        )
+        .unwrap();
+        assert_eq!(parsed.logins[0].username, "ada");
+        let inspect = inspect(ImportSource::Enpass, &backup).unwrap();
+        assert!(inspect.encrypted && inspect.supports_keyfile);
+    }
+
+    #[test]
+    fn enpass_json_strips_utf8_bom() {
+        let json = "\u{feff}{\"items\":[{\"title\":\"A\",\"category\":\"login\",\"username\":\"u\",\"password\":\"p\",\"url\":\"https://a.example\"}]}";
+        let parsed = parse_export(ImportSource::Enpass, json.as_bytes()).unwrap();
+        assert_eq!(parsed.logins[0].title, "A");
     }
 }

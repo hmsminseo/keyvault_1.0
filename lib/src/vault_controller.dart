@@ -39,7 +39,7 @@ enum SettingsPage {
   importPasswords,
 }
 
-enum ImportPane { sources, preview, done }
+enum ImportPane { sources, unlock, preview, done }
 
 enum SharingPane { mine, add, share, import }
 
@@ -89,6 +89,12 @@ class VaultController {
   bool importFileDeleted = false;
   bool importPreviewSeeded = false;
   String? importExportPath;
+  String? importSource;
+  String? importFileName;
+  Uint8List? importBytes;
+  Uint8List? importKeyfileBytes;
+  String? importKeyfileName;
+  bool importSupportsKeyfile = false;
   String? shareItemId;
   String? shareContactId;
   BigInt? sessionId;
@@ -901,9 +907,12 @@ class VaultController {
     }
     if (settingsPage == SettingsPage.importPasswords &&
         importPane != ImportPane.sources) {
-      importPane = importPane == ImportPane.done
-          ? ImportPane.preview
-          : ImportPane.sources;
+      if (importPane == ImportPane.done) {
+        importPane = ImportPane.preview;
+      } else {
+        _clearImportSecrets();
+        importPane = ImportPane.sources;
+      }
       _notify();
       return;
     }
@@ -1191,13 +1200,35 @@ class VaultController {
       importPreview = null;
       importResult = null;
       importFileDeleted = false;
+      _clearImportSecrets();
       errorToken = null;
     }
     _notify();
   }
 
   String importErrorText(AppLocalizations l10n) {
-    return explainToken(l10n, errorToken, core.minMasterLength);
+    return switch (errorToken) {
+      'wrong_password' => l10n.importWrongPassword,
+      'bitwarden_account_encrypted' ||
+      'encrypted_bitwarden' => l10n.importBitwardenAccountEncrypted,
+      'invalid_input' || 'needs_password' => l10n.importInvalidFile,
+      _ => explainToken(l10n, errorToken, core.minMasterLength),
+    };
+  }
+
+  void _clearImportSecrets() {
+    importBytes = null;
+    importKeyfileBytes = null;
+    importKeyfileName = null;
+    importSource = null;
+    importFileName = null;
+    importSupportsKeyfile = false;
+  }
+
+  void setImportKeyfile(Uint8List? bytes, String? name) {
+    importKeyfileBytes = bytes;
+    importKeyfileName = name;
+    _notify();
   }
 
   void showImportPreview() {
@@ -1220,14 +1251,57 @@ class VaultController {
       return;
     }
     try {
-      importPreview = core.previewImport(id, source, bytes);
-      importExportPath = path;
-      importPane = ImportPane.preview;
-      errorToken = null;
+      final inspect = core.inspectImportFile(source, bytes);
+      importSource = source;
+      importFileName = path.split(Platform.pathSeparator).last;
+      if (inspect.encrypted || inspect.needsPassword) {
+        importBytes = bytes;
+        importSupportsKeyfile = inspect.supportsKeyfile;
+        importKeyfileBytes = null;
+        importKeyfileName = null;
+        importExportPath = null;
+        importPane = ImportPane.unlock;
+        errorToken = null;
+        await SecureWindow.setSecure(true);
+      } else {
+        importPreview = core.previewImport(id, source, bytes);
+        importExportPath = path;
+        importPane = ImportPane.preview;
+        errorToken = null;
+      }
     } catch (error) {
       errorToken = errorTokenOf(error);
     }
     _notify();
+  }
+
+  Future<void> unlockImportFile(String password) async {
+    final id = sessionId;
+    final source = importSource;
+    final bytes = importBytes;
+    if (id == null || source == null || bytes == null) {
+      return;
+    }
+    busy = true;
+    _notify();
+    try {
+      importPreview = core.previewImportWithPassword(
+        id,
+        source,
+        bytes,
+        password,
+        importKeyfileBytes ?? Uint8List(0),
+      );
+      importPane = ImportPane.preview;
+      errorToken = null;
+      importBytes = null;
+      importKeyfileBytes = null;
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    } finally {
+      busy = false;
+      _notify();
+    }
   }
 
   Future<void> commitImport() async {
@@ -1253,6 +1327,7 @@ class VaultController {
       importFileDeleted = deleted;
       importPane = ImportPane.done;
       errorToken = null;
+      _clearImportSecrets();
       await _reload();
       await _syncAfterWrite();
     } catch (error) {
@@ -1268,6 +1343,8 @@ class VaultController {
     importPreview = null;
     importResult = null;
     settingsPage = null;
+    _clearImportSecrets();
+    SecureWindow.setSecure(!settings.allowScreenshots);
     _notify();
   }
 
@@ -1900,6 +1977,7 @@ class VaultController {
       'sharing' ||
       'autofill' ||
       'import-sources' ||
+      'import-unlock' ||
       'import-preview' ||
       'import-done' => VaultSection.settings,
       'fold-cover-2fa' || 'travel-banner' => VaultSection.items,
@@ -1975,10 +2053,18 @@ class VaultController {
       await _reload();
     }
     if (screen == 'import-sources' ||
+        screen == 'import-unlock' ||
         screen == 'import-preview' ||
         screen == 'import-done') {
       settingsPage = SettingsPage.importPasswords;
-      importPreviewSeeded = true;
+      importPreviewSeeded = screen != 'import-unlock';
+      if (screen == 'import-unlock') {
+        importPane = ImportPane.unlock;
+        importSource = 'enpass';
+        importFileName = 'vault.enpassbackup';
+        importSupportsKeyfile = true;
+        importPreviewSeeded = false;
+      }
       importPreview = const ImportPreviewView(
         source: 'chrome',
         toAdd: 12,

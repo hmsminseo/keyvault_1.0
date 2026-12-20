@@ -719,7 +719,21 @@ pub(crate) fn clear_password_history(id: u64, item_id: &str, now_ms: i64) -> Res
 }
 
 pub(crate) fn preview_import(id: u64, source: &str, bytes: &[u8]) -> Result<ImportPreview, Error> {
-    let parsed = import::parse_export(ImportSource::parse(source)?, bytes)?;
+    preview_import_with_secret(id, source, bytes, None, None)
+}
+
+pub(crate) fn inspect_import(source: &str, bytes: &[u8]) -> Result<import::ImportInspect, Error> {
+    import::inspect(ImportSource::parse(source)?, bytes)
+}
+
+pub(crate) fn preview_import_with_secret(
+    id: u64,
+    source: &str,
+    bytes: &[u8],
+    password: Option<&str>,
+    keyfile: Option<&[u8]>,
+) -> Result<ImportPreview, Error> {
+    let parsed = import::parse_with_secret(ImportSource::parse(source)?, bytes, password, keyfile)?;
     let mut map = sessions();
     let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
     let preview = import::preview(&session.opened.body, &parsed);

@@ -82,6 +82,10 @@ pub fn import_export(data: &[u8]) {
     let _ = crate::core::import::parse_export(crate::core::import::ImportSource::Bitwarden, data);
     let _ = crate::core::import::parse_export(crate::core::import::ImportSource::Enpass, data);
     let _ = crate::core::import::parse_export(crate::core::import::ImportSource::OnePassword, data);
+    let _ = crate::core::import::parse_export(crate::core::import::ImportSource::KeePass, data);
+    let _ = crate::core::import::inspect(crate::core::import::ImportSource::Enpass, data);
+    let _ = crate::core::import::inspect(crate::core::import::ImportSource::Bitwarden, data);
+    let _ = crate::core::import::inspect(crate::core::import::ImportSource::KeePass, data);
 }
 
 pub fn sync_manifest(data: &[u8]) {

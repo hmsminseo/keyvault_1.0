@@ -135,6 +135,7 @@ String settingsLabel(AppLocalizations l10n, VaultController controller) {
     SettingsPage.sharing => l10n.sharingMineTitle,
     SettingsPage.importPasswords => switch (controller.importPane) {
       ImportPane.sources => l10n.importSourceTitle,
+      ImportPane.unlock => l10n.importUnlockTitle,
       ImportPane.preview => l10n.importPreviewTitle,
       ImportPane.done => l10n.importDoneTitle,
     },

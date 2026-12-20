@@ -100,10 +100,20 @@ abstract class VaultCore {
 
   void clearPasswordHistory(BigInt sessionId, String id);
 
+  rust.ImportInspectResult inspectImportFile(String source, Uint8List bytes);
+
   rust.ImportPreviewView previewImport(
     BigInt sessionId,
     String source,
     Uint8List bytes,
+  );
+
+  rust.ImportPreviewView previewImportWithPassword(
+    BigInt sessionId,
+    String source,
+    Uint8List bytes,
+    String password,
+    Uint8List keyfileBytes,
   );
 
   rust.ImportResultView commitImport(BigInt sessionId, bool updateDuplicates);
@@ -386,11 +396,30 @@ class RustVaultCore implements VaultCore {
   }
 
   @override
+  rust.ImportInspectResult inspectImportFile(String source, Uint8List bytes) =>
+      rust.inspectImportFile(source: source, bytes: bytes);
+
+  @override
   rust.ImportPreviewView previewImport(
     BigInt sessionId,
     String source,
     Uint8List bytes,
   ) => rust.previewImport(sessionId: sessionId, source: source, bytes: bytes);
+
+  @override
+  rust.ImportPreviewView previewImportWithPassword(
+    BigInt sessionId,
+    String source,
+    Uint8List bytes,
+    String password,
+    Uint8List keyfileBytes,
+  ) => rust.previewImportWithPassword(
+    sessionId: sessionId,
+    source: source,
+    bytes: bytes,
+    password: password,
+    keyfileBytes: keyfileBytes,
+  );
 
   @override
   rust.ImportResultView commitImport(BigInt sessionId, bool updateDuplicates) =>
@@ -512,6 +541,8 @@ String errorToken(Object error) {
     'share_expired',
     'share_not_yet_valid',
     'encrypted_bitwarden',
+    'bitwarden_account_encrypted',
+    'needs_password',
     'not_found',
   ];
   for (final token in tokens) {

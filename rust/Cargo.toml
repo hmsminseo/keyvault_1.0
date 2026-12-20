@@ -33,6 +33,16 @@ rqrr = "=0.11.0"
 sha1 = { version = "=0.10.6", features = ["std"] }
 sha2 = { version = "=0.11.3", default-features = false }
 ureq = { version = "=2.12.1", default-features = false, features = ["tls"] }
+aes = "=0.9.4"
+aes-gcm = "=0.11.1"
+hmac = "=0.13.0"
+pbkdf2 = { version = "=0.13.0", default-features = false, features = ["hmac"] }
+hkdf = "=0.13.0"
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
+chacha20 = "=0.10.2"
+salsa20 = "=0.11.0"
+subtle = "=2.6.1"
+sha1-hmac = { package = "sha1", version = "=0.11.0", default-features = false }
 
 [features]
 fast-kdf = []

@@ -333,7 +333,10 @@ String explainToken(AppLocalizations l10n, String? token, int minLength) {
     'already_imported' => l10n.sharingAlreadyImported,
     'share_expired' => l10n.sharingExpired,
     'share_not_yet_valid' => l10n.sharingNotYetValid,
-    'encrypted_bitwarden' => l10n.encryptedBitwarden,
+    'encrypted_bitwarden' => l10n.importBitwardenAccountEncrypted,
+    'bitwarden_account_encrypted' => l10n.importBitwardenAccountEncrypted,
+    'needs_password' => l10n.importUnlockTitle,
+    'invalid_input' => l10n.importInvalidFile,
     'not_found' => l10n.restoreVaultMissing,
     _ => l10n.genericError,
   };

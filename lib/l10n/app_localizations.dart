@@ -3158,7 +3158,7 @@ abstract class AppLocalizations {
   /// No description provided for @importFromAppHelp.
   ///
   /// In en, this message translates to:
-  /// **'Chrome, Bitwarden, Enpass, or 1Password'**
+  /// **'Chrome, Bitwarden, Enpass, 1Password, or KeePass'**
   String get importFromAppHelp;
 
   /// No description provided for @importSourceTitle.
@@ -3182,7 +3182,7 @@ abstract class AppLocalizations {
   /// No description provided for @importChromeHelp.
   ///
   /// In en, this message translates to:
-  /// **'CSV export with name, url, username, and password'**
+  /// **'CSV'**
   String get importChromeHelp;
 
   /// No description provided for @importBitwarden.
@@ -3194,7 +3194,7 @@ abstract class AppLocalizations {
   /// No description provided for @importBitwardenHelp.
   ///
   /// In en, this message translates to:
-  /// **'Unencrypted JSON or CSV'**
+  /// **'Encrypted or plain JSON, CSV'**
   String get importBitwardenHelp;
 
   /// No description provided for @importEnpass.
@@ -3206,7 +3206,7 @@ abstract class AppLocalizations {
   /// No description provided for @importEnpassHelp.
   ///
   /// In en, this message translates to:
-  /// **'JSON export'**
+  /// **'Encrypted backup (.enpassbackup, .enpassvault) or JSON'**
   String get importEnpassHelp;
 
   /// No description provided for @importOnePassword.
@@ -3218,8 +3218,74 @@ abstract class AppLocalizations {
   /// No description provided for @importOnePasswordHelp.
   ///
   /// In en, this message translates to:
-  /// **'CSV export'**
+  /// **'.1pux archive or CSV'**
   String get importOnePasswordHelp;
+
+  /// No description provided for @importKeePass.
+  ///
+  /// In en, this message translates to:
+  /// **'KeePass / KeePassXC'**
+  String get importKeePass;
+
+  /// No description provided for @importKeePassHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted vault (.kdbx)'**
+  String get importKeePassHelp;
+
+  /// No description provided for @importUnlockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock backup'**
+  String get importUnlockTitle;
+
+  /// No description provided for @importUnlockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the master password for this export. Decryption stays on this phone.'**
+  String get importUnlockBody;
+
+  /// No description provided for @importMasterPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password'**
+  String get importMasterPassword;
+
+  /// No description provided for @importAddKeyfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Add keyfile (optional)'**
+  String get importAddKeyfile;
+
+  /// No description provided for @importClearKeyfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove keyfile'**
+  String get importClearKeyfile;
+
+  /// No description provided for @importDecryptPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrypt and preview'**
+  String get importDecryptPreview;
+
+  /// No description provided for @importWrongPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'That password did not open this backup.'**
+  String get importWrongPassword;
+
+  /// No description provided for @importBitwardenAccountEncrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'This Bitwarden file is locked to the account. Export a password-protected encrypted JSON file.'**
+  String get importBitwardenAccountEncrypted;
+
+  /// No description provided for @importInvalidFile.
+  ///
+  /// In en, this message translates to:
+  /// **'That file could not be read as this app\'s export.'**
+  String get importInvalidFile;
 
   /// No description provided for @importChooseFile.
   ///
@@ -3284,7 +3350,7 @@ abstract class AppLocalizations {
   /// No description provided for @encryptedBitwarden.
   ///
   /// In en, this message translates to:
-  /// **'Encrypted Bitwarden import is planned for later. Export an unencrypted JSON or CSV file.'**
+  /// **'This Bitwarden file is locked to the account. Export a password-protected encrypted JSON file.'**
   String get encryptedBitwarden;
 
   /// No description provided for @importRejected.

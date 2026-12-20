@@ -2137,7 +2137,29 @@ void main() {
       expect(find.text('Bitwarden'), findsOneWidget);
       expect(find.text('Enpass'), findsOneWidget);
       expect(find.text('1Password'), findsOneWidget);
+      expect(find.text('KeePass / KeePassXC'), findsOneWidget);
+      expect(find.text('CSV'), findsOneWidget);
+      expect(find.text('Encrypted or plain JSON, CSV'), findsOneWidget);
       expect(find.text('Coming soon'), findsNothing);
+
+      await _pump(tester, screenshot: 'import-unlock');
+      expect(find.text('Unlock backup'), findsOneWidget);
+      expect(find.text('Enpass'), findsOneWidget);
+      expect(find.text('vault.enpassbackup'), findsOneWidget);
+      expect(find.text('Add keyfile (optional)'), findsOneWidget);
+      expect(find.text('Decrypt and preview'), findsOneWidget);
+
+      await _pump(
+        tester,
+        screenshot: 'import-unlock',
+        locale: const Locale('ko'),
+      );
+      expect(find.text('백업 잠금 해제'), findsOneWidget);
+      expect(find.text('키 파일 추가(선택)'), findsOneWidget);
+
+      await _pump(tester, screenshot: 'import-sources', locale: const Locale('ko'));
+      expect(find.text('KeePass / KeePassXC'), findsOneWidget);
+      expect(find.text('암호화된 보관함(.kdbx)'), findsOneWidget);
 
       await _pump(tester, screenshot: 'sync-off');
       expect(
@@ -3307,6 +3329,18 @@ class _FakeCore implements VaultCore {
   }
 
   @override
+  ImportInspectResult inspectImportFile(String source, Uint8List bytes) {
+    final encrypted = source == 'keepass' ||
+        (bytes.isNotEmpty && bytes.first == 0x03) ||
+        String.fromCharCodes(bytes.take(2)) == 'PK';
+    return ImportInspectResult(
+      encrypted: encrypted,
+      needsPassword: encrypted,
+      supportsKeyfile: source == 'enpass' || source == 'keepass',
+    );
+  }
+
+  @override
   ImportPreviewView previewImport(
     BigInt sessionId,
     String source,
@@ -3319,6 +3353,20 @@ class _FakeCore implements VaultCore {
       skipped: 2,
       warnings: const [],
     );
+  }
+
+  @override
+  ImportPreviewView previewImportWithPassword(
+    BigInt sessionId,
+    String source,
+    Uint8List bytes,
+    String password,
+    Uint8List keyfileBytes,
+  ) {
+    if (password != 'right-password') {
+      throw Exception('wrong_password');
+    }
+    return previewImport(sessionId, source, bytes);
   }
 
   @override

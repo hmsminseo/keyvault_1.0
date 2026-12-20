@@ -17,6 +17,7 @@ class ImportPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return switch (controller.importPane) {
       ImportPane.sources => _ImportSources(controller: controller),
+      ImportPane.unlock => _ImportUnlock(controller: controller),
       ImportPane.preview => _ImportPreview(controller: controller),
       ImportPane.done => _ImportDone(controller: controller),
     };
@@ -71,6 +72,12 @@ class _ImportSources extends StatelessWidget {
               subtitle: l10n.importOnePasswordHelp,
               onTap: () => _pick(context, 'onepassword'),
             ),
+            KvSettingsRow(
+              icon: Icons.vpn_key_outlined,
+              title: l10n.importKeePass,
+              subtitle: l10n.importKeePassHelp,
+              onTap: () => _pick(context, 'keepass'),
+            ),
           ],
         ),
         if (controller.errorToken != null) ...[
@@ -103,15 +110,141 @@ class _ImportSources extends StatelessWidget {
       bytes = await File(path).readAsBytes();
     } else {
       bytes = await picked.readAsBytes();
-      if (path.isEmpty) {
-        final temp = File(
-          '${Directory.systemTemp.path}${Platform.pathSeparator}keyvault-import-export',
-        );
-        await temp.writeAsBytes(bytes);
-        path = temp.path;
-      }
     }
-    await controller.previewImportFile(source, bytes, path);
+    final name = path.isNotEmpty
+        ? path.split(Platform.pathSeparator).last
+        : (picked.name);
+    await controller.previewImportFile(
+      source,
+      bytes,
+      path.isNotEmpty ? path : name,
+    );
+  }
+}
+
+class _ImportUnlock extends StatefulWidget {
+  const _ImportUnlock({required this.controller});
+
+  final VaultController controller;
+
+  @override
+  State<_ImportUnlock> createState() => _ImportUnlockState();
+}
+
+class _ImportUnlockState extends State<_ImportUnlock> {
+  final _password = TextEditingController();
+  var _obscure = true;
+
+  @override
+  void dispose() {
+    _password.clear();
+    _password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final controller = widget.controller;
+    final sourceName = switch (controller.importSource) {
+      'bitwarden' => l10n.importBitwarden,
+      'enpass' => l10n.importEnpass,
+      'keepass' => l10n.importKeePass,
+      'onepassword' => l10n.importOnePassword,
+      _ => l10n.importChrome,
+    };
+    return ListView(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
+      children: [
+        Text(sourceName, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 4),
+        Text(
+          controller.importFileName ?? '',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 12),
+        Text(
+          l10n.importUnlockBody,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _password,
+          obscureText: _obscure,
+          enableIMEPersonalizedLearning: false,
+          enableSuggestions: false,
+          autocorrect: false,
+          keyboardType: TextInputType.visiblePassword,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: l10n.importMasterPassword,
+            suffixIcon: IconButton(
+              tooltip: _obscure ? l10n.showPassword : l10n.hidePassword,
+              onPressed: () => setState(() => _obscure = !_obscure),
+              icon: Icon(
+                _obscure ? Icons.visibility : Icons.visibility_off,
+              ),
+            ),
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+        if (controller.importSupportsKeyfile) ...[
+          const SizedBox(height: 12),
+          KvGroup(
+            children: [
+              KvSettingsRow(
+                icon: Icons.attach_file,
+                title: l10n.importAddKeyfile,
+                subtitle: controller.importKeyfileName,
+                onTap: _pickKeyfile,
+                trailing: controller.importKeyfileBytes == null
+                    ? null
+                    : IconButton(
+                        tooltip: l10n.importClearKeyfile,
+                        onPressed: () => controller.setImportKeyfile(null, null),
+                        icon: const Icon(Icons.close),
+                      ),
+              ),
+            ],
+          ),
+        ],
+        if (controller.errorToken != null) ...[
+          const SizedBox(height: 12),
+          KvBanner(
+            text: controller.importErrorText(l10n),
+            tone: StatusTone.err,
+            icon: Icons.error_outline,
+          ),
+        ],
+        const SizedBox(height: 16),
+        if (controller.busy)
+          const Center(child: CircularProgressIndicator())
+        else
+          KvFilledButton(
+            label: l10n.importDecryptPreview,
+            onPressed: _password.text.isEmpty
+                ? null
+                : () => controller.unlockImportFile(_password.text),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _pickKeyfile() async {
+    final picked = await FilePicker.pickFile(
+      dialogTitle: AppLocalizations.of(context).importAddKeyfile,
+    );
+    if (picked == null) {
+      return;
+    }
+    final path = picked.path ?? '';
+    final bytes = path.isNotEmpty && File(path).existsSync()
+        ? await File(path).readAsBytes()
+        : await picked.readAsBytes();
+    widget.controller.setImportKeyfile(
+      bytes,
+      path.isNotEmpty ? path.split(Platform.pathSeparator).last : picked.name,
+    );
   }
 }
 

@@ -783,6 +783,12 @@ pub struct ImportPreviewView {
     pub warnings: Vec<String>,
 }
 
+pub struct ImportInspectResult {
+    pub encrypted: bool,
+    pub needs_password: bool,
+    pub supports_keyfile: bool,
+}
+
 pub struct ImportResultView {
     pub added: u32,
     pub updated: u32,
@@ -816,6 +822,17 @@ pub fn clear_password_history(session_id: u64, id: String) -> Result<(), String>
 }
 
 #[flutter_rust_bridge::frb(sync)]
+pub fn inspect_import_file(source: String, bytes: Vec<u8>) -> Result<ImportInspectResult, String> {
+    session::inspect_import(&source, &bytes)
+        .map(|inspect| ImportInspectResult {
+            encrypted: inspect.encrypted,
+            needs_password: inspect.needs_password,
+            supports_keyfile: inspect.supports_keyfile,
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
 pub fn preview_import(
     session_id: u64,
     source: String,
@@ -830,6 +847,39 @@ pub fn preview_import(
             warnings: preview.warnings,
         })
         .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn preview_import_with_password(
+    session_id: u64,
+    source: String,
+    bytes: Vec<u8>,
+    mut password: String,
+    mut keyfile_bytes: Vec<u8>,
+) -> Result<ImportPreviewView, String> {
+    let keyfile = if keyfile_bytes.is_empty() {
+        None
+    } else {
+        Some(keyfile_bytes.as_slice())
+    };
+    let result = session::preview_import_with_secret(
+        session_id,
+        &source,
+        &bytes,
+        Some(password.as_str()),
+        keyfile,
+    )
+    .map(|preview| ImportPreviewView {
+        source: preview.source,
+        to_add: preview.to_add,
+        duplicates: preview.duplicates,
+        skipped: preview.skipped,
+        warnings: preview.warnings,
+    })
+    .map_err(Error::token);
+    password.zeroize();
+    keyfile_bytes.zeroize();
+    result
 }
 
 #[flutter_rust_bridge::frb(sync)]
