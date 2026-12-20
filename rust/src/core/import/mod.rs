@@ -988,6 +988,127 @@ mod tests {
     }
 
     #[test]
+    fn real_sqlcipher_multipage_v3_and_v4_import() {
+        let v3 = include_bytes!("fixtures/real-enpass-v3-multipage.enpassbackup");
+        let parsed =
+            parse_with_secret(ImportSource::Enpass, v3, Some("enpass-multi-master"), None).unwrap();
+        assert_eq!(parsed.logins.len(), 50);
+        assert_eq!(
+            parsed
+                .logins
+                .iter()
+                .filter(|login| login.password.starts_with("secret"))
+                .count(),
+            50
+        );
+        assert!(parsed.logins.iter().any(|login| login.notes.len() > 1800));
+
+        let v4 = include_bytes!("fixtures/real-enpass-v4-multipage.enpassbackup");
+        let parsed =
+            parse_with_secret(ImportSource::Enpass, v4, Some("enpass-multi-master"), None).unwrap();
+        assert_eq!(parsed.logins.len(), 80);
+        assert!(parsed.logins.iter().any(|login| login.notes.len() > 5000));
+        assert_eq!(
+            parse_with_secret(ImportSource::Enpass, v4, Some("wrong"), None).unwrap_err(),
+            Error::WrongPassword
+        );
+    }
+
+    #[test]
+    fn enpass_backup_zip64_macos_multivault_and_sync_header() {
+        let plain = enpass_plain_db(1024);
+        let sealed = seal_enpass(&plain, "enpass-master", None, 100_000, false);
+        let vault_json = br#"{"kdf_iter":100000}"#;
+
+        let zip64 = zip::write_zip64_stored(&[
+            ("vaults/primary/", b""),
+            ("__MACOSX/vaults/primary/._vault.enpassdb", b"junk"),
+            ("vaults/primary/vault.enpassdb", &sealed),
+            ("vaults/primary/vault.json", vault_json),
+        ]);
+        let parsed =
+            parse_with_secret(ImportSource::Enpass, &zip64, Some("enpass-master"), None).unwrap();
+        assert_eq!(parsed.logins[0].username, "ada");
+
+        let missing_json = zip::write_stored(&[("vaults/primary/vault.enpassdb", &sealed)]);
+        let parsed = parse_with_secret(
+            ImportSource::Enpass,
+            &missing_json,
+            Some("enpass-master"),
+            None,
+        )
+        .unwrap();
+        assert_eq!(parsed.logins[0].password, "secret");
+
+        let plain_zip = zip::write_stored(&[("vault.enpassdb", &plain)]);
+        let parsed =
+            parse_with_secret(ImportSource::Enpass, &plain_zip, Some("unused"), None).unwrap();
+        assert_eq!(parsed.logins[0].title, "메일");
+
+        let second_plain = sqlite::write_simple_db(
+            1024,
+            48,
+            &[
+                (
+                    "item",
+                    "CREATE TABLE item(uuid TEXT, title TEXT, note TEXT, category TEXT, trashed INTEGER, deleted INTEGER, key BLOB)",
+                    vec![vec![
+                        sqlite::SqlValue::Text("bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee".into()),
+                        sqlite::SqlValue::Text("Work".into()),
+                        sqlite::SqlValue::Text("".into()),
+                        sqlite::SqlValue::Text("login".into()),
+                        sqlite::SqlValue::Int(0),
+                        sqlite::SqlValue::Int(0),
+                        sqlite::SqlValue::Blob(Vec::new()),
+                    ]],
+                ),
+                (
+                    "itemfield",
+                    "CREATE TABLE itemfield(item_uuid TEXT, type TEXT, label TEXT, value TEXT, deleted INTEGER, sensitive INTEGER)",
+                    vec![vec![
+                        sqlite::SqlValue::Text("bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee".into()),
+                        sqlite::SqlValue::Text("password".into()),
+                        sqlite::SqlValue::Text("Password".into()),
+                        sqlite::SqlValue::Text("work-secret".into()),
+                        sqlite::SqlValue::Int(0),
+                        sqlite::SqlValue::Int(0),
+                    ]],
+                ),
+            ],
+        );
+        let second = seal_enpass(&second_plain, "enpass-master", None, 100_000, false);
+        let multi = zip::write_stored(&[
+            ("vaults/primary/vault.enpassdb", &sealed),
+            ("vaults/primary/vault.json", vault_json),
+            ("vaults/work/vault.enpassdb", &second),
+            ("vaults/work/vault.json", vault_json),
+        ]);
+        let parsed =
+            parse_with_secret(ImportSource::Enpass, &multi, Some("enpass-master"), None).unwrap();
+        assert_eq!(parsed.logins.len(), 2);
+        assert!(parsed
+            .logins
+            .iter()
+            .any(|login| login.password == "work-secret"));
+
+        let mut sync = vec![0u8; 1024];
+        sync[..vault_json.len()].copy_from_slice(vault_json);
+        sync.extend_from_slice(&sealed);
+        let sync_zip = zip::write_stored(&[("Vaults/primary/vault.enpassdbsync", &sync)]);
+        let parsed =
+            parse_with_secret(ImportSource::Enpass, &sync_zip, Some("enpass-master"), None)
+                .unwrap();
+        assert_eq!(parsed.logins[0].username, "ada");
+
+        let empty = zip::write_stored(&[("readme.txt", b"no vault")]);
+        assert_eq!(
+            parse_with_secret(ImportSource::Enpass, &empty, Some("enpass-master"), None)
+                .unwrap_err(),
+            Error::InvalidInputStage("enpass_zip_no_db")
+        );
+    }
+
+    #[test]
     fn enpass_json_strips_utf8_bom() {
         let json = "\u{feff}{\"items\":[{\"title\":\"A\",\"category\":\"login\",\"username\":\"u\",\"password\":\"p\",\"url\":\"https://a.example\"}]}";
         let parsed = parse_export(ImportSource::Enpass, json.as_bytes()).unwrap();

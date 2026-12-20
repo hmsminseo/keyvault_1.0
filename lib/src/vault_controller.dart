@@ -1246,7 +1246,12 @@ class VaultController {
   }
 
   String importErrorText(AppLocalizations l10n) {
-    return switch (errorToken) {
+    final token = errorToken;
+    if (token != null && token.startsWith('invalid_input:')) {
+      final stage = token.substring('invalid_input:'.length);
+      return '${l10n.importInvalidFile} ($stage)';
+    }
+    return switch (token) {
       'wrong_password' => l10n.importWrongPassword,
       'bitwarden_account_encrypted' ||
       'encrypted_bitwarden' => l10n.importBitwardenAccountEncrypted,

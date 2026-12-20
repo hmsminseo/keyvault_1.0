@@ -6,7 +6,7 @@ use super::super::csv;
 use super::super::error::Error;
 use super::kcrypto::{aes256_gcm_decrypt, hex_decode, pbkdf2_sha512};
 use super::sqlcipher;
-use super::sqlite::{SqlValue, SqliteDb};
+use super::sqlite::{self, SqlValue, SqliteDb};
 use super::zip;
 use super::{empty_parsed, first_nonempty, json_str, push_login, ImportSource, ParsedImport};
 
@@ -94,51 +94,148 @@ pub(crate) fn parse_encrypted(
     password: &str,
     keyfile: Option<&[u8]>,
 ) -> Result<ParsedImport, Error> {
-    let (db, vault_json) = extract_vault(bytes)?;
-    let iterations = kdf_iterations(vault_json.as_deref());
+    let vaults = extract_vaults(bytes)?;
     let mut secret = password.as_bytes().to_vec();
     if let Some(keyfile) = keyfile {
         secret.extend_from_slice(&keyfile_material(keyfile)?);
     }
-    let salt = db.get(..16).ok_or(Error::InvalidInput)?;
+    let mut merged = empty_parsed(ImportSource::Enpass);
+    let mut opened = 0usize;
+    let mut last = Error::WrongPassword;
+    let mut stage_err = None;
+    for vault in vaults {
+        match open_vault(&vault, &secret) {
+            Ok(parsed) => {
+                merged.logins.extend(parsed.logins);
+                merged.skipped = merged.skipped.saturating_add(parsed.skipped);
+                merged.warnings.extend(parsed.warnings);
+                opened += 1;
+            }
+            Err(Error::InvalidInputStage(stage)) => {
+                stage_err = Some(Error::InvalidInputStage(stage));
+            }
+            Err(err) => last = err,
+        }
+    }
+    secret.zeroize();
+    if opened > 0 {
+        Ok(merged)
+    } else if let Some(err) = stage_err {
+        Err(err)
+    } else {
+        Err(last)
+    }
+}
+
+struct VaultBlob {
+    db: Vec<u8>,
+    vault_json: Option<Vec<u8>>,
+    sync_header: bool,
+}
+
+fn extract_vaults(bytes: &[u8]) -> Result<Vec<VaultBlob>, Error> {
+    if zip::is_zip(bytes) {
+        let entries = zip::list_entry_suffixes(
+            bytes,
+            &[
+                "vault.enpassdb",
+                ".enpassdb",
+                ".enpassvault",
+                ".enpassdbsync",
+            ],
+        )?;
+        if entries.is_empty() {
+            return Err(Error::InvalidInputStage("enpass_zip_no_db"));
+        }
+        let mut vaults = Vec::new();
+        for (path, db) in entries {
+            let vault_json = zip::read_sibling(bytes, &path, "vault.json").ok().flatten();
+            vaults.push(VaultBlob {
+                sync_header: path.to_ascii_lowercase().ends_with(".enpassdbsync"),
+                db,
+                vault_json,
+            });
+        }
+        return Ok(vaults);
+    }
+    Ok(vec![VaultBlob {
+        db: bytes.to_vec(),
+        vault_json: json_from_sync_header(bytes),
+        sync_header: true,
+    }])
+}
+
+fn json_from_sync_header(bytes: &[u8]) -> Option<Vec<u8>> {
+    let header = bytes.get(..1024)?;
+    let end = header.iter().position(|b| *b == 0).unwrap_or(header.len());
+    let text = std::str::from_utf8(&header[..end]).ok()?.trim();
+    if text.starts_with('{') {
+        Some(text.as_bytes().to_vec())
+    } else {
+        None
+    }
+}
+
+fn open_vault(vault: &VaultBlob, secret: &[u8]) -> Result<ParsedImport, Error> {
+    match open_db(&vault.db, vault.vault_json.as_deref(), secret) {
+        Ok(parsed) => Ok(parsed),
+        Err(first) => {
+            if vault.db.len() > 1024
+                && (vault.sync_header
+                    || sqlite::is_sqlite(&vault.db[1024..])
+                    || first == Error::WrongPassword)
+            {
+                let json = vault
+                    .vault_json
+                    .clone()
+                    .or_else(|| json_from_sync_header(&vault.db));
+                match open_db(&vault.db[1024..], json.as_deref(), secret) {
+                    Ok(parsed) => Ok(parsed),
+                    Err(_) => Err(first),
+                }
+            } else {
+                Err(first)
+            }
+        }
+    }
+}
+
+fn open_db(db: &[u8], vault_json: Option<&[u8]>, secret: &[u8]) -> Result<ParsedImport, Error> {
+    if sqlite::is_sqlite(db) {
+        return parse_sqlite(db);
+    }
+    if db.len() < 1024 {
+        return Err(Error::InvalidInputStage("enpass_db_short"));
+    }
+    let iterations = kdf_iterations(vault_json);
+    let salt = db
+        .get(..16)
+        .ok_or(Error::InvalidInputStage("enpass_db_short"))?;
     let mut last = Error::WrongPassword;
     for rounds in iterations {
         let mut derived = [0u8; 64];
-        pbkdf2_sha512(&secret, salt, rounds, &mut derived);
+        pbkdf2_sha512(secret, salt, rounds, &mut derived);
         let mut key = [0u8; 32];
         key.copy_from_slice(&derived[..32]);
         derived.zeroize();
-        match sqlcipher::decrypt_raw(&db, &key) {
+        match sqlcipher::decrypt_raw(db, &key) {
             Ok(mut plain) => {
                 key.zeroize();
-                secret.zeroize();
                 let parsed = parse_sqlite(&plain);
                 plain.zeroize();
                 return parsed;
             }
             Err(err) => {
                 key.zeroize();
-                last = err;
+                last = if err == Error::InvalidInput {
+                    Error::WrongPassword
+                } else {
+                    err
+                };
             }
         }
     }
-    secret.zeroize();
-    Err(if last == Error::InvalidInput {
-        Error::WrongPassword
-    } else {
-        last
-    })
-}
-
-fn extract_vault(bytes: &[u8]) -> Result<(Vec<u8>, Option<Vec<u8>>), Error> {
-    if zip::is_zip(bytes) {
-        let (path, db) =
-            zip::read_entry_suffix(bytes, &["vault.enpassdb", ".enpassdb", ".enpassvault"])?
-                .ok_or(Error::InvalidInput)?;
-        let json = zip::read_sibling(bytes, &path, "vault.json")?;
-        return Ok((db, json));
-    }
-    Ok((bytes.to_vec(), None))
+    Err(last)
 }
 
 fn kdf_iterations(vault_json: Option<&[u8]>) -> Vec<u32> {
@@ -177,7 +274,7 @@ fn keyfile_material(bytes: &[u8]) -> Result<Vec<u8>, Error> {
         if let Some(start) = lower.find("<key>") {
             if let Some(end) = lower[start + 5..].find("</key>") {
                 let hex = text[start + 5..start + 5 + end].trim();
-                return hex_decode(hex).ok_or(Error::InvalidInput);
+                return hex_decode(hex).ok_or(Error::InvalidInputStage("enpass_keyfile"));
             }
         }
     }
@@ -186,8 +283,12 @@ fn keyfile_material(bytes: &[u8]) -> Result<Vec<u8>, Error> {
 
 fn parse_sqlite(bytes: &[u8]) -> Result<ParsedImport, Error> {
     let db = SqliteDb::open(bytes)?;
-    let items = db.table("item")?;
-    let fields = db.table("itemfield")?;
+    let items = db
+        .table("item")
+        .map_err(map_missing_table("enpass_sqlite_no_item"))?;
+    let fields = db
+        .table("itemfield")
+        .map_err(map_missing_table("enpass_sqlite_no_itemfield"))?;
     let mut parsed = empty_parsed(ImportSource::Enpass);
     for row in &items.rows {
         if parsed.logins.len() + parsed.skipped as usize >= csv::MAX_ROWS {
@@ -298,4 +399,11 @@ fn decrypt_field(uuid: &str, item_key: &[u8], value: &str) -> Result<String, Err
     let aad = hex_decode(&uuid.replace('-', "")).unwrap_or_default();
     let plain = aes256_gcm_decrypt(&item_key[..32], &item_key[32..44], &raw, &aad)?;
     String::from_utf8(plain).map_err(|_| Error::InvalidInput)
+}
+
+fn map_missing_table(stage: &'static str) -> impl Fn(Error) -> Error {
+    move |err| match err {
+        Error::InvalidInputStage("enpass_sqlite_missing_table") => Error::InvalidInputStage(stage),
+        other => other,
+    }
 }

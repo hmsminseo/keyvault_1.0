@@ -24,6 +24,10 @@ pub enum Error {
     RepeatedPassword,
     #[error("invalid_input")]
     InvalidInput,
+    /// Non-sensitive import stage. The token is `invalid_input:{stage}`.
+    /// `stage` is a static ASCII code and never includes file names or secrets.
+    #[error("invalid_input:{0}")]
+    InvalidInputStage(&'static str),
     #[error("vault_id_mismatch")]
     VaultIdMismatch,
     #[error("io")]

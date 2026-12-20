@@ -314,6 +314,10 @@ String explainToken(AppLocalizations l10n, String? token, int minLength) {
     final seconds = int.tryParse(token.split(':').last) ?? 1;
     return l10n.lockedOut(seconds);
   }
+  if (token.startsWith('invalid_input:')) {
+    final stage = token.substring('invalid_input:'.length);
+    return '${l10n.importInvalidFile} ($stage)';
+  }
   return switch (token) {
     'wrong_password' => l10n.wrongPassword,
     'damaged' => l10n.damagedVault,

@@ -3,8 +3,16 @@
 use super::super::error::Error;
 
 const MAX_PAGES: usize = 65_536;
-const MAX_ROWS: usize = 20_000;
+const MAX_ROWS: usize = 200_000;
 const SQLITE_MAGIC: &[u8] = b"SQLite format 3\0";
+
+fn stage(code: &'static str) -> Error {
+    Error::InvalidInputStage(code)
+}
+
+pub(crate) fn is_sqlite(bytes: &[u8]) -> bool {
+    bytes.starts_with(SQLITE_MAGIC)
+}
 
 #[derive(Clone, Debug)]
 pub(crate) enum SqlValue {
@@ -57,14 +65,14 @@ impl<'a> SqliteDb<'a> {
         let page_size = match u16::from_be_bytes([bytes[16], bytes[17]]) {
             1 => 65536,
             n if n >= 512 && n.is_power_of_two() => n as usize,
-            _ => return Err(Error::InvalidInput),
+            _ => return Err(stage("enpass_sqlite_pagesize")),
         };
         if !bytes.len().is_multiple_of(page_size) || bytes.len() / page_size > MAX_PAGES {
-            return Err(Error::InvalidInput);
+            return Err(stage("enpass_sqlite_size"));
         }
         let reserved = bytes[20] as usize;
-        if reserved >= page_size {
-            return Err(Error::InvalidInput);
+        if reserved >= page_size || page_size - reserved < 480 {
+            return Err(stage("enpass_sqlite_reserved"));
         }
         Ok(Self {
             bytes,
@@ -84,14 +92,14 @@ impl<'a> SqliteDb<'a> {
                 .map(SqlValue::as_text)
                 .unwrap_or_default();
             let table = row.values.get(1).map(SqlValue::as_text).unwrap_or_default();
-            if kind == "table" && table.eq_ignore_ascii_case(name) {
+            if kind.eq_ignore_ascii_case("table") && table.eq_ignore_ascii_case(name) {
                 root = Some(row.values.get(3).map(SqlValue::as_i64).unwrap_or(0) as u32);
                 let sql = row.values.get(4).map(SqlValue::as_text).unwrap_or_default();
                 columns = parse_columns(&sql);
                 break;
             }
         }
-        let root = root.ok_or(Error::InvalidInput)?;
+        let root = root.ok_or_else(|| stage("enpass_sqlite_missing_table"))?;
         Ok(Table {
             columns,
             rows: self.read_table_pages(root)?,
@@ -104,13 +112,17 @@ impl<'a> SqliteDb<'a> {
 
     fn page(&self, number: u32) -> Result<&[u8], Error> {
         if number == 0 {
-            return Err(Error::InvalidInput);
+            return Err(stage("enpass_sqlite_page_oob"));
         }
         let start = (number as usize - 1)
             .checked_mul(self.page_size)
-            .ok_or(Error::InvalidInput)?;
-        let end = start + self.page_size;
-        self.bytes.get(start..end).ok_or(Error::InvalidInput)
+            .ok_or_else(|| stage("enpass_sqlite_page_oob"))?;
+        let end = start
+            .checked_add(self.page_size)
+            .ok_or_else(|| stage("enpass_sqlite_page_oob"))?;
+        self.bytes
+            .get(start..end)
+            .ok_or_else(|| stage("enpass_sqlite_page_oob"))
     }
 
     fn read_table_pages(&self, root: u32) -> Result<Vec<Row>, Error> {
@@ -124,11 +136,13 @@ impl<'a> SqliteDb<'a> {
             }
             let page = self.page(page_no)?;
             let header = if page_no == 1 { 100 } else { 0 };
-            let kind = *page.get(header).ok_or(Error::InvalidInput)?;
+            let kind = *page
+                .get(header)
+                .ok_or_else(|| stage("enpass_sqlite_btree_kind"))?;
             match kind {
                 0x0d => self.read_leaf(page, header, &mut rows)?,
                 0x05 => self.read_interior(page, header, &mut stack)?,
-                _ => return Err(Error::InvalidInput),
+                _ => return Err(stage("enpass_sqlite_btree_kind")),
             }
             if rows.len() > MAX_ROWS {
                 return Err(Error::TooLarge);
@@ -138,6 +152,10 @@ impl<'a> SqliteDb<'a> {
     }
 
     fn read_interior(&self, page: &[u8], header: usize, stack: &mut Vec<u32>) -> Result<(), Error> {
+        let usable = self.usable();
+        if header + 12 > usable {
+            return Err(stage("enpass_sqlite_interior"));
+        }
         let cells = u16::from_be_bytes([page[header + 3], page[header + 4]]) as usize;
         let right = u32::from_be_bytes([
             page[header + 8],
@@ -145,30 +163,46 @@ impl<'a> SqliteDb<'a> {
             page[header + 10],
             page[header + 11],
         ]);
+        if right == 0 {
+            return Err(stage("enpass_sqlite_interior"));
+        }
         stack.push(right);
         let ptrs = header + 12;
         for i in 0..cells {
             let ptr_at = ptrs + i * 2;
+            if ptr_at + 2 > usable {
+                return Err(stage("enpass_sqlite_interior"));
+            }
             let cell = u16::from_be_bytes([page[ptr_at], page[ptr_at + 1]]) as usize;
-            if cell + 4 > self.usable() {
-                return Err(Error::InvalidInput);
+            if cell + 4 > usable {
+                return Err(stage("enpass_sqlite_interior"));
             }
             let child =
                 u32::from_be_bytes([page[cell], page[cell + 1], page[cell + 2], page[cell + 3]]);
+            if child == 0 {
+                return Err(stage("enpass_sqlite_interior"));
+            }
             stack.push(child);
         }
         Ok(())
     }
 
     fn read_leaf(&self, page: &[u8], header: usize, rows: &mut Vec<Row>) -> Result<(), Error> {
+        let usable = self.usable();
+        if header + 8 > usable {
+            return Err(stage("enpass_sqlite_leaf"));
+        }
         let cells = u16::from_be_bytes([page[header + 3], page[header + 4]]) as usize;
         let ptrs = header + 8;
         for i in 0..cells {
             let ptr_at = ptrs + i * 2;
-            if ptr_at + 2 > page.len() {
-                return Err(Error::InvalidInput);
+            if ptr_at + 2 > usable {
+                return Err(stage("enpass_sqlite_leaf"));
             }
             let cell = u16::from_be_bytes([page[ptr_at], page[ptr_at + 1]]) as usize;
+            if cell >= usable {
+                return Err(stage("enpass_sqlite_leaf"));
+            }
             let payload = self.leaf_payload(page, cell)?;
             rows.push(parse_record(&payload)?);
         }
@@ -183,36 +217,62 @@ impl<'a> SqliteDb<'a> {
         if payload_len > 1_000_000 {
             return Err(Error::TooLarge);
         }
-        let local = local_payload_size(payload_len, usable);
-        let start = cell + n1 + n2;
-        if start + local > usable && local < payload_len {
-            return Err(Error::InvalidInput);
+        if usable < 4 {
+            return Err(stage("enpass_sqlite_overflow"));
         }
+        let local = local_payload_size(payload_len, usable);
+        let start = cell
+            .checked_add(n1)
+            .and_then(|n| n.checked_add(n2))
+            .ok_or_else(|| stage("enpass_sqlite_leaf"))?;
+        if start > usable {
+            return Err(stage("enpass_sqlite_leaf"));
+        }
+        if local < payload_len {
+            if start + local + 4 > usable {
+                return Err(stage("enpass_sqlite_overflow"));
+            }
+        } else if start + local > usable {
+            return Err(stage("enpass_sqlite_leaf"));
+        }
+        let local_end = start + local.min(payload_len);
         let mut payload = page
-            .get(start..start + local.min(usable.saturating_sub(start)))
-            .ok_or(Error::InvalidInput)?
+            .get(start..local_end)
+            .ok_or_else(|| stage("enpass_sqlite_leaf"))?
             .to_vec();
         if local < payload_len {
             let overflow_at = start + local;
             let mut next = u32::from_be_bytes([
-                *page.get(overflow_at).ok_or(Error::InvalidInput)?,
-                *page.get(overflow_at + 1).ok_or(Error::InvalidInput)?,
-                *page.get(overflow_at + 2).ok_or(Error::InvalidInput)?,
-                *page.get(overflow_at + 3).ok_or(Error::InvalidInput)?,
+                *page
+                    .get(overflow_at)
+                    .ok_or_else(|| stage("enpass_sqlite_overflow"))?,
+                *page
+                    .get(overflow_at + 1)
+                    .ok_or_else(|| stage("enpass_sqlite_overflow"))?,
+                *page
+                    .get(overflow_at + 2)
+                    .ok_or_else(|| stage("enpass_sqlite_overflow"))?,
+                *page
+                    .get(overflow_at + 3)
+                    .ok_or_else(|| stage("enpass_sqlite_overflow"))?,
             ]);
             let mut hops = 0;
             while payload.len() < payload_len {
                 hops += 1;
                 if hops > MAX_PAGES || next == 0 {
-                    return Err(Error::InvalidInput);
+                    return Err(stage("enpass_sqlite_overflow"));
                 }
                 let overflow = self.page(next)?;
+                if overflow.len() < usable {
+                    return Err(stage("enpass_sqlite_overflow"));
+                }
                 next = u32::from_be_bytes([overflow[0], overflow[1], overflow[2], overflow[3]]);
                 let take = (payload_len - payload.len()).min(usable - 4);
-                payload.extend_from_slice(&overflow[4..4 + take]);
+                let chunk = overflow
+                    .get(4..4 + take)
+                    .ok_or_else(|| stage("enpass_sqlite_overflow"))?;
+                payload.extend_from_slice(chunk);
             }
-        } else {
-            payload.truncate(payload_len);
         }
         Ok(payload)
     }
@@ -241,7 +301,7 @@ fn parse_record(payload: &[u8]) -> Result<Row, Error> {
     let (header_len, n) = read_varint(payload, 0)?;
     let header_len = header_len as usize;
     if header_len > payload.len() || header_len < n {
-        return Err(Error::InvalidInput);
+        return Err(stage("enpass_sqlite_record"));
     }
     let mut serials = Vec::new();
     let mut cursor = n;
@@ -270,7 +330,9 @@ fn read_serial(payload: &[u8], offset: usize, serial: u64) -> Result<(SqlValue, 
         5 => Ok((SqlValue::Int(read_int(payload, offset, 6)?), 6)),
         6 => Ok((SqlValue::Int(read_int(payload, offset, 8)?), 8)),
         7 => {
-            let bytes = payload.get(offset..offset + 8).ok_or(Error::InvalidInput)?;
+            let bytes = payload
+                .get(offset..offset + 8)
+                .ok_or_else(|| stage("enpass_sqlite_serial"))?;
             let mut arr = [0u8; 8];
             arr.copy_from_slice(bytes);
             Ok((SqlValue::Real(f64::from_be_bytes(arr)), 8))
@@ -281,27 +343,27 @@ fn read_serial(payload: &[u8], offset: usize, serial: u64) -> Result<(SqlValue, 
             let len = ((n - 12) / 2) as usize;
             let bytes = payload
                 .get(offset..offset + len)
-                .ok_or(Error::InvalidInput)?;
+                .ok_or_else(|| stage("enpass_sqlite_serial"))?;
             Ok((SqlValue::Blob(bytes.to_vec()), len))
         }
         n if n >= 13 && n % 2 == 1 => {
             let len = ((n - 13) / 2) as usize;
             let bytes = payload
                 .get(offset..offset + len)
-                .ok_or(Error::InvalidInput)?;
+                .ok_or_else(|| stage("enpass_sqlite_serial"))?;
             Ok((
                 SqlValue::Text(String::from_utf8_lossy(bytes).into_owned()),
                 len,
             ))
         }
-        _ => Err(Error::InvalidInput),
+        _ => Err(stage("enpass_sqlite_serial")),
     }
 }
 
 fn read_int(payload: &[u8], offset: usize, len: usize) -> Result<i64, Error> {
     let bytes = payload
         .get(offset..offset + len)
-        .ok_or(Error::InvalidInput)?;
+        .ok_or_else(|| stage("enpass_sqlite_serial"))?;
     let mut value = if bytes[0] & 0x80 != 0 { -1i64 } else { 0 };
     for byte in bytes {
         value = (value << 8) | i64::from(*byte);
@@ -312,7 +374,9 @@ fn read_int(payload: &[u8], offset: usize, len: usize) -> Result<i64, Error> {
 fn read_varint(bytes: &[u8], offset: usize) -> Result<(u64, usize), Error> {
     let mut value = 0u64;
     for i in 0..9 {
-        let byte = *bytes.get(offset + i).ok_or(Error::InvalidInput)?;
+        let byte = *bytes
+            .get(offset + i)
+            .ok_or_else(|| stage("enpass_sqlite_varint"))?;
         if i == 8 {
             value = (value << 8) | u64::from(byte);
             return Ok((value, 9));
@@ -322,7 +386,7 @@ fn read_varint(bytes: &[u8], offset: usize) -> Result<(u64, usize), Error> {
             return Ok((value, i + 1));
         }
     }
-    Err(Error::InvalidInput)
+    Err(stage("enpass_sqlite_varint"))
 }
 
 fn local_payload_size(payload: usize, usable: usize) -> usize {
@@ -331,7 +395,8 @@ fn local_payload_size(payload: usize, usable: usize) -> usize {
     if payload <= max_local {
         return payload;
     }
-    let surplus = min_local + (payload - min_local) % (usable - 4);
+    let span = usable.saturating_sub(4).max(1);
+    let surplus = min_local + (payload - min_local) % span;
     if surplus <= max_local {
         surplus
     } else {
@@ -340,6 +405,7 @@ fn local_payload_size(payload: usize, usable: usize) -> usize {
 }
 
 fn parse_columns(sql: &str) -> Vec<String> {
+    let sql = strip_sql_comments(sql);
     let Some(start) = sql.find('(') else {
         return Vec::new();
     };
@@ -391,11 +457,70 @@ fn column_name(piece: &str) -> Option<String> {
     {
         return None;
     }
+    if let Some(quoted) = quoted_ident(trimmed) {
+        return Some(quoted);
+    }
     let name = trimmed
         .split_whitespace()
         .next()?
         .trim_matches(|c| c == '"' || c == '`' || c == '[' || c == ']');
-    Some(name.to_string())
+    if name.is_empty() {
+        None
+    } else {
+        Some(name.to_string())
+    }
+}
+
+fn quoted_ident(piece: &str) -> Option<String> {
+    let bytes = piece.as_bytes();
+    let (open, close) = match bytes.first().copied()? {
+        b'"' => (b'"', b'"'),
+        b'`' => (b'`', b'`'),
+        b'[' => (b'[', b']'),
+        _ => return None,
+    };
+    let mut name = String::new();
+    let mut chars = piece[1..].chars();
+    while let Some(ch) = chars.next() {
+        if ch as u32 == close as u32 {
+            if close == b'"' && chars.clone().next() == Some('"') {
+                chars.next();
+                name.push('"');
+                continue;
+            }
+            return Some(name);
+        }
+        let _ = open;
+        name.push(ch);
+    }
+    None
+}
+
+fn strip_sql_comments(sql: &str) -> String {
+    let mut out = String::with_capacity(sql.len());
+    let chars: Vec<char> = sql.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '-' && chars.get(i + 1) == Some(&'-') {
+            i += 2;
+            while i < chars.len() && chars[i] != '\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if chars[i] == '/' && chars.get(i + 1) == Some(&'*') {
+            i += 2;
+            while i + 1 < chars.len() && !(chars[i] == '*' && chars[i + 1] == '/') {
+                i += 1;
+            }
+            i = (i + 2).min(chars.len());
+            out.push(' ');
+            continue;
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out
 }
 
 #[cfg(test)]
@@ -580,6 +705,54 @@ mod tests {
         assert_eq!(
             table.col(&table.rows[0], "title").unwrap().as_text(),
             "메일"
+        );
+    }
+
+    #[test]
+    fn parses_quoted_names_comments_and_empty_tables() {
+        let db = write_simple_db(
+            1024,
+            48,
+            &[
+                (
+                    "item",
+                    "CREATE TABLE \"item\" (\n  \"uuid\" TEXT, -- id\n  \"title\" TEXT /* label */\n)",
+                    vec![],
+                ),
+                (
+                    "itemfield",
+                    "CREATE TABLE itemfield(item_uuid TEXT, type TEXT, value TEXT)",
+                    vec![vec![
+                        SqlValue::Text("abc".into()),
+                        SqlValue::Text("username".into()),
+                        SqlValue::Text("ada".into()),
+                    ]],
+                ),
+            ],
+        );
+        let opened = SqliteDb::open(&db).expect("open");
+        let items = opened.table("ITEM").expect("item");
+        assert!(items.rows.is_empty());
+        assert_eq!(items.columns, vec!["uuid".to_string(), "title".to_string()]);
+        let fields = opened.table("itemfield").expect("fields");
+        assert_eq!(fields.rows.len(), 1);
+    }
+
+    #[test]
+    fn missing_table_reports_stage() {
+        let db = write_simple_db(
+            4096,
+            80,
+            &[(
+                "item",
+                "CREATE TABLE item(uuid TEXT)",
+                vec![vec![SqlValue::Text("abc".into())]],
+            )],
+        );
+        let opened = SqliteDb::open(&db).expect("open");
+        assert_eq!(
+            opened.table("itemfield").err(),
+            Some(Error::InvalidInputStage("enpass_sqlite_missing_table"))
         );
     }
 }
