@@ -12,7 +12,12 @@ import 'package:material_ui/material_ui.dart';
 
 const autofillChannel = MethodChannel('app.keyvault/autofill');
 
-const autofillHiddenFields = {'android_package', 'android_cert', 'history'};
+const autofillHiddenFields = {
+  'android_package',
+  'android_cert',
+  'history',
+  'password_history',
+};
 
 class AutofillLoginChoice {
   const AutofillLoginChoice({

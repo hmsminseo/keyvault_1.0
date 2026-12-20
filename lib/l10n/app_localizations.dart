@@ -170,7 +170,7 @@ abstract class AppLocalizations {
   /// No description provided for @restorePassword.
   ///
   /// In en, this message translates to:
-  /// **'Master password of that backup'**
+  /// **'Restore'**
   String get restorePassword;
 
   /// No description provided for @restoreButton.
@@ -710,7 +710,7 @@ abstract class AppLocalizations {
   /// No description provided for @importConfirm.
   ///
   /// In en, this message translates to:
-  /// **'Replace the vault on this device with the selected file? This cannot be undone.'**
+  /// **'Import'**
   String get importConfirm;
 
   /// No description provided for @replace.
@@ -3082,6 +3082,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use in this login'**
   String get useInThisLogin;
+
+  /// No description provided for @passwordHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get passwordHistory;
+
+  /// No description provided for @passwordHistoryCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} previous passwords'**
+  String passwordHistoryCount(int count);
+
+  /// No description provided for @passwordHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No previous passwords'**
+  String get passwordHistoryEmpty;
+
+  /// No description provided for @passwordHistoryHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords this item used before'**
+  String get passwordHistoryHelp;
+
+  /// No description provided for @clearHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear history'**
+  String get clearHistory;
+
+  /// No description provided for @clearHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear password history?'**
+  String get clearHistoryTitle;
+
+  /// No description provided for @clearHistoryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous passwords for this item are removed. The current password stays.'**
+  String get clearHistoryBody;
+
+  /// No description provided for @historyReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Replaced {when}'**
+  String historyReplaced(String when);
+
+  /// No description provided for @importFromApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from another app'**
+  String get importFromApp;
+
+  /// No description provided for @importFromAppHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome, Bitwarden, Enpass, or 1Password'**
+  String get importFromAppHelp;
+
+  /// No description provided for @importSourceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import passwords'**
+  String get importSourceTitle;
+
+  /// No description provided for @importSourceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the app that wrote the export. The file stays on this phone.'**
+  String get importSourceBody;
+
+  /// No description provided for @importChrome.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome / Google Password Manager'**
+  String get importChrome;
+
+  /// No description provided for @importChromeHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV export with name, url, username, and password'**
+  String get importChromeHelp;
+
+  /// No description provided for @importBitwarden.
+  ///
+  /// In en, this message translates to:
+  /// **'Bitwarden'**
+  String get importBitwarden;
+
+  /// No description provided for @importBitwardenHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Unencrypted JSON or CSV'**
+  String get importBitwardenHelp;
+
+  /// No description provided for @importEnpass.
+  ///
+  /// In en, this message translates to:
+  /// **'Enpass'**
+  String get importEnpass;
+
+  /// No description provided for @importEnpassHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'JSON export'**
+  String get importEnpassHelp;
+
+  /// No description provided for @importOnePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'1Password'**
+  String get importOnePassword;
+
+  /// No description provided for @importOnePasswordHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV export'**
+  String get importOnePasswordHelp;
+
+  /// No description provided for @importChooseFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose export file'**
+  String get importChooseFile;
+
+  /// No description provided for @importDuplicates.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicates'**
+  String get importDuplicates;
+
+  /// No description provided for @importToAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'New logins'**
+  String get importToAdd;
+
+  /// No description provided for @importWarnings.
+  ///
+  /// In en, this message translates to:
+  /// **'Warnings'**
+  String get importWarnings;
+
+  /// No description provided for @importUpdateDuplicates.
+  ///
+  /// In en, this message translates to:
+  /// **'Update matching passwords'**
+  String get importUpdateDuplicates;
+
+  /// No description provided for @importSkipDuplicates.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip matching logins'**
+  String get importSkipDuplicates;
+
+  /// No description provided for @importDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import finished'**
+  String get importDoneTitle;
+
+  /// No description provided for @importFileDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The plaintext export file was deleted.'**
+  String get importFileDeleted;
+
+  /// No description provided for @importFileKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the export file yourself. This phone could not remove it.'**
+  String get importFileKeep;
+
+  /// No description provided for @importPlaintextWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The export is plaintext. Delete it when the import finishes.'**
+  String get importPlaintextWarning;
+
+  /// No description provided for @encryptedBitwarden.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted Bitwarden import is planned for later. Export an unencrypted JSON or CSV file.'**
+  String get encryptedBitwarden;
+
+  /// No description provided for @importRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get importRejected;
 }
 
 class _AppLocalizationsDelegate

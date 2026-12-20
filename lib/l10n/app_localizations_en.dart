@@ -48,7 +48,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get comingSoon => 'Coming soon';
 
   @override
-  String get restorePassword => 'Master password of that backup';
+  String get restorePassword => 'Restore';
 
   @override
   String get restoreButton => 'Restore';
@@ -329,8 +329,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importBackup => 'Import encrypted backup';
 
   @override
-  String get importConfirm =>
-      'Replace the vault on this device with the selected file? This cannot be undone.';
+  String get importConfirm => 'Import';
 
   @override
   String get replace => 'Replace';
@@ -1632,4 +1631,110 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get useInThisLogin => 'Use in this login';
+
+  @override
+  String get passwordHistory => 'History';
+
+  @override
+  String passwordHistoryCount(int count) {
+    return '$count previous passwords';
+  }
+
+  @override
+  String get passwordHistoryEmpty => 'No previous passwords';
+
+  @override
+  String get passwordHistoryHelp => 'Passwords this item used before';
+
+  @override
+  String get clearHistory => 'Clear history';
+
+  @override
+  String get clearHistoryTitle => 'Clear password history?';
+
+  @override
+  String get clearHistoryBody =>
+      'Previous passwords for this item are removed. The current password stays.';
+
+  @override
+  String historyReplaced(String when) {
+    return 'Replaced $when';
+  }
+
+  @override
+  String get importFromApp => 'Import from another app';
+
+  @override
+  String get importFromAppHelp => 'Chrome, Bitwarden, Enpass, or 1Password';
+
+  @override
+  String get importSourceTitle => 'Import passwords';
+
+  @override
+  String get importSourceBody =>
+      'Choose the app that wrote the export. The file stays on this phone.';
+
+  @override
+  String get importChrome => 'Chrome / Google Password Manager';
+
+  @override
+  String get importChromeHelp =>
+      'CSV export with name, url, username, and password';
+
+  @override
+  String get importBitwarden => 'Bitwarden';
+
+  @override
+  String get importBitwardenHelp => 'Unencrypted JSON or CSV';
+
+  @override
+  String get importEnpass => 'Enpass';
+
+  @override
+  String get importEnpassHelp => 'JSON export';
+
+  @override
+  String get importOnePassword => '1Password';
+
+  @override
+  String get importOnePasswordHelp => 'CSV export';
+
+  @override
+  String get importChooseFile => 'Choose export file';
+
+  @override
+  String get importDuplicates => 'Duplicates';
+
+  @override
+  String get importToAdd => 'New logins';
+
+  @override
+  String get importWarnings => 'Warnings';
+
+  @override
+  String get importUpdateDuplicates => 'Update matching passwords';
+
+  @override
+  String get importSkipDuplicates => 'Skip matching logins';
+
+  @override
+  String get importDoneTitle => 'Import finished';
+
+  @override
+  String get importFileDeleted => 'The plaintext export file was deleted.';
+
+  @override
+  String get importFileKeep =>
+      'Delete the export file yourself. This phone could not remove it.';
+
+  @override
+  String get importPlaintextWarning =>
+      'The export is plaintext. Delete it when the import finishes.';
+
+  @override
+  String get encryptedBitwarden =>
+      'Encrypted Bitwarden import is planned for later. Export an unencrypted JSON or CSV file.';
+
+  @override
+  String get importRejected => 'Rejected';
 }

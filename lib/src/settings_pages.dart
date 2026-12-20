@@ -105,6 +105,13 @@ class SettingsMenu extends StatelessWidget {
               onTap: () => controller.openSettings(SettingsPage.sync),
             ),
             KvSettingsRow(
+              icon: Icons.file_download_outlined,
+              title: l10n.importFromApp,
+              subtitle: l10n.importFromAppHelp,
+              onTap: () =>
+                  controller.openSettings(SettingsPage.importPasswords),
+            ),
+            KvSettingsRow(
               icon: Icons.ios_share,
               title: l10n.sharingKeys,
               subtitle: l10n.sharingContactsCount(
@@ -229,6 +236,7 @@ class SettingsPageBody extends StatelessWidget {
       SettingsPage.advanced => _advanced(context, l10n),
       SettingsPage.about => _about(context, l10n),
       SettingsPage.sharing => SharingPage(controller: controller),
+      SettingsPage.importPasswords => const SizedBox.shrink(),
       null => const SizedBox.shrink(),
     };
   }

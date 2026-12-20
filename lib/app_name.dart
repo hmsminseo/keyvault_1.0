@@ -5,4 +5,4 @@ const String kAppName = 'Keyvault';
 
 /// Shown on the About screen. Kept beside the product name so release builds
 /// and the settings page cannot drift apart.
-const String kAppVersion = '1.0.18';
+const String kAppVersion = '1.0.19';

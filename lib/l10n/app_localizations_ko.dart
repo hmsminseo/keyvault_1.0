@@ -46,7 +46,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get comingSoon => '준비 중';
 
   @override
-  String get restorePassword => '그 백업의 마스터 비밀번호';
+  String get restorePassword => '되돌리기';
 
   @override
   String get restoreButton => '복원';
@@ -323,7 +323,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get importBackup => '암호화된 백업 가져오기';
 
   @override
-  String get importConfirm => '이 기기의 보관함을 선택한 파일로 바꿀까요? 되돌릴 수 없습니다.';
+  String get importConfirm => '가져오기';
 
   @override
   String get replace => '바꾸기';
@@ -1580,4 +1580,105 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get useInThisLogin => '이 로그인에 사용';
+
+  @override
+  String get passwordHistory => '기록';
+
+  @override
+  String passwordHistoryCount(int count) {
+    return '이전 비밀번호 $count개';
+  }
+
+  @override
+  String get passwordHistoryEmpty => '이전 비밀번호 없음';
+
+  @override
+  String get passwordHistoryHelp => '이 항목이 예전에 쓰던 비밀번호';
+
+  @override
+  String get clearHistory => '기록 지우기';
+
+  @override
+  String get clearHistoryTitle => '비밀번호 기록을 지울까요?';
+
+  @override
+  String get clearHistoryBody => '이 항목의 이전 비밀번호가 삭제됩니다. 현재 비밀번호는 그대로입니다.';
+
+  @override
+  String historyReplaced(String when) {
+    return '$when에 바뀜';
+  }
+
+  @override
+  String get importFromApp => '다른 앱에서 가져오기';
+
+  @override
+  String get importFromAppHelp => 'Chrome, Bitwarden, Enpass 또는 1Password';
+
+  @override
+  String get importSourceTitle => '비밀번호 가져오기';
+
+  @override
+  String get importSourceBody => '내보내기 파일을 만든 앱을 고르세요. 파일은 이 휴대폰에만 있습니다.';
+
+  @override
+  String get importChrome => 'Chrome / Google 비밀번호 관리자';
+
+  @override
+  String get importChromeHelp => 'name, url, username, password가 있는 CSV';
+
+  @override
+  String get importBitwarden => 'Bitwarden';
+
+  @override
+  String get importBitwardenHelp => '암호화되지 않은 JSON 또는 CSV';
+
+  @override
+  String get importEnpass => 'Enpass';
+
+  @override
+  String get importEnpassHelp => 'JSON 내보내기';
+
+  @override
+  String get importOnePassword => '1Password';
+
+  @override
+  String get importOnePasswordHelp => 'CSV 내보내기';
+
+  @override
+  String get importChooseFile => '내보내기 파일 선택';
+
+  @override
+  String get importDuplicates => '중복';
+
+  @override
+  String get importToAdd => '새 로그인';
+
+  @override
+  String get importWarnings => '경고';
+
+  @override
+  String get importUpdateDuplicates => '같은 로그인의 비밀번호 바꾸기';
+
+  @override
+  String get importSkipDuplicates => '같은 로그인 건너뛰기';
+
+  @override
+  String get importDoneTitle => '가져오기 완료';
+
+  @override
+  String get importFileDeleted => '평문 내보내기 파일을 삭제했습니다.';
+
+  @override
+  String get importFileKeep => '내보내기 파일을 직접 삭제하세요. 이 휴대폰이 지우지 못했습니다.';
+
+  @override
+  String get importPlaintextWarning => '내보내기 파일은 평문입니다. 가져오기가 끝나면 삭제하세요.';
+
+  @override
+  String get encryptedBitwarden =>
+      '암호화된 Bitwarden 가져오기는 나중에 지원합니다. 암호화되지 않은 JSON 또는 CSV를 내보내세요.';
+
+  @override
+  String get importRejected => '거부';
 }

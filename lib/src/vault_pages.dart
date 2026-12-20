@@ -5,6 +5,7 @@ import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/autofill_flow.dart';
 import 'package:keyvault/src/generator_controls.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/import_pages.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
@@ -56,7 +57,7 @@ String vaultTitle(AppLocalizations l10n, VaultController controller) {
     return sharingScreenTitle(l10n, controller.sharingPane);
   }
   if (controller.settingsPage != null) {
-    return settingsLabel(l10n, controller.settingsPage!);
+    return settingsLabel(l10n, controller);
   }
   if (controller.categoryFilter != null) {
     return categoryLabel(l10n, controller.categoryFilter!);
@@ -120,8 +121,8 @@ String auditLabel(AppLocalizations l10n, String kind) {
   };
 }
 
-String settingsLabel(AppLocalizations l10n, SettingsPage page) {
-  return switch (page) {
+String settingsLabel(AppLocalizations l10n, VaultController controller) {
+  return switch (controller.settingsPage) {
     SettingsPage.general => l10n.appearance,
     SettingsPage.security => l10n.settingsSecurity,
     SettingsPage.autofill => l10n.settingsAutofill,
@@ -129,6 +130,12 @@ String settingsLabel(AppLocalizations l10n, SettingsPage page) {
     SettingsPage.advanced => l10n.settingsAdvanced,
     SettingsPage.about => l10n.settingsAbout,
     SettingsPage.sharing => l10n.sharingMineTitle,
+    SettingsPage.importPasswords => switch (controller.importPane) {
+      ImportPane.sources => l10n.importSourceTitle,
+      ImportPane.preview => l10n.importPreviewTitle,
+      ImportPane.done => l10n.importDoneTitle,
+    },
+    null => l10n.settings,
   };
 }
 
@@ -211,6 +218,10 @@ class VaultBody extends StatelessWidget {
         return _OnlineLater(kind: controller.auditKind!);
       }
       return ItemListPage(controller: controller, audit: true, showSort: false);
+    }
+    if (controller.settingsPage == SettingsPage.importPasswords &&
+        !preferList) {
+      return ImportPage(controller: controller);
     }
     if (controller.settingsPage != null && !preferList) {
       return SettingsPageBody(controller: controller);
@@ -1886,12 +1897,27 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                     field.key != 'totp' &&
                     field.key != 'android_package' &&
                     field.key != 'android_cert' &&
+                    field.key != 'history' &&
+                    field.key != 'password_history' &&
                     field.value.isNotEmpty) ...[
                   _valueRow(context, l10n, field),
                   _DetailHairline(),
                 ],
               if (item.tags.isNotEmpty) ...[
                 _DetailMetaRow(label: l10n.tags, value: item.tags.join(' · ')),
+                _DetailHairline(),
+              ],
+              if (item.category == 'login' || item.category == 'password') ...[
+                _DetailMetaRow(
+                  label: l10n.passwordHistory,
+                  value: controller.openPasswordHistory().isEmpty
+                      ? l10n.passwordHistoryEmpty
+                      : l10n.passwordHistoryCount(
+                          controller.openPasswordHistory().length,
+                        ),
+                  trailing: Icon(kvForward(context)),
+                  onTap: () => _openHistory(context),
+                ),
                 _DetailHairline(),
               ],
               _DetailMetaRow(
@@ -2026,6 +2052,18 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     );
   }
 
+  Future<void> _openHistory(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => PasswordHistorySheet(controller: widget.controller),
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   Future<void> _confirmDelete(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
@@ -2047,6 +2085,206 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     );
     if (ok == true) {
       await widget.controller.deleteOpenItem();
+    }
+  }
+}
+
+class PasswordHistorySheet extends StatefulWidget {
+  const PasswordHistorySheet({super.key, required this.controller});
+
+  final VaultController controller;
+
+  @override
+  State<PasswordHistorySheet> createState() => _PasswordHistorySheetState();
+}
+
+class _PasswordHistorySheetState extends State<PasswordHistorySheet> {
+  final Set<int> _revealed = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final entries = widget.controller.openPasswordHistory();
+    final light = Theme.of(context).brightness == Brightness.light;
+    return GlassPanel(
+      radius: 28,
+      blur: true,
+      fill: light ? const Color(0xFAFFFFFF) : const Color(0xF5000000),
+      padding: const EdgeInsets.fromLTRB(0, 12, 0, 24),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  l10n.historyPrevious,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (entries.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Text(l10n.passwordHistoryEmpty),
+              )
+            else
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.55,
+                ),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: entries.length,
+                  separatorBuilder: (_, _) => Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: 16,
+                    endIndent: 16,
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                  itemBuilder: (context, index) {
+                    final entry = entries[index];
+                    final revealed = _revealed.contains(index);
+                    final when = MaterialLocalizations.of(context)
+                        .formatMediumDate(
+                          DateTime.fromMillisecondsSinceEpoch(
+                            entry.replacedMs.toInt(),
+                          ),
+                        );
+                    return Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        16,
+                        12,
+                        8,
+                        12,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l10n.historyReplaced(when),
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
+                                ),
+                                const SizedBox(height: 2),
+                                Directionality(
+                                  textDirection: TextDirection.ltr,
+                                  child: Text(
+                                    revealed ? entry.password : '••••••••',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyLarge,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: revealed
+                                ? l10n.hidePassword
+                                : l10n.showPassword,
+                            onPressed: () {
+                              setState(() {
+                                if (revealed) {
+                                  _revealed.remove(index);
+                                } else {
+                                  _revealed.add(index);
+                                }
+                              });
+                            },
+                            icon: Icon(
+                              revealed
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: l10n.copyPassword,
+                            onPressed: () =>
+                                widget.controller.copy(entry.password),
+                            icon: const Icon(Icons.copy),
+                          ),
+                          TextButton(
+                            onPressed: () async {
+                              await widget.controller.restoreHistoryPassword(
+                                index,
+                              );
+                              if (context.mounted) {
+                                setState(() {});
+                              }
+                            },
+                            child: Text(l10n.restorePassword),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            if (entries.isNotEmpty)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: () => _confirmClear(context),
+                  child: Text(
+                    l10n.clearHistory,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmClear(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => GlassDialog(
+        title: Text(l10n.clearHistoryTitle),
+        content: Text(l10n.clearHistoryBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.clearHistory),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await widget.controller.clearOpenPasswordHistory();
+      if (mounted) {
+        setState(() {});
+      }
     }
   }
 }

@@ -3,10 +3,12 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/biometric_store.dart';
 import 'package:keyvault/src/secure_screen.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_store.dart';
+import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_core.dart';
 
 enum VaultPhase { loading, welcome, create, restore, unlock, biometric, ready }
@@ -31,7 +33,10 @@ enum SettingsPage {
   advanced,
   about,
   sharing,
+  importPasswords,
 }
+
+enum ImportPane { sources, preview, done }
 
 enum SharingPane { mine, add, share, import }
 
@@ -73,6 +78,13 @@ class VaultController {
   Uint8List? stagedCard;
   bool omitTotp = true;
   bool seedSharingPreview = false;
+  ImportPane importPane = ImportPane.sources;
+  ImportPreviewView? importPreview;
+  ImportResultView? importResult;
+  bool importUpdateDuplicates = true;
+  bool importFileDeleted = false;
+  bool importPreviewSeeded = false;
+  String? importExportPath;
   String? shareItemId;
   String? shareContactId;
   BigInt? sessionId;
@@ -709,6 +721,14 @@ class VaultController {
       _notify();
       return;
     }
+    if (settingsPage == SettingsPage.importPasswords &&
+        importPane != ImportPane.sources) {
+      importPane = importPane == ImportPane.done
+          ? ImportPane.preview
+          : ImportPane.sources;
+      _notify();
+      return;
+    }
     if (settingsPage != null) {
       final returning = settingsPage == SettingsPage.sharing
           ? settingsReturn
@@ -988,6 +1008,133 @@ class VaultController {
   void openSettings(SettingsPage page) {
     settingsReturn = null;
     settingsPage = page;
+    if (page == SettingsPage.importPasswords) {
+      importPane = ImportPane.sources;
+      importPreview = null;
+      importResult = null;
+      importFileDeleted = false;
+      errorToken = null;
+    }
+    _notify();
+  }
+
+  String importErrorText(AppLocalizations l10n) {
+    return explainToken(l10n, errorToken, core.minMasterLength);
+  }
+
+  void showImportPreview() {
+    importPane = ImportPane.preview;
+    _notify();
+  }
+
+  void setImportUpdateDuplicates(bool update) {
+    importUpdateDuplicates = update;
+    _notify();
+  }
+
+  Future<void> previewImportFile(
+    String source,
+    Uint8List bytes,
+    String path,
+  ) async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    try {
+      importPreview = core.previewImport(id, source, bytes);
+      importExportPath = path;
+      importPane = ImportPane.preview;
+      errorToken = null;
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
+  Future<void> commitImport() async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    busy = true;
+    _notify();
+    try {
+      importResult = core.commitImport(id, importUpdateDuplicates);
+      final path = importExportPath ?? '';
+      var deleted = path.isNotEmpty && core.deleteExportFile(path);
+      if (!deleted && path.isNotEmpty) {
+        try {
+          final file = File(path);
+          if (file.existsSync()) {
+            await file.delete();
+            deleted = !file.existsSync();
+          }
+        } catch (_) {}
+      }
+      importFileDeleted = deleted;
+      importPane = ImportPane.done;
+      errorToken = null;
+      await _reload();
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    } finally {
+      busy = false;
+      _notify();
+    }
+  }
+
+  void closeImport() {
+    importPane = ImportPane.sources;
+    importPreview = null;
+    importResult = null;
+    settingsPage = null;
+    _notify();
+  }
+
+  List<PasswordHistoryEntry> openPasswordHistory() {
+    final id = sessionId;
+    final itemId = openItemId;
+    if (id == null || itemId == null) {
+      return const [];
+    }
+    try {
+      return core.passwordHistory(id, itemId);
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      return const [];
+    }
+  }
+
+  Future<void> restoreHistoryPassword(int index) async {
+    final id = sessionId;
+    final itemId = openItemId;
+    if (id == null || itemId == null) {
+      return;
+    }
+    try {
+      core.restorePasswordHistory(id, itemId, index);
+      await _reload();
+      errorToken = null;
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
+  Future<void> clearOpenPasswordHistory() async {
+    final id = sessionId;
+    final itemId = openItemId;
+    if (id == null || itemId == null) {
+      return;
+    }
+    try {
+      core.clearPasswordHistory(id, itemId);
+      await _reload();
+      errorToken = null;
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
     _notify();
   }
 
@@ -1533,7 +1680,10 @@ class VaultController {
       'sync-conflict' ||
       'sync-restore' ||
       'sharing' ||
-      'autofill' => VaultSection.settings,
+      'autofill' ||
+      'import-sources' ||
+      'import-preview' ||
+      'import-done' => VaultSection.settings,
       _ => VaultSection.items,
     };
     if (screen == 'about') {
@@ -1580,9 +1730,37 @@ class VaultController {
       revealPassword = true;
       generatedDraft = generateUsingSettings();
     }
-    if (screen == 'detail' && items.isNotEmpty) {
+    if ((screen == 'detail' || screen == 'history') && items.isNotEmpty) {
       final withCode = items.where((row) => row.hasTotp);
       openItemId = (withCode.isEmpty ? items.last : withCode.last).id;
+      _seedScreenshotHistory();
+      await _reload();
+    }
+    if (screen == 'import-sources' ||
+        screen == 'import-preview' ||
+        screen == 'import-done') {
+      settingsPage = SettingsPage.importPasswords;
+      importPreviewSeeded = true;
+      importPreview = const ImportPreviewView(
+        source: 'chrome',
+        toAdd: 12,
+        duplicates: 3,
+        skipped: 2,
+        warnings: [],
+      );
+      importUpdateDuplicates = true;
+      if (screen == 'import-preview') {
+        importPane = ImportPane.preview;
+      }
+      if (screen == 'import-done') {
+        importPane = ImportPane.done;
+        importResult = const ImportResultView(
+          added: 12,
+          updated: 3,
+          skipped: 2,
+        );
+        importFileDeleted = true;
+      }
     }
     if (screen == 'generator') {
       section = VaultSection.audit;
@@ -1695,6 +1873,56 @@ class VaultController {
       ),
     );
     core.setAuditExcluded(id, locker, true);
+  }
+
+  void _seedScreenshotHistory() {
+    final id = sessionId;
+    final itemId = openItemId;
+    if (id == null || itemId == null) {
+      return;
+    }
+    try {
+      final item = core.getItem(id, itemId);
+      String field(String key) {
+        for (final value in item.fields) {
+          if (value.key == key) {
+            return value.value;
+          }
+        }
+        return '';
+      }
+
+      for (final password in [
+        'demo-vpn-password-2',
+        'demo-vpn-password-3',
+        'demo-vpn-password',
+      ]) {
+        core.saveItem(
+          id,
+          ItemInput(
+            id: itemId,
+            category: item.category,
+            favorite: item.favorite,
+            auditExcluded: item.auditExcluded,
+            tags: item.tags,
+            fields: [
+              for (final value in item.fields)
+                FieldValue(
+                  key: value.key,
+                  value: value.key == 'password' ? password : value.value,
+                  sensitive: value.sensitive,
+                ),
+              if (item.fields.every((value) => value.key != 'username'))
+                FieldValue(
+                  key: 'username',
+                  value: field('username'),
+                  sensitive: false,
+                ),
+            ],
+          ),
+        );
+      }
+    } catch (_) {}
   }
 
   int get _nowMs => DateTime.now().millisecondsSinceEpoch;

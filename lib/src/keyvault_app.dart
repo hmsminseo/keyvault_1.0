@@ -284,6 +284,7 @@ class _VaultShell extends StatelessWidget {
               '${controller.section.name}-${controller.canBack}-'
               '${controller.openItemId}-${controller.adding}-'
               '${controller.settingsPage}-${controller.sharingPane.name}-'
+              '${controller.importPane.name}-'
               '${controller.auditKind}-${controller.showingGenerator}',
             ),
             child: compact

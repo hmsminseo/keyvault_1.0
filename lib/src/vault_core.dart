@@ -93,6 +93,22 @@ abstract class VaultCore {
   rust.SharePreview previewSharedItem(BigInt sessionId, Uint8List bytes);
 
   String importSharedItem(BigInt sessionId, Uint8List bytes);
+
+  List<rust.PasswordHistoryEntry> passwordHistory(BigInt sessionId, String id);
+
+  void restorePasswordHistory(BigInt sessionId, String id, int index);
+
+  void clearPasswordHistory(BigInt sessionId, String id);
+
+  rust.ImportPreviewView previewImport(
+    BigInt sessionId,
+    String source,
+    Uint8List bytes,
+  );
+
+  rust.ImportResultView commitImport(BigInt sessionId, bool updateDuplicates);
+
+  bool deleteExportFile(String path);
 }
 
 class RustVaultCore implements VaultCore {
@@ -315,6 +331,39 @@ class RustVaultCore implements VaultCore {
   @override
   String importSharedItem(BigInt sessionId, Uint8List bytes) =>
       rust.importSharedItem(sessionId: sessionId, bytes: bytes);
+
+  @override
+  List<rust.PasswordHistoryEntry> passwordHistory(
+    BigInt sessionId,
+    String id,
+  ) => rust.passwordHistory(sessionId: sessionId, id: id);
+
+  @override
+  void restorePasswordHistory(BigInt sessionId, String id, int index) {
+    rust.restorePasswordHistory(sessionId: sessionId, id: id, index: index);
+  }
+
+  @override
+  void clearPasswordHistory(BigInt sessionId, String id) {
+    rust.clearPasswordHistory(sessionId: sessionId, id: id);
+  }
+
+  @override
+  rust.ImportPreviewView previewImport(
+    BigInt sessionId,
+    String source,
+    Uint8List bytes,
+  ) => rust.previewImport(sessionId: sessionId, source: source, bytes: bytes);
+
+  @override
+  rust.ImportResultView commitImport(BigInt sessionId, bool updateDuplicates) =>
+      rust.commitImport(
+        sessionId: sessionId,
+        updateDuplicates: updateDuplicates,
+      );
+
+  @override
+  bool deleteExportFile(String path) => rust.deleteExportFile(path: path);
 }
 
 String errorToken(Object error) {
@@ -336,6 +385,7 @@ String errorToken(Object error) {
     'already_imported',
     'share_expired',
     'share_not_yet_valid',
+    'encrypted_bitwarden',
   ];
   for (final token in tokens) {
     final index = text.indexOf(token);

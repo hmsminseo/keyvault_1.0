@@ -2062,13 +2062,21 @@ void main() {
         'Security',
         'Autofill',
         'Sync & Backup',
+        'Import from another app',
         'Advanced',
         'About',
       ];
       for (final page in pages) {
-        await tester.tap(find.text(page).last);
+        final finder = find.text(page);
+        await _reveal(tester, finder.last);
+        await tester.tap(finder.last);
         await tester.pump();
-        expect(barTitle(page), findsOneWidget);
+        expect(
+          barTitle(
+            page == 'Import from another app' ? 'Import passwords' : page,
+          ),
+          findsOneWidget,
+        );
         await systemBack(tester);
         expect(barTitle('Settings'), findsOneWidget);
         expect(barTitle(page), findsNothing);
@@ -2123,6 +2131,30 @@ void main() {
       await systemBack(tester);
       expect(barTitle('Advanced'), findsOneWidget);
       expect(systemPops, isEmpty);
+    });
+
+    testWidgets('detail shows password history and import lives in settings', (
+      tester,
+    ) async {
+      await _pump(tester, screenshot: 'history');
+      expect(find.text('History'), findsOneWidget);
+      expect(find.text('3 previous passwords'), findsOneWidget);
+      await tester.tap(find.text('History'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(PasswordHistorySheet), findsOneWidget);
+      expect(find.text('Clear history'), findsOneWidget);
+      await systemBack(tester);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(PasswordHistorySheet), findsNothing);
+
+      await _pump(tester, screenshot: 'import-sources');
+      expect(find.text('Chrome / Google Password Manager'), findsOneWidget);
+      expect(find.text('Bitwarden'), findsOneWidget);
+      expect(find.text('Enpass'), findsOneWidget);
+      expect(find.text('1Password'), findsOneWidget);
+      expect(find.text('Coming soon'), findsNothing);
     });
 
     testWidgets('closes an item, then its edit form, one level at a time', (
@@ -2213,8 +2245,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Back'));
       await tester.pump();
-      await tester.tap(find.text('About'));
-      await tester.pump();
+      await _scrollTap(tester, 'About');
       await _scrollTap(tester, 'Release notes');
       expect(find.text('Release notes'), findsWidgets);
       await systemBack(tester);
@@ -2735,6 +2766,7 @@ class _RestoreCore extends _FakeCore {
 
 class _FakeCore implements VaultCore {
   final Map<String, _Stored> _items = {};
+  final Map<String, List<PasswordHistoryEntry>> _history = {};
   var _seq = 0;
   var seals = 0;
   var imports = 0;
@@ -2895,6 +2927,34 @@ class _FakeCore implements VaultCore {
   @override
   String saveItem(BigInt sessionId, ItemInput input) {
     final id = input.id ?? 'id-${_seq++}';
+    final previous = _items[id];
+    String passwordOf(List<FieldValue> fields) {
+      for (final field in fields) {
+        if (field.key == 'password') {
+          return field.value;
+        }
+      }
+      return '';
+    }
+
+    if (previous != null) {
+      final oldPassword = passwordOf(previous.fields);
+      final nextPassword = passwordOf(input.fields);
+      if (oldPassword.isNotEmpty && oldPassword != nextPassword) {
+        final entries = [...?_history[id]];
+        entries.insert(
+          0,
+          PasswordHistoryEntry(
+            replacedMs: DateTime.now().millisecondsSinceEpoch,
+            password: oldPassword,
+          ),
+        );
+        if (entries.length > 5) {
+          entries.removeRange(5, entries.length);
+        }
+        _history[id] = entries;
+      }
+    }
     _items[id] = _Stored(
       id: id,
       category: input.category,
@@ -3156,6 +3216,79 @@ class _FakeCore implements VaultCore {
     imports++;
     return 'imported';
   }
+
+  @override
+  List<PasswordHistoryEntry> passwordHistory(BigInt sessionId, String id) {
+    return List<PasswordHistoryEntry>.from(_history[id] ?? const []);
+  }
+
+  @override
+  void restorePasswordHistory(BigInt sessionId, String id, int index) {
+    final entries = [...?_history[id]];
+    if (index < 0 || index >= entries.length) {
+      throw Exception('not_found');
+    }
+    final restored = entries.removeAt(index);
+    final item = _items[id];
+    if (item == null) {
+      throw Exception('not_found');
+    }
+    String current = '';
+    for (final field in item.fields) {
+      if (field.key == 'password') {
+        current = field.value;
+      }
+    }
+    if (current.isNotEmpty) {
+      entries.insert(
+        0,
+        PasswordHistoryEntry(
+          replacedMs: DateTime.now().millisecondsSinceEpoch,
+          password: current,
+        ),
+      );
+    }
+    _history[id] = entries;
+    item.fields = [
+      for (final field in item.fields)
+        if (field.key == 'password')
+          FieldValue(key: 'password', value: restored.password, sensitive: true)
+        else
+          field,
+    ];
+  }
+
+  @override
+  void clearPasswordHistory(BigInt sessionId, String id) {
+    _history.remove(id);
+  }
+
+  @override
+  ImportPreviewView previewImport(
+    BigInt sessionId,
+    String source,
+    Uint8List bytes,
+  ) {
+    return ImportPreviewView(
+      source: source,
+      toAdd: 12,
+      duplicates: 3,
+      skipped: 2,
+      warnings: const [],
+    );
+  }
+
+  @override
+  ImportResultView commitImport(BigInt sessionId, bool updateDuplicates) {
+    return ImportResultView(
+      added: 12,
+      updated: updateDuplicates ? 3 : 0,
+      skipped: updateDuplicates ? 2 : 5,
+    );
+  }
+
+  @override
+  bool deleteExportFile(String path) => false;
 }
 
 class _SavePicker extends FilePickerPlatform {
