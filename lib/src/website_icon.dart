@@ -93,6 +93,7 @@ class ItemBadge extends StatefulWidget {
     this.url = '',
     this.epoch = 0,
     this.customIcon,
+    this.size = 36,
   });
 
   final String title;
@@ -101,6 +102,7 @@ class ItemBadge extends StatefulWidget {
   final bool enabled;
   final int epoch;
   final Uint8List? customIcon;
+  final double size;
   final Future<Uint8List?> Function(String url) load;
 
   @override
@@ -208,8 +210,8 @@ class _ItemBadgeState extends State<ItemBadge> {
     final image = _image;
     if (image == null) {
       return Container(
-        width: 36,
-        height: 36,
+        width: widget.size,
+        height: widget.size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: badgeColor(widget.category),
@@ -220,16 +222,16 @@ class _ItemBadgeState extends State<ItemBadge> {
     }
     final backing = websiteIconBacking(Theme.of(context).brightness);
     return SizedBox(
-      width: 36,
-      height: 36,
+      width: widget.size,
+      height: widget.size,
       child: ClipOval(
         child: ColoredBox(
           color: backing,
           child: RawImage(
             key: const Key('item-badge-icon'),
             image: image,
-            width: 36,
-            height: 36,
+            width: widget.size,
+            height: widget.size,
             fit: BoxFit.cover,
             filterQuality: FilterQuality.medium,
           ),

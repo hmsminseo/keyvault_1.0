@@ -2398,10 +2398,12 @@ class VaultController {
         screen == 'list-custom-icon' ||
         screen == 'copy-toast' ||
         screen == 'detail' ||
-        screen == 'edit-custom-icon') {
+        screen == 'edit-custom-icon' ||
+        screen == 'edit-icon-menu') {
       settings.websiteIcons = true;
     }
-    if (screen == 'edit-custom-icon' && items.isNotEmpty) {
+    if ((screen == 'edit-custom-icon' || screen == 'edit-icon-menu') &&
+        items.isNotEmpty) {
       final bank = items.where(
         (row) => row.title == 'Example Bank' || row.title == '예시 은행',
       );
@@ -2440,7 +2442,8 @@ class VaultController {
       core.setTravelSafe(id, bank, true);
     } catch (_) {}
     if (screenshotScreen == 'list-custom-icon' ||
-        screenshotScreen == 'edit-custom-icon') {
+        screenshotScreen == 'edit-custom-icon' ||
+        screenshotScreen == 'edit-icon-menu') {
       try {
         final item = core.getItem(id, bank);
         core.saveItem(

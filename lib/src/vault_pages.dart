@@ -1523,14 +1523,12 @@ class _ItemFormState extends State<ItemForm> {
             ),
       children: [
         if (widget.header != null) widget.header!,
-        _CustomIconCard(
+        _CustomIconPicker(
           title: _fields['title']?.text ?? '',
           category: widget.category,
           icon: _customIcon,
           onChoose: _chooseIcon,
-          onRemove: _customIcon == null
-              ? null
-              : () => setState(() => _customIcon = null),
+          onRemove: () => setState(() => _customIcon = null),
         ),
         const SizedBox(height: 12),
         for (final entry in _fields.entries)
@@ -2942,8 +2940,8 @@ List<_Group> _letters(List<ItemSummary> rows) {
   ];
 }
 
-class _CustomIconCard extends StatelessWidget {
-  const _CustomIconCard({
+class _CustomIconPicker extends StatelessWidget {
+  const _CustomIconPicker({
     required this.title,
     required this.category,
     required this.icon,
@@ -2955,39 +2953,92 @@ class _CustomIconCard extends StatelessWidget {
   final String category;
   final Uint8List? icon;
   final VoidCallback onChoose;
-  final VoidCallback? onRemove;
+  final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return GlassPanel(
-      radius: 22,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Row(
-        children: [
-          ItemBadge(
-            title: title.isEmpty ? '?' : title,
-            category: category,
-            customIcon: icon,
-            enabled: false,
-            load: (_) async => null,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.tonal(
-                  onPressed: onChoose,
-                  child: Text(icon == null ? l10n.chooseIcon : l10n.changeIcon),
-                ),
-                if (onRemove != null)
-                  TextButton(onPressed: onRemove, child: Text(l10n.removeIcon)),
-              ],
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      child: Center(
+        child: Semantics(
+          button: true,
+          label: icon == null ? l10n.chooseIcon : l10n.changeIcon,
+          child: InkWell(
+            key: const Key('custom-icon-picker'),
+            customBorder: const CircleBorder(),
+            onTap: () => _openMenu(context),
+            child: SizedBox(
+              width: 72,
+              height: 72,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  ItemBadge(
+                    title: title.isEmpty ? '?' : title,
+                    category: category,
+                    customIcon: icon,
+                    enabled: false,
+                    size: 68,
+                    load: (_) async => null,
+                  ),
+                  PositionedDirectional(
+                    end: 0,
+                    bottom: 0,
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHighest,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: scheme.outlineVariant),
+                      ),
+                      child: Icon(
+                        Icons.photo_camera_outlined,
+                        size: 13,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openMenu(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    await showDialog<void>(
+      context: context,
+      builder: (context) => GlassDialog(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.image_outlined),
+              title: Text(l10n.chooseIcon),
+              onTap: () {
+                Navigator.pop(context);
+                onChoose();
+              },
+            ),
+            if (icon != null)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.hide_image_outlined),
+                title: Text(l10n.removeIcon),
+                onTap: () {
+                  Navigator.pop(context);
+                  onRemove();
+                },
+              ),
+          ],
+        ),
       ),
     );
   }

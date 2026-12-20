@@ -83,6 +83,8 @@ void main() {
       400,
       scrollable: find.byType(Scrollable).last,
     );
+    await tester.ensureVisible(find.text('Save'));
+    await tester.pump();
     await tester.tap(find.text('Save'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

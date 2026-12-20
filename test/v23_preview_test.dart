@@ -50,6 +50,7 @@ void main() {
         required bool light,
         Size size = const Size(412, 915),
         bool waitIcons = false,
+        Future<void> Function()? afterPump,
       }) async {
         await pumpKeyvaultForPreview(
           tester,
@@ -61,6 +62,9 @@ void main() {
           await waitForIcons();
         } else {
           await tester.pump(const Duration(milliseconds: 400));
+        }
+        if (afterPump != null) {
+          await afterPump();
         }
         await _savePng(tester, '$dir/$name');
       }
@@ -127,6 +131,34 @@ void main() {
         screen: 'list-custom-icon',
         light: false,
         waitIcons: true,
+      );
+      await shoot(
+        'edit_icon_clean_dark_phone.png',
+        screen: 'edit-custom-icon',
+        light: false,
+        waitIcons: true,
+      );
+      await shoot(
+        'edit_icon_menu_dark_phone.png',
+        screen: 'edit-icon-menu',
+        light: false,
+        waitIcons: true,
+        afterPump: () async {
+          await tester.tap(find.byKey(const Key('custom-icon-picker')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+        },
+      );
+      await shoot(
+        'edit_icon_menu_light_phone.png',
+        screen: 'edit-icon-menu',
+        light: true,
+        waitIcons: true,
+        afterPump: () async {
+          await tester.tap(find.byKey(const Key('custom-icon-picker')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+        },
       );
     },
     skip: (Platform.environment['KEYVAULT_V23_SHOTS'] ?? '').isEmpty,

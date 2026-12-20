@@ -52,13 +52,21 @@ void main() {
     expect(bank.dy, lessThan(visa.dy));
   });
 
-  testWidgets('edit login shows custom icon controls', (tester) async {
+  testWidgets('edit login shows a tappable icon and a glass action menu', (
+    tester,
+  ) async {
     await pumpKeyvaultForPreview(
       tester,
       screenshot: 'edit-custom-icon',
       light: false,
     );
-    expect(find.text('Change icon'), findsOneWidget);
+    expect(find.byKey(const Key('custom-icon-picker')), findsOneWidget);
+    expect(find.text('Change icon'), findsNothing);
+    expect(find.text('Remove'), findsNothing);
+    await tester.tap(find.byKey(const Key('custom-icon-picker')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Choose icon'), findsOneWidget);
     expect(find.text('Remove'), findsOneWidget);
   });
 
