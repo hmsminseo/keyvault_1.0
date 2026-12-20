@@ -375,6 +375,51 @@ Future<void> trustAppSignature({
   bootCount: bootCount,
 );
 
+List<PasswordHistoryEntry> passwordHistory({
+  required BigInt sessionId,
+  required String id,
+}) => RustLib.instance.api.crateApiVaultPasswordHistory(
+  sessionId: sessionId,
+  id: id,
+);
+
+void restorePasswordHistory({
+  required BigInt sessionId,
+  required String id,
+  required int index,
+}) => RustLib.instance.api.crateApiVaultRestorePasswordHistory(
+  sessionId: sessionId,
+  id: id,
+  index: index,
+);
+
+void clearPasswordHistory({required BigInt sessionId, required String id}) =>
+    RustLib.instance.api.crateApiVaultClearPasswordHistory(
+      sessionId: sessionId,
+      id: id,
+    );
+
+ImportPreviewView previewImport({
+  required BigInt sessionId,
+  required String source,
+  required List<int> bytes,
+}) => RustLib.instance.api.crateApiVaultPreviewImport(
+  sessionId: sessionId,
+  source: source,
+  bytes: bytes,
+);
+
+ImportResultView commitImport({
+  required BigInt sessionId,
+  required bool updateDuplicates,
+}) => RustLib.instance.api.crateApiVaultCommitImport(
+  sessionId: sessionId,
+  updateDuplicates: updateDuplicates,
+);
+
+bool deleteExportFile({required String path}) =>
+    RustLib.instance.api.crateApiVaultDeleteExportFile(path: path);
+
 int minimumMasterLength() =>
     RustLib.instance.api.crateApiVaultMinimumMasterLength();
 
@@ -558,6 +603,65 @@ class FillLookup {
           seenCert == other.seenCert;
 }
 
+class ImportPreviewView {
+  final String source;
+  final int toAdd;
+  final int duplicates;
+  final int skipped;
+  final List<String> warnings;
+
+  const ImportPreviewView({
+    required this.source,
+    required this.toAdd,
+    required this.duplicates,
+    required this.skipped,
+    required this.warnings,
+  });
+
+  @override
+  int get hashCode =>
+      source.hashCode ^
+      toAdd.hashCode ^
+      duplicates.hashCode ^
+      skipped.hashCode ^
+      warnings.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ImportPreviewView &&
+          runtimeType == other.runtimeType &&
+          source == other.source &&
+          toAdd == other.toAdd &&
+          duplicates == other.duplicates &&
+          skipped == other.skipped &&
+          warnings == other.warnings;
+}
+
+class ImportResultView {
+  final int added;
+  final int updated;
+  final int skipped;
+
+  const ImportResultView({
+    required this.added,
+    required this.updated,
+    required this.skipped,
+  });
+
+  @override
+  int get hashCode => added.hashCode ^ updated.hashCode ^ skipped.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ImportResultView &&
+          runtimeType == other.runtimeType &&
+          added == other.added &&
+          updated == other.updated &&
+          skipped == other.skipped;
+}
+
 class ItemDetail {
   final String id;
   final String category;
@@ -693,6 +797,27 @@ class ItemSummary {
           tags == other.tags &&
           revision == other.revision &&
           modifiedMs == other.modifiedMs;
+}
+
+class PasswordHistoryEntry {
+  final PlatformInt64 replacedMs;
+  final String password;
+
+  const PasswordHistoryEntry({
+    required this.replacedMs,
+    required this.password,
+  });
+
+  @override
+  int get hashCode => replacedMs.hashCode ^ password.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PasswordHistoryEntry &&
+          runtimeType == other.runtimeType &&
+          replacedMs == other.replacedMs &&
+          password == other.password;
 }
 
 class PasswordRequest {
