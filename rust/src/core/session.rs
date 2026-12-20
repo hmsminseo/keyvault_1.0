@@ -782,6 +782,7 @@ pub(crate) fn import_share(id: u64, blob: &[u8], now_ms: i64) -> Result<String, 
         audit_excluded: false,
         expires_at: None,
         travel_safe: false,
+        custom_icon: None,
         fields: opened
             .fields
             .into_iter()

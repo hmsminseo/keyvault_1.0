@@ -187,6 +187,8 @@ abstract class VaultCore {
   Future<int> benchmarkKdf(String preset);
 
   RecoveryKeyReveal encodeRecoveryQr(String grouped);
+
+  Uint8List normalizeCustomIcon(Uint8List bytes);
 }
 
 class VaultSecurityInfo {
@@ -684,6 +686,11 @@ class RustVaultCore implements VaultCore {
       qrSize: qr.size,
       qrDark: qr.dark,
     );
+  }
+
+  @override
+  Uint8List normalizeCustomIcon(Uint8List bytes) {
+    return rust.normalizeCustomIcon(bytes: bytes);
   }
 }
 

@@ -1976,4 +1976,17 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get skipNewPassword => '현재 마스터 비밀번호 유지';
+
+  @override
+  String get chooseIcon => '아이콘 선택';
+
+  @override
+  String get changeIcon => '아이콘 변경';
+
+  @override
+  String get removeIcon => '제거';
+
+  @override
+  String get customIconInvalid =>
+      'Keyvault가 사용할 수 있는 PNG, JPEG, WebP 이미지가 아닙니다.';
 }

@@ -1788,6 +1788,7 @@ class VaultController {
         modifiedMs: item.modifiedMs,
         expiresAt: item.expiresAt,
         travelSafe: item.travelSafe,
+        customIcon: item.customIcon,
         attachments: item.attachments,
         fields: [
           for (final field in item.fields)
@@ -2200,7 +2201,10 @@ class VaultController {
     });
   }
 
+  String? screenshotScreen;
+
   Future<void> _prepareScreenshot(String screen) async {
+    screenshotScreen = screen;
     seedSharingPreview = true;
     prefillPassword = screen == 'create' ? 'Screenshot-demo-password-1' : null;
     if (screen == 'create' ||
@@ -2391,9 +2395,20 @@ class VaultController {
     }
     if (screen == 'items' ||
         screen == 'list' ||
+        screen == 'list-custom-icon' ||
         screen == 'copy-toast' ||
-        screen == 'detail') {
+        screen == 'detail' ||
+        screen == 'edit-custom-icon') {
       settings.websiteIcons = true;
+    }
+    if (screen == 'edit-custom-icon' && items.isNotEmpty) {
+      final bank = items.where(
+        (row) => row.title == 'Example Bank' || row.title == '예시 은행',
+      );
+      openItemId = bank.isEmpty ? items.first.id : bank.first.id;
+      adding = true;
+      editing = true;
+      draftCategory = 'login';
     }
     if (screen == 'copy-toast') {
       copyKind = CopyKind.password;
@@ -2424,6 +2439,26 @@ class VaultController {
     try {
       core.setTravelSafe(id, bank, true);
     } catch (_) {}
+    if (screenshotScreen == 'list-custom-icon' ||
+        screenshotScreen == 'edit-custom-icon') {
+      try {
+        final item = core.getItem(id, bank);
+        core.saveItem(
+          id,
+          ItemInput(
+            id: bank,
+            category: item.category,
+            favorite: item.favorite,
+            auditExcluded: item.auditExcluded,
+            tags: item.tags,
+            expiresAt: item.expiresAt,
+            travelSafe: item.travelSafe,
+            customIcon: core.normalizeCustomIcon(kTestIconPng),
+            fields: item.fields,
+          ),
+        );
+      } catch (_) {}
+    }
     saved(
       _login(
         title: korean ? '메일' : 'Mail',
@@ -2559,6 +2594,7 @@ class VaultController {
             tags: item.tags,
             expiresAt: item.expiresAt,
             travelSafe: item.travelSafe,
+            customIcon: item.customIcon,
             fields: [
               for (final value in item.fields)
                 FieldValue(
@@ -2822,6 +2858,7 @@ ItemInput _item({
   required Map<String, String> fields,
   String? expiresAt,
   bool travelSafe = false,
+  Uint8List? customIcon,
 }) {
   return ItemInput(
     category: category,
@@ -2830,6 +2867,7 @@ ItemInput _item({
     tags: tags,
     expiresAt: expiresAt,
     travelSafe: travelSafe,
+    customIcon: customIcon,
     fields: [
       for (final entry in fields.entries)
         FieldValue(key: entry.key, value: entry.value, sensitive: false),

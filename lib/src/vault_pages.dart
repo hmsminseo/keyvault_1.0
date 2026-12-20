@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/autofill_flow.dart';
@@ -731,6 +732,7 @@ class _ItemRow extends StatelessWidget {
                     title: item.title,
                     category: item.category,
                     url: item.url,
+                    customIcon: item.customIcon,
                     enabled: controller.settings.websiteIcons,
                     epoch: controller.iconEpoch,
                     load: controller.icons.load,
@@ -1305,6 +1307,7 @@ class _ItemFormState extends State<ItemForm> {
   bool _favorite = false;
   bool _excluded = false;
   bool _travelSafe = false;
+  Uint8List? _customIcon;
   bool _showOptions = false;
   bool _reveal = false;
   bool _more = false;
@@ -1383,6 +1386,7 @@ class _ItemFormState extends State<ItemForm> {
     _favorite = existing?.favorite ?? false;
     _excluded = existing?.auditExcluded ?? false;
     _travelSafe = existing?.travelSafe ?? false;
+    _customIcon = existing?.customIcon;
     _expires.text = existing?.expiresAt ?? '';
     _tags.text = existing?.tags.join(', ') ?? '';
     _showOptions = controller.showGeneratorOptions;
@@ -1414,6 +1418,40 @@ class _ItemFormState extends State<ItemForm> {
     setState(() => _error = null);
   }
 
+  Future<void> _chooseIcon() async {
+    final l10n = AppLocalizations.of(context);
+    final picked = await widget.controller.runWithAutoLockSuppressed(
+      () => FilePicker.pickFile(dialogTitle: l10n.chooseIcon),
+    );
+    if (picked == null) {
+      return;
+    }
+    final name = picked.name.toLowerCase();
+    if (!(name.endsWith('.png') ||
+        name.endsWith('.jpg') ||
+        name.endsWith('.jpeg') ||
+        name.endsWith('.webp'))) {
+      if (mounted) {
+        setState(() => _error = l10n.customIconInvalid);
+      }
+      return;
+    }
+    try {
+      final bytes = await picked.readAsBytes();
+      final icon = widget.controller.core.normalizeCustomIcon(bytes);
+      if (mounted) {
+        setState(() {
+          _customIcon = icon;
+          _error = null;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = l10n.customIconInvalid);
+      }
+    }
+  }
+
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
     final title = _fields['title']?.text.trim() ?? '';
@@ -1435,6 +1473,7 @@ class _ItemFormState extends State<ItemForm> {
         tags: tags,
         expiresAt: _expires.text.trim().isEmpty ? null : _expires.text.trim(),
         travelSafe: _travelSafe,
+        customIcon: _customIcon,
         fields: [
           for (final entry in _fields.entries)
             FieldValue(
@@ -1484,6 +1523,16 @@ class _ItemFormState extends State<ItemForm> {
             ),
       children: [
         if (widget.header != null) widget.header!,
+        _CustomIconCard(
+          title: _fields['title']?.text ?? '',
+          category: widget.category,
+          icon: _customIcon,
+          onChoose: _chooseIcon,
+          onRemove: _customIcon == null
+              ? null
+              : () => setState(() => _customIcon = null),
+        ),
+        const SizedBox(height: 12),
         for (final entry in _fields.entries)
           if (!autofillHiddenFields.contains(entry.key) &&
               (showAll || primary.contains(entry.key))) ...[
@@ -2164,6 +2213,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
               title: fieldValue(item, 'title'),
               category: item.category,
               url: fieldValue(item, 'url'),
+              customIcon: item.customIcon,
               enabled: controller.settings.websiteIcons,
               epoch: controller.iconEpoch,
               load: controller.icons.load,
@@ -2890,4 +2940,55 @@ List<_Group> _letters(List<ItemSummary> rows) {
   return [
     for (final entry in groups.entries) (header: entry.key, rows: entry.value),
   ];
+}
+
+class _CustomIconCard extends StatelessWidget {
+  const _CustomIconCard({
+    required this.title,
+    required this.category,
+    required this.icon,
+    required this.onChoose,
+    required this.onRemove,
+  });
+
+  final String title;
+  final String category;
+  final Uint8List? icon;
+  final VoidCallback onChoose;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return GlassPanel(
+      radius: 22,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Row(
+        children: [
+          ItemBadge(
+            title: title.isEmpty ? '?' : title,
+            category: category,
+            customIcon: icon,
+            enabled: false,
+            load: (_) async => null,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonal(
+                  onPressed: onChoose,
+                  child: Text(icon == null ? l10n.chooseIcon : l10n.changeIcon),
+                ),
+                if (onRemove != null)
+                  TextButton(onPressed: onRemove, child: Text(l10n.removeIcon)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

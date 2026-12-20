@@ -110,6 +110,24 @@ void main() {
         size: const Size(1280, 800),
         waitIcons: true,
       );
+      await shoot(
+        'edit_custom_icon_dark_phone.png',
+        screen: 'edit-custom-icon',
+        light: false,
+        waitIcons: true,
+      );
+      await shoot(
+        'edit_custom_icon_light_phone.png',
+        screen: 'edit-custom-icon',
+        light: true,
+        waitIcons: true,
+      );
+      await shoot(
+        'all_items_custom_icon_dark_phone.png',
+        screen: 'list-custom-icon',
+        light: false,
+        waitIcons: true,
+      );
     },
     skip: (Platform.environment['KEYVAULT_V23_SHOTS'] ?? '').isEmpty,
     timeout: const Timeout(Duration(minutes: 4)),

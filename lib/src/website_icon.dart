@@ -92,6 +92,7 @@ class ItemBadge extends StatefulWidget {
     required this.load,
     this.url = '',
     this.epoch = 0,
+    this.customIcon,
   });
 
   final String title;
@@ -99,6 +100,7 @@ class ItemBadge extends StatefulWidget {
   final String url;
   final bool enabled;
   final int epoch;
+  final Uint8List? customIcon;
   final Future<Uint8List?> Function(String url) load;
 
   @override
@@ -120,7 +122,8 @@ class _ItemBadgeState extends State<ItemBadge> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.url != widget.url ||
         oldWidget.enabled != widget.enabled ||
-        oldWidget.epoch != widget.epoch) {
+        oldWidget.epoch != widget.epoch ||
+        oldWidget.customIcon != widget.customIcon) {
       _load();
     }
   }
@@ -133,6 +136,11 @@ class _ItemBadgeState extends State<ItemBadge> {
 
   Future<void> _load() async {
     final generation = ++_generation;
+    final custom = widget.customIcon;
+    if (custom != null && custom.isNotEmpty) {
+      await _decode(custom, generation);
+      return;
+    }
     if (!widget.enabled || widget.url.isEmpty) {
       _replaceImage(null);
       return;
@@ -145,6 +153,10 @@ class _ItemBadgeState extends State<ItemBadge> {
       _replaceImage(null);
       return;
     }
+    await _decode(bytes, generation);
+  }
+
+  Future<void> _decode(Uint8List bytes, int generation) async {
     ui.Image? decoded;
     try {
       final codec = await ui.instantiateImageCodec(bytes);

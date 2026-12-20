@@ -37,6 +37,7 @@ pub struct ItemSummary {
     pub modified_ms: i64,
     pub expires_at: Option<String>,
     pub travel_safe: bool,
+    pub custom_icon: Option<Vec<u8>>,
 }
 
 pub struct FieldValue {
@@ -57,6 +58,7 @@ pub struct ItemDetail {
     pub expires_at: Option<String>,
     pub travel_safe: bool,
     pub attachments: Vec<AttachmentInfo>,
+    pub custom_icon: Option<Vec<u8>>,
 }
 
 pub struct ItemInput {
@@ -68,6 +70,7 @@ pub struct ItemInput {
     pub fields: Vec<FieldValue>,
     pub expires_at: Option<String>,
     pub travel_safe: bool,
+    pub custom_icon: Option<Vec<u8>>,
 }
 
 pub struct AuditCounts {
@@ -338,6 +341,7 @@ pub fn get_item(session_id: u64, id: String) -> Result<ItemDetail, String> {
             modified_ms: item.modified_ms,
             expires_at: item.expires_at,
             travel_safe: item.travel_safe,
+            custom_icon: item.custom_icon,
             attachments: item
                 .attachments
                 .into_iter()
@@ -371,6 +375,7 @@ pub fn save_item(session_id: u64, input: ItemInput) -> Result<String, String> {
         audit_excluded: input.audit_excluded,
         expires_at: input.expires_at,
         travel_safe: input.travel_safe,
+        custom_icon: input.custom_icon,
         fields: input
             .fields
             .into_iter()
@@ -443,7 +448,13 @@ fn summary_out(row: vault::ItemRow) -> ItemSummary {
         modified_ms: row.modified_ms,
         expires_at: row.expires_at,
         travel_safe: row.travel_safe,
+        custom_icon: row.custom_icon,
     }
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn normalize_custom_icon(bytes: Vec<u8>) -> Result<Vec<u8>, String> {
+    crate::core::icon::normalize_custom_icon(&bytes).map_err(Error::token)
 }
 
 fn field_out(field: Field) -> FieldValue {

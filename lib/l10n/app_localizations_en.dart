@@ -2039,4 +2039,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get skipNewPassword => 'Keep current master password';
+
+  @override
+  String get chooseIcon => 'Choose icon';
+
+  @override
+  String get changeIcon => 'Change icon';
+
+  @override
+  String get removeIcon => 'Remove';
+
+  @override
+  String get customIconInvalid =>
+      'That file is not a PNG, JPEG, or WebP image that Keyvault can use.';
 }

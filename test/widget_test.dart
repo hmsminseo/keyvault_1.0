@@ -2813,6 +2813,7 @@ class _Stored {
     required this.fields,
     this.expiresAt,
     this.travelSafe = false,
+    this.customIcon,
     List<AttachmentInfo>? attachments,
   }) : attachments = attachments ?? [];
 
@@ -2824,6 +2825,7 @@ class _Stored {
   List<FieldValue> fields;
   String? expiresAt;
   bool travelSafe;
+  Uint8List? customIcon;
   List<AttachmentInfo> attachments;
 }
 
@@ -3020,6 +3022,7 @@ class _FakeCore implements VaultCore {
       modifiedMs: 0,
       expiresAt: item.expiresAt,
       travelSafe: item.travelSafe,
+      customIcon: item.customIcon,
       attachments: item.attachments,
     );
   }
@@ -3064,6 +3067,7 @@ class _FakeCore implements VaultCore {
       fields: input.fields,
       expiresAt: input.expiresAt,
       travelSafe: input.travelSafe,
+      customIcon: input.customIcon,
       attachments: previous?.attachments,
     );
     return id;
@@ -3181,6 +3185,7 @@ class _FakeCore implements VaultCore {
       modifiedMs: 0,
       expiresAt: item.expiresAt,
       travelSafe: item.travelSafe,
+      customIcon: item.customIcon,
     );
   }
 
@@ -3636,6 +3641,14 @@ class _FakeCore implements VaultCore {
     return encodeRecoveryQr(
       'D6R4-0N3S-7K2M-9QWP-H4TX-B8YJ-C5VA-E1FG-2N6R-K9MD-3QWH-P7TX-B4YJ-C8',
     );
+  }
+
+  @override
+  Uint8List normalizeCustomIcon(Uint8List bytes) {
+    if (bytes.length < 8 || bytes[0] != 0x89 || bytes[1] != 0x50) {
+      throw Exception('invalid_input');
+    }
+    return bytes;
   }
 
   @override

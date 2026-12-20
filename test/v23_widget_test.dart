@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'widget_test.dart' show pumpKeyvaultForPreview;
 
@@ -49,5 +50,36 @@ void main() {
     final visa = tester.getTopLeft(find.text('Visa'));
     expect(favorites.dy, lessThan(bank.dy));
     expect(bank.dy, lessThan(visa.dy));
+  });
+
+  testWidgets('edit login shows custom icon controls', (tester) async {
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'edit-custom-icon',
+      light: false,
+    );
+    expect(find.text('Change icon'), findsOneWidget);
+    expect(find.text('Remove'), findsOneWidget);
+  });
+
+  testWidgets('custom icon takes priority over the letter monogram', (
+    tester,
+  ) async {
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'list-custom-icon',
+      light: false,
+    );
+    for (var i = 0; i < 24; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      if (find.byKey(const Key('item-badge-icon')).evaluate().isNotEmpty) {
+        break;
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 16)),
+      );
+    }
+    expect(find.text('Example Bank'), findsOneWidget);
+    expect(find.byKey(const Key('item-badge-icon')), findsWidgets);
   });
 }

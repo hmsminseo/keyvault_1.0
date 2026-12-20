@@ -11,6 +11,7 @@ pub(crate) mod format;
 pub(crate) mod generator;
 pub(crate) mod hibp;
 pub(crate) mod history;
+pub(crate) mod icon;
 pub(crate) mod icons;
 pub(crate) mod import;
 pub(crate) mod recovery;

@@ -197,6 +197,9 @@ List<ItemSummary> auditItems({
   maxAgeDays: maxAgeDays,
 );
 
+Uint8List normalizeCustomIcon({required List<int> bytes}) =>
+    RustLib.instance.api.crateApiVaultNormalizeCustomIcon(bytes: bytes);
+
 String generatePassword({required PasswordRequest request}) =>
     RustLib.instance.api.crateApiVaultGeneratePassword(request: request);
 
@@ -1030,6 +1033,7 @@ class ItemDetail {
   final String? expiresAt;
   final bool travelSafe;
   final List<AttachmentInfo> attachments;
+  final Uint8List? customIcon;
 
   const ItemDetail({
     required this.id,
@@ -1043,6 +1047,7 @@ class ItemDetail {
     this.expiresAt,
     required this.travelSafe,
     required this.attachments,
+    this.customIcon,
   });
 
   @override
@@ -1057,7 +1062,8 @@ class ItemDetail {
       modifiedMs.hashCode ^
       expiresAt.hashCode ^
       travelSafe.hashCode ^
-      attachments.hashCode;
+      attachments.hashCode ^
+      customIcon.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1074,7 +1080,8 @@ class ItemDetail {
           modifiedMs == other.modifiedMs &&
           expiresAt == other.expiresAt &&
           travelSafe == other.travelSafe &&
-          attachments == other.attachments;
+          attachments == other.attachments &&
+          customIcon == other.customIcon;
 }
 
 class ItemInput {
@@ -1086,6 +1093,7 @@ class ItemInput {
   final List<FieldValue> fields;
   final String? expiresAt;
   final bool travelSafe;
+  final Uint8List? customIcon;
 
   const ItemInput({
     this.id,
@@ -1096,6 +1104,7 @@ class ItemInput {
     required this.fields,
     this.expiresAt,
     required this.travelSafe,
+    this.customIcon,
   });
 
   @override
@@ -1107,7 +1116,8 @@ class ItemInput {
       tags.hashCode ^
       fields.hashCode ^
       expiresAt.hashCode ^
-      travelSafe.hashCode;
+      travelSafe.hashCode ^
+      customIcon.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1121,7 +1131,8 @@ class ItemInput {
           tags == other.tags &&
           fields == other.fields &&
           expiresAt == other.expiresAt &&
-          travelSafe == other.travelSafe;
+          travelSafe == other.travelSafe &&
+          customIcon == other.customIcon;
 }
 
 class ItemSummary {
@@ -1137,6 +1148,7 @@ class ItemSummary {
   final PlatformInt64 modifiedMs;
   final String? expiresAt;
   final bool travelSafe;
+  final Uint8List? customIcon;
 
   const ItemSummary({
     required this.id,
@@ -1151,6 +1163,7 @@ class ItemSummary {
     required this.modifiedMs,
     this.expiresAt,
     required this.travelSafe,
+    this.customIcon,
   });
 
   @override
@@ -1166,7 +1179,8 @@ class ItemSummary {
       revision.hashCode ^
       modifiedMs.hashCode ^
       expiresAt.hashCode ^
-      travelSafe.hashCode;
+      travelSafe.hashCode ^
+      customIcon.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1184,7 +1198,8 @@ class ItemSummary {
           revision == other.revision &&
           modifiedMs == other.modifiedMs &&
           expiresAt == other.expiresAt &&
-          travelSafe == other.travelSafe;
+          travelSafe == other.travelSafe &&
+          customIcon == other.customIcon;
 }
 
 class PasswordHistoryEntry {

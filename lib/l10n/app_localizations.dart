@@ -3820,6 +3820,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keep current master password'**
   String get skipNewPassword;
+
+  /// No description provided for @chooseIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose icon'**
+  String get chooseIcon;
+
+  /// No description provided for @changeIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Change icon'**
+  String get changeIcon;
+
+  /// No description provided for @removeIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get removeIcon;
+
+  /// No description provided for @customIconInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'That file is not a PNG, JPEG, or WebP image that Keyvault can use.'**
+  String get customIconInvalid;
 }
 
 class _AppLocalizationsDelegate

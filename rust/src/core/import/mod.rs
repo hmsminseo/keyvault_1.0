@@ -281,6 +281,7 @@ pub(crate) fn commit(
                 fields: existing.fields.clone(),
                 expires_at: existing.expires_at.clone(),
                 travel_safe: existing.travel_safe,
+                custom_icon: existing.custom_icon.clone(),
             };
             set_field(&mut draft.fields, "password", login.password.clone());
             if field_of(&draft.fields, "url").is_empty() && !login.url.is_empty() {
@@ -533,6 +534,7 @@ fn draft_from_login(login: &ImportLogin) -> ItemDraft {
         fields,
         expires_at: None,
         travel_safe: false,
+        custom_icon: None,
     }
 }
 
