@@ -7,6 +7,7 @@ import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/biometric_store.dart';
 import 'package:keyvault/src/cover_screen.dart';
 import 'package:keyvault/src/folder_sync.dart' as folder;
+import 'package:keyvault/src/reminders.dart';
 import 'package:keyvault/src/secure_screen.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/settings_store.dart';
@@ -102,6 +103,12 @@ class VaultController {
     old: 0,
     totp: 0,
     excluded: 0,
+    expiring: 0,
+  );
+  List<ItemSummary> expiringRows = [];
+  AttachmentUsage attachmentUsage = AttachmentUsage(
+    usedBytes: BigInt.zero,
+    limitBytes: BigInt.from(100 * 1024 * 1024),
   );
   Set<String> weakIds = {};
   Set<String> reusedIds = {};
@@ -286,6 +293,18 @@ class VaultController {
       final vault = File(vaultPath);
       if (vault.existsSync()) {
         await folder.writeFolderVault(picked.uri, await vault.readAsBytes());
+        final id = sessionId;
+        if (id != null) {
+          try {
+            core.copyAttachments(id, vaultPath);
+          } catch (_) {}
+          await folder.syncFolderAttachments(
+            uri: picked.uri,
+            localDir:
+                '${vault.parent.path}${Platform.pathSeparator}attachments',
+            liveIds: core.liveAttachmentIds(id),
+          );
+        }
       }
       folderStatus = FolderSyncStatus.connected;
       folderName = display;
@@ -331,6 +350,11 @@ class VaultController {
         _notify();
         return;
       }
+      final vault = File(vaultPath);
+      await folder.restoreFolderAttachments(
+        uri: picked.uri,
+        localDir: '${vault.parent.path}${Platform.pathSeparator}attachments',
+      );
       final temp = File(
         '${Directory.systemTemp.path}${Platform.pathSeparator}keyvault-folder-restore.keyvault',
       );
@@ -429,6 +453,7 @@ class VaultController {
       final info = await core.createVault(vaultPath, password);
       sessionId = info.sessionId;
       _active = _now();
+      await _applyTravelMode();
       await _reload();
       phase = await _nextAfterSetup();
     });
@@ -480,6 +505,7 @@ class VaultController {
       biometricNeedsPassword = false;
       errorToken = null;
       _active = _now();
+      await _applyTravelMode();
       await _reload();
       if (pendingBiometricAfterRestore && !settings.biometricAsked) {
         phase = await _nextAfterSetup();
@@ -531,6 +557,7 @@ class VaultController {
               sessionId = info.sessionId;
               biometricNeedsPassword = false;
               _active = _now();
+              await _applyTravelMode();
               await _reload();
               if (pendingBiometricAfterRestore && !settings.biometricAsked) {
                 phase = await _nextAfterSetup();
@@ -1353,6 +1380,9 @@ class VaultController {
         tags: item.tags,
         revision: item.revision,
         modifiedMs: item.modifiedMs,
+        expiresAt: item.expiresAt,
+        travelSafe: item.travelSafe,
+        attachments: item.attachments,
         fields: [
           for (final field in item.fields)
             if ((field.key == 'password' || field.key == 'cvv') &&
@@ -1778,11 +1808,12 @@ class VaultController {
     phase = VaultPhase.ready;
     section = switch (screen) {
       'browse' => VaultSection.browse,
-      'audit' => VaultSection.audit,
+      'audit' || 'audit-expiring' => VaultSection.audit,
       'settings' ||
       'advanced' ||
       'about' ||
       'security' ||
+      'security-v20' ||
       'appearance' ||
       'sync' ||
       'sync-off' ||
@@ -1796,7 +1827,7 @@ class VaultController {
       'import-sources' ||
       'import-preview' ||
       'import-done' => VaultSection.settings,
-      'fold-cover-2fa' => VaultSection.items,
+      'fold-cover-2fa' || 'travel-banner' => VaultSection.items,
       _ => VaultSection.items,
     };
     if (screen == 'about') {
@@ -1805,8 +1836,12 @@ class VaultController {
     if (screen == 'advanced') {
       settingsPage = SettingsPage.advanced;
     }
-    if (screen == 'security') {
+    if (screen == 'security' || screen == 'security-v20') {
       settingsPage = SettingsPage.security;
+      if (screen == 'security-v20') {
+        settings.expiryReminders = true;
+        settings.expiryLeadDays = 30;
+      }
     }
     if (screen == 'appearance') {
       settingsPage = SettingsPage.general;
@@ -1850,6 +1885,18 @@ class VaultController {
       final withCode = items.where((row) => row.hasTotp);
       openItemId = (withCode.isEmpty ? items.last : withCode.last).id;
       _seedScreenshotHistory();
+      await _reload();
+    }
+    if (screen == 'detail-v20' && items.isNotEmpty) {
+      final visa = items.where(
+        (row) => row.title == 'Visa' || row.title == '비자',
+      );
+      openItemId = visa.isEmpty ? items.first.id : visa.first.id;
+      await _reload();
+    }
+    if (screen == 'travel-banner') {
+      settings.travelMode = true;
+      await _applyTravelMode();
       await _reload();
     }
     if (screen == 'import-sources' ||
@@ -1896,7 +1943,7 @@ class VaultController {
     }
     final korean = settings.languageCode == 'ko';
     String saved(ItemInput input) => core.saveItem(id, input);
-    saved(
+    final bank = saved(
       _login(
         title: korean ? '예시 은행' : 'Example Bank',
         username: 'ada@example.com',
@@ -1908,6 +1955,9 @@ class VaultController {
         totp: 'JBSWY3DPEHPK3PXP',
       ),
     );
+    try {
+      core.setTravelSafe(id, bank, true);
+    } catch (_) {}
     saved(
       _login(
         title: korean ? '메일' : 'Mail',
@@ -1930,11 +1980,13 @@ class VaultController {
         tags: ['work'],
       ),
     );
-    saved(
+    final visa = saved(
       _item(
         category: 'card',
         favorite: false,
         tags: const [],
+        expiresAt: '2027-01-01',
+        travelSafe: true,
         fields: {
           'title': korean ? '비자' : 'Visa',
           'holder': 'Ada Lovelace',
@@ -1949,6 +2001,8 @@ class VaultController {
         category: 'identity',
         favorite: false,
         tags: const [],
+        expiresAt: '2026-12-28',
+        travelSafe: true,
         fields: {
           'title': korean ? '여권' : 'Passport',
           'first_name': 'Ada',
@@ -1962,12 +2016,27 @@ class VaultController {
         category: 'note',
         favorite: false,
         tags: const [],
+        expiresAt: '2026-12-10',
         fields: {
           'title': korean ? '장보기' : 'Grocery list',
           'body': korean ? '우유, 쌀' : 'Milk, rice',
         },
       ),
     );
+    try {
+      core.addAttachment(
+        id,
+        visa,
+        'card-front.jpg',
+        Uint8List(1260000),
+      );
+      core.addAttachment(
+        id,
+        visa,
+        'card-back.txt',
+        Uint8List.fromList('Sample attachment'.codeUnits),
+      );
+    } catch (_) {}
     final locker = saved(
       _item(
         category: 'password',
@@ -2027,6 +2096,8 @@ class VaultController {
             favorite: item.favorite,
             auditExcluded: item.auditExcluded,
             tags: item.tags,
+            expiresAt: item.expiresAt,
+            travelSafe: item.travelSafe,
             fields: [
               for (final value in item.fields)
                 FieldValue(
@@ -2047,6 +2118,149 @@ class VaultController {
     } catch (_) {}
   }
 
+  Future<void> _applyTravelMode() async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    core.setTravelMode(id, settings.travelMode);
+  }
+
+  ExpiryStatus? expiryStatusOf(String expiresAt) {
+    try {
+      return core.expiryStatus(expiresAt, _nowMs);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> setExpiryReminders({
+    required bool enabled,
+    required String title,
+    required String body,
+  }) async {
+    if (enabled) {
+      final granted = await requestExpiryPermission();
+      if (!granted) {
+        settings.expiryReminders = false;
+        await settings.save();
+        _notify();
+        return;
+      }
+    }
+    settings.expiryReminders = enabled;
+    await settings.save();
+    await _syncReminderSchedule(title: title, body: body);
+    _notify();
+  }
+
+  Future<void> setExpiryLeadDays(int days) async {
+    settings.expiryLeadDays = days;
+    await settings.save();
+    await _reload();
+    _notify();
+  }
+
+  Future<void> _syncReminderSchedule({
+    required String title,
+    required String body,
+  }) async {
+    await scheduleExpiryReminders(
+      enabled: settings.expiryReminders,
+      notify: settings.expiryReminders && expiringRows.isNotEmpty,
+      title: title,
+      body: body,
+    );
+  }
+
+  Future<void> setTravelModeEnabled({
+    required bool enabled,
+    required String title,
+    required String reason,
+    required String cancel,
+    required Future<String?> Function(String? errorToken) askPassword,
+  }) async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    if (!enabled) {
+      final ok = await confirmSharing(
+        title: title,
+        reason: reason,
+        cancel: cancel,
+        askPassword: askPassword,
+      );
+      if (!ok) {
+        return;
+      }
+    }
+    settings.travelMode = enabled;
+    await settings.save();
+    core.setTravelMode(id, enabled);
+    if (openItemId != null) {
+      try {
+        core.getItem(id, openItemId!);
+      } catch (_) {
+        openItemId = null;
+      }
+    }
+    await _reload();
+    _notify();
+  }
+
+  Future<void> toggleOpenTravelSafe(bool value) async {
+    final id = sessionId;
+    final itemId = openItemId;
+    if (id == null || itemId == null) {
+      return;
+    }
+    core.setTravelSafe(id, itemId, value);
+    await _reload();
+    _notify();
+  }
+
+  Future<void> attachToOpenItem(String filename, Uint8List bytes) async {
+    final id = sessionId;
+    final itemId = openItemId;
+    if (id == null || itemId == null) {
+      return;
+    }
+    try {
+      core.addAttachment(id, itemId, filename, bytes);
+      await _reload();
+      errorToken = null;
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
+  Future<void> deleteOpenAttachment(String attachmentId) async {
+    final id = sessionId;
+    final itemId = openItemId;
+    if (id == null || itemId == null) {
+      return;
+    }
+    core.deleteAttachment(id, itemId, attachmentId);
+    await _reload();
+    _notify();
+  }
+
+  Uint8List? readOpenAttachment(String attachmentId) {
+    final id = sessionId;
+    final itemId = openItemId;
+    if (id == null || itemId == null) {
+      return null;
+    }
+    try {
+      return core.readAttachment(id, itemId, attachmentId);
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      return null;
+    }
+  }
+
   int get _nowMs => DateTime.now().millisecondsSinceEpoch;
 
   Future<void> _reload() async {
@@ -2058,6 +2272,16 @@ class VaultController {
     items = core.listItems(id);
     _applyQuery();
     audit = core.auditCounts(id, _nowMs, settings.auditMaxAgeDays);
+    expiringRows = core.expiringItems(id, _nowMs, settings.expiryLeadDays);
+    audit = AuditCounts(
+      weak: audit.weak,
+      reused: audit.reused,
+      old: audit.old,
+      totp: audit.totp,
+      excluded: audit.excluded,
+      expiring: expiringRows.length,
+    );
+    attachmentUsage = core.attachmentUsage(id);
     final weak = core.auditItems(id, 'weak', _nowMs, settings.auditMaxAgeDays);
     final reused = core.auditItems(
       id,
@@ -2131,12 +2355,16 @@ ItemInput _item({
   required bool favorite,
   required List<String> tags,
   required Map<String, String> fields,
+  String? expiresAt,
+  bool travelSafe = false,
 }) {
   return ItemInput(
     category: category,
     favorite: favorite,
     auditExcluded: false,
     tags: tags,
+    expiresAt: expiresAt,
+    travelSafe: travelSafe,
     fields: [
       for (final entry in fields.entries)
         FieldValue(key: entry.key, value: entry.value, sensitive: false),

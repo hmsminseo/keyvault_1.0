@@ -370,6 +370,54 @@ class SettingsPageBody extends StatelessWidget {
         KvGroup(
           children: [
             SwitchListTile(
+              title: Text(l10n.travelMode),
+              subtitle: Text(l10n.travelModeHelp),
+              value: settings.travelMode,
+              onChanged: (value) => controller.setTravelModeEnabled(
+                enabled: value,
+                title: kAppName,
+                reason: l10n.travelModeConfirm,
+                cancel: l10n.cancel,
+                askPassword: (error) => _askMasterPassword(context, error),
+              ),
+            ),
+            SwitchListTile(
+              title: Text(l10n.expiryReminders),
+              subtitle: Text(l10n.expiryRemindersHelp),
+              value: settings.expiryReminders,
+              onChanged: (value) => controller.setExpiryReminders(
+                enabled: value,
+                title: l10n.notifyExpiryTitle,
+                body: l10n.notifyExpiryBody,
+              ),
+            ),
+            if (settings.expiryReminders)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.expiryLeadTime,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 8),
+                    SegmentedButton<int>(
+                      segments: [
+                        for (final days in SettingsStore.expiryLeadChoices)
+                          ButtonSegment(
+                            value: days,
+                            label: Text(l10n.expiryLeadDays(days)),
+                          ),
+                      ],
+                      selected: {settings.expiryLeadDays},
+                      onSelectionChanged: (value) =>
+                          controller.setExpiryLeadDays(value.first),
+                    ),
+                  ],
+                ),
+              ),
+            SwitchListTile(
               title: Text(l10n.coverGlanceSetting),
               subtitle: Text(l10n.coverGlanceHelp),
               value: settings.coverTwoFactorGlance,
@@ -656,6 +704,50 @@ class SettingsPageBody extends StatelessWidget {
       60 => l10n.minute1,
       _ => l10n.clipboardNever,
     };
+  }
+
+  Future<String?> _askMasterPassword(
+    BuildContext context,
+    String? errorToken,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final password = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Text(l10n.travelModeConfirm),
+          content: TextField(
+            controller: password,
+            obscureText: true,
+            enableIMEPersonalizedLearning: false,
+            enableSuggestions: false,
+            autocorrect: false,
+            keyboardType: TextInputType.visiblePassword,
+            decoration: InputDecoration(
+              labelText: l10n.masterPassword,
+              errorText: errorToken == null
+                  ? null
+                  : explainToken(
+                      l10n,
+                      errorToken,
+                      controller.core.minMasterLength,
+                    ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, password.text),
+              child: Text(l10n.unlockButton),
+            ),
+          ],
+        );
+      },
+    ).whenComplete(password.dispose);
   }
 
   Future<void> _changePassword(BuildContext context) async {

@@ -342,6 +342,8 @@ void main() {
       200,
       scrollable: auditList,
     );
+    await tester.ensureVisible(find.text('Password Generator'));
+    await tester.pump();
     await tester.tap(find.text('Password Generator'));
     await tester.pump();
     await tester.pump();
@@ -2158,6 +2160,11 @@ void main() {
       await _pump(tester, screenshot: 'detail');
       recordSystemPops();
       expect(barTitle('Work VPN'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Edit'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Edit'));
       await tester.pump();
       expect(barTitle('Edit'), findsOneWidget);
@@ -2727,7 +2734,10 @@ class _Stored {
     required this.auditExcluded,
     required this.tags,
     required this.fields,
-  });
+    this.expiresAt,
+    this.travelSafe = false,
+    List<AttachmentInfo>? attachments,
+  }) : attachments = attachments ?? [];
 
   final String id;
   String category;
@@ -2735,6 +2745,9 @@ class _Stored {
   bool auditExcluded;
   List<String> tags;
   List<FieldValue> fields;
+  String? expiresAt;
+  bool travelSafe;
+  List<AttachmentInfo> attachments;
 }
 
 class _CheckingCore extends _FakeCore {
@@ -2775,6 +2788,8 @@ class _FakeCore implements VaultCore {
   String? previewError;
   bool previewVerified = true;
   String acceptedPassword = 'right-password';
+  bool travelMode = false;
+  final Map<String, Uint8List> _blobs = {};
 
   @override
   int get minMasterLength => 12;
@@ -2861,7 +2876,10 @@ class _FakeCore implements VaultCore {
     String? category,
     String? tag,
   }) {
-    return _items.values.map(_summary).toList();
+    return [
+      for (final item in _items.values)
+        if (!travelMode || item.travelSafe) _summary(item),
+    ];
   }
 
   @override
@@ -2923,6 +2941,9 @@ class _FakeCore implements VaultCore {
       fields: item.fields,
       revision: BigInt.one,
       modifiedMs: 0,
+      expiresAt: item.expiresAt,
+      travelSafe: item.travelSafe,
+      attachments: item.attachments,
     );
   }
 
@@ -2964,6 +2985,9 @@ class _FakeCore implements VaultCore {
       auditExcluded: input.auditExcluded,
       tags: input.tags,
       fields: input.fields,
+      expiresAt: input.expiresAt,
+      travelSafe: input.travelSafe,
+      attachments: previous?.attachments,
     );
     return id;
   }
@@ -2985,7 +3009,14 @@ class _FakeCore implements VaultCore {
 
   @override
   AuditCounts auditCounts(BigInt sessionId, int nowMs, int maxAgeDays) {
-    return const AuditCounts(weak: 2, reused: 2, old: 0, totp: 1, excluded: 1);
+    return const AuditCounts(
+      weak: 2,
+      reused: 2,
+      old: 0,
+      totp: 1,
+      excluded: 1,
+      expiring: 2,
+    );
   }
 
   @override
@@ -3070,6 +3101,8 @@ class _FakeCore implements VaultCore {
       tags: item.tags,
       revision: BigInt.one,
       modifiedMs: 0,
+      expiresAt: item.expiresAt,
+      travelSafe: item.travelSafe,
     );
   }
 
@@ -3299,6 +3332,114 @@ class _FakeCore implements VaultCore {
 
   @override
   bool deleteExportFile(String path) => false;
+
+  @override
+  bool travelModeEnabled(BigInt sessionId) => travelMode;
+
+  @override
+  void setTravelMode(BigInt sessionId, bool enabled) {
+    travelMode = enabled;
+  }
+
+  @override
+  void setTravelSafe(BigInt sessionId, String id, bool travelSafe) {
+    _items[id]?.travelSafe = travelSafe;
+  }
+
+  @override
+  List<ItemSummary> expiringItems(BigInt sessionId, int nowMs, int leadDays) {
+    final rows = [
+      for (final item in _items.values)
+        if ((!travelMode || item.travelSafe) &&
+            item.expiresAt != null &&
+            item.expiresAt!.isNotEmpty)
+          _summary(item),
+    ];
+    rows.sort((a, b) => (a.expiresAt ?? '').compareTo(b.expiresAt ?? ''));
+    return rows;
+  }
+
+  @override
+  ExpiryStatus expiryStatus(String expiresAt, int nowMs) {
+    final date = DateTime.tryParse(expiresAt);
+    if (date == null) {
+      throw Exception('invalid_input');
+    }
+    final today = DateTime.fromMillisecondsSinceEpoch(nowMs, isUtc: true);
+    final days = DateTime.utc(date.year, date.month, date.day)
+        .difference(DateTime.utc(today.year, today.month, today.day))
+        .inDays;
+    return ExpiryStatus(
+      expiresAt: expiresAt,
+      daysRemaining: days,
+      expired: days < 0,
+    );
+  }
+
+  @override
+  AttachmentUsage attachmentUsage(BigInt sessionId) {
+    var used = 0;
+    for (final item in _items.values) {
+      for (final attachment in item.attachments) {
+        used += attachment.sizeBytes.toInt();
+      }
+    }
+    return AttachmentUsage(
+      usedBytes: BigInt.from(used),
+      limitBytes: BigInt.from(100 * 1024 * 1024),
+    );
+  }
+
+  @override
+  AttachmentInfo addAttachment(
+    BigInt sessionId,
+    String itemId,
+    String filename,
+    Uint8List bytes,
+  ) {
+    final item = _items[itemId]!;
+    final info = AttachmentInfo(
+      id: 'att-${_seq++}',
+      filename: filename,
+      mimeType: filename.endsWith('.png')
+          ? 'image/png'
+          : filename.endsWith('.jpg') || filename.endsWith('.jpeg')
+          ? 'image/jpeg'
+          : 'text/plain',
+      sizeBytes: BigInt.from(bytes.length),
+      sha256: '00',
+      createdAt: 0,
+    );
+    item.attachments.add(info);
+    _blobs[info.id] = bytes;
+    return info;
+  }
+
+  @override
+  void deleteAttachment(BigInt sessionId, String itemId, String attachmentId) {
+    _items[itemId]?.attachments.removeWhere((row) => row.id == attachmentId);
+    _blobs.remove(attachmentId);
+  }
+
+  @override
+  Uint8List readAttachment(
+    BigInt sessionId,
+    String itemId,
+    String attachmentId,
+  ) {
+    return _blobs[attachmentId] ?? Uint8List(0);
+  }
+
+  @override
+  List<String> liveAttachmentIds(BigInt sessionId) {
+    return [
+      for (final item in _items.values)
+        for (final attachment in item.attachments) attachment.id,
+    ];
+  }
+
+  @override
+  void copyAttachments(BigInt sessionId, String destVault) {}
 }
 
 class _SavePicker extends FilePickerPlatform {

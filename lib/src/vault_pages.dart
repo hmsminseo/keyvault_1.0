@@ -6,6 +6,7 @@ import 'package:keyvault/src/autofill_flow.dart';
 import 'package:keyvault/src/generator_controls.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/import_pages.dart';
+import 'package:keyvault/src/item_extras.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/cover_screen.dart';
 import 'package:keyvault/src/kv_widgets.dart';
@@ -470,6 +471,7 @@ class ItemListPage extends StatelessWidget {
     ];
     return Column(
       children: [
+        if (!audit && controller.settings.travelMode) const TravelModeBanner(),
         if (!hideSearch && !audit)
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 0),
@@ -987,6 +989,25 @@ class AuditPage extends StatelessWidget {
               ),
           ],
         ),
+        if (controller.expiringRows.isNotEmpty) ...[
+          KvSectionLabel(l10n.expiringSoon),
+          KvGroup(
+            children: [
+              for (final item in controller.expiringRows)
+                KvSettingsRow(
+                  title: item.title,
+                  subtitle: item.expiresAt == null
+                      ? l10n.expiringSoon
+                      : expiryBadgeLabel(
+                          l10n,
+                          controller.expiryStatusOf(item.expiresAt!),
+                        ),
+                  icon: Icons.event_outlined,
+                  onTap: () => controller.openItem(item.id),
+                ),
+            ],
+          ),
+        ],
         KvSectionLabel(l10n.checksHeading),
         KvGroup(
           children: [
@@ -1087,8 +1108,10 @@ class ItemForm extends StatefulWidget {
 class _ItemFormState extends State<ItemForm> {
   final Map<String, TextEditingController> _fields = {};
   final _tags = TextEditingController();
+  final _expires = TextEditingController();
   bool _favorite = false;
   bool _excluded = false;
+  bool _travelSafe = false;
   bool _showOptions = false;
   bool _reveal = false;
   bool _more = false;
@@ -1166,6 +1189,8 @@ class _ItemFormState extends State<ItemForm> {
     }
     _favorite = existing?.favorite ?? false;
     _excluded = existing?.auditExcluded ?? false;
+    _travelSafe = existing?.travelSafe ?? false;
+    _expires.text = existing?.expiresAt ?? '';
     _tags.text = existing?.tags.join(', ') ?? '';
     _showOptions = controller.showGeneratorOptions;
     _reveal = controller.revealPassword;
@@ -1178,6 +1203,7 @@ class _ItemFormState extends State<ItemForm> {
       controller.dispose();
     }
     _tags.dispose();
+    _expires.dispose();
     super.dispose();
   }
 
@@ -1214,6 +1240,8 @@ class _ItemFormState extends State<ItemForm> {
         favorite: _favorite,
         auditExcluded: _excluded,
         tags: tags,
+        expiresAt: _expires.text.trim().isEmpty ? null : _expires.text.trim(),
+        travelSafe: _travelSafe,
         fields: [
           for (final entry in _fields.entries)
             FieldValue(
@@ -1401,6 +1429,31 @@ class _ItemFormState extends State<ItemForm> {
               _noteDirty();
             },
           ),
+          TravelSafeSwitch(
+            value: _travelSafe,
+            onChanged: (value) {
+              setState(() => _travelSafe = value);
+              _noteDirty();
+            },
+          ),
+          if (categoryHasExpiry(widget.category)) ...[
+            const SizedBox(height: 12),
+            ExpiryEditor(
+              controller: _expires,
+              onChanged: () {
+                setState(() {});
+                _noteDirty();
+              },
+            ),
+          ],
+          if (widget.controller.editing) ...[
+            const SizedBox(height: 12),
+            if (widget.controller.readOpenItem() != null)
+              AttachmentsCard(
+                controller: widget.controller,
+                item: widget.controller.readOpenItem()!,
+              ),
+          ],
         ],
         if (_error != null) Text(_error!),
         if (controller.errorToken != null)
@@ -2020,6 +2073,30 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             icon: Icons.warning_amber_rounded,
           ),
         ],
+        if (item.expiresAt != null && item.expiresAt!.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          GlassPanel(
+            radius: 22,
+            child: ExpiryDetailRow(controller: controller, item: item),
+          ),
+        ],
+        if (!widget.readOnly) ...[
+          const SizedBox(height: 12),
+          GlassPanel(
+            radius: 22,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: TravelSafeSwitch(
+              value: item.travelSafe,
+              onChanged: controller.toggleOpenTravelSafe,
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        AttachmentsCard(
+          controller: controller,
+          item: item,
+          editable: !widget.readOnly,
+        ),
         const SizedBox(height: 12),
         GlassPanel(
           radius: 22,

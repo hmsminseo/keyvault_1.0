@@ -19,8 +19,10 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use zeroize::Zeroize;
 
+use super::attachments::{AttachmentRecord, AttachmentView};
 use super::autofill::{self, LinkedLogin, SavePlan, SaveRequest};
 use super::error::Error;
+use super::expiry;
 use super::history::{self, HISTORY_KEY};
 use super::share::SharingRecord;
 
@@ -72,6 +74,15 @@ pub(crate) struct Item {
     pub(crate) audit_excluded: bool,
     pub(crate) category: String,
     pub(crate) fields: Vec<Field>,
+    /// `YYYY-MM-DD`. Missing on vaults written before v20.
+    #[serde(default)]
+    pub(crate) expires_at: Option<String>,
+    /// When travel mode is on, only these items stay visible.
+    #[serde(default)]
+    pub(crate) travel_safe: bool,
+    /// Attachment metadata and wrapped keys. Blobs live in `attachments/`.
+    #[serde(default)]
+    pub(crate) attachments: Vec<AttachmentRecord>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -123,6 +134,8 @@ pub(crate) struct ItemDraft {
     pub(crate) tags: Vec<String>,
     pub(crate) audit_excluded: bool,
     pub(crate) fields: Vec<Field>,
+    pub(crate) expires_at: Option<String>,
+    pub(crate) travel_safe: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -136,6 +149,8 @@ pub(crate) struct ItemRow {
     pub(crate) tags: Vec<String>,
     pub(crate) revision: u64,
     pub(crate) modified_ms: i64,
+    pub(crate) expires_at: Option<String>,
+    pub(crate) travel_safe: bool,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -148,6 +163,9 @@ pub(crate) struct ItemView {
     pub(crate) fields: Vec<Field>,
     pub(crate) revision: u64,
     pub(crate) modified_ms: i64,
+    pub(crate) expires_at: Option<String>,
+    pub(crate) travel_safe: bool,
+    pub(crate) attachments: Vec<AttachmentView>,
 }
 
 impl ItemView {
@@ -184,6 +202,9 @@ pub(crate) fn wipe_secrets(body: &mut VaultBody) {
             if field.sensitive {
                 field.value.zeroize();
             }
+        }
+        for attachment in &mut item.attachments {
+            attachment.wipe();
         }
     }
     body.sharing.wipe();
@@ -266,6 +287,9 @@ pub(crate) fn migrate_v1(old: VaultBodyV1) -> Result<VaultBody, Error> {
                 audit_excluded: false,
                 category: "login".to_string(),
                 fields,
+                expires_at: None,
+                travel_safe: false,
+                attachments: Vec::new(),
             }
         })
         .collect();
@@ -298,6 +322,7 @@ impl VaultBody {
             return Err(Error::InvalidInput);
         }
         normalize_fields(&draft.category, &mut draft.fields);
+        let expires_at = normalize_expiry(&draft.category, draft.expires_at.as_deref())?;
         let tags = normalize_tags(draft.tags);
         let id = match draft.id.clone() {
             Some(id) if !id.is_empty() => id,
@@ -313,6 +338,8 @@ impl VaultBody {
             existing.audit_excluded = draft.audit_excluded;
             existing.category = draft.category;
             existing.fields = draft.fields;
+            existing.expires_at = expires_at;
+            existing.travel_safe = draft.travel_safe;
             return Ok(id);
         }
         clear_password_history(&mut draft.fields);
@@ -326,6 +353,9 @@ impl VaultBody {
             audit_excluded: draft.audit_excluded,
             category: draft.category,
             fields: draft.fields,
+            expires_at,
+            travel_safe: draft.travel_safe,
+            attachments: Vec::new(),
         });
         Ok(id)
     }
@@ -380,6 +410,12 @@ impl VaultBody {
         item.modified_ms = now_ms;
         item.deleted = true;
         clear_fields(&mut item.fields);
+        for attachment in &mut item.attachments {
+            attachment.wipe();
+        }
+        item.attachments.clear();
+        item.expires_at = None;
+        item.travel_safe = false;
         Ok(())
     }
 
@@ -463,6 +499,13 @@ impl VaultBody {
             fields: item.fields.clone(),
             revision: item.revision,
             modified_ms: item.modified_ms,
+            expires_at: item.expires_at.clone(),
+            travel_safe: item.travel_safe,
+            attachments: item
+                .attachments
+                .iter()
+                .map(AttachmentRecord::view)
+                .collect(),
         })
     }
 
@@ -610,6 +653,8 @@ fn blank_login_draft() -> ItemDraft {
         tags: Vec::new(),
         audit_excluded: false,
         fields: blank_fields("login").unwrap_or_default(),
+        expires_at: None,
+        travel_safe: false,
     }
 }
 
@@ -628,6 +673,8 @@ fn draft_from_view(existing: &ItemView) -> ItemDraft {
         tags: existing.tags.clone(),
         audit_excluded: existing.audit_excluded,
         fields,
+        expires_at: existing.expires_at.clone(),
+        travel_safe: existing.travel_safe,
     }
 }
 
@@ -656,6 +703,8 @@ pub(crate) fn login_draft(
         tags: Vec::new(),
         audit_excluded: false,
         fields,
+        expires_at: None,
+        travel_safe: false,
     }
 }
 
@@ -752,6 +801,8 @@ impl VaultBody {
             tags: existing.tags.clone(),
             audit_excluded: existing.audit_excluded,
             fields: existing.fields.clone(),
+            expires_at: existing.expires_at.clone(),
+            travel_safe: existing.travel_safe,
         };
         set_field(&mut draft.fields, "password", restored);
         // upsert records the current password, then we write the restored list
@@ -835,6 +886,8 @@ fn summary_of(item: &Item) -> ItemRow {
         tags: item.tags.clone(),
         revision: item.revision,
         modified_ms: item.modified_ms,
+        expires_at: item.expires_at.clone(),
+        travel_safe: item.travel_safe,
     }
 }
 
@@ -879,10 +932,178 @@ impl VaultBody {
                         && !field_value(item, "password").is_empty()
                         && item.modified_ms < cutoff
                 }
+                "expiring" => item
+                    .expires_at
+                    .as_deref()
+                    .is_some_and(|date| expiry::is_soon(date, now_ms, max_age_days)),
                 _ => false,
             })
             .map(|item| item.id.clone())
             .collect()
+    }
+
+    pub(crate) fn expiring_rows(&self, now_ms: i64, lead_days: u32) -> Vec<ItemRow> {
+        let mut rows: Vec<(i32, ItemRow)> = self
+            .items
+            .iter()
+            .filter(|item| !item.deleted)
+            .filter_map(|item| {
+                let date = item.expires_at.as_deref()?;
+                if !expiry::is_soon(date, now_ms, lead_days) {
+                    return None;
+                }
+                let days = expiry::days_remaining(date, now_ms).ok()?;
+                Some((days, summary_of(item)))
+            })
+            .collect();
+        rows.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.id.cmp(&b.1.id)));
+        rows.into_iter().map(|(_, row)| row).collect()
+    }
+
+    pub(crate) fn set_travel_safe(
+        &mut self,
+        id: &str,
+        travel_safe: bool,
+        now_ms: i64,
+    ) -> Result<(), Error> {
+        let item = self
+            .items
+            .iter_mut()
+            .find(|item| item.id == id && !item.deleted)
+            .ok_or(Error::NotFound)?;
+        if item.travel_safe == travel_safe {
+            return Ok(());
+        }
+        item.travel_safe = travel_safe;
+        item.revision = item.revision.saturating_add(1);
+        item.modified_ms = now_ms;
+        Ok(())
+    }
+
+    pub(crate) fn hide_unless_travel_safe(&mut self) {
+        for item in &mut self.items {
+            if item.deleted || item.travel_safe {
+                continue;
+            }
+            for field in &mut item.fields {
+                field.value.zeroize();
+                field.value.clear();
+            }
+            for attachment in &mut item.attachments {
+                attachment.wipe();
+            }
+            item.attachments.clear();
+            item.tags.clear();
+            item.expires_at = None;
+        }
+        self.items.retain(|item| item.deleted || item.travel_safe);
+        let mut cache = self.index.borrow_mut();
+        for (_, haystack) in &mut cache.rows {
+            haystack.zeroize();
+        }
+        cache.rows.clear();
+        cache.stamp = 0;
+    }
+
+    pub(crate) fn merge_hidden_from(&mut self, disk: &VaultBody) {
+        for item in &disk.items {
+            if item.travel_safe && !item.deleted {
+                continue;
+            }
+            if self.items.iter().any(|own| own.id == item.id) {
+                continue;
+            }
+            self.items.push(item.clone());
+        }
+    }
+
+    pub(crate) fn attachment_bytes_used(&self) -> u64 {
+        self.items
+            .iter()
+            .filter(|item| !item.deleted)
+            .flat_map(|item| item.attachments.iter())
+            .map(|attachment| attachment.size_bytes)
+            .sum()
+    }
+
+    pub(crate) fn live_attachment_ids(&self) -> Vec<String> {
+        self.items
+            .iter()
+            .filter(|item| !item.deleted)
+            .flat_map(|item| {
+                item.attachments
+                    .iter()
+                    .map(|attachment| attachment.id.clone())
+            })
+            .collect()
+    }
+
+    pub(crate) fn attachment_record(
+        &self,
+        item_id: &str,
+        attachment_id: &str,
+    ) -> Result<AttachmentRecord, Error> {
+        let item = self
+            .items
+            .iter()
+            .find(|item| item.id == item_id && !item.deleted)
+            .ok_or(Error::NotFound)?;
+        item.attachments
+            .iter()
+            .find(|attachment| attachment.id == attachment_id)
+            .cloned()
+            .ok_or(Error::NotFound)
+    }
+
+    pub(crate) fn push_attachment(
+        &mut self,
+        item_id: &str,
+        record: AttachmentRecord,
+        now_ms: i64,
+    ) -> Result<(), Error> {
+        let item = self
+            .items
+            .iter_mut()
+            .find(|item| item.id == item_id && !item.deleted)
+            .ok_or(Error::NotFound)?;
+        item.attachments.push(record);
+        item.revision = item.revision.saturating_add(1);
+        item.modified_ms = now_ms;
+        Ok(())
+    }
+
+    pub(crate) fn remove_attachment(
+        &mut self,
+        item_id: &str,
+        attachment_id: &str,
+        now_ms: i64,
+    ) -> Result<AttachmentRecord, Error> {
+        let item = self
+            .items
+            .iter_mut()
+            .find(|item| item.id == item_id && !item.deleted)
+            .ok_or(Error::NotFound)?;
+        let index = item
+            .attachments
+            .iter()
+            .position(|attachment| attachment.id == attachment_id)
+            .ok_or(Error::NotFound)?;
+        let mut removed = item.attachments.remove(index);
+        let cloned = removed.clone();
+        removed.wipe();
+        item.revision = item.revision.saturating_add(1);
+        item.modified_ms = now_ms;
+        Ok(cloned)
+    }
+}
+
+fn normalize_expiry(category: &str, raw: Option<&str>) -> Result<Option<String>, Error> {
+    if !expiry::supports_expiry(category) {
+        return Ok(None);
+    }
+    match raw {
+        None => Ok(None),
+        Some(value) => expiry::normalize(value),
     }
 }
 
@@ -1104,6 +1325,8 @@ mod tests {
             tags: vec!["travel".to_string()],
             audit_excluded: false,
             fields: blank_fields("card").unwrap(),
+            expires_at: None,
+            travel_safe: false,
         };
         set_field(&mut card.fields, "title", "Visa".to_string());
         set_field(&mut card.fields, "number", "4111111111114242".to_string());
@@ -1485,5 +1708,43 @@ mod tests {
         let entries = opened.password_history(&id).unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].password, "secret-value");
+    }
+
+    #[test]
+    fn expiry_and_travel_safe_round_trip_and_hide() {
+        let mut body = VaultBody::empty("vault".to_string());
+        let mut card = ItemDraft {
+            id: None,
+            category: "card".to_string(),
+            favorite: false,
+            tags: Vec::new(),
+            audit_excluded: false,
+            fields: blank_fields("card").unwrap(),
+            expires_at: Some("2027-01-01".to_string()),
+            travel_safe: true,
+        };
+        set_field(&mut card.fields, "title", "Visa".to_string());
+        let safe = body.upsert(card, 1).unwrap();
+        let mut note = ItemDraft {
+            id: None,
+            category: "note".to_string(),
+            favorite: false,
+            tags: Vec::new(),
+            audit_excluded: false,
+            fields: blank_fields("note").unwrap(),
+            expires_at: Some("2026-12-01".to_string()),
+            travel_safe: false,
+        };
+        set_field(&mut note.fields, "title", "Secret".to_string());
+        set_field(&mut note.fields, "body", "hidden".to_string());
+        body.upsert(note, 1).unwrap();
+        let now = 1_797_724_800_000; // 2026-12-20
+        let rows = body.expiring_rows(now, 30);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].title, "Secret");
+        body.hide_unless_travel_safe();
+        assert_eq!(body.list("").len(), 1);
+        assert_eq!(body.list("")[0].id, safe);
+        assert!(body.get(&safe).unwrap().travel_safe);
     }
 }

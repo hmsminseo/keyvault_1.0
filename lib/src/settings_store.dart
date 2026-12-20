@@ -2,6 +2,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 enum AppThemeChoice { dark, light, system }
 
+int _leadDays(int? raw) {
+  if (raw == 7 || raw == 14 || raw == 30) {
+    return raw!;
+  }
+  return 30;
+}
+
 AppThemeChoice themeChoiceFrom(String? raw) {
   return switch (raw) {
     'light' => AppThemeChoice.light,
@@ -74,6 +81,9 @@ class SettingsStore {
     this.folderName,
     this.folderUri,
     this.coverTwoFactorGlance = false,
+    this.expiryReminders = false,
+    this.expiryLeadDays = 30,
+    this.travelMode = false,
   });
 
   /// In-memory settings for tests and screenshots.
@@ -96,7 +106,10 @@ class SettingsStore {
       persist = false,
       biometricAsked = false,
       autoSync = false,
-      coverTwoFactorGlance = false;
+      coverTwoFactorGlance = false,
+      expiryReminders = false,
+      expiryLeadDays = 30,
+      travelMode = false;
 
   /// Seconds before an idle vault locks. Zero means the next idle check.
   static const timeouts = <int>[0, 30, 60, 300, 900];
@@ -153,6 +166,17 @@ class SettingsStore {
   /// When true, folding a Flip shut keeps a 2FA glance instead of locking.
   bool coverTwoFactorGlance;
 
+  /// Local expiry reminders. Off until the user turns them on.
+  bool expiryReminders;
+
+  /// Days before expiry to start reminding. One of 7, 14, or 30.
+  int expiryLeadDays;
+
+  /// When true, only travel-safe items are shown.
+  bool travelMode;
+
+  static const expiryLeadChoices = <int>[7, 14, 30];
+
   static Future<SettingsStore> load() async {
     final prefs = await SharedPreferences.getInstance();
     final language = prefs.getString('language');
@@ -185,6 +209,9 @@ class SettingsStore {
       folderName: prefs.getString('folder_name'),
       folderUri: prefs.getString('folder_uri'),
       coverTwoFactorGlance: prefs.getBool('cover_2fa_glance') ?? false,
+      expiryReminders: prefs.getBool('expiry_reminders') ?? false,
+      expiryLeadDays: _leadDays(prefs.getInt('expiry_lead_days')),
+      travelMode: prefs.getBool('travel_mode') ?? false,
       generator: GeneratorSettings(
         passphrase: prefs.getBool('gen_passphrase') ?? defaults.passphrase,
         length: prefs.getInt('gen_length') ?? defaults.length,
@@ -222,6 +249,9 @@ class SettingsStore {
     await prefs.setBool('biometric_asked', biometricAsked);
     await prefs.setBool('auto_sync', autoSync);
     await prefs.setBool('cover_2fa_glance', coverTwoFactorGlance);
+    await prefs.setBool('expiry_reminders', expiryReminders);
+    await prefs.setInt('expiry_lead_days', expiryLeadDays);
+    await prefs.setBool('travel_mode', travelMode);
     if (folderName == null || folderName!.isEmpty) {
       await prefs.remove('folder_name');
     } else {

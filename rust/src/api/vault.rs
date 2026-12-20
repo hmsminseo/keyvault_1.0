@@ -33,6 +33,8 @@ pub struct ItemSummary {
     pub tags: Vec<String>,
     pub revision: u64,
     pub modified_ms: i64,
+    pub expires_at: Option<String>,
+    pub travel_safe: bool,
 }
 
 pub struct FieldValue {
@@ -50,6 +52,9 @@ pub struct ItemDetail {
     pub fields: Vec<FieldValue>,
     pub revision: u64,
     pub modified_ms: i64,
+    pub expires_at: Option<String>,
+    pub travel_safe: bool,
+    pub attachments: Vec<AttachmentInfo>,
 }
 
 pub struct ItemInput {
@@ -59,6 +64,8 @@ pub struct ItemInput {
     pub audit_excluded: bool,
     pub tags: Vec<String>,
     pub fields: Vec<FieldValue>,
+    pub expires_at: Option<String>,
+    pub travel_safe: bool,
 }
 
 pub struct AuditCounts {
@@ -67,6 +74,27 @@ pub struct AuditCounts {
     pub old: u32,
     pub totp: u32,
     pub excluded: u32,
+    pub expiring: u32,
+}
+
+pub struct AttachmentInfo {
+    pub id: String,
+    pub filename: String,
+    pub mime_type: String,
+    pub size_bytes: u64,
+    pub sha256: String,
+    pub created_at: i64,
+}
+
+pub struct AttachmentUsage {
+    pub used_bytes: u64,
+    pub limit_bytes: u64,
+}
+
+pub struct ExpiryStatus {
+    pub expires_at: String,
+    pub days_remaining: i32,
+    pub expired: bool,
 }
 
 pub struct TotpView {
@@ -208,6 +236,20 @@ pub fn get_item(session_id: u64, id: String) -> Result<ItemDetail, String> {
                 .collect(),
             revision: item.revision,
             modified_ms: item.modified_ms,
+            expires_at: item.expires_at,
+            travel_safe: item.travel_safe,
+            attachments: item
+                .attachments
+                .into_iter()
+                .map(|attachment| AttachmentInfo {
+                    id: attachment.id,
+                    filename: attachment.filename,
+                    mime_type: attachment.mime_type,
+                    size_bytes: attachment.size_bytes,
+                    sha256: attachment.sha256,
+                    created_at: attachment.created_at,
+                })
+                .collect(),
         })
         .map_err(Error::token)
 }
@@ -227,6 +269,8 @@ pub fn save_item(session_id: u64, input: ItemInput) -> Result<String, String> {
         favorite: input.favorite,
         tags: input.tags,
         audit_excluded: input.audit_excluded,
+        expires_at: input.expires_at,
+        travel_safe: input.travel_safe,
         fields: input
             .fields
             .into_iter()
@@ -268,6 +312,7 @@ pub fn audit_counts(
             old: counts.old,
             totp: counts.totp,
             excluded: counts.excluded,
+            expiring: 0,
         })
         .map_err(Error::token)
 }
@@ -295,6 +340,8 @@ fn summary_out(row: vault::ItemRow) -> ItemSummary {
         tags: row.tags,
         revision: row.revision,
         modified_ms: row.modified_ms,
+        expires_at: row.expires_at,
+        travel_safe: row.travel_safe,
     }
 }
 
@@ -851,6 +898,153 @@ pub fn folder_manifest_name() -> String {
 }
 
 #[flutter_rust_bridge::frb(sync)]
+pub fn folder_attachments_dir_name() -> String {
+    folder::ATTACHMENTS_DIR.to_string()
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn ensure_folder_attachments(sync_dir: String) -> Result<String, String> {
+    folder::ensure_attachments_dir(Path::new(&sync_dir))
+        .map(|path| path.to_string_lossy().into_owned())
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
 pub fn minimum_master_length() -> u16 {
     crypto::MIN_MASTER_CHARS as u16
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn travel_mode_enabled(session_id: u64) -> Result<bool, String> {
+    session::travel_mode(session_id).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_travel_mode(session_id: u64, enabled: bool) -> Result<(), String> {
+    session::set_travel_mode(session_id, enabled).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_travel_safe(session_id: u64, id: String, travel_safe: bool) -> Result<(), String> {
+    session::set_travel_safe(session_id, &id, travel_safe, now_ms()).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn expiring_items(
+    session_id: u64,
+    now_ms: i64,
+    lead_days: u32,
+) -> Result<Vec<ItemSummary>, String> {
+    session::expiring_items(session_id, now_ms, lead_days)
+        .map(|rows| rows.into_iter().map(summary_out).collect())
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn expiry_status(expires_at: String, now_ms: i64) -> Result<ExpiryStatus, String> {
+    let days = session::expiry_days(&expires_at, now_ms).map_err(Error::token)?;
+    Ok(ExpiryStatus {
+        expires_at,
+        days_remaining: days,
+        expired: days < 0,
+    })
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn attachment_usage(session_id: u64) -> Result<AttachmentUsage, String> {
+    session::attachment_usage(session_id)
+        .map(|(used_bytes, limit_bytes)| AttachmentUsage {
+            used_bytes,
+            limit_bytes,
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn add_attachment(
+    session_id: u64,
+    item_id: String,
+    filename: String,
+    bytes: Vec<u8>,
+) -> Result<AttachmentInfo, String> {
+    session::add_attachment(session_id, &item_id, &filename, &bytes, now_ms())
+        .map(|attachment| AttachmentInfo {
+            id: attachment.id,
+            filename: attachment.filename,
+            mime_type: attachment.mime_type,
+            size_bytes: attachment.size_bytes,
+            sha256: attachment.sha256,
+            created_at: attachment.created_at,
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn delete_attachment(
+    session_id: u64,
+    item_id: String,
+    attachment_id: String,
+) -> Result<(), String> {
+    session::delete_attachment(session_id, &item_id, &attachment_id, now_ms()).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn read_attachment(
+    session_id: u64,
+    item_id: String,
+    attachment_id: String,
+) -> Result<Vec<u8>, String> {
+    session::read_attachment(session_id, &item_id, &attachment_id).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn list_attachments(session_id: u64, item_id: String) -> Result<Vec<AttachmentInfo>, String> {
+    session::list_attachments(session_id, &item_id)
+        .map(|rows| {
+            rows.into_iter()
+                .map(|attachment| AttachmentInfo {
+                    id: attachment.id,
+                    filename: attachment.filename,
+                    mime_type: attachment.mime_type,
+                    size_bytes: attachment.size_bytes,
+                    sha256: attachment.sha256,
+                    created_at: attachment.created_at,
+                })
+                .collect()
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn copy_attachments(session_id: u64, dest_vault: String) -> Result<(), String> {
+    session::copy_attachments(session_id, Path::new(&dest_vault)).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn live_attachment_ids(session_id: u64) -> Result<Vec<String>, String> {
+    session::live_attachment_ids(session_id).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn sync_attachment_folder(
+    local_vault: String,
+    remote_attachments_dir: String,
+    live_ids: Vec<String>,
+) -> Result<(), String> {
+    session::sync_attachment_dirs(
+        Path::new(&local_vault),
+        Path::new(&remote_attachments_dir),
+        &live_ids,
+    )
+    .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn attachment_limit_file() -> u64 {
+    crate::core::attachments::MAX_FILE_BYTES
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn attachment_limit_vault() -> u64 {
+    crate::core::attachments::MAX_VAULT_BYTES
 }

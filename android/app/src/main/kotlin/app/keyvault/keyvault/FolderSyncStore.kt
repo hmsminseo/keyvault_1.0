@@ -72,6 +72,100 @@ class FolderSyncStore(private val resolver: ContentResolver) {
         writeFile(tree, dir, FolderSyncPolicy.MANIFEST_FILE, bytes)
     }
 
+    fun syncAttachments(tree: Uri, localDir: String, liveIds: List<String>) {
+        val dir = ensureSyncDir(tree)
+        val attachments = ensureAttachmentsDir(tree, dir)
+        val local = java.io.File(localDir)
+        if (!local.isDirectory) {
+            local.mkdirs()
+        }
+        for (id in liveIds) {
+            val name = "$id${FolderSyncPolicy.ATTACHMENT_EXT}"
+            val source = java.io.File(local, name)
+            if (!source.isFile) {
+                continue
+            }
+            if (findChild(tree, DocumentsContract.getDocumentId(attachments), name, directory = false) == null) {
+                writeFile(tree, attachments, name, source.readBytes())
+            }
+        }
+        for (name in listFiles(tree, attachments)) {
+            if (!name.endsWith(FolderSyncPolicy.ATTACHMENT_EXT)) {
+                continue
+            }
+            val id = name.removeSuffix(FolderSyncPolicy.ATTACHMENT_EXT)
+            if (!liveIds.contains(id)) {
+                findChild(tree, DocumentsContract.getDocumentId(attachments), name, directory = false)?.let {
+                    DocumentsContract.deleteDocument(resolver, it)
+                }
+            }
+        }
+    }
+
+    fun restoreAttachments(tree: Uri, localDir: String) {
+        val dir = restoreSyncDir(tree) ?: return
+        val attachments =
+            findChild(tree, DocumentsContract.getDocumentId(dir), FolderSyncPolicy.ATTACHMENTS_DIR, directory = true)
+                ?: return
+        val local = java.io.File(localDir)
+        local.mkdirs()
+        for (name in listFiles(tree, attachments)) {
+            if (!name.endsWith(FolderSyncPolicy.ATTACHMENT_EXT)) {
+                continue
+            }
+            val dest = java.io.File(local, name)
+            if (dest.isFile) {
+                continue
+            }
+            readFile(tree, attachments, name)?.let { dest.writeBytes(it) }
+        }
+    }
+
+    private fun restoreSyncDir(tree: Uri): Uri? {
+        val root = documentUri(tree)
+        val rootId = documentId(tree)
+        findChild(tree, rootId, FolderSyncPolicy.DIR_NAME, directory = true)?.let {
+            return it
+        }
+        return root
+    }
+
+    private fun ensureAttachmentsDir(tree: Uri, dir: Uri): Uri {
+        findChild(tree, DocumentsContract.getDocumentId(dir), FolderSyncPolicy.ATTACHMENTS_DIR, directory = true)?.let {
+            return it
+        }
+        return DocumentsContract.createDocument(
+            resolver,
+            dir,
+            Document.MIME_TYPE_DIR,
+            FolderSyncPolicy.ATTACHMENTS_DIR,
+        ) ?: throw FileNotFoundException("attachments")
+    }
+
+    private fun listFiles(tree: Uri, dir: Uri): List<String> {
+        val names = mutableListOf<String>()
+        val children =
+            DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(dir))
+        resolver.query(
+            children,
+            arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            val nameCol = cursor.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
+            val mimeCol = cursor.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
+            while (cursor.moveToNext()) {
+                val mime = cursor.getString(mimeCol) ?: ""
+                if (mime == Document.MIME_TYPE_DIR) {
+                    continue
+                }
+                cursor.getString(nameCol)?.let { names.add(it) }
+            }
+        }
+        return names
+    }
+
     fun readVault(tree: Uri): ByteArray? {
         val dir = ensureSyncDir(tree)
         return readFile(tree, dir, FolderSyncPolicy.VAULT_FILE)

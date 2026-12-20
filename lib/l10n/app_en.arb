@@ -441,7 +441,7 @@
   "attachmentsTitle": "Attachments",
   "expiryReminder": "Expires 12 Jan 2027",
   "expiryGeneric": "An item expires soon",
-  "travelMode": "Travel mode",
+  "travelMode": "Travel Mode",
   "travelSafe": "Safe for travel",
   "attachCaps": "10 MB per file · 100 MB total",
   "travelHonest": "Items that are not marked safe are removed from this phone. A copy on this phone, even encrypted, does not stop someone who forces the vault open.",
@@ -745,5 +745,59 @@
   "revealAction": "Reveal",
   "coverCopy": "Copy",
   "privacyHeading": "Privacy",
-  "syncOff": "Off"
+  "syncOff": "Off",
+  "expiryReminders": "Expiry reminders",
+  "expiryRemindersHelp": "A generic reminder when a card, ID, or note is close to its date. The notice never names the item.",
+  "expiryLeadTime": "Remind before",
+  "expiryLeadDays": "{days} days",
+  "@expiryLeadDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "expiresOn": "Expires {date}",
+  "@expiresOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "expiresInDays": "Expires in {days} days",
+  "@expiresInDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "expiresToday": "Expires today",
+  "expiredBadge": "Expired",
+  "expiringSoon": "Expiring soon",
+  "expiryDate": "Expiry date",
+  "expiryDateHint": "YYYY-MM-DD",
+  "clearExpiry": "Clear date",
+  "travelModeOn": "Travel Mode is on. Only items marked safe for travel are shown.",
+  "travelModeHelp": "Hides items that are not marked safe for travel. They stay encrypted in the vault.",
+  "travelModeConfirm": "Confirm to turn Travel Mode off",
+  "attachFile": "Attach file",
+  "attachmentUsage": "{used} / {limit} MB",
+  "@attachmentUsage": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "attachmentDelete": "Remove attachment",
+  "attachmentViewer": "Attachment",
+  "attachmentTooLarge": "That file is over the 10 MB limit.",
+  "attachmentVaultFull": "Attachments in this vault are at the 100 MB limit.",
+  "notifyExpiryTitle": "Keyvault",
+  "notifyExpiryBody": "You have items expiring soon in Keyvault"
 }

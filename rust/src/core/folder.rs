@@ -15,6 +15,7 @@ pub(crate) const SYNC_DIR_NAME: &str = "Keyvault";
 pub(crate) const VAULT_FILE: &str = "vault.keyvault";
 pub(crate) const MANIFEST_FILE: &str = "sync.manifest";
 pub(crate) const BACKUP_COPIES: u32 = 5;
+pub(crate) const ATTACHMENTS_DIR: &str = "attachments";
 
 pub(crate) fn is_keyvault_name(name: &str) -> bool {
     name.trim().eq_ignore_ascii_case(SYNC_DIR_NAME)
@@ -103,6 +104,16 @@ pub(crate) fn write_vault_with_backups(sync_dir: &Path, bytes: &[u8]) -> Result<
 
 pub(crate) fn write_manifest(sync_dir: &Path, bytes: &[u8]) -> Result<(), Error> {
     fs::write(sync_dir.join(MANIFEST_FILE), bytes).map_err(|_| Error::Io)
+}
+
+pub(crate) fn attachments_dir(sync_dir: &Path) -> PathBuf {
+    sync_dir.join(ATTACHMENTS_DIR)
+}
+
+pub(crate) fn ensure_attachments_dir(sync_dir: &Path) -> Result<PathBuf, Error> {
+    let dir = attachments_dir(sync_dir);
+    fs::create_dir_all(&dir).map_err(|_| Error::Io)?;
+    Ok(dir)
 }
 
 #[cfg(test)]

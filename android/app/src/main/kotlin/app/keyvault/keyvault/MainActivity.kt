@@ -26,6 +26,13 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     private var pendingFolderPick: MethodChannel.Result? = null
     private var pendingFolderCreatesChild = true
+    private var pendingNotifyPermission: MethodChannel.Result? = null
+    private val askNotify =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val pending = pendingNotifyPermission
+            pendingNotifyPermission = null
+            pending?.success(granted)
+        }
     private val folderStore by lazy { FolderSyncStore(contentResolver) }
     private val pickFolder =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -236,6 +243,35 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     result.success(null)
                 }
+                "syncAttachments" -> {
+                    val uri = call.argument<String>("uri")
+                    val localDir = call.argument<String>("localDir")
+                    val live = call.argument<List<String>>("liveIds") ?: emptyList()
+                    if (uri.isNullOrEmpty() || localDir.isNullOrEmpty()) {
+                        result.error("folder", "missing", null)
+                    } else {
+                        try {
+                            folderStore.syncAttachments(Uri.parse(uri), localDir, live)
+                            result.success(null)
+                        } catch (error: Exception) {
+                            result.error("folder", error.message, null)
+                        }
+                    }
+                }
+                "restoreAttachments" -> {
+                    val uri = call.argument<String>("uri")
+                    val localDir = call.argument<String>("localDir")
+                    if (uri.isNullOrEmpty() || localDir.isNullOrEmpty()) {
+                        result.error("folder", "missing", null)
+                    } else {
+                        try {
+                            folderStore.restoreAttachments(Uri.parse(uri), localDir)
+                            result.success(null)
+                        } catch (error: Exception) {
+                            result.error("folder", error.message, null)
+                        }
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -247,6 +283,35 @@ class MainActivity : FlutterFragmentActivity() {
                 "clock" -> result.success(clockSample())
                 "integrity" -> result.success(integritySample())
                 "keystore" -> result.success(keystoreLevel())
+                else -> result.notImplemented()
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "app.keyvault/reminders",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "requestPermission" -> {
+                    if (Build.VERSION.SDK_INT < 33) {
+                        result.success(true)
+                    } else if (
+                        checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        result.success(true)
+                    } else {
+                        pendingNotifyPermission = result
+                        askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+                "schedule" -> {
+                    val enabled = call.argument<Boolean>("enabled") ?: false
+                    val notify = call.argument<Boolean>("notify") ?: false
+                    val title = call.argument<String>("title") ?: "Keyvault"
+                    val body = call.argument<String>("body") ?: ""
+                    ExpiryReminderScheduler.save(this, enabled, notify, title, body)
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }

@@ -6,6 +6,8 @@ object FolderSyncPolicy {
     const val VAULT_FILE = "vault.keyvault"
     const val MANIFEST_FILE = "sync.manifest"
     const val BACKUP_COPIES = 5
+    const val ATTACHMENTS_DIR = "attachments"
+    const val ATTACHMENT_EXT = ".kvatt"
 
     fun isKeyvaultName(name: String): Boolean {
         return name.trim().equals(DIR_NAME, ignoreCase = true)

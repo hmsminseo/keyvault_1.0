@@ -45,6 +45,7 @@ void main() {
         favorite: false,
         auditExcluded: false,
         tags: const ['work'],
+        travelSafe: false,
         fields: const [
           FieldValue(key: 'title', value: 'Bank', sensitive: false),
           FieldValue(key: 'username', value: 'ada', sensitive: false),

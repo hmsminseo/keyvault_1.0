@@ -1244,7 +1244,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get expiryGeneric => 'An item expires soon';
 
   @override
-  String get travelMode => 'Travel mode';
+  String get travelMode => 'Travel Mode';
 
   @override
   String get travelSafe => 'Safe for travel';
@@ -1788,4 +1788,85 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncOff => 'Off';
+
+  @override
+  String get expiryReminders => 'Expiry reminders';
+
+  @override
+  String get expiryRemindersHelp =>
+      'A generic reminder when a card, ID, or note is close to its date. The notice never names the item.';
+
+  @override
+  String get expiryLeadTime => 'Remind before';
+
+  @override
+  String expiryLeadDays(int days) {
+    return '$days days';
+  }
+
+  @override
+  String expiresOn(String date) {
+    return 'Expires $date';
+  }
+
+  @override
+  String expiresInDays(int days) {
+    return 'Expires in $days days';
+  }
+
+  @override
+  String get expiresToday => 'Expires today';
+
+  @override
+  String get expiredBadge => 'Expired';
+
+  @override
+  String get expiringSoon => 'Expiring soon';
+
+  @override
+  String get expiryDate => 'Expiry date';
+
+  @override
+  String get expiryDateHint => 'YYYY-MM-DD';
+
+  @override
+  String get clearExpiry => 'Clear date';
+
+  @override
+  String get travelModeOn =>
+      'Travel Mode is on. Only items marked safe for travel are shown.';
+
+  @override
+  String get travelModeHelp =>
+      'Hides items that are not marked safe for travel. They stay encrypted in the vault.';
+
+  @override
+  String get travelModeConfirm => 'Confirm to turn Travel Mode off';
+
+  @override
+  String get attachFile => 'Attach file';
+
+  @override
+  String attachmentUsage(String used, String limit) {
+    return '$used / $limit MB';
+  }
+
+  @override
+  String get attachmentDelete => 'Remove attachment';
+
+  @override
+  String get attachmentViewer => 'Attachment';
+
+  @override
+  String get attachmentTooLarge => 'That file is over the 10 MB limit.';
+
+  @override
+  String get attachmentVaultFull =>
+      'Attachments in this vault are at the 100 MB limit.';
+
+  @override
+  String get notifyExpiryTitle => 'Keyvault';
+
+  @override
+  String get notifyExpiryBody => 'You have items expiring soon in Keyvault';
 }

@@ -455,8 +455,119 @@ int folderBackupCopies() =>
 String folderManifestName() =>
     RustLib.instance.api.crateApiVaultFolderManifestName();
 
+String folderAttachmentsDirName() =>
+    RustLib.instance.api.crateApiVaultFolderAttachmentsDirName();
+
+String ensureFolderAttachments({required String syncDir}) =>
+    RustLib.instance.api.crateApiVaultEnsureFolderAttachments(syncDir: syncDir);
+
 int minimumMasterLength() =>
     RustLib.instance.api.crateApiVaultMinimumMasterLength();
+
+bool travelModeEnabled({required BigInt sessionId}) =>
+    RustLib.instance.api.crateApiVaultTravelModeEnabled(sessionId: sessionId);
+
+void setTravelMode({required BigInt sessionId, required bool enabled}) =>
+    RustLib.instance.api.crateApiVaultSetTravelMode(
+      sessionId: sessionId,
+      enabled: enabled,
+    );
+
+void setTravelSafe({
+  required BigInt sessionId,
+  required String id,
+  required bool travelSafe,
+}) => RustLib.instance.api.crateApiVaultSetTravelSafe(
+  sessionId: sessionId,
+  id: id,
+  travelSafe: travelSafe,
+);
+
+List<ItemSummary> expiringItems({
+  required BigInt sessionId,
+  required PlatformInt64 nowMs,
+  required int leadDays,
+}) => RustLib.instance.api.crateApiVaultExpiringItems(
+  sessionId: sessionId,
+  nowMs: nowMs,
+  leadDays: leadDays,
+);
+
+ExpiryStatus expiryStatus({
+  required String expiresAt,
+  required PlatformInt64 nowMs,
+}) => RustLib.instance.api.crateApiVaultExpiryStatus(
+  expiresAt: expiresAt,
+  nowMs: nowMs,
+);
+
+AttachmentUsage attachmentUsage({required BigInt sessionId}) =>
+    RustLib.instance.api.crateApiVaultAttachmentUsage(sessionId: sessionId);
+
+AttachmentInfo addAttachment({
+  required BigInt sessionId,
+  required String itemId,
+  required String filename,
+  required List<int> bytes,
+}) => RustLib.instance.api.crateApiVaultAddAttachment(
+  sessionId: sessionId,
+  itemId: itemId,
+  filename: filename,
+  bytes: bytes,
+);
+
+void deleteAttachment({
+  required BigInt sessionId,
+  required String itemId,
+  required String attachmentId,
+}) => RustLib.instance.api.crateApiVaultDeleteAttachment(
+  sessionId: sessionId,
+  itemId: itemId,
+  attachmentId: attachmentId,
+);
+
+Uint8List readAttachment({
+  required BigInt sessionId,
+  required String itemId,
+  required String attachmentId,
+}) => RustLib.instance.api.crateApiVaultReadAttachment(
+  sessionId: sessionId,
+  itemId: itemId,
+  attachmentId: attachmentId,
+);
+
+List<AttachmentInfo> listAttachments({
+  required BigInt sessionId,
+  required String itemId,
+}) => RustLib.instance.api.crateApiVaultListAttachments(
+  sessionId: sessionId,
+  itemId: itemId,
+);
+
+void copyAttachments({required BigInt sessionId, required String destVault}) =>
+    RustLib.instance.api.crateApiVaultCopyAttachments(
+      sessionId: sessionId,
+      destVault: destVault,
+    );
+
+List<String> liveAttachmentIds({required BigInt sessionId}) =>
+    RustLib.instance.api.crateApiVaultLiveAttachmentIds(sessionId: sessionId);
+
+void syncAttachmentFolder({
+  required String localVault,
+  required String remoteAttachmentsDir,
+  required List<String> liveIds,
+}) => RustLib.instance.api.crateApiVaultSyncAttachmentFolder(
+  localVault: localVault,
+  remoteAttachmentsDir: remoteAttachmentsDir,
+  liveIds: liveIds,
+);
+
+BigInt attachmentLimitFile() =>
+    RustLib.instance.api.crateApiVaultAttachmentLimitFile();
+
+BigInt attachmentLimitVault() =>
+    RustLib.instance.api.crateApiVaultAttachmentLimitVault();
 
 class AppFill {
   /// `none`, `offers`, or `signer_changed`.
@@ -487,12 +598,70 @@ class AppFill {
           seenCert == other.seenCert;
 }
 
+class AttachmentInfo {
+  final String id;
+  final String filename;
+  final String mimeType;
+  final BigInt sizeBytes;
+  final String sha256;
+  final PlatformInt64 createdAt;
+
+  const AttachmentInfo({
+    required this.id,
+    required this.filename,
+    required this.mimeType,
+    required this.sizeBytes,
+    required this.sha256,
+    required this.createdAt,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      filename.hashCode ^
+      mimeType.hashCode ^
+      sizeBytes.hashCode ^
+      sha256.hashCode ^
+      createdAt.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AttachmentInfo &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          filename == other.filename &&
+          mimeType == other.mimeType &&
+          sizeBytes == other.sizeBytes &&
+          sha256 == other.sha256 &&
+          createdAt == other.createdAt;
+}
+
+class AttachmentUsage {
+  final BigInt usedBytes;
+  final BigInt limitBytes;
+
+  const AttachmentUsage({required this.usedBytes, required this.limitBytes});
+
+  @override
+  int get hashCode => usedBytes.hashCode ^ limitBytes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AttachmentUsage &&
+          runtimeType == other.runtimeType &&
+          usedBytes == other.usedBytes &&
+          limitBytes == other.limitBytes;
+}
+
 class AuditCounts {
   final int weak;
   final int reused;
   final int old;
   final int totp;
   final int excluded;
+  final int expiring;
 
   const AuditCounts({
     required this.weak,
@@ -500,6 +669,7 @@ class AuditCounts {
     required this.old,
     required this.totp,
     required this.excluded,
+    required this.expiring,
   });
 
   @override
@@ -508,7 +678,8 @@ class AuditCounts {
       reused.hashCode ^
       old.hashCode ^
       totp.hashCode ^
-      excluded.hashCode;
+      excluded.hashCode ^
+      expiring.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -519,7 +690,8 @@ class AuditCounts {
           reused == other.reused &&
           old == other.old &&
           totp == other.totp &&
-          excluded == other.excluded;
+          excluded == other.excluded &&
+          expiring == other.expiring;
 }
 
 class ContactSummary {
@@ -555,6 +727,31 @@ class ContactSummary {
           verified == other.verified &&
           hexGroups == other.hexGroups &&
           words == other.words;
+}
+
+class ExpiryStatus {
+  final String expiresAt;
+  final int daysRemaining;
+  final bool expired;
+
+  const ExpiryStatus({
+    required this.expiresAt,
+    required this.daysRemaining,
+    required this.expired,
+  });
+
+  @override
+  int get hashCode =>
+      expiresAt.hashCode ^ daysRemaining.hashCode ^ expired.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ExpiryStatus &&
+          runtimeType == other.runtimeType &&
+          expiresAt == other.expiresAt &&
+          daysRemaining == other.daysRemaining &&
+          expired == other.expired;
 }
 
 class FieldValue {
@@ -706,6 +903,9 @@ class ItemDetail {
   final List<FieldValue> fields;
   final BigInt revision;
   final PlatformInt64 modifiedMs;
+  final String? expiresAt;
+  final bool travelSafe;
+  final List<AttachmentInfo> attachments;
 
   const ItemDetail({
     required this.id,
@@ -716,6 +916,9 @@ class ItemDetail {
     required this.fields,
     required this.revision,
     required this.modifiedMs,
+    this.expiresAt,
+    required this.travelSafe,
+    required this.attachments,
   });
 
   @override
@@ -727,7 +930,10 @@ class ItemDetail {
       tags.hashCode ^
       fields.hashCode ^
       revision.hashCode ^
-      modifiedMs.hashCode;
+      modifiedMs.hashCode ^
+      expiresAt.hashCode ^
+      travelSafe.hashCode ^
+      attachments.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -741,7 +947,10 @@ class ItemDetail {
           tags == other.tags &&
           fields == other.fields &&
           revision == other.revision &&
-          modifiedMs == other.modifiedMs;
+          modifiedMs == other.modifiedMs &&
+          expiresAt == other.expiresAt &&
+          travelSafe == other.travelSafe &&
+          attachments == other.attachments;
 }
 
 class ItemInput {
@@ -751,6 +960,8 @@ class ItemInput {
   final bool auditExcluded;
   final List<String> tags;
   final List<FieldValue> fields;
+  final String? expiresAt;
+  final bool travelSafe;
 
   const ItemInput({
     this.id,
@@ -759,6 +970,8 @@ class ItemInput {
     required this.auditExcluded,
     required this.tags,
     required this.fields,
+    this.expiresAt,
+    required this.travelSafe,
   });
 
   @override
@@ -768,7 +981,9 @@ class ItemInput {
       favorite.hashCode ^
       auditExcluded.hashCode ^
       tags.hashCode ^
-      fields.hashCode;
+      fields.hashCode ^
+      expiresAt.hashCode ^
+      travelSafe.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -780,7 +995,9 @@ class ItemInput {
           favorite == other.favorite &&
           auditExcluded == other.auditExcluded &&
           tags == other.tags &&
-          fields == other.fields;
+          fields == other.fields &&
+          expiresAt == other.expiresAt &&
+          travelSafe == other.travelSafe;
 }
 
 class ItemSummary {
@@ -793,6 +1010,8 @@ class ItemSummary {
   final List<String> tags;
   final BigInt revision;
   final PlatformInt64 modifiedMs;
+  final String? expiresAt;
+  final bool travelSafe;
 
   const ItemSummary({
     required this.id,
@@ -804,6 +1023,8 @@ class ItemSummary {
     required this.tags,
     required this.revision,
     required this.modifiedMs,
+    this.expiresAt,
+    required this.travelSafe,
   });
 
   @override
@@ -816,7 +1037,9 @@ class ItemSummary {
       hasTotp.hashCode ^
       tags.hashCode ^
       revision.hashCode ^
-      modifiedMs.hashCode;
+      modifiedMs.hashCode ^
+      expiresAt.hashCode ^
+      travelSafe.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -831,7 +1054,9 @@ class ItemSummary {
           hasTotp == other.hasTotp &&
           tags == other.tags &&
           revision == other.revision &&
-          modifiedMs == other.modifiedMs;
+          modifiedMs == other.modifiedMs &&
+          expiresAt == other.expiresAt &&
+          travelSafe == other.travelSafe;
 }
 
 class PasswordHistoryEntry {

@@ -31,6 +31,7 @@ blake3 = "=1.5.5"
 qrcode = "=0.14.1"
 rqrr = "=0.11.0"
 sha1 = { version = "=0.10.6", features = ["std"] }
+sha2 = { version = "=0.11.3", default-features = false }
 ureq = { version = "=2.12.1", default-features = false, features = ["tls"] }
 
 [features]

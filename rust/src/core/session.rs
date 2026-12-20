@@ -13,9 +13,11 @@ use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroize;
 
+use super::attachments::{self, AttachmentView};
 use super::autofill::{self, FillDecision, SaveRequest};
 use super::crypto::{KdfParams, VaultKey};
 use super::error::Error;
+use super::expiry;
 use super::format::{self, OpenedVault};
 use super::hibp;
 use super::history::{self, HistoryEntry};
@@ -29,6 +31,7 @@ struct SessionInner {
     path: PathBuf,
     opened: OpenedVault,
     pending_import: Option<ParsedImport>,
+    travel_mode: bool,
 }
 
 impl Drop for SessionInner {
@@ -424,6 +427,9 @@ pub(crate) fn audit_items(
 ) -> Result<Vec<ItemRow>, Error> {
     let map = sessions();
     let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    if kind == "expiring" {
+        return Ok(session.opened.body.expiring_rows(now_ms, max_age_days));
+    }
     let ids = session.opened.body.audit_ids(kind, now_ms, max_age_days);
     Ok(session
         .opened
@@ -442,13 +448,26 @@ pub(crate) fn delete_item(id: u64, item_id: &str, now_ms: i64) -> Result<(), Err
 }
 
 pub(crate) fn export_vault(id: u64, dest: &Path) -> Result<(), Error> {
-    let map = sessions();
-    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
     if same_path(&session.path, dest) {
         return Err(Error::InvalidInput);
     }
-    let bytes = format::seal(&session.opened)?;
-    write_private_atomic(dest, &bytes)
+    let bytes = if session.travel_mode {
+        let visible = session.opened.body.clone();
+        merge_hidden_from_disk(session)?;
+        let sealed = format::seal(&session.opened);
+        session.opened.body = visible;
+        sealed?
+    } else {
+        format::seal(&session.opened)?
+    };
+    write_private_atomic(dest, &bytes)?;
+    let ids = live_ids_for_cleanup(session)?;
+    for attachment_id in ids {
+        attachments::copy_blob(&session.path, dest, &attachment_id)?;
+    }
+    Ok(())
 }
 
 pub(crate) fn import_vault(src: &Path, dest: &Path, password: SecretString) -> Result<(), Error> {
@@ -475,8 +494,18 @@ pub(crate) fn restore_backup(src: &Path, dest: &Path, password: SecretString) ->
     drop(opened);
     drop_sessions_at(dest);
     write_private_atomic(dest, &bytes)?;
+    copy_restore_attachments(src, dest)?;
     clear_lockout(dest)?;
     Ok(())
+}
+
+fn copy_restore_attachments(src: &Path, dest: &Path) -> Result<(), Error> {
+    let src_dir = attachments::vault_dir(src);
+    if !src_dir.is_dir() {
+        return Ok(());
+    }
+    let ids = attachments::list_blob_ids(&src_dir)?;
+    attachments::sync_dirs(&src_dir, &attachments::vault_dir(dest), &ids)
 }
 
 pub(crate) struct SharingCard {
@@ -633,6 +662,8 @@ pub(crate) fn import_share(id: u64, blob: &[u8], now_ms: i64) -> Result<String, 
         favorite: false,
         tags: Vec::new(),
         audit_excluded: false,
+        expires_at: None,
+        travel_safe: false,
         fields: opened
             .fields
             .into_iter()
@@ -770,14 +801,224 @@ fn insert(path: &Path, opened: OpenedVault) -> u64 {
             path: path.to_path_buf(),
             opened,
             pending_import: None,
+            travel_mode: false,
         },
     );
     id
 }
 
-fn persist(session: &SessionInner) -> Result<(), Error> {
-    let bytes = format::seal(&session.opened)?;
-    FileVaultStore::new(&session.path).write_sealed(&bytes)
+fn persist(session: &mut SessionInner) -> Result<(), Error> {
+    if session.travel_mode {
+        let visible = session.opened.body.clone();
+        merge_hidden_from_disk(session)?;
+        let sealed = format::seal(&session.opened);
+        session.opened.body = visible;
+        let bytes = sealed?;
+        FileVaultStore::new(&session.path).write_sealed(&bytes)?;
+    } else {
+        let bytes = format::seal(&session.opened)?;
+        FileVaultStore::new(&session.path).write_sealed(&bytes)?;
+    }
+    attachments::remove_orphans(&session.path, &live_ids_for_cleanup(session)?)?;
+    Ok(())
+}
+
+fn merge_hidden_from_disk(session: &mut SessionInner) -> Result<(), Error> {
+    let Some(bytes) = FileVaultStore::new(&session.path).read_sealed()? else {
+        return Ok(());
+    };
+    let mut disk = format::unlock_with_key(&bytes, &session.opened.key)?;
+    session.opened.body.merge_hidden_from(&disk.body);
+    vault::wipe_secrets(&mut disk.body);
+    Ok(())
+}
+
+fn live_ids_for_cleanup(session: &SessionInner) -> Result<Vec<String>, Error> {
+    if !session.travel_mode {
+        return Ok(session.opened.body.live_attachment_ids());
+    }
+    let Some(bytes) = FileVaultStore::new(&session.path).read_sealed()? else {
+        return Ok(session.opened.body.live_attachment_ids());
+    };
+    let mut disk = format::unlock_with_key(&bytes, &session.opened.key)?;
+    let ids = disk.body.live_attachment_ids();
+    vault::wipe_secrets(&mut disk.body);
+    Ok(ids)
+}
+
+pub(crate) fn travel_mode(id: u64) -> Result<bool, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    Ok(session.travel_mode)
+}
+
+pub(crate) fn set_travel_mode(id: u64, enabled: bool) -> Result<(), Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    if session.travel_mode == enabled {
+        return Ok(());
+    }
+    if enabled {
+        persist(session)?;
+        session.travel_mode = true;
+        session.opened.body.hide_unless_travel_safe();
+        return Ok(());
+    }
+    let Some(bytes) = FileVaultStore::new(&session.path).read_sealed()? else {
+        return Err(Error::NotFound);
+    };
+    let opened = format::unlock_with_key(&bytes, &session.opened.key)?;
+    vault::wipe_secrets(&mut session.opened.body);
+    session.opened = opened;
+    session.travel_mode = false;
+    Ok(())
+}
+
+pub(crate) fn set_travel_safe(
+    id: u64,
+    item_id: &str,
+    travel_safe: bool,
+    now_ms: i64,
+) -> Result<(), Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    session
+        .opened
+        .body
+        .set_travel_safe(item_id, travel_safe, now_ms)?;
+    persist(session)?;
+    if session.travel_mode {
+        session.opened.body.hide_unless_travel_safe();
+    }
+    Ok(())
+}
+
+pub(crate) fn expiring_items(id: u64, now_ms: i64, lead_days: u32) -> Result<Vec<ItemRow>, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    Ok(session.opened.body.expiring_rows(now_ms, lead_days))
+}
+
+pub(crate) fn expiry_days(expires_at: &str, now_ms: i64) -> Result<i32, Error> {
+    expiry::days_remaining(expires_at, now_ms)
+}
+
+pub(crate) fn attachment_usage(id: u64) -> Result<(u64, u64), Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let used = if session.travel_mode {
+        let Some(bytes) = FileVaultStore::new(&session.path).read_sealed()? else {
+            return Ok((0, attachments::MAX_VAULT_BYTES));
+        };
+        let mut disk = format::unlock_with_key(&bytes, &session.opened.key)?;
+        let used = disk.body.attachment_bytes_used();
+        vault::wipe_secrets(&mut disk.body);
+        used
+    } else {
+        session.opened.body.attachment_bytes_used()
+    };
+    Ok((used, attachments::MAX_VAULT_BYTES))
+}
+
+pub(crate) fn add_attachment(
+    id: u64,
+    item_id: &str,
+    filename: &str,
+    bytes: &[u8],
+    now_ms: i64,
+) -> Result<AttachmentView, Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let used = attachment_usage_locked(session)?;
+    let record = attachments::seal_blob(
+        &session.path,
+        &session.opened.key,
+        filename,
+        bytes,
+        now_ms,
+        used,
+    )?;
+    let view = record.view();
+    if let Err(error) = session.opened.body.push_attachment(item_id, record, now_ms) {
+        let _ = attachments::delete_blob(&session.path, &view.id);
+        return Err(error);
+    }
+    persist(session)?;
+    Ok(view)
+}
+
+fn attachment_usage_locked(session: &SessionInner) -> Result<u64, Error> {
+    if !session.travel_mode {
+        return Ok(session.opened.body.attachment_bytes_used());
+    }
+    let Some(bytes) = FileVaultStore::new(&session.path).read_sealed()? else {
+        return Ok(session.opened.body.attachment_bytes_used());
+    };
+    let mut disk = format::unlock_with_key(&bytes, &session.opened.key)?;
+    let used = disk.body.attachment_bytes_used();
+    vault::wipe_secrets(&mut disk.body);
+    Ok(used)
+}
+
+pub(crate) fn delete_attachment(
+    id: u64,
+    item_id: &str,
+    attachment_id: &str,
+    now_ms: i64,
+) -> Result<(), Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    session
+        .opened
+        .body
+        .remove_attachment(item_id, attachment_id, now_ms)?;
+    persist(session)?;
+    attachments::delete_blob(&session.path, attachment_id)?;
+    Ok(())
+}
+
+pub(crate) fn read_attachment(
+    id: u64,
+    item_id: &str,
+    attachment_id: &str,
+) -> Result<Vec<u8>, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let record = session
+        .opened
+        .body
+        .attachment_record(item_id, attachment_id)?;
+    attachments::open_blob(&session.path, &session.opened.key, &record)
+}
+
+pub(crate) fn list_attachments(id: u64, item_id: &str) -> Result<Vec<AttachmentView>, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    Ok(session.opened.body.get(item_id)?.attachments)
+}
+
+pub(crate) fn live_attachment_ids(id: u64) -> Result<Vec<String>, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    live_ids_for_cleanup(session)
+}
+
+pub(crate) fn copy_attachments(id: u64, dest_vault: &Path) -> Result<(), Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let ids = live_ids_for_cleanup(session)?;
+    for attachment_id in ids {
+        attachments::copy_blob(&session.path, dest_vault, &attachment_id)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn sync_attachment_dirs(
+    local_vault: &Path,
+    remote_dir: &Path,
+    live: &[String],
+) -> Result<(), Error> {
+    attachments::sync_dirs(&attachments::vault_dir(local_vault), remote_dir, live)
 }
 
 fn drop_sessions_at(path: &Path) {

@@ -48,3 +48,25 @@ Future<Uint8List?> findFolderRestore(String uri) {
 Future<void> releaseSyncFolder(String uri) {
   return folderChannel.invokeMethod<void>('release', {'uri': uri});
 }
+
+Future<void> syncFolderAttachments({
+  required String uri,
+  required String localDir,
+  required List<String> liveIds,
+}) {
+  return folderChannel.invokeMethod<void>('syncAttachments', {
+    'uri': uri,
+    'localDir': localDir,
+    'liveIds': liveIds,
+  });
+}
+
+Future<void> restoreFolderAttachments({
+  required String uri,
+  required String localDir,
+}) {
+  return folderChannel.invokeMethod<void>('restoreAttachments', {
+    'uri': uri,
+    'localDir': localDir,
+  });
+}

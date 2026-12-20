@@ -1732,4 +1732,82 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get syncOff => '꺼짐';
+
+  @override
+  String get expiryReminders => '만료 알림';
+
+  @override
+  String get expiryRemindersHelp =>
+      '카드, 신분증, 메모의 날짜가 가까워지면 일반 알림을 보냅니다. 알림에는 항목 이름이 나오지 않습니다.';
+
+  @override
+  String get expiryLeadTime => '미리 알림';
+
+  @override
+  String expiryLeadDays(int days) {
+    return '$days일';
+  }
+
+  @override
+  String expiresOn(String date) {
+    return '$date에 만료';
+  }
+
+  @override
+  String expiresInDays(int days) {
+    return '$days일 후 만료';
+  }
+
+  @override
+  String get expiresToday => '오늘 만료';
+
+  @override
+  String get expiredBadge => '만료됨';
+
+  @override
+  String get expiringSoon => '곧 만료';
+
+  @override
+  String get expiryDate => '만료일';
+
+  @override
+  String get expiryDateHint => 'YYYY-MM-DD';
+
+  @override
+  String get clearExpiry => '날짜 지우기';
+
+  @override
+  String get travelModeOn => '여행 모드가 켜져 있습니다. 여행에 안전하다고 표시한 항목만 보입니다.';
+
+  @override
+  String get travelModeHelp => '여행에 안전하지 않은 항목을 숨깁니다. 항목은 보관함에 암호화된 채로 남습니다.';
+
+  @override
+  String get travelModeConfirm => '여행 모드를 끄려면 확인하세요';
+
+  @override
+  String get attachFile => '파일 첨부';
+
+  @override
+  String attachmentUsage(String used, String limit) {
+    return '$used / $limit MB';
+  }
+
+  @override
+  String get attachmentDelete => '첨부 삭제';
+
+  @override
+  String get attachmentViewer => '첨부 파일';
+
+  @override
+  String get attachmentTooLarge => '파일이 10 MB 제한을 넘습니다.';
+
+  @override
+  String get attachmentVaultFull => '이 보관함의 첨부 용량이 100 MB에 도달했습니다.';
+
+  @override
+  String get notifyExpiryTitle => 'Keyvault';
+
+  @override
+  String get notifyExpiryBody => 'Keyvault에 곧 만료되는 항목이 있습니다';
 }

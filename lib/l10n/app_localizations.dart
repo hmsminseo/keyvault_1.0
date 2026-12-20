@@ -2408,7 +2408,7 @@ abstract class AppLocalizations {
   /// No description provided for @travelMode.
   ///
   /// In en, this message translates to:
-  /// **'Travel mode'**
+  /// **'Travel Mode'**
   String get travelMode;
 
   /// No description provided for @travelSafe.
@@ -3370,6 +3370,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Off'**
   String get syncOff;
+
+  /// No description provided for @expiryReminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry reminders'**
+  String get expiryReminders;
+
+  /// No description provided for @expiryRemindersHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'A generic reminder when a card, ID, or note is close to its date. The notice never names the item.'**
+  String get expiryRemindersHelp;
+
+  /// No description provided for @expiryLeadTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind before'**
+  String get expiryLeadTime;
+
+  /// No description provided for @expiryLeadDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days'**
+  String expiryLeadDays(int days);
+
+  /// No description provided for @expiresOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {date}'**
+  String expiresOn(String date);
+
+  /// No description provided for @expiresInDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires in {days} days'**
+  String expiresInDays(int days);
+
+  /// No description provided for @expiresToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires today'**
+  String get expiresToday;
+
+  /// No description provided for @expiredBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get expiredBadge;
+
+  /// No description provided for @expiringSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiring soon'**
+  String get expiringSoon;
+
+  /// No description provided for @expiryDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry date'**
+  String get expiryDate;
+
+  /// No description provided for @expiryDateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'YYYY-MM-DD'**
+  String get expiryDateHint;
+
+  /// No description provided for @clearExpiry.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear date'**
+  String get clearExpiry;
+
+  /// No description provided for @travelModeOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Travel Mode is on. Only items marked safe for travel are shown.'**
+  String get travelModeOn;
+
+  /// No description provided for @travelModeHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Hides items that are not marked safe for travel. They stay encrypted in the vault.'**
+  String get travelModeHelp;
+
+  /// No description provided for @travelModeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm to turn Travel Mode off'**
+  String get travelModeConfirm;
+
+  /// No description provided for @attachFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach file'**
+  String get attachFile;
+
+  /// No description provided for @attachmentUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} / {limit} MB'**
+  String attachmentUsage(String used, String limit);
+
+  /// No description provided for @attachmentDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove attachment'**
+  String get attachmentDelete;
+
+  /// No description provided for @attachmentViewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachment'**
+  String get attachmentViewer;
+
+  /// No description provided for @attachmentTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'That file is over the 10 MB limit.'**
+  String get attachmentTooLarge;
+
+  /// No description provided for @attachmentVaultFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments in this vault are at the 100 MB limit.'**
+  String get attachmentVaultFull;
+
+  /// No description provided for @notifyExpiryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyvault'**
+  String get notifyExpiryTitle;
+
+  /// No description provided for @notifyExpiryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You have items expiring soon in Keyvault'**
+  String get notifyExpiryBody;
 }
 
 class _AppLocalizationsDelegate

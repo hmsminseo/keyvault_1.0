@@ -109,6 +109,41 @@ abstract class VaultCore {
   rust.ImportResultView commitImport(BigInt sessionId, bool updateDuplicates);
 
   bool deleteExportFile(String path);
+
+  bool travelModeEnabled(BigInt sessionId);
+
+  void setTravelMode(BigInt sessionId, bool enabled);
+
+  void setTravelSafe(BigInt sessionId, String id, bool travelSafe);
+
+  List<rust.ItemSummary> expiringItems(
+    BigInt sessionId,
+    int nowMs,
+    int leadDays,
+  );
+
+  rust.ExpiryStatus expiryStatus(String expiresAt, int nowMs);
+
+  rust.AttachmentUsage attachmentUsage(BigInt sessionId);
+
+  rust.AttachmentInfo addAttachment(
+    BigInt sessionId,
+    String itemId,
+    String filename,
+    Uint8List bytes,
+  );
+
+  void deleteAttachment(BigInt sessionId, String itemId, String attachmentId);
+
+  Uint8List readAttachment(
+    BigInt sessionId,
+    String itemId,
+    String attachmentId,
+  );
+
+  List<String> liveAttachmentIds(BigInt sessionId);
+
+  void copyAttachments(BigInt sessionId, String destVault);
 }
 
 class RustVaultCore implements VaultCore {
@@ -364,6 +399,90 @@ class RustVaultCore implements VaultCore {
 
   @override
   bool deleteExportFile(String path) => rust.deleteExportFile(path: path);
+
+  @override
+  bool travelModeEnabled(BigInt sessionId) =>
+      rust.travelModeEnabled(sessionId: sessionId);
+
+  @override
+  void setTravelMode(BigInt sessionId, bool enabled) {
+    rust.setTravelMode(sessionId: sessionId, enabled: enabled);
+  }
+
+  @override
+  void setTravelSafe(BigInt sessionId, String id, bool travelSafe) {
+    rust.setTravelSafe(sessionId: sessionId, id: id, travelSafe: travelSafe);
+  }
+
+  @override
+  List<rust.ItemSummary> expiringItems(
+    BigInt sessionId,
+    int nowMs,
+    int leadDays,
+  ) {
+    return rust.expiringItems(
+      sessionId: sessionId,
+      nowMs: nowMs,
+      leadDays: leadDays,
+    );
+  }
+
+  @override
+  rust.ExpiryStatus expiryStatus(String expiresAt, int nowMs) {
+    return rust.expiryStatus(expiresAt: expiresAt, nowMs: nowMs);
+  }
+
+  @override
+  rust.AttachmentUsage attachmentUsage(BigInt sessionId) {
+    return rust.attachmentUsage(sessionId: sessionId);
+  }
+
+  @override
+  rust.AttachmentInfo addAttachment(
+    BigInt sessionId,
+    String itemId,
+    String filename,
+    Uint8List bytes,
+  ) {
+    return rust.addAttachment(
+      sessionId: sessionId,
+      itemId: itemId,
+      filename: filename,
+      bytes: bytes,
+    );
+  }
+
+  @override
+  void deleteAttachment(BigInt sessionId, String itemId, String attachmentId) {
+    rust.deleteAttachment(
+      sessionId: sessionId,
+      itemId: itemId,
+      attachmentId: attachmentId,
+    );
+  }
+
+  @override
+  Uint8List readAttachment(
+    BigInt sessionId,
+    String itemId,
+    String attachmentId,
+  ) {
+    return rust.readAttachment(
+      sessionId: sessionId,
+      itemId: itemId,
+      attachmentId: attachmentId,
+    );
+  }
+
+  @override
+  List<String> liveAttachmentIds(BigInt sessionId) {
+    return rust.liveAttachmentIds(sessionId: sessionId);
+  }
+
+  @override
+  void copyAttachments(BigInt sessionId, String destVault) {
+    rust.copyAttachments(sessionId: sessionId, destVault: destVault);
+  }
 }
 
 String errorToken(Object error) {

@@ -28,6 +28,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AppFill dco_decode_app_fill(dynamic raw);
 
   @protected
+  AttachmentInfo dco_decode_attachment_info(dynamic raw);
+
+  @protected
+  AttachmentUsage dco_decode_attachment_usage(dynamic raw);
+
+  @protected
   AuditCounts dco_decode_audit_counts(dynamic raw);
 
   @protected
@@ -43,6 +49,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ContactSummary dco_decode_contact_summary(dynamic raw);
 
   @protected
+  ExpiryStatus dco_decode_expiry_status(dynamic raw);
+
+  @protected
   FieldValue dco_decode_field_value(dynamic raw);
 
   @protected
@@ -50,6 +59,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FillLookup dco_decode_fill_lookup(dynamic raw);
+
+  @protected
+  int dco_decode_i_32(dynamic raw);
 
   @protected
   PlatformInt64 dco_decode_i_64(dynamic raw);
@@ -71,6 +83,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<AttachmentInfo> dco_decode_list_attachment_info(dynamic raw);
 
   @protected
   List<bool> dco_decode_list_bool(dynamic raw);
@@ -144,6 +159,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AppFill sse_decode_app_fill(SseDeserializer deserializer);
 
   @protected
+  AttachmentInfo sse_decode_attachment_info(SseDeserializer deserializer);
+
+  @protected
+  AttachmentUsage sse_decode_attachment_usage(SseDeserializer deserializer);
+
+  @protected
   AuditCounts sse_decode_audit_counts(SseDeserializer deserializer);
 
   @protected
@@ -161,6 +182,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ContactSummary sse_decode_contact_summary(SseDeserializer deserializer);
 
   @protected
+  ExpiryStatus sse_decode_expiry_status(SseDeserializer deserializer);
+
+  @protected
   FieldValue sse_decode_field_value(SseDeserializer deserializer);
 
   @protected
@@ -168,6 +192,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FillLookup sse_decode_fill_lookup(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
@@ -191,6 +218,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<AttachmentInfo> sse_decode_list_attachment_info(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<bool> sse_decode_list_bool(SseDeserializer deserializer);
@@ -262,13 +294,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_decode_unit(SseDeserializer deserializer);
 
   @protected
-  int sse_decode_i_32(SseDeserializer deserializer);
-
-  @protected
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
   void sse_encode_app_fill(AppFill self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_attachment_info(
+    AttachmentInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_attachment_usage(
+    AttachmentUsage self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_audit_counts(AuditCounts self, SseSerializer serializer);
@@ -295,6 +336,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_expiry_status(ExpiryStatus self, SseSerializer serializer);
+
+  @protected
   void sse_encode_field_value(FieldValue self, SseSerializer serializer);
 
   @protected
@@ -305,6 +349,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_fill_lookup(FillLookup self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
@@ -332,6 +379,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_attachment_info(
+    List<AttachmentInfo> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_bool(List<bool> self, SseSerializer serializer);
@@ -419,9 +472,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer);
 }
 
 // Section: wire_class
