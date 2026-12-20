@@ -73,8 +73,15 @@ flutter:
     - family: KeyvaultSans
       fonts:
         - asset: assets/fonts/Pretendard-Regular.otf
+        - asset: assets/fonts/Pretendard-SemiBold.otf
+          weight: 600
         - asset: assets/fonts/Pretendard-Bold.otf
           weight: 700
+    - family: KeyvaultMono
+      fonts:
+        - asset: assets/fonts/NotoSansMono-Regular.ttf
+        - asset: assets/fonts/NotoSansMono-SemiBold.ttf
+          weight: 600
 
   # To add assets to your application, add an assets section, like this:
   # assets:

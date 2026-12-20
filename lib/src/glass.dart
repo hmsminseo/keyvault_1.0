@@ -78,8 +78,8 @@ const GlassPalette kDarkGlass = GlassPalette(
   onSurfaceVariant: Color(0xFFC8C8C8),
   // Neutral light fill. A blue primary reads as a tinted navy button.
   primary: Color(0xFFE8E8E8),
-  rimLight: Color(0xD9FFFFFF),
-  rimShade: Color(0x66FFFFFF),
+  rimLight: Color(0x42FFFFFF),
+  rimShade: Color(0x1FFFFFFF),
   sheen: Color(0x1AFFFFFF),
   shadows: [
     BoxShadow(color: Color(0x59000000), blurRadius: 22, offset: Offset(0, 10)),
@@ -95,11 +95,11 @@ const GlassPalette kLightGlass = GlassPalette(
   tint: kGlassTintLight,
   backdrop: [Color(0xFFFFFFFF), Color(0xFFF7F8FB), Color(0xFFF4F6FA)],
   onSurface: Color(0xFF12141C),
-  onSurfaceVariant: Color(0xFF3A3A3A),
+  onSurfaceVariant: Color(0xFF44474F),
   // Neutral ink on white glass. Not navy, and not a green seed.
   primary: Color(0xFF1A1A1A),
   rimLight: Color(0xFFFFFFFF),
-  rimShade: Color(0xFFE3E6EC),
+  rimShade: Color(0x1712141C),
   sheen: Color(0x18FFFFFF),
   shadows: [
     BoxShadow(color: Color(0x28000000), blurRadius: 18, offset: Offset(0, 8)),
@@ -142,7 +142,7 @@ bool vaultReduced(BuildContext context) {
 
 Color glassSurfaceColor(Color tint, {Brightness brightness = Brightness.dark}) {
   if (brightness == Brightness.light) {
-    return tint.withValues(alpha: kGlassLightTintOpacity);
+    return const Color(0xFFFFFFFF);
   }
   return tint.withValues(alpha: kGlassTintOpacity);
 }

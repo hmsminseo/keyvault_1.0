@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Edge-to-edge bars. The status bar stays transparent so the page colour
@@ -23,78 +24,70 @@ SystemUiOverlayStyle keyvaultStatusBar(Brightness brightness) {
 
 ThemeData keyvaultTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
-  final scheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF2F6FED),
-    brightness: brightness,
-  );
-  const surfaceDark = Color(0xFF000000);
-  final surface = dark ? surfaceDark : const Color(0xFFF5F7FB);
-  final primary = dark ? const Color(0xFFE8E8E8) : const Color(0xFF1A1A1A);
-  final neutral = dark
-      ? scheme.copyWith(
-          primary: primary,
-          onPrimary: Colors.black,
-          surface: surfaceDark,
-          surfaceTint: Colors.transparent,
-          surfaceDim: surfaceDark,
-          surfaceBright: const Color(0xFF1A1A1A),
-          surfaceContainerLowest: surfaceDark,
-          surfaceContainerLow: const Color(0xFF0A0A0A),
-          surfaceContainer: const Color(0xFF121212),
-          surfaceContainerHigh: const Color(0xFF1A1A1A),
-          surfaceContainerHighest: const Color(0xFF242424),
-          onSurface: Colors.white,
-          onSurfaceVariant: const Color(0xFFC8C8C8),
-          outline: const Color(0xFF8A8A8A),
-          outlineVariant: const Color(0xFF3A3A3A),
-          secondary: const Color(0xFFC8C8C8),
-          onSecondary: Colors.black,
-          secondaryContainer: const Color(0xFF242424),
-          onSecondaryContainer: Colors.white,
-          tertiary: const Color(0xFFC8C8C8),
-          onTertiary: Colors.black,
-          tertiaryContainer: const Color(0xFF242424),
-          onTertiaryContainer: Colors.white,
-          inverseSurface: Colors.white,
-          onInverseSurface: Colors.black,
-        )
-      : scheme.copyWith(
-          primary: primary,
-          onPrimary: Colors.white,
-          surface: surface,
-          surfaceContainer: const Color(0xFFFFFFFF),
-          secondary: const Color(0xFF3A3A3A),
-          tertiary: const Color(0xFF3A3A3A),
-        );
+  final scheme = kvColorScheme(brightness);
+  final surface = scheme.surface;
+  final primary = scheme.primary;
   return ThemeData(
     useMaterial3: true,
-    colorScheme: neutral,
+    brightness: brightness,
+    colorScheme: scheme,
     scaffoldBackgroundColor: surface,
     fontFamily: 'KeyvaultSans',
+    textTheme: kvTextTheme(scheme.onSurface, scheme.onSurfaceVariant),
     visualDensity: VisualDensity.standard,
+    extensions: [dark ? KvStatus.dark : KvStatus.light],
     appBarTheme: AppBarTheme(
-      backgroundColor: dark ? surfaceDark : null,
-      foregroundColor: dark ? Colors.white : null,
+      backgroundColor: surface,
+      foregroundColor: scheme.onSurface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
+      centerTitle: false,
+      titleTextStyle: kvTextTheme(
+        scheme.onSurface,
+        scheme.onSurfaceVariant,
+      ).titleLarge,
       systemOverlayStyle: keyvaultStatusBar(brightness),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: dark ? const Color(0xFF141414) : null,
+      backgroundColor: dark
+          ? KvColors.darkSurfaceHigh
+          : KvColors.lightSurfaceHigh,
       surfaceTintColor: Colors.transparent,
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: primary,
-      foregroundColor: dark ? Colors.black : Colors.white,
+      foregroundColor: scheme.onPrimary,
       elevation: 6,
     ),
     filledButtonTheme: _neutralButtons(dark: dark),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: dark ? Colors.white : const Color(0xFF1A1A1A),
-        side: BorderSide(
-          color: dark ? const Color(0xFF8A8A8A) : const Color(0xFF1A1A1A),
-        ),
+        foregroundColor: scheme.onSurface,
+        side: BorderSide(color: scheme.outline),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: dark ? KvColors.darkSurfaceHigh : KvColors.lightSurfaceHigh,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: scheme.outline),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: scheme.outline),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: scheme.primary, width: 1.5),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: scheme.inverseSurface,
+      contentTextStyle: TextStyle(
+        fontFamily: 'KeyvaultSans',
+        color: scheme.onInverseSurface,
       ),
     ),
   );
@@ -122,45 +115,8 @@ ThemeData liquidGlassTheme({
 }) {
   final palette = glassPalette(brightness);
   final dark = brightness == Brightness.dark;
-  final seeded = ColorScheme.fromSeed(
-    seedColor: dark ? const Color(0xFF9E9E9E) : palette.primary,
-    brightness: brightness,
-  );
-  final scheme = seeded.copyWith(
-    primary: palette.primary,
-    onPrimary: dark ? Colors.black : Colors.white,
-    surface: Colors.transparent,
-    surfaceTint: Colors.transparent,
-    surfaceDim: dark ? Colors.black : seeded.surfaceDim,
-    surfaceBright: dark ? const Color(0xFF1A1A1A) : seeded.surfaceBright,
-    surfaceContainerLowest: dark ? Colors.black : seeded.surfaceContainerLowest,
-    surfaceContainerLow: dark
-        ? const Color(0xFF0A0A0A)
-        : seeded.surfaceContainerLow,
-    surfaceContainer: dark ? const Color(0xFF121212) : palette.tint,
-    surfaceContainerHigh: dark
-        ? const Color(0xFF141414)
-        : const Color(0xFFF4F6FA),
-    surfaceContainerHighest: dark
-        ? const Color(0xFF1A1A1A)
-        : const Color(0xFFF4F6FA),
-    onSurface: palette.onSurface,
-    onSurfaceVariant: palette.onSurfaceVariant,
-    outline: dark ? const Color(0xFF8A8A8A) : seeded.outline,
-    outlineVariant: dark ? const Color(0xFF3A3A3A) : seeded.outlineVariant,
-    secondary: dark ? const Color(0xFFC8C8C8) : seeded.secondary,
-    onSecondary: dark ? Colors.black : seeded.onSecondary,
-    secondaryContainer: dark
-        ? const Color(0xFF242424)
-        : seeded.secondaryContainer,
-    onSecondaryContainer: dark ? Colors.white : seeded.onSecondaryContainer,
-    tertiary: dark ? const Color(0xFFC8C8C8) : seeded.tertiary,
-    onTertiary: dark ? Colors.black : seeded.onTertiary,
-    tertiaryContainer: dark
-        ? const Color(0xFF242424)
-        : seeded.tertiaryContainer,
-    onTertiaryContainer: dark ? Colors.white : seeded.onTertiaryContainer,
-  );
+  final base = kvColorScheme(brightness);
+  final scheme = base.copyWith(surface: Colors.transparent);
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
@@ -168,10 +124,16 @@ ThemeData liquidGlassTheme({
     scaffoldBackgroundColor: Colors.transparent,
     canvasColor: Colors.transparent,
     fontFamily: 'KeyvaultSans',
+    textTheme: kvTextTheme(scheme.onSurface, scheme.onSurfaceVariant),
     appBarTheme: AppBarTheme(
-      backgroundColor: palette.appBar,
+      backgroundColor: Colors.transparent,
       foregroundColor: palette.onSurface,
       elevation: 0,
+      centerTitle: false,
+      titleTextStyle: kvTextTheme(
+        scheme.onSurface,
+        scheme.onSurfaceVariant,
+      ).titleLarge,
       surfaceTintColor: Colors.transparent,
       systemOverlayStyle: keyvaultStatusBar(brightness),
     ),
@@ -179,7 +141,10 @@ ThemeData liquidGlassTheme({
       backgroundColor: Colors.transparent,
       elevation: 0,
     ),
-    extensions: [VaultChrome(glass: true, reduced: reduced)],
+    extensions: [
+      VaultChrome(glass: true, reduced: reduced),
+      dark ? KvStatus.dark : KvStatus.light,
+    ],
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: palette.primary,
       foregroundColor: dark ? Colors.black : Colors.white,
@@ -189,7 +154,31 @@ ThemeData liquidGlassTheme({
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: palette.onSurface,
-        side: BorderSide(color: palette.onSurface.withValues(alpha: 0.45)),
+        side: BorderSide(color: scheme.outline),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: dark ? const Color(0xFF1A1A1A) : Colors.white,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: scheme.outline),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: scheme.outline),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: scheme.primary, width: 1.5),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: scheme.inverseSurface,
+      contentTextStyle: TextStyle(
+        fontFamily: 'KeyvaultSans',
+        color: scheme.onInverseSurface,
       ),
     ),
   );
@@ -221,10 +210,11 @@ class StrengthMeter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final status = KvStatus.of(context);
     final fill = switch (score) {
       0 || 1 => scheme.error,
-      2 => scheme.tertiary,
-      _ => scheme.primary,
+      2 => status.warning,
+      _ => status.success,
     };
     return Semantics(
       label: label,
@@ -239,7 +229,7 @@ class StrengthMeter extends StatelessWidget {
                     height: 8,
                     margin: EdgeInsetsDirectional.only(end: i == 3 ? 0 : 6),
                     decoration: BoxDecoration(
-                      color: i < score ? fill : scheme.surfaceContainerHighest,
+                      color: i < score ? fill : status.track,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -247,7 +237,14 @@ class StrengthMeter extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(label),
+          Text(
+            label,
+            style: TextStyle(
+              color: score == 0
+                  ? Theme.of(context).colorScheme.onSurfaceVariant
+                  : fill,
+            ),
+          ),
         ],
       ),
     );
