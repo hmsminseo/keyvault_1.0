@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/list_index.dart';
@@ -13,6 +14,14 @@ Color badgeColor(String category) {
     'password' => KvColors.badgePassword,
     _ => KvColors.badgeOther,
   };
+}
+
+/// Neutral circle behind a decoded website icon. Light mode uses a pale
+/// surface; dark mode uses a light-neutral pill so dark logos stay visible.
+Color websiteIconBacking(Brightness brightness) {
+  return brightness == Brightness.dark
+      ? const Color(0xFFE8EAED)
+      : KvColors.lightSurfaceHighest;
 }
 
 /// Deduplicates in-flight icon lookups per host and never blocks a list row.
@@ -72,7 +81,7 @@ class WebsiteIconLoader {
   }
 }
 
-/// Rounded-square badge. Shows a cached website icon when one is ready,
+/// Circular badge. Shows a cached website icon when one is decoded,
 /// otherwise the existing letter monogram.
 class ItemBadge extends StatefulWidget {
   const ItemBadge({
@@ -97,7 +106,7 @@ class ItemBadge extends StatefulWidget {
 }
 
 class _ItemBadgeState extends State<ItemBadge> {
-  Uint8List? _bytes;
+  ui.Image? _image;
   int _generation = 0;
 
   @override
@@ -116,61 +125,105 @@ class _ItemBadgeState extends State<ItemBadge> {
     }
   }
 
+  @override
+  void dispose() {
+    _image?.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     final generation = ++_generation;
     if (!widget.enabled || widget.url.isEmpty) {
-      if (_bytes != null && mounted) {
-        setState(() => _bytes = null);
-      }
+      _replaceImage(null);
       return;
     }
     final bytes = await widget.load(widget.url);
     if (!mounted || generation != _generation) {
       return;
     }
-    setState(() => _bytes = bytes);
+    if (bytes == null || bytes.isEmpty) {
+      _replaceImage(null);
+      return;
+    }
+    ui.Image? decoded;
+    try {
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      codec.dispose();
+      decoded = frame.image;
+    } catch (_) {
+      decoded = null;
+    }
+    if (!mounted || generation != _generation) {
+      decoded?.dispose();
+      return;
+    }
+    _replaceImage(decoded);
+  }
+
+  void _replaceImage(ui.Image? next) {
+    if (!mounted) {
+      next?.dispose();
+      return;
+    }
+    final previous = _image;
+    if (identical(previous, next)) {
+      return;
+    }
+    setState(() => _image = next);
+    if (previous != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        previous.dispose();
+      });
+    }
+  }
+
+  Widget _letter(String letter) {
+    return Text(
+      letter,
+      key: const Key('item-badge-letter'),
+      style: const TextStyle(
+        color: Colors.white,
+        fontWeight: FontWeight.w700,
+        fontSize: 16,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final letter = widget.title.isEmpty ? '?' : listGroupHeader(widget.title);
-    final bytes = _bytes;
-    return Container(
+    final image = _image;
+    if (image == null) {
+      return Container(
+        width: 36,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: badgeColor(widget.category),
+          shape: BoxShape.circle,
+        ),
+        child: _letter(letter),
+      );
+    }
+    final backing = websiteIconBacking(Theme.of(context).brightness);
+    return SizedBox(
       width: 36,
       height: 36,
-      alignment: Alignment.center,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: badgeColor(widget.category),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: bytes == null
-          ? Text(
-              letter,
-              key: const Key('item-badge-letter'),
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: 16,
-              ),
-            )
-          : Image.memory(
-              bytes,
+      child: ClipOval(
+        child: ColoredBox(
+          color: backing,
+          child: Padding(
+            padding: const EdgeInsets.all(5),
+            child: RawImage(
               key: const Key('item-badge-icon'),
-              width: 36,
-              height: 36,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              errorBuilder: (_, _, _) => Text(
-                letter,
-                key: const Key('item-badge-letter'),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 16,
-                ),
-              ),
+              image: image,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.medium,
             ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -374,56 +374,81 @@ class ItemSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final textStyle = Theme.of(context).textTheme.bodyLarge;
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(0, 8, 0, 8),
       child: GlassPanel(
         blur: true,
         radius: 24,
-        child: Row(
-          children: [
-            Expanded(
-              child: TextField(
-                decoration: InputDecoration(
-                  hintText: hint ?? l10n.searchLabel,
-                  prefixIcon: const Icon(Icons.search),
-                  isDense: true,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  filled: false,
+        child: SizedBox(
+          height: 48,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 48,
+                height: 48,
+                child: Icon(Icons.search, color: scheme.onSurfaceVariant),
+              ),
+              Expanded(
+                child: TextField(
+                  key: const Key('item-search-field'),
+                  textAlignVertical: TextAlignVertical.center,
+                  style: textStyle,
+                  decoration: InputDecoration(
+                    hintText: hint ?? l10n.searchLabel,
+                    hintStyle: textStyle?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    isDense: true,
+                    isCollapsed: true,
+                    contentPadding: EdgeInsets.zero,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
+                  ),
+                  onChanged: controller.setQuery,
                 ),
-                onChanged: controller.setQuery,
               ),
-            ),
-            if (showSort)
-              PopupMenuButton<String>(
-                tooltip: l10n.sort,
-                onSelected: (value) {
-                  if (value == 'favorites') {
-                    controller.toggleFavoritesFirst();
-                  } else {
-                    controller.setSort(recent: value == 'recent');
-                  }
-                },
-                itemBuilder: (context) => [
-                  CheckedPopupMenuItem(
-                    value: 'title',
-                    checked: !controller.sortRecent,
-                    child: Text(l10n.sortTitle),
+              if (showSort)
+                SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: PopupMenuButton<String>(
+                    tooltip: l10n.sort,
+                    padding: EdgeInsets.zero,
+                    onSelected: (value) {
+                      if (value == 'favorites') {
+                        controller.toggleFavoritesFirst();
+                      } else {
+                        controller.setSort(recent: value == 'recent');
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      CheckedPopupMenuItem(
+                        value: 'title',
+                        checked: !controller.sortRecent,
+                        child: Text(l10n.sortTitle),
+                      ),
+                      CheckedPopupMenuItem(
+                        value: 'recent',
+                        checked: controller.sortRecent,
+                        child: Text(l10n.sortRecent),
+                      ),
+                      CheckedPopupMenuItem(
+                        value: 'favorites',
+                        checked: controller.favoritesFirst,
+                        child: Text(l10n.favoritesFirst),
+                      ),
+                    ],
                   ),
-                  CheckedPopupMenuItem(
-                    value: 'recent',
-                    checked: controller.sortRecent,
-                    child: Text(l10n.sortRecent),
-                  ),
-                  CheckedPopupMenuItem(
-                    value: 'favorites',
-                    checked: controller.favoritesFirst,
-                    child: Text(l10n.favoritesFirst),
-                  ),
-                ],
-              ),
-          ],
+                )
+              else
+                const SizedBox(width: 12),
+            ],
+          ),
         ),
       ),
     );
@@ -945,13 +970,21 @@ class _CountChevron extends StatelessWidget {
   }
 }
 
-class AuditPage extends StatelessWidget {
+class AuditPage extends StatefulWidget {
   const AuditPage({super.key, required this.controller});
 
   final VaultController controller;
 
   @override
+  State<AuditPage> createState() => _AuditPageState();
+}
+
+class _AuditPageState extends State<AuditPage> {
+  bool _fixNextOpen = false;
+
+  @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     final l10n = AppLocalizations.of(context);
     final counts = controller.audit;
     final needle = controller.query.trim().toLowerCase();
@@ -1001,26 +1034,15 @@ class AuditPage extends StatelessWidget {
             ],
           ),
         ),
-        KvSectionLabel(l10n.fixNext),
-        KvGroup(
-          children: [
-            for (final item in flagged)
-              KvSettingsRow(
-                title: item.title,
-                subtitle: controller.weakIds.contains(item.id)
-                    ? l10n.weakPassword
-                    : l10n.reusedWith(
-                        controller.reusedWith[item.id] ?? item.title,
-                      ),
-                icon: Icons.warning_amber_rounded,
-                trailing: TextButton(
-                  onPressed: () => controller.openItem(item.id),
-                  child: Text(l10n.fixAction),
-                ),
-                onTap: () => controller.openItem(item.id),
-              ),
-          ],
-        ),
+        if (flagged.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _FixNextCard(
+            items: flagged,
+            controller: controller,
+            expanded: _fixNextOpen,
+            onToggle: () => setState(() => _fixNextOpen = !_fixNextOpen),
+          ),
+        ],
         if (controller.expiringRows.isNotEmpty) ...[
           KvSectionLabel(l10n.expiringSoon),
           KvGroup(
@@ -1092,6 +1114,127 @@ class AuditPage extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _FixNextCard extends StatelessWidget {
+  const _FixNextCard({
+    required this.items,
+    required this.controller,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final List<ItemSummary> items;
+  final VaultController controller;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final warning = KvStatus.of(context).warning;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : KvMotion.medium;
+    return GlassPanel(
+      radius: 22,
+      child: Column(
+        children: [
+          Semantics(
+            button: true,
+            expanded: expanded,
+            label: l10n.fixNext,
+            child: InkWell(
+              key: const Key('fix-next-toggle'),
+              onTap: onToggle,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 56),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 12, 10),
+                  child: Row(
+                    children: [
+                      Icon(Icons.warning_amber_rounded, color: warning),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          l10n.fixNext,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                      Container(
+                        key: const Key('fix-next-count'),
+                        constraints: const BoxConstraints(minWidth: 24),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: warning.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '${items.length}',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(color: warning),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        expanded ? Icons.expand_less : Icons.expand_more,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: duration,
+            curve: KvMotion.standard,
+            alignment: Alignment.topCenter,
+            child: expanded
+                ? Column(
+                    key: const Key('fix-next-items'),
+                    children: [
+                      Divider(
+                        height: 1,
+                        indent: 56,
+                        color: scheme.outlineVariant,
+                      ),
+                      for (var i = 0; i < items.length; i++) ...[
+                        if (i > 0)
+                          Divider(
+                            height: 1,
+                            indent: 56,
+                            color: scheme.outlineVariant,
+                          ),
+                        KvSettingsRow(
+                          title: items[i].title,
+                          subtitle: controller.weakIds.contains(items[i].id)
+                              ? l10n.weakPassword
+                              : l10n.reusedWith(
+                                  controller.reusedWith[items[i].id] ??
+                                      items[i].title,
+                                ),
+                          icon: Icons.warning_amber_rounded,
+                          trailing: TextButton(
+                            onPressed: () => controller.openItem(items[i].id),
+                            child: Text(l10n.fixAction),
+                          ),
+                          onTap: () => controller.openItem(items[i].id),
+                        ),
+                      ],
+                    ],
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
     );
   }
 }
