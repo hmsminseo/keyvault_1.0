@@ -18,6 +18,8 @@ use super::crypto::{KdfParams, VaultKey};
 use super::error::Error;
 use super::format::{self, OpenedVault};
 use super::hibp;
+use super::history::{self, HistoryEntry};
+use super::import::{self, ImportPreview, ImportResult, ImportSource, ParsedImport};
 use super::share::{self, ContactView, Fingerprint, OpenedShare, QrMatrix, ShareField};
 use super::store::{write_private_atomic, FileVaultStore, VaultStore};
 use super::strength;
@@ -26,11 +28,13 @@ use super::vault::{self, ItemDraft, ItemQuery, ItemRow, ItemView};
 struct SessionInner {
     path: PathBuf,
     opened: OpenedVault,
+    pending_import: Option<ParsedImport>,
 }
 
 impl Drop for SessionInner {
     fn drop(&mut self) {
         vault::wipe_secrets(&mut self.opened.body);
+        self.pending_import = None;
     }
 }
 
@@ -577,6 +581,7 @@ pub(crate) fn seal_item_for_contact(
     let fields = item
         .fields
         .iter()
+        .filter(|field| field.key != history::HISTORY_KEY)
         .map(|field| ShareField {
             key: field.key.clone(),
             value: field.value.clone(),
@@ -651,6 +656,63 @@ pub(crate) fn import_share(id: u64, blob: &[u8], now_ms: i64) -> Result<String, 
     Ok(item_id)
 }
 
+pub(crate) fn password_history(id: u64, item_id: &str) -> Result<Vec<HistoryEntry>, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    session.opened.body.password_history(item_id)
+}
+
+pub(crate) fn restore_password_history(
+    id: u64,
+    item_id: &str,
+    index: usize,
+    now_ms: i64,
+) -> Result<(), Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    session
+        .opened
+        .body
+        .restore_password_history(item_id, index, now_ms)?;
+    persist(session)
+}
+
+pub(crate) fn clear_password_history(id: u64, item_id: &str, now_ms: i64) -> Result<(), Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    session
+        .opened
+        .body
+        .clear_password_history(item_id, now_ms)?;
+    persist(session)
+}
+
+pub(crate) fn preview_import(id: u64, source: &str, bytes: &[u8]) -> Result<ImportPreview, Error> {
+    let parsed = import::parse_export(ImportSource::parse(source)?, bytes)?;
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let preview = import::preview(&session.opened.body, &parsed);
+    session.pending_import = Some(parsed);
+    Ok(preview)
+}
+
+pub(crate) fn commit_import(
+    id: u64,
+    update_duplicates: bool,
+    now_ms: i64,
+) -> Result<ImportResult, Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let parsed = session.pending_import.take().ok_or(Error::InvalidInput)?;
+    let result = import::commit(&mut session.opened.body, &parsed, update_duplicates, now_ms)?;
+    persist(session)?;
+    Ok(result)
+}
+
+pub(crate) fn delete_export_file(path: &str) -> bool {
+    import::try_delete_export(path)
+}
+
 pub(crate) fn breached_item_titles(id: u64) -> Result<Vec<String>, Error> {
     let mut secrets = Vec::new();
     {
@@ -707,6 +769,7 @@ fn insert(path: &Path, opened: OpenedVault) -> u64 {
         SessionInner {
             path: path.to_path_buf(),
             opened,
+            pending_import: None,
         },
     );
     id

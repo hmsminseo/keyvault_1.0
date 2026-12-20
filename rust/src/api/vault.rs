@@ -199,7 +199,12 @@ pub fn get_item(session_id: u64, id: String) -> Result<ItemDetail, String> {
             favorite: item.favorite,
             audit_excluded: item.audit_excluded,
             tags: item.tags,
-            fields: item.fields.into_iter().map(field_out).collect(),
+            fields: item
+                .fields
+                .into_iter()
+                .filter(|field| field.key != "password_history")
+                .map(field_out)
+                .collect(),
             revision: item.revision,
             modified_ms: item.modified_ms,
         })
@@ -717,6 +722,84 @@ pub async fn trust_app_signature(
 
 // Silence a warning if a future edit stops calling the crypto module from
 // this file. The constant is the length the UI explains.
+pub struct PasswordHistoryEntry {
+    pub replaced_ms: i64,
+    pub password: String,
+}
+
+pub struct ImportPreviewView {
+    pub source: String,
+    pub to_add: u32,
+    pub duplicates: u32,
+    pub skipped: u32,
+    pub warnings: Vec<String>,
+}
+
+pub struct ImportResultView {
+    pub added: u32,
+    pub updated: u32,
+    pub skipped: u32,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn password_history(session_id: u64, id: String) -> Result<Vec<PasswordHistoryEntry>, String> {
+    session::password_history(session_id, &id)
+        .map(|entries| {
+            entries
+                .into_iter()
+                .map(|entry| PasswordHistoryEntry {
+                    replaced_ms: entry.replaced_ms,
+                    password: entry.password.clone(),
+                })
+                .collect()
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn restore_password_history(session_id: u64, id: String, index: u32) -> Result<(), String> {
+    session::restore_password_history(session_id, &id, index as usize, now_ms())
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn clear_password_history(session_id: u64, id: String) -> Result<(), String> {
+    session::clear_password_history(session_id, &id, now_ms()).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn preview_import(
+    session_id: u64,
+    source: String,
+    bytes: Vec<u8>,
+) -> Result<ImportPreviewView, String> {
+    session::preview_import(session_id, &source, &bytes)
+        .map(|preview| ImportPreviewView {
+            source: preview.source,
+            to_add: preview.to_add,
+            duplicates: preview.duplicates,
+            skipped: preview.skipped,
+            warnings: preview.warnings,
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn commit_import(session_id: u64, update_duplicates: bool) -> Result<ImportResultView, String> {
+    session::commit_import(session_id, update_duplicates, now_ms())
+        .map(|result| ImportResultView {
+            added: result.added,
+            updated: result.updated,
+            skipped: result.skipped,
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn delete_export_file(path: String) -> bool {
+    session::delete_export_file(&path)
+}
+
 #[flutter_rust_bridge::frb(sync)]
 pub fn minimum_master_length() -> u16 {
     crypto::MIN_MASTER_CHARS as u16

@@ -74,6 +74,16 @@ pub fn match_host(data: &[u8]) {
     let _ = crate::core::autofill::match_app(host, other, &[]);
 }
 
+pub fn import_export(data: &[u8]) {
+    if data.len() > 64 * 1024 {
+        return;
+    }
+    let _ = crate::core::import::parse_export(crate::core::import::ImportSource::Chrome, data);
+    let _ = crate::core::import::parse_export(crate::core::import::ImportSource::Bitwarden, data);
+    let _ = crate::core::import::parse_export(crate::core::import::ImportSource::Enpass, data);
+    let _ = crate::core::import::parse_export(crate::core::import::ImportSource::OnePassword, data);
+}
+
 pub fn sync_manifest(data: &[u8]) {
     let Ok(manifest) = crate::core::sync::parse_manifest(data) else {
         return;

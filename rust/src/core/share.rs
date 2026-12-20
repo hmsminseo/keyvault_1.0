@@ -502,6 +502,7 @@ pub(crate) fn seal_for(
     let kept: Vec<&ShareField> = fields
         .iter()
         .filter(|field| !(omit_totp && field.key == "totp"))
+        .filter(|field| field.key != "password_history")
         .collect();
     if kept.len() > MAX_FIELDS {
         return Err(Error::TooLarge);
@@ -975,6 +976,31 @@ mod tests {
         assert_eq!(opened.sender, alice.public);
         assert!(opened.fields.iter().all(|field| field.key != "totp"));
         assert_eq!(opened.fields[1].value, "correct horse");
+
+        let mut with_history = sample_fields();
+        with_history.push(ShareField {
+            key: "password_history".into(),
+            value: "[{\"replaced_ms\":1,\"password\":\"older\"}]".into(),
+            sensitive: true,
+        });
+        let history_blob = seal_for(
+            &alice.secret,
+            &bob.public,
+            "login",
+            &with_history,
+            true,
+            NOW,
+        )
+        .unwrap();
+        let opened_history = open_share(&bob.secret, &history_blob, NOW).unwrap();
+        assert!(opened_history
+            .fields
+            .iter()
+            .all(|field| field.key != "password_history"));
+        assert!(!opened_history
+            .fields
+            .iter()
+            .any(|field| field.value.contains("older")));
 
         for index in [0usize, 6, blob.len() / 2, blob.len() - 1] {
             let mut bad = blob.clone();

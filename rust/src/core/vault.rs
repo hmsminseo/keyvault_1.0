@@ -21,6 +21,7 @@ use zeroize::Zeroize;
 
 use super::autofill::{self, LinkedLogin, SavePlan, SaveRequest};
 use super::error::Error;
+use super::history::{self, HISTORY_KEY};
 use super::share::SharingRecord;
 
 pub(crate) const BODY_VERSION: u16 = 2;
@@ -206,9 +207,10 @@ pub(crate) fn blank_fields(category: &str) -> Result<Vec<Field>, Error> {
             "android_package",
             "android_cert",
             "history",
+            "password_history",
         ],
         "card" => &["title", "holder", "number", "expiry", "cvv", "notes"],
-        "password" => &["title", "password", "notes"],
+        "password" => &["title", "password", "notes", "password_history"],
         "note" => &["title", "body"],
         "identity" => &[
             "title",
@@ -302,6 +304,7 @@ impl VaultBody {
             _ => Uuid::new_v4().to_string(),
         };
         if let Some(existing) = self.items.iter_mut().find(|item| item.id == id) {
+            apply_password_history(existing, &mut draft.fields, now_ms);
             existing.revision = existing.revision.saturating_add(1);
             existing.modified_ms = now_ms;
             existing.deleted = false;
@@ -312,6 +315,7 @@ impl VaultBody {
             existing.fields = draft.fields;
             return Ok(id);
         }
+        clear_password_history(&mut draft.fields);
         self.items.push(Item {
             id: id.clone(),
             revision: 1,
@@ -660,7 +664,7 @@ pub(crate) fn is_sensitive(category: &str, key: &str) -> bool {
         (category, key),
         (
             _,
-            "password" | "totp" | "number" | "cvv" | "pin" | "id_number"
+            "password" | "totp" | "number" | "cvv" | "pin" | "id_number" | "password_history"
         ) | ("note", "body")
     )
 }
@@ -668,6 +672,110 @@ pub(crate) fn is_sensitive(category: &str, key: &str) -> bool {
 fn set_field(fields: &mut [Field], key: &str, value: String) {
     if let Some(field) = fields.iter_mut().find(|field| field.key == key) {
         field.value = value;
+    }
+}
+
+fn password_of(fields: &[Field]) -> &str {
+    fields
+        .iter()
+        .find(|field| field.key == "password")
+        .map(|field| field.value.as_str())
+        .unwrap_or("")
+}
+
+fn clear_password_history(fields: &mut [Field]) {
+    history::set_history(fields, &[]);
+}
+
+fn apply_password_history(existing: &Item, fields: &mut [Field], now_ms: i64) {
+    if existing.category != "login" && existing.category != "password" {
+        return;
+    }
+    let previous = password_of(&existing.fields);
+    let next = password_of(fields).to_string();
+    let kept = history::field_value(&existing.fields);
+    let entries = history::record_change(previous, kept, &next, now_ms);
+    history::set_history(fields, &entries);
+}
+
+fn merge_item_history(winner: &mut Item, loser: &Item) {
+    if winner.category != "login" && winner.category != "password" {
+        return;
+    }
+    let merged = history::union(
+        history::field_value(&winner.fields),
+        history::field_value(&loser.fields),
+    );
+    if winner.fields.iter().all(|field| field.key != HISTORY_KEY) {
+        if let Ok(mut template) = blank_fields(&winner.category) {
+            if let Some(field) = template.drain(..).find(|field| field.key == HISTORY_KEY) {
+                winner.fields.push(field);
+            }
+        }
+    }
+    history::set_history(&mut winner.fields, &merged);
+}
+
+impl VaultBody {
+    pub(crate) fn password_history(&self, id: &str) -> Result<Vec<history::HistoryEntry>, Error> {
+        let item = self
+            .items
+            .iter()
+            .find(|item| item.id == id && !item.deleted)
+            .ok_or(Error::NotFound)?;
+        if item.category != "login" && item.category != "password" {
+            return Ok(Vec::new());
+        }
+        Ok(history::parse(history::field_value(&item.fields)))
+    }
+
+    pub(crate) fn restore_password_history(
+        &mut self,
+        id: &str,
+        index: usize,
+        now_ms: i64,
+    ) -> Result<(), Error> {
+        let existing = self.get(id)?;
+        if existing.category != "login" && existing.category != "password" {
+            return Err(Error::InvalidInput);
+        }
+        let (restored, entries) = history::restore_at(
+            existing.value("password"),
+            history::field_value(&existing.fields),
+            index,
+            now_ms,
+        )?;
+        let mut draft = ItemDraft {
+            id: Some(existing.id.clone()),
+            category: existing.category.clone(),
+            favorite: existing.favorite,
+            tags: existing.tags.clone(),
+            audit_excluded: existing.audit_excluded,
+            fields: existing.fields.clone(),
+        };
+        set_field(&mut draft.fields, "password", restored);
+        // upsert records the current password, then we write the restored list
+        // so the chosen entry is not stored twice.
+        self.upsert(draft, now_ms)?;
+        if let Some(item) = self.items.iter_mut().find(|item| item.id == id) {
+            history::set_history(&mut item.fields, &entries);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn clear_password_history(&mut self, id: &str, now_ms: i64) -> Result<(), Error> {
+        let item = self
+            .items
+            .iter_mut()
+            .find(|item| item.id == id && !item.deleted)
+            .ok_or(Error::NotFound)?;
+        if item.category != "login" && item.category != "password" {
+            return Err(Error::InvalidInput);
+        }
+        history::set_history(&mut item.fields, &[]);
+        item.revision = item.revision.saturating_add(1);
+        item.modified_ms = now_ms;
+        Ok(())
     }
 }
 
@@ -886,9 +994,19 @@ pub(crate) fn merge_bodies(local: &VaultBody, remote: &VaultBody) -> Result<Vaul
                 chosen.insert(item.id.clone(), item.clone());
             }
             Some(current) if prefer(item, current) => {
-                chosen.insert(item.id.clone(), item.clone());
+                let mut winner = item.clone();
+                if !winner.deleted {
+                    merge_item_history(&mut winner, current);
+                }
+                chosen.insert(item.id.clone(), winner);
             }
-            Some(_) => {}
+            Some(_) => {
+                if let Some(kept) = chosen.get_mut(&item.id) {
+                    if !kept.deleted {
+                        merge_item_history(kept, item);
+                    }
+                }
+            }
         }
     }
     Ok(VaultBody {
@@ -1224,5 +1342,148 @@ mod tests {
         assert!(history.contains("Trusted a new signing certificate"));
         assert!(!history.contains("new-password"));
         assert!(!history.contains("s3cret"));
+        let passwords = history::parse(item.value(HISTORY_KEY));
+        assert_eq!(passwords.len(), 1);
+        assert_eq!(passwords[0].password, "s3cret-password");
+    }
+
+    #[test]
+    fn password_history_caps_orders_and_ignores_unchanged_passwords() {
+        let mut body = VaultBody::empty("vault".to_string());
+        let id = body.upsert(draft("Bank"), 1_000).unwrap();
+        assert!(body.password_history(&id).unwrap().is_empty());
+
+        let mut same = draft("Bank");
+        same.id = Some(id.clone());
+        body.upsert(same, 2_000).unwrap();
+        assert!(body.password_history(&id).unwrap().is_empty());
+
+        for step in 1..=6 {
+            let mut edited = login_draft(
+                "Bank",
+                "ada@example.com",
+                &format!("secret-{step}"),
+                "https://example.com",
+                "note",
+                None,
+            );
+            edited.id = Some(id.clone());
+            body.upsert(edited, 2_000 + step * 1_000).unwrap();
+        }
+        let entries = body.password_history(&id).unwrap();
+        assert_eq!(entries.len(), 5);
+        assert_eq!(entries[0].password, "secret-5");
+        assert_eq!(entries[0].replaced_ms, 8_000);
+        assert_eq!(entries[4].password, "secret-1");
+        for pair in entries.windows(2) {
+            assert!(pair[0].replaced_ms >= pair[1].replaced_ms);
+        }
+        assert_eq!(body.get(&id).unwrap().value("password"), "secret-6");
+    }
+
+    #[test]
+    fn restore_and_clear_history_and_tombstone_wipes_it() {
+        let mut body = VaultBody::empty("vault".to_string());
+        let id = body.upsert(draft("Bank"), 1_000).unwrap();
+        let mut edited = login_draft(
+            "Bank",
+            "ada@example.com",
+            "second",
+            "https://example.com",
+            "",
+            None,
+        );
+        edited.id = Some(id.clone());
+        body.upsert(edited, 2_000).unwrap();
+        body.restore_password_history(&id, 0, 3_000).unwrap();
+        assert_eq!(body.get(&id).unwrap().value("password"), "secret-value");
+        let entries = body.password_history(&id).unwrap();
+        assert_eq!(entries[0].password, "second");
+        body.clear_password_history(&id, 4_000).unwrap();
+        assert!(body.password_history(&id).unwrap().is_empty());
+
+        let mut again = login_draft(
+            "Bank",
+            "ada@example.com",
+            "third",
+            "https://example.com",
+            "",
+            None,
+        );
+        again.id = Some(id.clone());
+        body.upsert(again, 5_000).unwrap();
+        assert_eq!(body.password_history(&id).unwrap().len(), 1);
+        body.delete(&id, 6_000).unwrap();
+        let tomb = body.items.iter().find(|item| item.id == id).unwrap();
+        assert!(tomb.fields.iter().all(|field| field.value.is_empty()));
+    }
+
+    #[test]
+    fn merge_unions_history_and_v18_items_without_the_field_still_open() {
+        let mut local = VaultBody::empty("same".to_string());
+        let id = local.upsert(draft("Bank"), 1_000).unwrap();
+        let mut edited = login_draft(
+            "Bank",
+            "ada@example.com",
+            "local-2",
+            "https://example.com",
+            "",
+            None,
+        );
+        edited.id = Some(id.clone());
+        local.upsert(edited, 2_000).unwrap();
+
+        let mut remote = local.clone();
+        remote.items[0]
+            .fields
+            .retain(|field| field.key != HISTORY_KEY);
+        let mut remote_edit = login_draft(
+            "Bank",
+            "ada@example.com",
+            "remote-2",
+            "https://example.com",
+            "",
+            None,
+        );
+        remote_edit.id = Some(id.clone());
+        remote.upsert(remote_edit, 3_000).unwrap();
+        remote.items[0].revision = 4;
+
+        let merged = merge_bodies(&local, &remote).unwrap();
+        let item = merged.items.iter().find(|item| item.id == id).unwrap();
+        assert_eq!(field_value(item, "password"), "remote-2");
+        let entries = history::parse(field_value(item, HISTORY_KEY));
+        assert!(entries.iter().any(|entry| entry.password == "secret-value"));
+        assert!(entries.iter().any(|entry| entry.password == "local-2"));
+    }
+
+    #[test]
+    fn v18_json_without_password_history_round_trips() {
+        let mut body = VaultBody::empty("vault".to_string());
+        body.upsert(draft("Bank"), 1).unwrap();
+        body.items[0]
+            .fields
+            .retain(|field| field.key != HISTORY_KEY);
+        let json = serde_json::to_vec(&body).unwrap();
+        let mut opened: VaultBody = serde_json::from_slice(&json).unwrap();
+        assert!(opened
+            .get(&opened.items[0].id)
+            .unwrap()
+            .value(HISTORY_KEY)
+            .is_empty());
+        let id = opened.items[0].id.clone();
+        let mut edited = login_draft(
+            "Bank",
+            "ada@example.com",
+            "changed",
+            "https://example.com",
+            "note",
+            None,
+        );
+        edited.id = Some(id.clone());
+        opened.upsert(edited, 2).unwrap();
+        let entries = opened.password_history(&id).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].password, "secret-value");
     }
 }

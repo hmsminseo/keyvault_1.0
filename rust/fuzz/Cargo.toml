@@ -88,3 +88,10 @@ path = "fuzz_targets/sync_manifest.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "import_export"
+path = "fuzz_targets/import_export.rs"
+test = false
+doc = false
+bench = false
