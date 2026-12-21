@@ -4006,6 +4006,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use recovery key'**
   String get useRecoveryKeyFallback;
+
+  /// No description provided for @gotIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get gotIt;
+
+  /// No description provided for @settingHelpTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'About {title}'**
+  String settingHelpTooltip(String title);
+
+  /// No description provided for @helpVaultFormatTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault Format'**
+  String get helpVaultFormatTitle;
+
+  /// No description provided for @helpVaultFormatBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault Format v2 stores an authenticated header, a password slot, and optional recovery and hardware-key slots. It keeps older vaults readable while making tampering easier to detect.'**
+  String get helpVaultFormatBody;
+
+  /// No description provided for @helpKdfTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Argon2id KDF'**
+  String get helpKdfTitle;
+
+  /// No description provided for @helpKdfBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Argon2id turns your master password into the vault key. A stronger preset uses more memory and time, which makes guessing the password slower on this device.'**
+  String get helpKdfBody;
+
+  /// No description provided for @helpHardwareKeysTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware Keys'**
+  String get helpHardwareKeysTitle;
+
+  /// No description provided for @helpHardwareKeysBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A FIDO2 key can unlock over NFC or USB-C together with the master password. The key never leaves a secret that Keyvault can reuse without the physical device.'**
+  String get helpHardwareKeysBody;
+
+  /// No description provided for @helpRecoveryKeyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency Recovery Key'**
+  String get helpRecoveryKeyTitle;
+
+  /// No description provided for @helpRecoveryKeyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The recovery key can unlock the vault if you forget the master password. Write it down and keep it offline. Keyvault never stores the plaintext recovery key.'**
+  String get helpRecoveryKeyBody;
+
+  /// No description provided for @helpClipboardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear clipboard'**
+  String get helpClipboardTitle;
+
+  /// No description provided for @helpClipboardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'After you copy a password, Keyvault can wipe it from the clipboard after a short delay. That lowers the chance another app reads it later.'**
+  String get helpClipboardBody;
+
+  /// No description provided for @helpScreenshotsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow screenshots'**
+  String get helpScreenshotsTitle;
+
+  /// No description provided for @helpScreenshotsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Screenshots are blocked by default so vault contents do not appear in recents or screen recordings. Turn this on only when you need to capture the screen.'**
+  String get helpScreenshotsBody;
+
+  /// No description provided for @helpSharingKeysTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing keys'**
+  String get helpSharingKeysTitle;
+
+  /// No description provided for @helpSharingKeysBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing keys encrypt an item for someone you trust so you can send it through any app. Only a contact who holds the matching key can open it.'**
+  String get helpSharingKeysBody;
+
+  /// No description provided for @helpFolderSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync and Backup'**
+  String get helpFolderSyncTitle;
+
+  /// No description provided for @helpFolderSyncBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder sync keeps an encrypted copy of the vault in a folder you choose, such as a cloud drive folder. The folder only ever sees ciphertext.'**
+  String get helpFolderSyncBody;
+
+  /// No description provided for @helpBreachCheckTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Breach check'**
+  String get helpBreachCheckTitle;
+
+  /// No description provided for @helpBreachCheckBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The breach check uses k-anonymity: only a short hash prefix is sent, never the password itself. You can see if a password appeared in a known leak without revealing it.'**
+  String get helpBreachCheckBody;
+
+  /// No description provided for @helpAutofillTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Autofill'**
+  String get helpAutofillTitle;
+
+  /// No description provided for @helpAutofillBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Autofill lets Keyvault offer saved logins in other apps and browsers. It stays on this device and fills only after you unlock the vault.'**
+  String get helpAutofillBody;
 }
 
 class _AppLocalizationsDelegate

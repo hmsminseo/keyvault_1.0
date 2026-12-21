@@ -40,6 +40,14 @@ class FolderSyncPage extends StatelessWidget {
           ),
           const SizedBox(height: 8),
         ],
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: KvHelpButton(
+            key: const Key('setting-help-folder-sync'),
+            title: l10n.helpFolderSyncTitle,
+            body: l10n.helpFolderSyncBody,
+          ),
+        ),
         GlassPanel(
           radius: 22,
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),

@@ -2677,6 +2677,7 @@ Future<void> pumpKeyvaultForPreview(
   Locale locale = const Locale('en'),
   Size size = const Size(412, 915),
   List<ui.DisplayFeature> displayFeatures = const [],
+  bool liquidGlass = true,
 }) {
   final vaultFile = File('/tmp/keyvault-widget-test-missing.keyvault');
   if (screenshot == 'unlock' ||
@@ -2691,7 +2692,7 @@ Future<void> pumpKeyvaultForPreview(
     tester,
     screenshot: screenshot == 'fold-cover-locked' ? 'unlock' : screenshot,
     lightOnly: false,
-    liquidGlass: true,
+    liquidGlass: liquidGlass,
     light: light,
     locale: locale,
     size: size,

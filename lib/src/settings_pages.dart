@@ -83,6 +83,8 @@ class SettingsMenu extends StatelessWidget {
               icon: Icons.password,
               title: l10n.settingsAutofill,
               subtitle: l10n.autofillOffHelp,
+              helpTitle: l10n.helpAutofillTitle,
+              helpBody: l10n.helpAutofillBody,
               trailing: StatusPill(
                 label: l10n.autofillStatusOff,
                 tone: StatusTone.warn,
@@ -103,6 +105,8 @@ class SettingsMenu extends StatelessWidget {
                     ? l10n.syncOff
                     : l10n.synced,
               ),
+              helpTitle: l10n.helpFolderSyncTitle,
+              helpBody: l10n.helpFolderSyncBody,
               onTap: () => controller.openSettings(SettingsPage.sync),
             ),
             KvSettingsRow(
@@ -118,6 +122,8 @@ class SettingsMenu extends StatelessWidget {
               subtitle: l10n.sharingContactsCount(
                 controller.sharingContacts.length,
               ),
+              helpTitle: l10n.helpSharingKeysTitle,
+              helpBody: l10n.helpSharingKeysBody,
               onTap: controller.openSharing,
             ),
             KvSettingsRow(
@@ -174,6 +180,7 @@ Future<void> _languageSheet(
       return GlassPanel(
         radius: 28,
         blur: true,
+        overlay: true,
         padding: const EdgeInsets.fromLTRB(8, 12, 8, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -471,7 +478,14 @@ class SettingsPageBody extends StatelessWidget {
             ),
           ],
         ),
-        KvSectionLabel(l10n.clipboardHeading),
+        KvSectionLabel(
+          l10n.clipboardHeading,
+          trailing: KvHelpButton(
+            key: const Key('setting-help-clipboard'),
+            title: l10n.helpClipboardTitle,
+            body: l10n.helpClipboardBody,
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(l10n.clearClipboard),
@@ -512,9 +526,20 @@ class SettingsPageBody extends StatelessWidget {
     return ListView(
       padding: _pagePadding(context),
       children: [
-        Text(
-          l10n.autofillOnboardingTitle,
-          style: Theme.of(context).textTheme.headlineSmall,
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                l10n.autofillOnboardingTitle,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+            ),
+            KvHelpButton(
+              key: const Key('setting-help-autofill'),
+              title: l10n.helpAutofillTitle,
+              body: l10n.helpAutofillBody,
+            ),
+          ],
         ),
         const SizedBox(height: 8),
         Text(l10n.autofillIntro),
@@ -579,14 +604,33 @@ class SettingsPageBody extends StatelessWidget {
           contentPadding: EdgeInsets.zero,
           title: Text(l10n.checkCompromised),
           subtitle: Text(l10n.checkCompromisedHelp),
-          trailing: Icon(_settingsForward(context)),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              KvHelpButton(
+                key: const Key('setting-help-breach'),
+                title: l10n.helpBreachCheckTitle,
+                body: l10n.helpBreachCheckBody,
+              ),
+              Icon(_settingsForward(context)),
+            ],
+          ),
           onTap: () => _checkBreaches(context),
         ),
         _soon(context, l10n, l10n.desktopApp, l10n.desktopAppHelp),
         _soon(context, l10n, l10n.browserExtension, l10n.browserExtensionHelp),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(l10n.allowScreenshots),
+          title: Row(
+            children: [
+              Expanded(child: Text(l10n.allowScreenshots)),
+              KvHelpButton(
+                key: const Key('setting-help-screenshots'),
+                title: l10n.helpScreenshotsTitle,
+                body: l10n.helpScreenshotsBody,
+              ),
+            ],
+          ),
           value: settings.allowScreenshots,
           onChanged: controller.setAllowScreenshots,
         ),
@@ -611,8 +655,10 @@ class SettingsPageBody extends StatelessWidget {
           ),
         const SizedBox(height: 16),
         DropdownButtonFormField<int>(
+          key: const Key('audit-age-dropdown'),
           initialValue: chosen,
           isExpanded: true,
+          dropdownColor: Theme.of(context).canvasColor,
           decoration: InputDecoration(
             labelText: l10n.auditAge,
             helperText: l10n.auditAgeHelp,

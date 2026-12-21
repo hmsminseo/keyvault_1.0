@@ -2137,4 +2137,82 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get useRecoveryKeyFallback => 'Use recovery key';
+
+  @override
+  String get gotIt => 'Got it';
+
+  @override
+  String settingHelpTooltip(String title) {
+    return 'About $title';
+  }
+
+  @override
+  String get helpVaultFormatTitle => 'Vault Format';
+
+  @override
+  String get helpVaultFormatBody =>
+      'Vault Format v2 stores an authenticated header, a password slot, and optional recovery and hardware-key slots. It keeps older vaults readable while making tampering easier to detect.';
+
+  @override
+  String get helpKdfTitle => 'Argon2id KDF';
+
+  @override
+  String get helpKdfBody =>
+      'Argon2id turns your master password into the vault key. A stronger preset uses more memory and time, which makes guessing the password slower on this device.';
+
+  @override
+  String get helpHardwareKeysTitle => 'Hardware Keys';
+
+  @override
+  String get helpHardwareKeysBody =>
+      'A FIDO2 key can unlock over NFC or USB-C together with the master password. The key never leaves a secret that Keyvault can reuse without the physical device.';
+
+  @override
+  String get helpRecoveryKeyTitle => 'Emergency Recovery Key';
+
+  @override
+  String get helpRecoveryKeyBody =>
+      'The recovery key can unlock the vault if you forget the master password. Write it down and keep it offline. Keyvault never stores the plaintext recovery key.';
+
+  @override
+  String get helpClipboardTitle => 'Clear clipboard';
+
+  @override
+  String get helpClipboardBody =>
+      'After you copy a password, Keyvault can wipe it from the clipboard after a short delay. That lowers the chance another app reads it later.';
+
+  @override
+  String get helpScreenshotsTitle => 'Allow screenshots';
+
+  @override
+  String get helpScreenshotsBody =>
+      'Screenshots are blocked by default so vault contents do not appear in recents or screen recordings. Turn this on only when you need to capture the screen.';
+
+  @override
+  String get helpSharingKeysTitle => 'Sharing keys';
+
+  @override
+  String get helpSharingKeysBody =>
+      'Sharing keys encrypt an item for someone you trust so you can send it through any app. Only a contact who holds the matching key can open it.';
+
+  @override
+  String get helpFolderSyncTitle => 'Sync and Backup';
+
+  @override
+  String get helpFolderSyncBody =>
+      'Folder sync keeps an encrypted copy of the vault in a folder you choose, such as a cloud drive folder. The folder only ever sees ciphertext.';
+
+  @override
+  String get helpBreachCheckTitle => 'Breach check';
+
+  @override
+  String get helpBreachCheckBody =>
+      'The breach check uses k-anonymity: only a short hash prefix is sent, never the password itself. You can see if a password appeared in a known leak without revealing it.';
+
+  @override
+  String get helpAutofillTitle => 'Autofill';
+
+  @override
+  String get helpAutofillBody =>
+      'Autofill lets Keyvault offer saved logins in other apps and browsers. It stays on this device and fills only after you unlock the vault.';
 }

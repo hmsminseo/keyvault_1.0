@@ -1,8 +1,27 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/kv_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'widget_test.dart' show pumpKeyvaultForPreview;
+
+Color? _openMenuFill(WidgetTester tester) {
+  for (final material in tester.widgetList<Material>(find.byType(Material))) {
+    final color = material.color;
+    if (color == null) {
+      continue;
+    }
+    if (material.type == MaterialType.card && material.elevation >= 3) {
+      return color;
+    }
+  }
+  for (final material in tester.widgetList<Material>(
+    find.byKey(const Key('solid-overlay')),
+  )) {
+    return material.color;
+  }
+  return null;
+}
 
 void main() {
   testWidgets('security settings show vault format and recovery', (
@@ -291,4 +310,94 @@ void main() {
     expect(find.text('Example Bank'), findsOneWidget);
     expect(find.byKey(const Key('item-badge-icon')), findsWidgets);
   });
+
+  testWidgets('solid theme dropdown and popup menus stay fully opaque', (
+    tester,
+  ) async {
+    for (final light in [false, true]) {
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'list',
+        light: light,
+        liquidGlass: false,
+      );
+      expect(vaultGlass(tester.element(find.byType(Scaffold).first)), isFalse);
+      await tester.tap(find.byKey(const Key('item-sort-menu')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Title'), findsWidgets);
+      final popup = _openMenuFill(tester);
+      expect(popup, isNotNull);
+      expect(popup!.a, 1.0);
+      expect(find.byType(BackdropFilter), findsNothing);
+      await tester.tapAt(const Offset(8, 8));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'advanced',
+        light: light,
+        liquidGlass: false,
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('audit-age-dropdown')),
+        200,
+      );
+      await tester.tap(find.byKey(const Key('audit-age-dropdown')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final canvas = Theme.of(tester.element(find.byType(Scaffold).first))
+          .canvasColor;
+      expect(canvas.a, 1.0);
+      expect(find.byType(BackdropFilter), findsNothing);
+
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'list',
+        light: light,
+        liquidGlass: false,
+      );
+      await tester.tap(find.byTooltip('Add item'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final overlay = tester.widget<Material>(
+        find.byKey(const Key('solid-overlay')),
+      );
+      expect(overlay.color, isNotNull);
+      expect(overlay.color!.a, 1.0);
+      expect(find.byType(BackdropFilter), findsNothing);
+    }
+  });
+
+  testWidgets(
+    'tapping a settings help icon opens a plain-language explanation',
+    (tester) async {
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'security',
+        light: false,
+        liquidGlass: false,
+      );
+      expect(
+        find.byKey(const Key('setting-help-vault-format')),
+        findsOneWidget,
+      );
+      expect(find.byType(KvHelpButton), findsWidgets);
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('setting-help-vault-format')),
+          matching: find.byType(KvHelpButton),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Got it'), findsOneWidget);
+      expect(find.textContaining('authenticated header'), findsOneWidget);
+      await tester.tap(find.text('Got it'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Got it'), findsNothing);
+    },
+  );
 }

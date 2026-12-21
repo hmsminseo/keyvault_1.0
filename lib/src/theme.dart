@@ -27,10 +27,27 @@ ThemeData keyvaultTheme(Brightness brightness) {
   final scheme = kvColorScheme(brightness);
   final surface = scheme.surface;
   final primary = scheme.primary;
+  final menuFill = dark ? KvColors.darkSurfaceHigh : KvColors.lightSurfaceHigh;
+  final menuBorder = dark ? const Color(0x33FFFFFF) : scheme.outlineVariant;
+  final menuShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(12),
+    side: BorderSide(color: menuBorder, width: 1),
+  );
+  final menuStyle = MenuStyle(
+    backgroundColor: WidgetStatePropertyAll(menuFill),
+    surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+    shadowColor: WidgetStatePropertyAll(
+      Colors.black.withValues(alpha: dark ? 0.45 : 0.18),
+    ),
+    elevation: const WidgetStatePropertyAll(6),
+    shape: WidgetStatePropertyAll(menuShape),
+  );
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
     colorScheme: scheme,
+    canvasColor: menuFill,
+    cardColor: menuFill,
     scaffoldBackgroundColor: surface,
     fontFamily: 'KeyvaultSans',
     textTheme: kvTextTheme(scheme.onSurface, scheme.onSurfaceVariant),
@@ -54,6 +71,15 @@ ThemeData keyvaultTheme(Brightness brightness) {
           : KvColors.lightSurfaceHigh,
       surfaceTintColor: Colors.transparent,
     ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: menuFill,
+      surfaceTintColor: Colors.transparent,
+      elevation: 6,
+      shadowColor: Colors.black.withValues(alpha: dark ? 0.45 : 0.18),
+      shape: menuShape,
+    ),
+    dropdownMenuTheme: DropdownMenuThemeData(menuStyle: menuStyle),
+    menuTheme: MenuThemeData(style: menuStyle),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: primary,
       foregroundColor: scheme.onPrimary,
@@ -124,12 +150,25 @@ ThemeData liquidGlassTheme({
   final dark = brightness == Brightness.dark;
   final base = kvColorScheme(brightness);
   final scheme = base.copyWith(surface: Colors.transparent);
+  final menuFill = dark ? kDarkGlassFill : Colors.white;
+  final menuBorder = dark ? kDarkGlassHairline : const Color(0x1712141C);
+  final menuShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(12),
+    side: BorderSide(color: menuBorder, width: 1),
+  );
+  final menuStyle = MenuStyle(
+    backgroundColor: WidgetStatePropertyAll(menuFill),
+    surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+    elevation: const WidgetStatePropertyAll(6),
+    shape: WidgetStatePropertyAll(menuShape),
+  );
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: Colors.transparent,
-    canvasColor: Colors.transparent,
+    canvasColor: menuFill,
+    cardColor: menuFill,
     fontFamily: 'KeyvaultSans',
     textTheme: kvTextTheme(scheme.onSurface, scheme.onSurfaceVariant),
     appBarTheme: AppBarTheme(
@@ -148,6 +187,14 @@ ThemeData liquidGlassTheme({
       backgroundColor: Colors.transparent,
       elevation: 0,
     ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: menuFill,
+      surfaceTintColor: Colors.transparent,
+      elevation: 6,
+      shape: menuShape,
+    ),
+    dropdownMenuTheme: DropdownMenuThemeData(menuStyle: menuStyle),
+    menuTheme: MenuThemeData(style: menuStyle),
     extensions: [
       VaultChrome(glass: true, reduced: reduced),
       dark ? KvStatus.dark : KvStatus.light,

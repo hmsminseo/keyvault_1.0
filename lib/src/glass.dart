@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Sigma that counts as 100% blur. At this strength, what sits behind the
@@ -347,6 +348,7 @@ class GlassPanel extends StatelessWidget {
     this.pressable = false,
     this.shape,
     this.fill,
+    this.overlay = false,
   });
 
   final Widget child;
@@ -366,9 +368,22 @@ class GlassPanel extends StatelessWidget {
   /// When set, the fill, blur, shadow, and rim follow this outline.
   final ShapeBorder? shape;
 
+  /// Floating sheets and menus. When Liquid Glass is off, paint a 100%
+  /// opaque card so the page behind cannot show through.
+  final bool overlay;
+
   @override
   Widget build(BuildContext context) {
     if (!vaultGlass(context)) {
+      if (overlay) {
+        final solid = _SolidOverlay(
+          radius: radius,
+          padding: padding,
+          shape: shape,
+          child: child,
+        );
+        return pressable ? PressScale(child: solid) : solid;
+      }
       final plain = Padding(padding: padding, child: child);
       return pressable ? PressScale(child: plain) : plain;
     }
@@ -385,6 +400,57 @@ class GlassPanel extends StatelessWidget {
       return surface;
     }
     return PressScale(report: true, child: surface);
+  }
+}
+
+/// Opaque overlay card used when Liquid Glass is off.
+class _SolidOverlay extends StatelessWidget {
+  const _SolidOverlay({
+    required this.child,
+    required this.radius,
+    required this.padding,
+    this.shape,
+  });
+
+  final Widget child;
+  final double radius;
+  final EdgeInsetsGeometry padding;
+  final ShapeBorder? shape;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
+    final fill = dark ? KvColors.darkSurfaceHigh : KvColors.lightSurfaceHigh;
+    final border = dark ? const Color(0x33FFFFFF) : scheme.outlineVariant;
+    final outline =
+        shape ??
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radius),
+          side: BorderSide(color: border, width: 1),
+        );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: shape == null ? BorderRadius.circular(radius) : null,
+        boxShadow: [
+          BoxShadow(
+            color: Color(dark ? 0x59000000 : 0x28000000),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Material(
+        key: const Key('solid-overlay'),
+        color: fill,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.transparent,
+        shape: outline,
+        clipBehavior: Clip.antiAlias,
+        child: Padding(padding: padding, child: child),
+      ),
+    );
   }
 }
 

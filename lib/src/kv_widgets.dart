@@ -1,3 +1,4 @@
+import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -75,21 +76,103 @@ class StatusPill extends StatelessWidget {
 }
 
 class KvSectionLabel extends StatelessWidget {
-  const KvSectionLabel(this.text, {super.key});
+  const KvSectionLabel(this.text, {super.key, this.trailing});
 
   final String text;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(4, 20, 4, 8),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-          letterSpacing: 0.6,
-        ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                letterSpacing: 0.6,
+              ),
+            ),
+          ),
+          ?trailing,
+        ],
       ),
+    );
+  }
+}
+
+/// Subtle `?` that opens a short plain-language explanation.
+class KvHelpButton extends StatelessWidget {
+  const KvHelpButton({super.key, required this.title, required this.body});
+
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return IconButton(
+      tooltip: l10n.settingHelpTooltip(title),
+      visualDensity: VisualDensity.standard,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      icon: Icon(
+        Icons.help_outline_rounded,
+        size: 20,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      onPressed: () => showSettingHelp(context, title: title, body: body),
+    );
+  }
+}
+
+Future<void> showSettingHelp(
+  BuildContext context, {
+  required String title,
+  required String body,
+}) {
+  final l10n = AppLocalizations.of(context);
+  return showDialog<void>(
+    context: context,
+    builder: (context) {
+      return GlassDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l10n.gotIt),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+/// Title row with an optional help button that does not steal the parent tap.
+class KvTitledHelp extends StatelessWidget {
+  const KvTitledHelp({
+    super.key,
+    required this.title,
+    required this.helpTitle,
+    required this.helpBody,
+    this.style,
+  });
+
+  final String title;
+  final String helpTitle;
+  final String helpBody;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(child: Text(title, style: style)),
+        KvHelpButton(title: helpTitle, body: helpBody),
+      ],
     );
   }
 }
@@ -131,6 +214,8 @@ class KvSettingsRow extends StatelessWidget {
     this.onTap,
     this.enabled = true,
     this.destructive = false,
+    this.helpTitle,
+    this.helpBody,
   });
 
   final String title;
@@ -140,6 +225,8 @@ class KvSettingsRow extends StatelessWidget {
   final VoidCallback? onTap;
   final bool enabled;
   final bool destructive;
+  final String? helpTitle;
+  final String? helpBody;
 
   @override
   Widget build(BuildContext context) {
@@ -184,6 +271,8 @@ class KvSettingsRow extends StatelessWidget {
                   ),
                 ),
                 ?trailing,
+                if (helpTitle != null && helpBody != null)
+                  KvHelpButton(title: helpTitle!, body: helpBody!),
                 if (onTap != null && trailing == null)
                   Icon(
                     Directionality.of(context) == TextDirection.rtl

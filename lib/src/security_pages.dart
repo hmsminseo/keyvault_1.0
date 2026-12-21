@@ -32,15 +32,21 @@ class EncryptionRecoverySection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                l10n.vaultFormatLabel,
+              KvTitledHelp(
+                key: const Key('setting-help-vault-format'),
+                title: l10n.vaultFormatLabel,
+                helpTitle: l10n.helpVaultFormatTitle,
+                helpBody: l10n.helpVaultFormatBody,
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: 4),
               Text(formatLabel, style: Theme.of(context).textTheme.bodyMedium),
               const SizedBox(height: 12),
-              Text(
-                l10n.kdfPresetLabel,
+              KvTitledHelp(
+                key: const Key('setting-help-kdf'),
+                title: l10n.kdfPresetLabel,
+                helpTitle: l10n.helpKdfTitle,
+                helpBody: l10n.helpKdfBody,
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: 4),
@@ -75,10 +81,20 @@ class EncryptionRecoverySection extends StatelessWidget {
                     ? l10n.recoveryKeyReady
                     : l10n.recoveryKeyMissing,
               ),
-              trailing: Icon(
-                Directionality.of(context) == TextDirection.rtl
-                    ? Icons.chevron_left
-                    : Icons.chevron_right,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  KvHelpButton(
+                    key: const Key('setting-help-recovery'),
+                    title: l10n.helpRecoveryKeyTitle,
+                    body: l10n.helpRecoveryKeyBody,
+                  ),
+                  Icon(
+                    Directionality.of(context) == TextDirection.rtl
+                        ? Icons.chevron_left
+                        : Icons.chevron_right,
+                  ),
+                ],
               ),
               onTap: () => controller.openRecoveryKey(),
             ),
@@ -581,7 +597,14 @@ class HardwareKeysSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        KvSectionLabel(l10n.hardwareKeys),
+        KvSectionLabel(
+          l10n.hardwareKeys,
+          trailing: KvHelpButton(
+            key: const Key('setting-help-hardware'),
+            title: l10n.helpHardwareKeysTitle,
+            body: l10n.helpHardwareKeysBody,
+          ),
+        ),
         GlassPanel(
           radius: 22,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),

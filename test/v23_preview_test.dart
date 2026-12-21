@@ -51,6 +51,7 @@ void main() {
         required bool light,
         Size size = const Size(412, 915),
         bool waitIcons = false,
+        bool liquidGlass = true,
         Future<void> Function()? afterPump,
         Future<void> Function()? afterShot,
       }) async {
@@ -59,6 +60,7 @@ void main() {
           screenshot: screen,
           light: light,
           size: size,
+          liquidGlass: liquidGlass,
         );
         if (waitIcons) {
           await waitForIcons();
@@ -258,6 +260,52 @@ void main() {
         waitIcons: true,
         afterPump: () async {
           await tester.tap(find.byKey(const Key('custom-icon-picker')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+        },
+      );
+      await shoot(
+        'solid_dropdown_dark_phone.png',
+        screen: 'list',
+        light: false,
+        liquidGlass: false,
+        waitIcons: true,
+        afterPump: () async {
+          await tester.tap(find.byKey(const Key('item-sort-menu')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+        },
+      );
+      await shoot(
+        'solid_dropdown_light_phone.png',
+        screen: 'list',
+        light: true,
+        liquidGlass: false,
+        waitIcons: true,
+        afterPump: () async {
+          await tester.tap(find.byKey(const Key('item-sort-menu')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+        },
+      );
+      await shoot(
+        'settings_help_dark_phone.png',
+        screen: 'security',
+        light: false,
+        liquidGlass: false,
+      );
+      await shoot(
+        'settings_help_open_dark_phone.png',
+        screen: 'security',
+        light: false,
+        liquidGlass: false,
+        afterPump: () async {
+          await tester.tap(
+            find.descendant(
+              of: find.byKey(const Key('setting-help-vault-format')),
+              matching: find.byIcon(Icons.help_outline_rounded),
+            ),
+          );
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
         },

@@ -428,8 +428,11 @@ class ItemSearchField extends StatelessWidget {
                   width: 48,
                   height: 48,
                   child: PopupMenuButton<String>(
+                    key: const Key('item-sort-menu'),
                     tooltip: l10n.sort,
                     padding: EdgeInsets.zero,
+                    color: Theme.of(context).popupMenuTheme.color,
+                    surfaceTintColor: Colors.transparent,
                     onSelected: (value) {
                       if (value == 'favorites') {
                         controller.toggleFavoritesFirst();
@@ -1816,6 +1819,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
     final sheet = GlassPanel(
       radius: 28,
       blur: true,
+      overlay: true,
       blurSigma: 24,
       fill: light ? const Color(0xFAFFFFFF) : const Color(0xF5000000),
       padding: EdgeInsets.zero,
@@ -1961,6 +1965,7 @@ class _DiscardDialog extends StatelessWidget {
     final panel = GlassPanel(
       radius: 24,
       blur: true,
+      overlay: true,
       blurSigma: 24,
       fill: light ? const Color(0xFAFFFFFF) : const Color(0xF5000000),
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
@@ -2583,6 +2588,7 @@ class _PasswordHistorySheetState extends State<PasswordHistorySheet> {
     return GlassPanel(
       radius: 28,
       blur: true,
+      overlay: true,
       fill: light ? const Color(0xFAFFFFFF) : const Color(0xF5000000),
       padding: const EdgeInsets.fromLTRB(0, 12, 0, 24),
       child: SafeArea(

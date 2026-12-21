@@ -2072,4 +2072,82 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get useRecoveryKeyFallback => '복구 키 사용';
+
+  @override
+  String get gotIt => '확인';
+
+  @override
+  String settingHelpTooltip(String title) {
+    return '$title 설명';
+  }
+
+  @override
+  String get helpVaultFormatTitle => '보관함 형식';
+
+  @override
+  String get helpVaultFormatBody =>
+      '보관함 형식 v2는 인증된 헤더와 비밀번호 슬롯, 선택적인 복구·하드웨어 키 슬롯을 저장합니다. 이전 보관함도 열 수 있고 변조를 더 쉽게 알아챌 수 있습니다.';
+
+  @override
+  String get helpKdfTitle => 'Argon2id KDF';
+
+  @override
+  String get helpKdfBody =>
+      'Argon2id는 마스터 비밀번호를 보관함 키로 바꿉니다. 더 강한 설정은 메모리와 시간을 더 써서, 이 기기에서 비밀번호를 추측하기 어렵게 합니다.';
+
+  @override
+  String get helpHardwareKeysTitle => '하드웨어 키';
+
+  @override
+  String get helpHardwareKeysBody =>
+      'FIDO2 키는 NFC 또는 USB-C로 마스터 비밀번호와 함께 잠금을 해제합니다. 실제 키 없이는 Keyvault가 다시 쓸 수 있는 비밀이 키 밖으로 나오지 않습니다.';
+
+  @override
+  String get helpRecoveryKeyTitle => '긴급 복구 키';
+
+  @override
+  String get helpRecoveryKeyBody =>
+      '마스터 비밀번호를 잊었을 때 복구 키로 보관함을 열 수 있습니다. 적어 두고 오프라인에 보관하세요. Keyvault는 복구 키 원문을 저장하지 않습니다.';
+
+  @override
+  String get helpClipboardTitle => '클립보드 지우기';
+
+  @override
+  String get helpClipboardBody =>
+      '비밀번호를 복사하면 Keyvault가 잠시 뒤 클립보드에서 지울 수 있습니다. 다른 앱이 나중에 읽어 갈 가능성을 줄입니다.';
+
+  @override
+  String get helpScreenshotsTitle => '스크린샷 허용';
+
+  @override
+  String get helpScreenshotsBody =>
+      '기본적으로 스크린샷이 막혀 있어 보관함 내용이 최근 앱이나 화면 녹화에 남지 않습니다. 화면을 남겨야 할 때만 켜세요.';
+
+  @override
+  String get helpSharingKeysTitle => '공유 키';
+
+  @override
+  String get helpSharingKeysBody =>
+      '공유 키는 신뢰하는 상대에게 보낼 항목을 암호화합니다. 어떤 앱으로 보내도, 짝이 맞는 키를 가진 연락처만 열 수 있습니다.';
+
+  @override
+  String get helpFolderSyncTitle => '동기화 및 백업';
+
+  @override
+  String get helpFolderSyncBody =>
+      '폴더 동기화는 고른 폴더에 암호화된 보관함 사본을 둡니다. 클라우드 드라이브 폴더여도 폴더에는 암호문만 보입니다.';
+
+  @override
+  String get helpBreachCheckTitle => '유출 확인';
+
+  @override
+  String get helpBreachCheckBody =>
+      '유출 확인은 k-익명성을 씁니다. 짧은 해시 앞부분만 보내고 비밀번호 전체는 보내지 않습니다. 비밀번호를 드러내지 않고도 알려진 유출에 있었는지 볼 수 있습니다.';
+
+  @override
+  String get helpAutofillTitle => '자동 입력';
+
+  @override
+  String get helpAutofillBody =>
+      '자동 입력은 다른 앱과 브라우저에서 저장한 로그인을 제안합니다. 이 기기에만 머물고, 보관함을 연 뒤에만 채웁니다.';
 }
