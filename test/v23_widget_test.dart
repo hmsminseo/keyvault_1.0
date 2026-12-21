@@ -207,27 +207,58 @@ void main() {
     expect(find.text('Enter the master password.'), findsOneWidget);
   });
 
-  testWidgets('bottom menu tabs clip press motion to a stadium pill', (
-    tester,
-  ) async {
-    await pumpKeyvaultForPreview(tester, screenshot: 'list', light: false);
-    final bar = tester.widget<GlassPanel>(find.byKey(const Key('vault-bar')));
-    expect(bar.shape, isA<NotchedPillBorder>());
-    for (final name in ['items', 'browse', 'audit', 'settings']) {
-      final ink = tester.widget<InkWell>(find.byKey(Key('vault-tab-$name')));
-      expect(ink.customBorder, isA<StadiumBorder>());
-      final material = tester.widget<Material>(
-        find.byKey(Key('vault-tab-material-$name')),
+  testWidgets(
+    'bottom menu tabs use an inset pill highlight and no circular ripple',
+    (tester) async {
+      await pumpKeyvaultForPreview(tester, screenshot: 'list', light: false);
+      final bar = tester.widget<GlassPanel>(find.byKey(const Key('vault-bar')));
+      expect(bar.shape, isA<NotchedPillBorder>());
+      expect(find.byKey(const Key('vault-bar-clip')), findsOneWidget);
+      final clip = tester.widget<ClipPath>(
+        find.byKey(const Key('vault-bar-clip')),
       );
-      expect(material.clipBehavior, Clip.antiAlias);
-      expect(material.shape, isA<StadiumBorder>());
-    }
-    final addMaterial = tester.widget<Material>(
-      find.byKey(const Key('vault-add-material')),
-    );
-    expect(addMaterial.shape, isA<CircleBorder>());
-    expect(addMaterial.clipBehavior, Clip.antiAlias);
-  });
+      expect(clip.clipper, isNotNull);
+      for (final name in ['items', 'browse', 'audit', 'settings']) {
+        expect(find.byKey(Key('vault-tab-$name')), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(Key('vault-tab-$name')),
+            matching: find.byType(InkWell),
+          ),
+          findsNothing,
+        );
+        final pill = tester.widget<AnimatedContainer>(
+          find.byKey(Key('vault-tab-pill-$name')),
+        );
+        final decoration = pill.decoration! as BoxDecoration;
+        expect(decoration.borderRadius, BorderRadius.circular(999));
+      }
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(const Key('vault-tab-browse'))),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      final pressed = tester.widget<AnimatedContainer>(
+        find.byKey(const Key('vault-tab-pill-browse')),
+      );
+      final pressedFill = (pressed.decoration! as BoxDecoration).color!;
+      expect(pressedFill.a, greaterThan(0));
+      final barRect = tester.getRect(find.byKey(const Key('vault-bar')));
+      final pillRect = tester.getRect(
+        find.byKey(const Key('vault-tab-pill-browse')),
+      );
+      expect(pillRect.top, greaterThanOrEqualTo(barRect.top + 5));
+      expect(pillRect.bottom, lessThanOrEqualTo(barRect.bottom - 5));
+      expect(pillRect.height, lessThan(barRect.height));
+      await gesture.up();
+      await tester.pump();
+      final addMaterial = tester.widget<Material>(
+        find.byKey(const Key('vault-add-material')),
+      );
+      expect(addMaterial.shape, isA<CircleBorder>());
+      expect(addMaterial.clipBehavior, Clip.antiAlias);
+    },
+  );
 
   testWidgets('hardware keys screen lists enrolled keys', (tester) async {
     await pumpKeyvaultForPreview(

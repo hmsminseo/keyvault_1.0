@@ -425,6 +425,8 @@ class _SlimRail extends StatelessWidget {
               ? scheme.primary.withValues(alpha: 0.16)
               : Colors.transparent,
           shape: const StadiumBorder(),
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: Colors.transparent,
         ),
         icon: Icon(
           icon,
@@ -727,7 +729,11 @@ class _PhoneBar extends StatelessWidget {
         ],
       ),
     );
-    final barChild = SizedBox(height: kBarHeight, child: row);
+    final barChild = ClipPath(
+      key: const Key('vault-bar-clip'),
+      clipper: const _NotchedBarClipper(),
+      child: SizedBox(height: kBarHeight, child: row),
+    );
     final bar = glass
         ? GlassPanel(
             key: const Key('vault-bar'),
@@ -804,66 +810,125 @@ class _PhoneBar extends StatelessWidget {
     String label,
     bool showLabel,
   ) {
-    final selected = controller.section == section;
+    return Expanded(
+      child: _MenuTab(
+        controller: controller,
+        section: section,
+        label: label,
+        showLabel: showLabel,
+      ),
+    );
+  }
+}
+
+class _NotchedBarClipper extends CustomClipper<Path> {
+  const _NotchedBarClipper();
+
+  @override
+  Path getClip(Size size) => notchedPillPath(Offset.zero & size);
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+class _MenuTab extends StatefulWidget {
+  const _MenuTab({
+    required this.controller,
+    required this.section,
+    required this.label,
+    required this.showLabel,
+  });
+
+  final VaultController controller;
+  final VaultSection section;
+  final String label;
+  final bool showLabel;
+
+  @override
+  State<_MenuTab> createState() => _MenuTabState();
+}
+
+class _MenuTabState extends State<_MenuTab> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value) {
+      return;
+    }
+    setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.controller.section == widget.section;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final color = selected
         ? Theme.of(context).colorScheme.onSurface
         : Theme.of(context).colorScheme.onSurfaceVariant;
-    final filled = switch (section) {
+    final filled = switch (widget.section) {
       VaultSection.items => Icons.list_alt,
       VaultSection.browse => Icons.grid_view,
       VaultSection.audit => Icons.health_and_safety,
       VaultSection.settings => Icons.settings,
     };
-    final outlined = switch (section) {
+    final outlined = switch (widget.section) {
       VaultSection.items => Icons.list_alt_outlined,
       VaultSection.browse => Icons.grid_view_outlined,
       VaultSection.audit => Icons.health_and_safety_outlined,
       VaultSection.settings => Icons.settings_outlined,
     };
-    return Expanded(
-      child: PressScale(
-        child: Tooltip(
-          message: label,
-          child: Material(
-            key: Key('vault-tab-material-${section.name}'),
-            type: MaterialType.transparency,
-            shape: const StadiumBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              key: Key('vault-tab-${section.name}'),
-              customBorder: const StadiumBorder(),
-              onTap: () => controller.showSection(section),
+    final pressFill = dark
+        ? Colors.white.withValues(alpha: 0.14)
+        : Colors.black.withValues(alpha: 0.08);
+    final fill = _pressed
+        ? pressFill
+        : selected
+        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.16)
+        : Colors.transparent;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Tooltip(
+      message: widget.label,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: GestureDetector(
+          key: Key('vault-tab-${widget.section.name}'),
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => _setPressed(true),
+          onTapUp: (_) => _setPressed(false),
+          onTapCancel: () => _setPressed(false),
+          onTap: () => widget.controller.showSection(widget.section),
+          child: AnimatedScale(
+            scale: _pressed && !reduceMotion ? 0.94 : 1,
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 110),
+            curve: Curves.easeOutCubic,
+            child: AnimatedContainer(
+              key: Key('vault-tab-pill-${widget.section.name}'),
+              duration: reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 110),
+              curve: Curves.easeOutCubic,
+              decoration: BoxDecoration(
+                color: fill,
+                borderRadius: BorderRadius.circular(999),
+              ),
               child: Semantics(
                 button: true,
                 selected: selected,
-                label: label,
+                label: widget.label,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? Theme.of(context).colorScheme.primary
-                                  .withValues(alpha: 0.16)
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 4,
-                        ),
-                        child: Icon(
-                          selected ? filled : outlined,
-                          color: color,
-                          applyTextScaling: false,
-                        ),
-                      ),
+                    Icon(
+                      selected ? filled : outlined,
+                      color: color,
+                      applyTextScaling: false,
                     ),
-                    if (showLabel) ...[
+                    if (widget.showLabel) ...[
                       const SizedBox(height: 2),
                       Text(
-                        label,
+                        widget.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -942,17 +1007,25 @@ class _Rail extends StatelessWidget {
         ),
       ],
     );
+    final quietRail = Theme(
+      data: Theme.of(context).copyWith(
+        splashFactory: NoSplash.splashFactory,
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+      ),
+      child: rail,
+    );
     return Padding(
       padding: EdgeInsets.fromLTRB(12, short ? 8 : 12, 0, short ? 8 : 12),
       child: vaultGlass(context)
-          ? GlassPanel(blur: true, radius: 28, child: rail)
+          ? GlassPanel(blur: true, radius: 28, child: quietRail)
           : Material(
               elevation: 6,
               shadowColor: Colors.black.withValues(alpha: dark ? 0.45 : 0.16),
               color: barColor,
               borderRadius: BorderRadius.circular(28),
               clipBehavior: Clip.antiAlias,
-              child: rail,
+              child: quietRail,
             ),
     );
   }

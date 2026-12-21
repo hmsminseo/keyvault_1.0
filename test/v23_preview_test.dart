@@ -52,6 +52,7 @@ void main() {
         Size size = const Size(412, 915),
         bool waitIcons = false,
         Future<void> Function()? afterPump,
+        Future<void> Function()? afterShot,
       }) async {
         await pumpKeyvaultForPreview(
           tester,
@@ -68,6 +69,9 @@ void main() {
           await afterPump();
         }
         await _savePng(tester, '$dir/$name');
+        if (afterShot != null) {
+          await afterShot();
+        }
       }
 
       await shoot(
@@ -150,8 +154,35 @@ void main() {
           await tester.pump(const Duration(milliseconds: 300));
         },
       );
-      await shoot('menu_bar_dark_phone.png', screen: 'list', light: false);
-      await shoot('menu_bar_light_phone.png', screen: 'list', light: true);
+      TestGesture? heldTab;
+      Future<void> holdBrowseTab() async {
+        heldTab = await tester.startGesture(
+          tester.getCenter(find.byKey(const Key('vault-tab-browse'))),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+      }
+
+      Future<void> releaseBrowseTab() async {
+        await heldTab?.up();
+        heldTab = null;
+        await tester.pump();
+      }
+
+      await shoot(
+        'menu_bar_pill_dark_phone.png',
+        screen: 'list',
+        light: false,
+        afterPump: holdBrowseTab,
+        afterShot: releaseBrowseTab,
+      );
+      await shoot(
+        'menu_bar_pill_light_phone.png',
+        screen: 'list',
+        light: true,
+        afterPump: holdBrowseTab,
+        afterShot: releaseBrowseTab,
+      );
       await shoot(
         'hardware_keys_dark_phone.png',
         screen: 'hardware-keys',
