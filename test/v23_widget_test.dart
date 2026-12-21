@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keyvault/src/glass.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'widget_test.dart' show pumpKeyvaultForPreview;
@@ -204,6 +205,28 @@ void main() {
     await tester.pump();
     expect(find.text('Erase everything?'), findsOneWidget);
     expect(find.text('Enter the master password.'), findsOneWidget);
+  });
+
+  testWidgets('bottom menu tabs clip press motion to a stadium pill', (
+    tester,
+  ) async {
+    await pumpKeyvaultForPreview(tester, screenshot: 'list', light: false);
+    final bar = tester.widget<GlassPanel>(find.byKey(const Key('vault-bar')));
+    expect(bar.shape, isA<NotchedPillBorder>());
+    for (final name in ['items', 'browse', 'audit', 'settings']) {
+      final ink = tester.widget<InkWell>(find.byKey(Key('vault-tab-$name')));
+      expect(ink.customBorder, isA<StadiumBorder>());
+      final material = tester.widget<Material>(
+        find.byKey(Key('vault-tab-material-$name')),
+      );
+      expect(material.clipBehavior, Clip.antiAlias);
+      expect(material.shape, isA<StadiumBorder>());
+    }
+    final addMaterial = tester.widget<Material>(
+      find.byKey(const Key('vault-add-material')),
+    );
+    expect(addMaterial.shape, isA<CircleBorder>());
+    expect(addMaterial.clipBehavior, Clip.antiAlias);
   });
 
   testWidgets('hardware keys screen lists enrolled keys', (tester) async {

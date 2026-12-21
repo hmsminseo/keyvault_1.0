@@ -437,6 +437,7 @@ class _GlassBody extends StatelessWidget {
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: shape),
+      clipBehavior: Clip.antiAlias,
       child: Padding(padding: padding, child: child),
     );
     body = CustomPaint(
@@ -568,6 +569,8 @@ class _ShapedGlass extends StatelessWidget {
       elevation: 0,
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.transparent,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
       child: Padding(padding: padding, child: child),
     );
     body = CustomPaint(foregroundPainter: _SheenPainter(sheen, 0), child: body);

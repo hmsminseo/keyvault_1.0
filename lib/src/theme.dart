@@ -58,6 +58,13 @@ ThemeData keyvaultTheme(Brightness brightness) {
       backgroundColor: primary,
       foregroundColor: scheme.onPrimary,
       elevation: 6,
+      shape: const CircleBorder(),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(shape: const CircleBorder()),
+    ),
+    navigationRailTheme: const NavigationRailThemeData(
+      indicatorShape: StadiumBorder(),
     ),
     filledButtonTheme: _neutralButtons(dark: dark),
     outlinedButtonTheme: OutlinedButtonThemeData(

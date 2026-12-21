@@ -150,6 +150,8 @@ void main() {
           await tester.pump(const Duration(milliseconds: 300));
         },
       );
+      await shoot('menu_bar_dark_phone.png', screen: 'list', light: false);
+      await shoot('menu_bar_light_phone.png', screen: 'list', light: true);
       await shoot(
         'hardware_keys_dark_phone.png',
         screen: 'hardware-keys',

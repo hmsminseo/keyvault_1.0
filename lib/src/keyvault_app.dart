@@ -333,6 +333,7 @@ class _VaultShell extends StatelessWidget {
                       onPressed: () {
                         controller.handleBack();
                       },
+                      style: IconButton.styleFrom(shape: const CircleBorder()),
                       icon: const Icon(Icons.arrow_back),
                     )
                   : null,
@@ -423,6 +424,7 @@ class _SlimRail extends StatelessWidget {
           backgroundColor: selected
               ? scheme.primary.withValues(alpha: 0.16)
               : Colors.transparent,
+          shape: const StadiumBorder(),
         ),
         icon: Icon(
           icon,
@@ -437,6 +439,7 @@ class _SlimRail extends StatelessWidget {
         IconButton(
           tooltip: l10n.addItem,
           onPressed: () => _openAddSheet(context, controller),
+          style: IconButton.styleFrom(shape: const CircleBorder()),
           icon: const Icon(Icons.add),
         ),
         dest(VaultSection.items, Icons.list_alt, l10n.allItems),
@@ -748,15 +751,25 @@ class _PhoneBar extends StatelessWidget {
             blur: true,
             radius: kAddButtonSize / 2,
             pressable: true,
-            child: SizedBox(
-              width: kAddButtonSize,
-              height: kAddButtonSize,
-              child: IconButton(
-                tooltip: l10n.addItem,
-                onPressed: () => _openAddSheet(context, controller),
-                icon: Icon(
-                  Icons.add,
-                  color: Theme.of(context).colorScheme.onSurface,
+            child: ClipOval(
+              clipBehavior: Clip.antiAlias,
+              child: Material(
+                key: const Key('vault-add-material'),
+                type: MaterialType.transparency,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: SizedBox(
+                  width: kAddButtonSize,
+                  height: kAddButtonSize,
+                  child: IconButton(
+                    tooltip: l10n.addItem,
+                    onPressed: () => _openAddSheet(context, controller),
+                    style: IconButton.styleFrom(shape: const CircleBorder()),
+                    icon: Icon(
+                      Icons.add,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -811,51 +824,59 @@ class _PhoneBar extends StatelessWidget {
       child: PressScale(
         child: Tooltip(
           message: label,
-          child: InkWell(
-            onTap: () => controller.showSection(section),
-            child: Semantics(
-              button: true,
-              selected: selected,
-              label: label,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? Theme.of(context).colorScheme.primary
-                                .withValues(alpha: 0.16)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 4,
+          child: Material(
+            key: Key('vault-tab-material-${section.name}'),
+            type: MaterialType.transparency,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: Key('vault-tab-${section.name}'),
+              customBorder: const StadiumBorder(),
+              onTap: () => controller.showSection(section),
+              child: Semantics(
+                button: true,
+                selected: selected,
+                label: label,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? Theme.of(context).colorScheme.primary
+                                  .withValues(alpha: 0.16)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                      child: Icon(
-                        selected ? filled : outlined,
-                        color: color,
-                        applyTextScaling: false,
-                      ),
-                    ),
-                  ),
-                  if (showLabel) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: color,
-                        fontSize: 11,
-                        fontWeight: selected
-                            ? FontWeight.w600
-                            : FontWeight.w400,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 4,
+                        ),
+                        child: Icon(
+                          selected ? filled : outlined,
+                          color: color,
+                          applyTextScaling: false,
+                        ),
                       ),
                     ),
+                    if (showLabel) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: color,
+                          fontSize: 11,
+                          fontWeight: selected
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -891,6 +912,7 @@ class _Rail extends StatelessWidget {
       selectedIconTheme: IconThemeData(color: scheme.primary),
       unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
       indicatorColor: scheme.primary.withValues(alpha: 0.16),
+      indicatorShape: const StadiumBorder(),
       leading: Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: FloatingActionButton(
