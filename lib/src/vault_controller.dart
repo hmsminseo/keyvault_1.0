@@ -45,7 +45,17 @@ enum ImportPane { sources, unlock, preview, done }
 
 enum SharingPane { mine, add, share, import }
 
-enum CopyKind { generic, password, username, otp, cacheCleared }
+enum CopyKind {
+  generic,
+  password,
+  username,
+  otp,
+  cacheCleared,
+  passwordUpdated,
+  vaultErased,
+  kdfUpgraded,
+  recoveryKeyReady,
+}
 
 const knownCategories = ['login', 'card', 'identity', 'note', 'password'];
 const countedAudits = ['weak', 'identical', 'old', 'totp', 'excluded'];
@@ -576,6 +586,12 @@ class VaultController {
     _notify();
   }
 
+  void showNotice(CopyKind kind) {
+    copyKind = kind;
+    copyNotice++;
+    _notify();
+  }
+
   Future<void> createVault(String password, String confirm) async {
     if (password != confirm) {
       errorToken = 'mismatch';
@@ -695,7 +711,7 @@ class VaultController {
         return;
       }
       await _run(() async {
-        await core.changeMasterPassword(id, newPassword);
+        await core.resetMasterPassword(id, newPassword);
       });
       if (errorToken != null) {
         return;
@@ -717,15 +733,25 @@ class VaultController {
     _notify();
   }
 
-  Future<void> generateRecoveryKey() async {
+  Future<bool> generateRecoveryKey(String password) async {
+    if (password.isEmpty) {
+      errorToken = 'password_required';
+      _notify();
+      return false;
+    }
     final id = sessionId;
     if (id == null) {
-      return;
+      return false;
     }
     await _run(() async {
-      recoveryReveal = await core.generateRecoveryKey(id);
+      recoveryReveal = await core.generateRecoveryKey(id, password);
       refreshVaultSecurity();
     });
+    if (errorToken == null) {
+      showNotice(CopyKind.recoveryKeyReady);
+      return true;
+    }
+    return false;
   }
 
   void closeRecoveryKey() {
@@ -757,6 +783,9 @@ class VaultController {
       await core.upgradeVaultKdf(id, password, preset);
       refreshVaultSecurity();
     });
+    if (errorToken == null) {
+      showNotice(CopyKind.kdfUpgraded);
+    }
   }
 
   Future<void> unlock(String password) async {
@@ -2044,10 +2073,24 @@ class VaultController {
   /// biometrics or saving settings fails. Otherwise the next edit would
   /// write the vault back.
   Future<bool> eraseEverything(String password) async {
+    if (password.isEmpty) {
+      errorToken = 'password_required';
+      _notify();
+      return false;
+    }
+    final id = sessionId;
+    if (id == null) {
+      errorToken = 'session_expired';
+      _notify();
+      return false;
+    }
+    busy = true;
+    errorToken = null;
+    _notify();
     try {
-      final info = await core.unlockVault(vaultPath, password);
-      core.lock(info.sessionId);
+      await core.confirmMasterPassword(id, password);
     } catch (error) {
+      busy = false;
       errorToken = errorTokenOf(error);
       _notify();
       return false;
@@ -2059,11 +2102,13 @@ class VaultController {
         vault.deleteSync();
       }
     } catch (error) {
+      busy = false;
       errorToken = errorTokenOf(error);
       _notify();
       return false;
     }
     if (vault.existsSync()) {
+      busy = false;
       errorToken = 'generic';
       _notify();
       return false;
@@ -2080,7 +2125,9 @@ class VaultController {
     try {
       await settings.save();
     } catch (_) {}
+    busy = false;
     lock();
+    showNotice(CopyKind.vaultErased);
     return true;
   }
 
@@ -2170,20 +2217,34 @@ class VaultController {
     }
   }
 
-  Future<void> changeMasterPassword(String password, String confirm) async {
+  Future<bool> changeMasterPassword({
+    required String current,
+    required String password,
+    required String confirm,
+  }) async {
+    if (current.isEmpty || password.isEmpty || confirm.isEmpty) {
+      errorToken = 'password_required';
+      _notify();
+      return false;
+    }
     if (password != confirm) {
       errorToken = 'mismatch';
       _notify();
-      return;
+      return false;
     }
     final id = sessionId;
     if (id == null) {
-      return;
+      errorToken = 'session_expired';
+      _notify();
+      return false;
     }
-    await _run(() => core.changeMasterPassword(id, password));
+    await _run(() => core.changeMasterPassword(id, current, password));
     if (errorToken == null) {
       await _syncAfterWrite();
+      showNotice(CopyKind.passwordUpdated);
+      return true;
     }
+    return false;
   }
 
   Future<void> exportTo(String dest) async {
@@ -2292,7 +2353,7 @@ class VaultController {
       }
       if (screen == 'recovery-key') {
         openRecoveryKey();
-        await generateRecoveryKey();
+        await generateRecoveryKey('preview');
       }
     }
     if (screen == 'appearance' || screen == 'settings-icons') {

@@ -830,10 +830,10 @@ void main() {
     expect(File('$path.lockout').existsSync(), isTrue);
     expect(settings.biometricEnabled, isTrue);
     expect(find.text("I'm new"), findsNothing);
-    expect(find.text('That master password is not correct.'), findsOneWidget);
+    expect(find.text('Erase everything?'), findsOneWidget);
+    expect(find.byKey(const Key('erase-vault-error')), findsOneWidget);
+    expect(find.text('That master password is not correct.'), findsWidgets);
 
-    await tester.tap(find.text('Erase everything'));
-    await tester.pump();
     await tester.enterText(find.byType(TextField).last, 'right-password-ok');
     await tester.tap(find.widgetWithText(TextButton, 'Erase'));
     await tester.pump();
@@ -841,6 +841,9 @@ void main() {
     expect(File('$path.lockout').existsSync(), isFalse);
     expect(settings.biometricEnabled, isFalse);
     expect(find.text("I'm new"), findsOneWidget);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Vault erased'), findsOneWidget);
   });
 
   testWidgets('a clipboard read error does not escape the clear timer', (
@@ -1411,15 +1414,8 @@ void main() {
       await tester.enterText(find.byType(TextField).last, 'wrong-password');
       await tester.tap(find.widgetWithText(TextButton, 'Erase'));
       await tester.pump();
-      expect(find.text('That master password is not correct.'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('That master password is not correct.'),
-        200,
-        scrollable: find.descendant(
-          of: find.byType(ListView),
-          matching: find.byType(Scrollable),
-        ),
-      );
+      expect(find.text('Erase everything?'), findsOneWidget);
+      expect(find.byKey(const Key('erase-vault-error')), findsOneWidget);
       await _savePng(tester, '$dir/advanced-erase-error-dark.png');
       _expectPngSize(File('$dir/advanced-erase-error-dark.png'), 412, 915);
 
@@ -2830,6 +2826,10 @@ class _Stored {
 }
 
 class _CheckingCore extends _FakeCore {
+  _CheckingCore() {
+    acceptedPassword = 'right-password-ok';
+  }
+
   @override
   Future<SessionInfo> unlockVault(String path, String password) async {
     if (password != 'right-password-ok') {
@@ -2943,6 +2943,17 @@ class _FakeCore implements VaultCore {
 
   @override
   Future<void> changeMasterPassword(
+    BigInt sessionId,
+    String currentPassword,
+    String newPassword,
+  ) async {
+    if (currentPassword != acceptedPassword) {
+      throw Exception('wrong_password');
+    }
+  }
+
+  @override
+  Future<void> resetMasterPassword(
     BigInt sessionId,
     String newPassword,
   ) async {}
@@ -3636,7 +3647,13 @@ class _FakeCore implements VaultCore {
       vaultSecurity(_session);
 
   @override
-  Future<RecoveryKeyReveal> generateRecoveryKey(BigInt sessionId) async {
+  Future<RecoveryKeyReveal> generateRecoveryKey(
+    BigInt sessionId,
+    String password,
+  ) async {
+    if (password != acceptedPassword && password != 'preview') {
+      throw Exception('wrong_password');
+    }
     hasRecovery = true;
     return encodeRecoveryQr(
       'D6R4-0N3S-7K2M-9QWP-H4TX-B8YJ-C5VA-E1FG-2N6R-K9MD-3QWH-P7TX-B4YJ-C8',

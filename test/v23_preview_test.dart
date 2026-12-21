@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'widget_test.dart' show pumpKeyvaultForPreview;
 
@@ -145,6 +146,53 @@ void main() {
         waitIcons: true,
         afterPump: () async {
           await tester.tap(find.byKey(const Key('custom-icon-picker')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+        },
+      );
+      await shoot(
+        'change_password_error_dark_phone.png',
+        screen: 'security',
+        light: false,
+        afterPump: () async {
+          await tester.tap(find.text('Change master password'));
+          await tester.pump();
+          await tester.enterText(
+            find.byType(TextField).at(0),
+            'wrong-password',
+          );
+          await tester.enterText(
+            find.byType(TextField).at(1),
+            'new-master-password-ok',
+          );
+          await tester.enterText(
+            find.byType(TextField).at(2),
+            'new-master-password-ok',
+          );
+          await tester.tap(find.widgetWithText(TextButton, 'Save'));
+          await tester.pump();
+          await tester.tap(find.text('Not now'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+        },
+      );
+      await shoot(
+        'erase_vault_error_dark_phone.png',
+        screen: 'advanced',
+        light: false,
+        afterPump: () async {
+          await tester.scrollUntilVisible(
+            find.text('Erase everything'),
+            200,
+            scrollable: find.descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            ),
+          );
+          await tester.tap(find.text('Erase everything'));
+          await tester.pump();
+          await tester.enterText(find.byType(TextField).last, 'wrong-password');
+          await tester.tap(find.widgetWithText(TextButton, 'Erase'));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
         },

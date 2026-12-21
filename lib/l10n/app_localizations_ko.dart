@@ -1989,4 +1989,22 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get customIconInvalid =>
       'Keyvault가 사용할 수 있는 PNG, JPEG, WebP 이미지가 아닙니다.';
+
+  @override
+  String get currentMasterPassword => '현재 마스터 비밀번호';
+
+  @override
+  String get passwordRequired => '마스터 비밀번호를 입력하세요.';
+
+  @override
+  String get masterPasswordUpdated => '마스터 비밀번호를 바꿨습니다';
+
+  @override
+  String get vaultErased => '보관함을 지웠습니다';
+
+  @override
+  String get kdfUpgraded => 'KDF를 업그레이드했습니다';
+
+  @override
+  String get recoveryKeyUpdated => '복구 키를 준비했습니다';
 }

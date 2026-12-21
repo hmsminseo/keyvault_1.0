@@ -75,8 +75,24 @@ Uint8List copyVaultKey({required BigInt sessionId}) =>
 
 Future<void> changeMasterPassword({
   required BigInt sessionId,
+  required String currentPassword,
   required String newPassword,
+  required PlatformInt64 wallMs,
+  required BigInt elapsedMs,
+  required int bootCount,
 }) => RustLib.instance.api.crateApiVaultChangeMasterPassword(
+  sessionId: sessionId,
+  currentPassword: currentPassword,
+  newPassword: newPassword,
+  wallMs: wallMs,
+  elapsedMs: elapsedMs,
+  bootCount: bootCount,
+);
+
+Future<void> resetMasterPassword({
+  required BigInt sessionId,
+  required String newPassword,
+}) => RustLib.instance.api.crateApiVaultResetMasterPassword(
   sessionId: sessionId,
   newPassword: newPassword,
 );
@@ -91,8 +107,19 @@ VaultSecurityView inspectVaultSecurity({required String path}) =>
 QrView encodeQrText({required String text}) =>
     RustLib.instance.api.crateApiVaultEncodeQrText(text: text);
 
-Future<RecoveryKeyView> generateRecoveryKey({required BigInt sessionId}) =>
-    RustLib.instance.api.crateApiVaultGenerateRecoveryKey(sessionId: sessionId);
+Future<RecoveryKeyView> generateRecoveryKey({
+  required BigInt sessionId,
+  required String password,
+  required PlatformInt64 wallMs,
+  required BigInt elapsedMs,
+  required int bootCount,
+}) => RustLib.instance.api.crateApiVaultGenerateRecoveryKey(
+  sessionId: sessionId,
+  password: password,
+  wallMs: wallMs,
+  elapsedMs: elapsedMs,
+  bootCount: bootCount,
+);
 
 Future<void> upgradeVaultKdf({
   required BigInt sessionId,

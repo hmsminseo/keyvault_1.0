@@ -3844,6 +3844,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That file is not a PNG, JPEG, or WebP image that Keyvault can use.'**
   String get customIconInvalid;
+
+  /// No description provided for @currentMasterPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Current master password'**
+  String get currentMasterPassword;
+
+  /// No description provided for @passwordRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the master password.'**
+  String get passwordRequired;
+
+  /// No description provided for @masterPasswordUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password updated'**
+  String get masterPasswordUpdated;
+
+  /// No description provided for @vaultErased.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault erased'**
+  String get vaultErased;
+
+  /// No description provided for @kdfUpgraded.
+  ///
+  /// In en, this message translates to:
+  /// **'KDF upgraded'**
+  String get kdfUpgraded;
+
+  /// No description provided for @recoveryKeyUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery key ready'**
+  String get recoveryKeyUpdated;
 }
 
 class _AppLocalizationsDelegate

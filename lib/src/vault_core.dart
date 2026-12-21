@@ -27,7 +27,13 @@ abstract class VaultCore {
 
   Uint8List copyVaultKey(BigInt sessionId);
 
-  Future<void> changeMasterPassword(BigInt sessionId, String newPassword);
+  Future<void> changeMasterPassword(
+    BigInt sessionId,
+    String currentPassword,
+    String newPassword,
+  );
+
+  Future<void> resetMasterPassword(BigInt sessionId, String newPassword);
 
   List<rust.ItemSummary> listItems(
     BigInt sessionId, {
@@ -176,7 +182,10 @@ abstract class VaultCore {
 
   VaultSecurityInfo inspectVaultSecurity(String path);
 
-  Future<RecoveryKeyReveal> generateRecoveryKey(BigInt sessionId);
+  Future<RecoveryKeyReveal> generateRecoveryKey(
+    BigInt sessionId,
+    String password,
+  );
 
   Future<void> upgradeVaultKdf(
     BigInt sessionId,
@@ -283,8 +292,25 @@ class RustVaultCore implements VaultCore {
       rust.copyVaultKey(sessionId: sessionId);
 
   @override
-  Future<void> changeMasterPassword(BigInt sessionId, String newPassword) {
+  Future<void> changeMasterPassword(
+    BigInt sessionId,
+    String currentPassword,
+    String newPassword,
+  ) async {
+    final clock = await AttemptSample.now();
     return rust.changeMasterPassword(
+      sessionId: sessionId,
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+      wallMs: clock.wallMs,
+      elapsedMs: clock.elapsedMs,
+      bootCount: clock.bootCount,
+    );
+  }
+
+  @override
+  Future<void> resetMasterPassword(BigInt sessionId, String newPassword) {
+    return rust.resetMasterPassword(
       sessionId: sessionId,
       newPassword: newPassword,
     );
@@ -646,8 +672,18 @@ class RustVaultCore implements VaultCore {
   }
 
   @override
-  Future<RecoveryKeyReveal> generateRecoveryKey(BigInt sessionId) async {
-    final view = await rust.generateRecoveryKey(sessionId: sessionId);
+  Future<RecoveryKeyReveal> generateRecoveryKey(
+    BigInt sessionId,
+    String password,
+  ) async {
+    final clock = await AttemptSample.now();
+    final view = await rust.generateRecoveryKey(
+      sessionId: sessionId,
+      password: password,
+      wallMs: clock.wallMs,
+      elapsedMs: clock.elapsedMs,
+      bootCount: clock.bootCount,
+    );
     return RecoveryKeyReveal(
       grouped: view.grouped,
       qrSize: view.qrSize,

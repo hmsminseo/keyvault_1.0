@@ -70,6 +70,145 @@ void main() {
     expect(find.text('Remove'), findsOneWidget);
   });
 
+  testWidgets(
+    'change master password keeps the dialog open on a wrong password',
+    (tester) async {
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'security',
+        light: false,
+      );
+      await tester.tap(find.text('Change master password'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).at(0), 'wrong-password');
+      await tester.enterText(
+        find.byType(TextField).at(1),
+        'new-master-password-ok',
+      );
+      await tester.enterText(
+        find.byType(TextField).at(2),
+        'new-master-password-ok',
+      );
+      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.pump();
+      await tester.tap(find.text('Not now'));
+      await tester.pump();
+      expect(find.text('Change master password'), findsWidgets);
+      expect(find.byKey(const Key('change-password-error')), findsOneWidget);
+      expect(
+        find.text('That master password is not correct.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'change master password keeps the dialog open when fields are empty',
+    (tester) async {
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'security',
+        light: false,
+      );
+      await tester.tap(find.text('Change master password'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.pump();
+      expect(find.text('Change master password'), findsWidgets);
+      expect(find.text('Enter the master password.'), findsOneWidget);
+    },
+  );
+
+  testWidgets('change master password shows a confirmation toast on success', (
+    tester,
+  ) async {
+    await pumpKeyvaultForPreview(tester, screenshot: 'security', light: false);
+    await tester.tap(find.text('Change master password'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).at(0), 'right-password');
+    await tester.enterText(
+      find.byType(TextField).at(1),
+      'new-master-password-ok',
+    );
+    await tester.enterText(
+      find.byType(TextField).at(2),
+      'new-master-password-ok',
+    );
+    await tester.tap(find.widgetWithText(TextButton, 'Save'));
+    await tester.pump();
+    await tester.tap(find.text('Not now'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Change master password'), findsOneWidget);
+    expect(find.text('Master password updated'), findsOneWidget);
+  });
+
+  testWidgets('erase everything keeps the dialog open on a wrong password', (
+    tester,
+  ) async {
+    await pumpKeyvaultForPreview(tester, screenshot: 'advanced', light: false);
+    await tester.scrollUntilVisible(
+      find.text('Erase everything'),
+      200,
+      scrollable: find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.text('Erase everything'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).last, 'wrong-password');
+    await tester.tap(find.widgetWithText(TextButton, 'Erase'));
+    await tester.pump();
+    expect(find.text('Erase everything?'), findsOneWidget);
+    expect(find.byKey(const Key('erase-vault-error')), findsOneWidget);
+  });
+
+  testWidgets('erase everything shows a confirmation toast on success', (
+    tester,
+  ) async {
+    await pumpKeyvaultForPreview(tester, screenshot: 'advanced', light: false);
+    await tester.scrollUntilVisible(
+      find.text('Erase everything'),
+      200,
+      scrollable: find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.text('Erase everything'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).last, 'right-password');
+    await tester.tap(find.widgetWithText(TextButton, 'Erase'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text("I'm new"), findsOneWidget);
+    expect(find.text('Vault erased'), findsOneWidget);
+  });
+
+  testWidgets('erase everything reports a storage failure in the dialog', (
+    tester,
+  ) async {
+    await pumpKeyvaultForPreview(tester, screenshot: 'advanced', light: false);
+    await tester.scrollUntilVisible(
+      find.text('Erase everything'),
+      200,
+      scrollable: find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.text('Erase everything'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).last, '');
+    await tester.tap(find.widgetWithText(TextButton, 'Erase'));
+    await tester.pump();
+    expect(find.text('Erase everything?'), findsOneWidget);
+    expect(find.text('Enter the master password.'), findsOneWidget);
+  });
+
   testWidgets('custom icon takes priority over the letter monogram', (
     tester,
   ) async {

@@ -194,9 +194,24 @@ pub fn copy_vault_key(session_id: u64) -> Result<Vec<u8>, String> {
     session::copy_vault_key(session_id).map_err(Error::token)
 }
 
-pub async fn change_master_password(session_id: u64, new_password: String) -> Result<(), String> {
+pub async fn change_master_password(
+    session_id: u64,
+    current_password: String,
+    new_password: String,
+    wall_ms: i64,
+    elapsed_ms: u64,
+    boot_count: u32,
+) -> Result<(), String> {
+    let current_password = SecretString::from(current_password);
     let new_password = SecretString::from(new_password);
-    session::change_master_password(session_id, new_password).map_err(Error::token)
+    let clock = attempt_clock(wall_ms, elapsed_ms, boot_count);
+    session::change_master_password(session_id, current_password, new_password, clock)
+        .map_err(Error::token)
+}
+
+pub async fn reset_master_password(session_id: u64, new_password: String) -> Result<(), String> {
+    let new_password = SecretString::from(new_password);
+    session::reset_master_password(session_id, new_password).map_err(Error::token)
 }
 
 pub struct VaultSecurityView {
@@ -255,8 +270,16 @@ pub fn encode_qr_text(text: String) -> Result<QrView, String> {
         .map_err(Error::token)
 }
 
-pub async fn generate_recovery_key(session_id: u64) -> Result<RecoveryKeyView, String> {
-    session::generate_recovery_key(session_id)
+pub async fn generate_recovery_key(
+    session_id: u64,
+    password: String,
+    wall_ms: i64,
+    elapsed_ms: u64,
+    boot_count: u32,
+) -> Result<RecoveryKeyView, String> {
+    let password = SecretString::from(password);
+    let clock = attempt_clock(wall_ms, elapsed_ms, boot_count);
+    session::generate_recovery_key(session_id, password, clock)
         .map(|reveal| RecoveryKeyView {
             grouped: reveal.grouped,
             qr_size: reveal.qr_size,

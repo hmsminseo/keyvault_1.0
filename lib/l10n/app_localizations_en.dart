@@ -2052,4 +2052,22 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get customIconInvalid =>
       'That file is not a PNG, JPEG, or WebP image that Keyvault can use.';
+
+  @override
+  String get currentMasterPassword => 'Current master password';
+
+  @override
+  String get passwordRequired => 'Enter the master password.';
+
+  @override
+  String get masterPasswordUpdated => 'Master password updated';
+
+  @override
+  String get vaultErased => 'Vault erased';
+
+  @override
+  String get kdfUpgraded => 'KDF upgraded';
+
+  @override
+  String get recoveryKeyUpdated => 'Recovery key ready';
 }

@@ -210,7 +210,27 @@ fn vault_name_hints(body: &super::vault::VaultBody) -> Vec<String> {
     hints
 }
 
-pub(crate) fn change_master_password(id: u64, new_password: SecretString) -> Result<(), Error> {
+pub(crate) fn change_master_password(
+    id: u64,
+    current_password: SecretString,
+    new_password: SecretString,
+    clock: AttemptClock,
+) -> Result<(), Error> {
+    confirm_master_password(
+        id,
+        SecretString::from(current_password.expose_secret().to_string()),
+        clock,
+    )?;
+    rewrap_master_password(id, new_password)
+}
+
+/// Rewrap after a recovery-key unlock. The recovery key already opened the
+/// session, so the old master password is not required.
+pub(crate) fn reset_master_password(id: u64, new_password: SecretString) -> Result<(), Error> {
+    rewrap_master_password(id, new_password)
+}
+
+fn rewrap_master_password(id: u64, new_password: SecretString) -> Result<(), Error> {
     let hints = {
         let map = sessions();
         let session = map.get(&id).ok_or(Error::SessionExpired)?;
@@ -220,8 +240,15 @@ pub(crate) fn change_master_password(id: u64, new_password: SecretString) -> Res
     strength::accept_master_password_with_hints(new_password.expose_secret(), &hint_refs)?;
     let mut map = sessions();
     let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let previous_header = session.opened.header.clone();
+    let previous_reuse = session.opened.reuse_payload;
     format::change_password(&mut session.opened, &new_password)?;
-    persist_header(session)
+    if let Err(error) = persist_header(session) {
+        session.opened.header = previous_header;
+        session.opened.reuse_payload = previous_reuse;
+        return Err(error);
+    }
+    Ok(())
 }
 
 pub(crate) struct VaultSecurity {
@@ -270,14 +297,27 @@ pub(crate) fn inspect_vault_security(path: &Path) -> Result<VaultSecurity, Error
 
 pub(crate) fn generate_recovery_key(
     id: u64,
+    password: SecretString,
+    clock: AttemptClock,
 ) -> Result<crate::core::session::RecoveryReveal, Error> {
+    confirm_master_password(
+        id,
+        SecretString::from(password.expose_secret().to_string()),
+        clock,
+    )?;
     let recovery = crate::core::recovery::RecoveryKey::generate()?;
     let grouped = recovery.grouped().to_string();
     let qr = recovery.qr()?;
     let mut map = sessions();
     let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let previous_header = session.opened.header.clone();
+    let previous_reuse = session.opened.reuse_payload;
     format::set_recovery_slot(&mut session.opened, &recovery)?;
-    persist_header(session)?;
+    if let Err(error) = persist_header(session) {
+        session.opened.header = previous_header;
+        session.opened.reuse_payload = previous_reuse;
+        return Err(error);
+    }
     Ok(RecoveryReveal {
         grouped,
         qr_size: qr.size,
@@ -305,8 +345,15 @@ pub(crate) fn upgrade_vault_kdf(
     let preset = crate::core::crypto::KdfPreset::parse(preset)?;
     let mut map = sessions();
     let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let previous_header = session.opened.header.clone();
+    let previous_reuse = session.opened.reuse_payload;
     format::upgrade_kdf(&mut session.opened, &password, preset)?;
-    persist_header(session)
+    if let Err(error) = persist_header(session) {
+        session.opened.header = previous_header;
+        session.opened.reuse_payload = previous_reuse;
+        return Err(error);
+    }
+    Ok(())
 }
 
 pub(crate) fn benchmark_kdf(preset: &str) -> Result<u64, Error> {
@@ -1510,7 +1557,12 @@ mod tests {
         let scratch = Scratch::new();
         let path = scratch.vault();
         let id = fast_create(&path);
-        let reveal = generate_recovery_key(id).unwrap();
+        let reveal = generate_recovery_key(
+            id,
+            pw("correct horse battery staple"),
+            AttemptClock::wall(2_500),
+        )
+        .unwrap();
         assert!(reveal.grouped.contains('-'));
         assert!(reveal.qr_size > 0);
         lock_session(id);
@@ -1518,7 +1570,12 @@ mod tests {
         let id =
             unlock_session_with_recovery(&path, pw(&reveal.grouped), AttemptClock::wall(3_000))
                 .unwrap();
-        let rotated = generate_recovery_key(id).unwrap();
+        let rotated = generate_recovery_key(
+            id,
+            pw("correct horse battery staple"),
+            AttemptClock::wall(3_500),
+        )
+        .unwrap();
         lock_session(id);
         assert_eq!(
             unlock_session_with_recovery(&path, pw(&reveal.grouped), AttemptClock::wall(4_000))
@@ -1529,6 +1586,100 @@ mod tests {
             unlock_session_with_recovery(&path, pw(&rotated.grouped), AttemptClock::wall(5_000))
                 .unwrap();
         assert!(vault_id(id).is_ok());
+        lock_session(id);
+    }
+
+    #[test]
+    fn change_master_password_rejects_a_wrong_current_password_on_v2() {
+        let scratch = Scratch::new();
+        let path = scratch.vault();
+        let id = fast_create(&path);
+        let before = fs::read(&path).unwrap();
+        assert_eq!(
+            change_master_password(
+                id,
+                pw("not-the-master-password"),
+                pw("a-brand-new-master-password"),
+                AttemptClock::wall(2_000),
+            )
+            .unwrap_err(),
+            Error::WrongPassword
+        );
+        assert_eq!(fs::read(&path).unwrap(), before);
+        assert!(vault_id(id).is_ok());
+        change_master_password(
+            id,
+            pw("correct horse battery staple"),
+            pw("a-brand-new-master-password"),
+            AttemptClock::wall(8_000),
+        )
+        .unwrap();
+        lock_session(id);
+        assert_eq!(
+            unlock_session(
+                &path,
+                pw("correct horse battery staple"),
+                AttemptClock::wall(9_000)
+            )
+            .unwrap_err(),
+            Error::WrongPassword
+        );
+        let id = unlock_session(
+            &path,
+            pw("a-brand-new-master-password"),
+            AttemptClock::wall(20_000),
+        )
+        .unwrap();
+        lock_session(id);
+    }
+
+    #[test]
+    fn change_master_password_rejects_a_wrong_current_password_after_v1_migration() {
+        let scratch = Scratch::new();
+        let path = scratch.vault();
+        let id = fast_create(&path);
+        let vault_id = super::vault_id(id).unwrap();
+        lock_session(id);
+        let current = fs::read(&path).unwrap();
+        let opened =
+            format::unlock_with_password(&current, &pw("correct horse battery staple")).unwrap();
+        let body = serde_json::to_vec(&opened.body).unwrap();
+        let legacy = format::seal_legacy(&opened, 2, &body).unwrap();
+        fs::write(&path, &legacy).unwrap();
+        let id = unlock_session(
+            &path,
+            pw("correct horse battery staple"),
+            AttemptClock::wall(2_000),
+        )
+        .unwrap();
+        assert_eq!(super::vault_id(id).unwrap(), vault_id);
+        let before = fs::read(&path).unwrap();
+        assert_eq!(
+            change_master_password(
+                id,
+                pw("not-the-master-password"),
+                pw("a-brand-new-master-password"),
+                AttemptClock::wall(3_000),
+            )
+            .unwrap_err(),
+            Error::WrongPassword
+        );
+        assert_eq!(fs::read(&path).unwrap(), before);
+        lock_session(id);
+    }
+
+    #[test]
+    fn generate_recovery_key_rejects_a_wrong_password() {
+        let scratch = Scratch::new();
+        let path = scratch.vault();
+        let id = fast_create(&path);
+        let before = fs::read(&path).unwrap();
+        assert_eq!(
+            generate_recovery_key(id, pw("not-the-master-password"), AttemptClock::wall(2_000))
+                .err(),
+            Some(Error::WrongPassword)
+        );
+        assert_eq!(fs::read(&path).unwrap(), before);
         lock_session(id);
     }
 }

@@ -320,6 +320,7 @@ String explainToken(AppLocalizations l10n, String? token, int minLength) {
   }
   return switch (token) {
     'wrong_password' => l10n.wrongPassword,
+    'password_required' => l10n.passwordRequired,
     'damaged' => l10n.damagedVault,
     'tampered' => l10n.tamperedVault,
     'unsupported_version' => l10n.unsupportedVersion,

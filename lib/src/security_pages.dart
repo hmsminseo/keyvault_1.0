@@ -97,11 +97,118 @@ class RecoveryKeyScreen extends StatefulWidget {
 
 class _RecoveryKeyScreenState extends State<RecoveryKeyScreen> {
   bool _saved = false;
+  String? _error;
+  bool _busy = false;
 
   @override
   void initState() {
     super.initState();
     widget.controller.enforceSecureScreen();
+  }
+
+  Future<void> _confirmAndGenerate(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final password = TextEditingController();
+    String? dialogError;
+    var dialogBusy = false;
+    await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return GlassDialog(
+              title: Text(
+                widget.controller.vaultSecurity?.hasRecoveryKey == true
+                    ? l10n.rotateRecoveryKey
+                    : l10n.generateRecoveryKey,
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: password,
+                    enabled: !dialogBusy,
+                    obscureText: true,
+                    enableIMEPersonalizedLearning: false,
+                    enableSuggestions: false,
+                    autocorrect: false,
+                    keyboardType: TextInputType.visiblePassword,
+                    decoration: InputDecoration(labelText: l10n.masterPassword),
+                  ),
+                  if (dialogError != null) ...[
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        dialogError!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (dialogBusy) ...[
+                    const SizedBox(height: 12),
+                    const Center(child: CircularProgressIndicator()),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: dialogBusy ? null : () => Navigator.pop(context),
+                  child: Text(l10n.cancel),
+                ),
+                TextButton(
+                  onPressed: dialogBusy
+                      ? null
+                      : () async {
+                          if (password.text.isEmpty) {
+                            setDialogState(
+                              () => dialogError = l10n.passwordRequired,
+                            );
+                            return;
+                          }
+                          setDialogState(() {
+                            dialogBusy = true;
+                            dialogError = null;
+                          });
+                          final ok = await widget.controller
+                              .generateRecoveryKey(password.text);
+                          if (!context.mounted) {
+                            return;
+                          }
+                          if (ok) {
+                            Navigator.pop(context, password.text);
+                            return;
+                          }
+                          setDialogState(() {
+                            dialogBusy = false;
+                            dialogError = explainToken(
+                              l10n,
+                              widget.controller.errorToken,
+                              widget.controller.core.minMasterLength,
+                            );
+                          });
+                        },
+                  child: Text(
+                    dialogBusy ? l10n.working : l10n.generateRecoveryKey,
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    password.dispose();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _error = null;
+    });
   }
 
   @override
@@ -113,16 +220,30 @@ class _RecoveryKeyScreenState extends State<RecoveryKeyScreen> {
       children: [
         Text(l10n.recoveryKeyHelp),
         const SizedBox(height: 12),
-        if (reveal == null)
+        if (reveal == null) ...[
           KvFilledButton(
             label: widget.controller.vaultSecurity?.hasRecoveryKey == true
                 ? l10n.rotateRecoveryKey
                 : l10n.generateRecoveryKey,
-            onPressed: widget.controller.busy
+            onPressed: widget.controller.busy || _busy
                 ? null
-                : () => widget.controller.generateRecoveryKey(),
-          )
-        else ...[
+                : () => _confirmAndGenerate(context),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(
+                _error!,
+                key: const Key('recovery-key-error'),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          if (_busy || widget.controller.busy)
+            const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+        ] else ...[
           GlassPanel(
             radius: 22,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -306,6 +427,8 @@ class _KdfSheet extends StatefulWidget {
 class _KdfSheetState extends State<_KdfSheet> {
   String _preset = 'standard';
   int? _millis;
+  String? _error;
+  bool _busy = false;
   final _password = TextEditingController();
 
   @override
@@ -344,14 +467,25 @@ class _KdfSheetState extends State<_KdfSheet> {
           const SizedBox(height: 8),
           KvFilledButton(
             label: l10n.benchmarkKdf,
-            onPressed: widget.controller.busy
+            onPressed: widget.controller.busy || _busy
                 ? null
                 : () async {
+                    setState(() => _busy = true);
                     final millis = await widget.controller.benchmarkKdf(
                       _preset,
                     );
                     if (mounted) {
-                      setState(() => _millis = millis);
+                      setState(() {
+                        _busy = false;
+                        _millis = millis;
+                        _error = widget.controller.errorToken == null
+                            ? null
+                            : explainToken(
+                                l10n,
+                                widget.controller.errorToken,
+                                widget.controller.core.minMasterLength,
+                              );
+                      });
                     }
                   },
           ),
@@ -370,29 +504,51 @@ class _KdfSheetState extends State<_KdfSheet> {
           ),
           const SizedBox(height: 12),
           KvFilledButton(
-            label: l10n.upgradeKdf,
-            onPressed: widget.controller.busy
+            label: _busy ? l10n.working : l10n.upgradeKdf,
+            onPressed: widget.controller.busy || _busy
                 ? null
                 : () async {
+                    if (_password.text.isEmpty) {
+                      setState(() => _error = l10n.passwordRequired);
+                      return;
+                    }
+                    setState(() {
+                      _busy = true;
+                      _error = null;
+                    });
                     await widget.controller.upgradeKdf(
                       password: _password.text,
                       preset: _preset,
                     );
-                    if (context.mounted &&
-                        widget.controller.errorToken == null) {
-                      Navigator.pop(context);
+                    if (!mounted || !context.mounted) {
+                      return;
                     }
+                    if (widget.controller.errorToken == null) {
+                      Navigator.pop(context);
+                      return;
+                    }
+                    setState(() {
+                      _busy = false;
+                      _error = explainToken(
+                        l10n,
+                        widget.controller.errorToken,
+                        widget.controller.core.minMasterLength,
+                      );
+                    });
                   },
           ),
-          if (widget.controller.errorToken != null)
+          if (_busy)
+            const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                explainToken(
-                  l10n,
-                  widget.controller.errorToken,
-                  widget.controller.core.minMasterLength,
-                ),
+                _error!,
+                key: const Key('kdf-upgrade-error'),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
         ],

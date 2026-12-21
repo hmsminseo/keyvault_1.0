@@ -1026,6 +1026,10 @@ class _CopyToastState extends State<_CopyToast>
       CopyKind.username => l10n.usernameCopied,
       CopyKind.otp => l10n.otpCopied,
       CopyKind.cacheCleared => l10n.iconCacheCleared,
+      CopyKind.passwordUpdated => l10n.masterPasswordUpdated,
+      CopyKind.vaultErased => l10n.vaultErased,
+      CopyKind.kdfUpgraded => l10n.kdfUpgraded,
+      CopyKind.recoveryKeyReady => l10n.recoveryKeyUpdated,
       CopyKind.generic => l10n.copied,
     };
   }

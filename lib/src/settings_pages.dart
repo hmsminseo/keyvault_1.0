@@ -762,84 +762,12 @@ class SettingsPageBody extends StatelessWidget {
     ).whenComplete(password.dispose);
   }
 
-  Future<void> _changePassword(BuildContext context) async {
-    final l10n = AppLocalizations.of(context);
-    final next = TextEditingController();
-    final confirm = TextEditingController();
-    final ok = await showDialog<bool>(
+  Future<void> _changePassword(BuildContext context) {
+    return showDialog<void>(
       context: context,
-      builder: (context) => GlassDialog(
-        title: Text(l10n.changeMasterPassword),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: next,
-              obscureText: true,
-              enableIMEPersonalizedLearning: false,
-              enableSuggestions: false,
-              autocorrect: false,
-              keyboardType: TextInputType.visiblePassword,
-              decoration: InputDecoration(labelText: l10n.newMasterPassword),
-            ),
-            TextField(
-              controller: confirm,
-              obscureText: true,
-              enableIMEPersonalizedLearning: false,
-              enableSuggestions: false,
-              autocorrect: false,
-              keyboardType: TextInputType.visiblePassword,
-              decoration: InputDecoration(labelText: l10n.confirmPassword),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.save),
-          ),
-        ],
-      ),
+      barrierDismissible: false,
+      builder: (context) => _ChangePasswordDialog(controller: controller),
     );
-    if (ok == true && context.mounted) {
-      final password = next.text;
-      final acceptable =
-          password == confirm.text &&
-          password.characters.length >= controller.core.minMasterLength &&
-          !repeatedPassword(password) &&
-          controller.strength(password) >= 3;
-      if (acceptable) {
-        final choice = await offerBreachCheck(context);
-        if (!context.mounted || choice == null) {
-          next.dispose();
-          confirm.dispose();
-          return;
-        }
-        if (choice) {
-          try {
-            final count = await controller.core.breachCount(password);
-            if (count > 0) {
-              controller.showError('breached_password');
-              next.dispose();
-              confirm.dispose();
-              return;
-            }
-          } catch (_) {
-            controller.showError('breach_unavailable');
-            next.dispose();
-            confirm.dispose();
-            return;
-          }
-        }
-      }
-      await controller.changeMasterPassword(password, confirm.text);
-    }
-    next.dispose();
-    confirm.dispose();
   }
 
   Future<void> _checkBreaches(BuildContext context) async {
@@ -887,49 +815,12 @@ class SettingsPageBody extends StatelessWidget {
     );
   }
 
-  Future<void> _erase(BuildContext context) async {
-    final l10n = AppLocalizations.of(context);
-    final password = TextEditingController();
-    final ok = await showDialog<bool>(
+  Future<void> _erase(BuildContext context) {
+    return showDialog<void>(
       context: context,
-      builder: (context) => GlassDialog(
-        title: Text(l10n.eraseConfirmTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.eraseConfirmBody),
-            const SizedBox(height: 12),
-            TextField(
-              controller: password,
-              obscureText: true,
-              enableIMEPersonalizedLearning: false,
-              enableSuggestions: false,
-              autocorrect: false,
-              keyboardType: TextInputType.visiblePassword,
-              decoration: InputDecoration(labelText: l10n.erasePassword),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(
-              l10n.eraseAction,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ),
-        ],
-      ),
+      barrierDismissible: false,
+      builder: (context) => _EraseVaultDialog(controller: controller),
     );
-    if (ok == true) {
-      await controller.eraseEverything(password.text);
-    }
-    password.dispose();
   }
 
   Future<void> _note(BuildContext context, String title, String body) async {
@@ -1054,5 +945,262 @@ class _AutofillServiceRowState extends State<AutofillServiceRow>
         },
       ),
     );
+  }
+}
+
+class _ChangePasswordDialog extends StatefulWidget {
+  const _ChangePasswordDialog({required this.controller});
+
+  final VaultController controller;
+
+  @override
+  State<_ChangePasswordDialog> createState() => _ChangePasswordDialogState();
+}
+
+class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
+  final _current = TextEditingController();
+  final _next = TextEditingController();
+  final _confirm = TextEditingController();
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _next.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return GlassDialog(
+      title: Text(l10n.changeMasterPassword),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _secretField(_current, l10n.currentMasterPassword),
+            _secretField(_next, l10n.newMasterPassword),
+            _secretField(_confirm, l10n.confirmPassword),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  _error!,
+                  key: const Key('change-password-error'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            ],
+            if (_busy) ...[
+              const SizedBox(height: 12),
+              const Center(child: CircularProgressIndicator()),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        TextButton(
+          onPressed: _busy ? null : _submit,
+          child: Text(_busy ? l10n.working : l10n.save),
+        ),
+      ],
+    );
+  }
+
+  Widget _secretField(TextEditingController controller, String label) {
+    return TextField(
+      controller: controller,
+      enabled: !_busy,
+      obscureText: true,
+      enableIMEPersonalizedLearning: false,
+      enableSuggestions: false,
+      autocorrect: false,
+      keyboardType: TextInputType.visiblePassword,
+      decoration: InputDecoration(labelText: label),
+    );
+  }
+
+  Future<void> _submit() async {
+    final l10n = AppLocalizations.of(context);
+    final current = _current.text;
+    final password = _next.text;
+    final confirm = _confirm.text;
+    if (current.isEmpty || password.isEmpty || confirm.isEmpty) {
+      setState(() => _error = l10n.passwordRequired);
+      return;
+    }
+    if (password != confirm) {
+      setState(() => _error = l10n.passwordsDoNotMatch);
+      return;
+    }
+    final feedback = passwordFeedback(
+      l10n,
+      password,
+      widget.controller.strength(password),
+    );
+    if (password.characters.length < widget.controller.core.minMasterLength ||
+        repeatedPassword(password) ||
+        widget.controller.strength(password) < 3) {
+      setState(() => _error = feedback ?? l10n.passwordWeakScore);
+      return;
+    }
+    final choice = await offerBreachCheck(context);
+    if (!mounted || choice == null) {
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    if (choice) {
+      try {
+        final count = await widget.controller.core.breachCount(password);
+        if (count > 0) {
+          if (mounted) {
+            setState(() {
+              _busy = false;
+              _error = l10n.breachedPassword;
+            });
+          }
+          return;
+        }
+      } catch (_) {
+        if (mounted) {
+          setState(() {
+            _busy = false;
+            _error = l10n.breachUnavailable;
+          });
+        }
+        return;
+      }
+    }
+    final ok = await widget.controller.changeMasterPassword(
+      current: current,
+      password: password,
+      confirm: confirm,
+    );
+    if (!mounted) {
+      return;
+    }
+    if (ok) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _error = explainToken(
+        l10n,
+        widget.controller.errorToken,
+        widget.controller.core.minMasterLength,
+      );
+    });
+  }
+}
+
+class _EraseVaultDialog extends StatefulWidget {
+  const _EraseVaultDialog({required this.controller});
+
+  final VaultController controller;
+
+  @override
+  State<_EraseVaultDialog> createState() => _EraseVaultDialogState();
+}
+
+class _EraseVaultDialogState extends State<_EraseVaultDialog> {
+  final _password = TextEditingController();
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return GlassDialog(
+      title: Text(l10n.eraseConfirmTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.eraseConfirmBody),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _password,
+            enabled: !_busy,
+            obscureText: true,
+            enableIMEPersonalizedLearning: false,
+            enableSuggestions: false,
+            autocorrect: false,
+            keyboardType: TextInputType.visiblePassword,
+            decoration: InputDecoration(labelText: l10n.erasePassword),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _error!,
+              key: const Key('erase-vault-error'),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+          if (_busy) ...[
+            const SizedBox(height: 12),
+            const Center(child: CircularProgressIndicator()),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        TextButton(
+          onPressed: _busy ? null : _submit,
+          child: Text(
+            _busy ? l10n.working : l10n.eraseAction,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _submit() async {
+    final l10n = AppLocalizations.of(context);
+    if (_password.text.isEmpty) {
+      setState(() => _error = l10n.passwordRequired);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final ok = await widget.controller.eraseEverything(_password.text);
+    if (!mounted) {
+      return;
+    }
+    if (ok) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _error = explainToken(
+        l10n,
+        widget.controller.errorToken,
+        widget.controller.core.minMasterLength,
+      );
+    });
   }
 }

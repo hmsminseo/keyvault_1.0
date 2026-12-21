@@ -869,5 +869,11 @@
   "chooseIcon": "Choose icon",
   "changeIcon": "Change icon",
   "removeIcon": "Remove",
-  "customIconInvalid": "That file is not a PNG, JPEG, or WebP image that Keyvault can use."
+  "customIconInvalid": "That file is not a PNG, JPEG, or WebP image that Keyvault can use.",
+  "currentMasterPassword": "Current master password",
+  "passwordRequired": "Enter the master password.",
+  "masterPasswordUpdated": "Master password updated",
+  "vaultErased": "Vault erased",
+  "kdfUpgraded": "KDF upgraded",
+  "recoveryKeyUpdated": "Recovery key ready"
 }

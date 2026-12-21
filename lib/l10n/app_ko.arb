@@ -683,5 +683,11 @@
   "chooseIcon": "아이콘 선택",
   "changeIcon": "아이콘 변경",
   "removeIcon": "제거",
-  "customIconInvalid": "Keyvault가 사용할 수 있는 PNG, JPEG, WebP 이미지가 아닙니다."
+  "customIconInvalid": "Keyvault가 사용할 수 있는 PNG, JPEG, WebP 이미지가 아닙니다.",
+  "currentMasterPassword": "현재 마스터 비밀번호",
+  "passwordRequired": "마스터 비밀번호를 입력하세요.",
+  "masterPasswordUpdated": "마스터 비밀번호를 바꿨습니다",
+  "vaultErased": "보관함을 지웠습니다",
+  "kdfUpgraded": "KDF를 업그레이드했습니다",
+  "recoveryKeyUpdated": "복구 키를 준비했습니다"
 }
