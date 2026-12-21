@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/hardware_channel.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/sharing_pages.dart';
 import 'package:keyvault/src/theme.dart';
@@ -62,6 +63,8 @@ class EncryptionRecoverySection extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        HardwareKeysSection(controller: controller),
         const SizedBox(height: 12),
         KvGroup(
           children: [
@@ -564,6 +567,271 @@ String _presetName(AppLocalizations l10n, String preset) {
     'custom' => l10n.kdfCustom,
     _ => l10n.kdfStandard,
   };
+}
+
+class HardwareKeysSection extends StatelessWidget {
+  const HardwareKeysSection({super.key, required this.controller});
+
+  final VaultController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final keys = controller.vaultSecurity?.hardwareKeys ?? const [];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        KvSectionLabel(l10n.hardwareKeys),
+        GlassPanel(
+          radius: 22,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l10n.hardwareKeysHelp),
+              const SizedBox(height: 12),
+              for (final key in keys)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(key.nickname),
+                  subtitle: Text(
+                    '${key.transport == 'usb' ? l10n.hardwareTransportUsb : l10n.hardwareTransportNfc} · ${l10n.hardwareKeyAddedOn(_dateLabel(key.createdAt))}',
+                  ),
+                  trailing: TextButton(
+                    onPressed: controller.busy
+                        ? null
+                        : () => _removeKey(context, key.id),
+                    child: Text(l10n.removeHardwareKey),
+                  ),
+                ),
+              KvFilledButton(
+                label: l10n.addHardwareKey,
+                onPressed: controller.busy ? null : () => _addKey(context),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _dateLabel(int millis) {
+    final date = DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true);
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    return '${date.year}-$month-$day';
+  }
+
+  Future<void> _addKey(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final nickname = TextEditingController();
+    final password = TextEditingController();
+    final pin = TextEditingController();
+    var transport = 'nfc';
+    String? error;
+    var busy = false;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return GlassDialog(
+              title: Text(l10n.addHardwareKey),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nickname,
+                    enabled: !busy,
+                    decoration: InputDecoration(
+                      labelText: l10n.hardwareKeyNickname,
+                    ),
+                  ),
+                  TextField(
+                    controller: password,
+                    enabled: !busy,
+                    obscureText: true,
+                    decoration: InputDecoration(labelText: l10n.masterPassword),
+                  ),
+                  TextField(
+                    controller: pin,
+                    enabled: !busy,
+                    obscureText: true,
+                    decoration: InputDecoration(labelText: l10n.hardwarePin),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      ChoiceChip(
+                        label: Text(l10n.hardwareTransportNfc),
+                        selected: transport == 'nfc',
+                        onSelected: busy
+                            ? null
+                            : (_) => setDialogState(() => transport = 'nfc'),
+                      ),
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        label: Text(l10n.hardwareTransportUsb),
+                        selected: transport == 'usb',
+                        onSelected: busy
+                            ? null
+                            : (_) => setDialogState(() => transport = 'usb'),
+                      ),
+                    ],
+                  ),
+                  if (busy) ...[
+                    const SizedBox(height: 12),
+                    Text(l10n.hardwareWaiting),
+                    const LinearProgressIndicator(),
+                  ],
+                  if (error != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      error!,
+                      key: const Key('hardware-key-error'),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () {
+                          cancelHardwareWait();
+                          Navigator.pop(context);
+                        },
+                  child: Text(l10n.cancel),
+                ),
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          if (nickname.text.trim().isEmpty ||
+                              password.text.isEmpty) {
+                            setDialogState(() => error = l10n.passwordRequired);
+                            return;
+                          }
+                          setDialogState(() {
+                            busy = true;
+                            error = null;
+                          });
+                          await controller.enrollHardwareKey(
+                            password: password.text,
+                            nickname: nickname.text.trim(),
+                            transport: transport,
+                            pin: pin.text,
+                          );
+                          if (!context.mounted) {
+                            return;
+                          }
+                          if (controller.errorToken == null) {
+                            Navigator.pop(context);
+                            return;
+                          }
+                          setDialogState(() {
+                            busy = false;
+                            error = explainToken(
+                              l10n,
+                              controller.errorToken,
+                              controller.core.minMasterLength,
+                            );
+                          });
+                        },
+                  child: Text(busy ? l10n.working : l10n.addHardwareKey),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    nickname.dispose();
+    password.dispose();
+    pin.dispose();
+  }
+
+  Future<void> _removeKey(BuildContext context, String slotId) async {
+    final l10n = AppLocalizations.of(context);
+    final password = TextEditingController();
+    String? error;
+    var busy = false;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return GlassDialog(
+              title: Text(l10n.removeHardwareKey),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: password,
+                    enabled: !busy,
+                    obscureText: true,
+                    decoration: InputDecoration(labelText: l10n.masterPassword),
+                  ),
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: busy ? null : () => Navigator.pop(context),
+                  child: Text(l10n.cancel),
+                ),
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          setDialogState(() {
+                            busy = true;
+                            error = null;
+                          });
+                          final ok = await controller.removeHardwareKey(
+                            password: password.text,
+                            slotId: slotId,
+                          );
+                          if (!context.mounted) {
+                            return;
+                          }
+                          if (ok) {
+                            Navigator.pop(context);
+                            return;
+                          }
+                          setDialogState(() {
+                            busy = false;
+                            error = explainToken(
+                              l10n,
+                              controller.errorToken,
+                              controller.core.minMasterLength,
+                            );
+                          });
+                        },
+                  child: Text(l10n.removeHardwareKey),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    password.dispose();
+  }
 }
 
 /// Demo recovery material for widget previews. Real keys come from Rust.

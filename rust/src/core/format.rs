@@ -49,7 +49,8 @@ const HEADER_MAC_MSG: &[u8] = b"keyvault-header-v2";
 const SLOT_PASSWORD: &str = "password";
 const SLOT_RECOVERY: &str = "recovery";
 const SLOT_HARDWARE: &str = "hardware";
-const MAX_SLOTS: usize = 8;
+const MAX_SLOTS: usize = 16;
+pub(crate) const HARDWARE_SALT_LEN: usize = 32;
 
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -70,6 +71,8 @@ pub(crate) struct HeaderV2 {
     pub(crate) kdf: HeaderKdf,
     pub(crate) payload_nonce: String,
     pub(crate) slots: Vec<KeySlot>,
+    #[serde(default)]
+    pub(crate) hardware_required: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -80,6 +83,33 @@ pub(crate) struct KeySlot {
     pub(crate) alg: String,
     pub(crate) nonce: String,
     pub(crate) ct: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) nickname: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) credential_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) salt: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) transport: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) created_at: Option<i64>,
+}
+
+impl KeySlot {
+    pub(crate) fn plain(id: &str, kind: &str, nonce: String, ct: String) -> Self {
+        Self {
+            id: id.to_string(),
+            kind: kind.to_string(),
+            alg: ALG_AEAD.to_string(),
+            nonce,
+            ct,
+            nickname: None,
+            credential_id: None,
+            salt: None,
+            transport: None,
+            created_at: None,
+        }
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -165,6 +195,7 @@ pub(crate) fn create_vault(
         kdf: header_kdf(&kdf),
         payload_nonce: STANDARD.encode(payload_nonce),
         slots: vec![slot],
+        hardware_required: false,
     };
     Ok(OpenedVault {
         header,
@@ -259,6 +290,23 @@ pub(crate) fn unlock_with_password(
     }
 }
 
+/// Checks the master password without opening a hardware-gated vault.
+pub(crate) fn verify_password(sealed: &[u8], password: &SecretString) -> Result<(), Error> {
+    if is_v2_slots(sealed)? {
+        let parsed = parse_v2(sealed)?;
+        let kdf = kdf_from_header_kdf(&parsed.header.kdf)?;
+        let kek = crypto::derive_kek(password, &kdf)?;
+        let slot = password_slot(&parsed.header)?;
+        let nonce = decode_fixed::<NONCE_LEN>(&slot.nonce)?;
+        let wrapped = b64_decode(&slot.ct)?;
+        let _ = crypto::unwrap_key(&kek, &nonce, &wrapped, &parsed.header.vault_id)?;
+        Ok(())
+    } else {
+        let _ = unlock_legacy_with_password(sealed, password)?;
+        Ok(())
+    }
+}
+
 pub(crate) fn unlock_with_recovery(
     sealed: &[u8],
     recovery_text: &str,
@@ -332,13 +380,12 @@ pub(crate) fn set_recovery_slot(
     recovery: &RecoveryKey,
 ) -> Result<(), Error> {
     let (nonce, ct) = super::recovery::wrap_vmk(&opened.key, recovery, &opened.header.vault_id)?;
-    let slot = KeySlot {
-        id: SLOT_RECOVERY.to_string(),
-        kind: SLOT_RECOVERY.to_string(),
-        alg: ALG_AEAD.to_string(),
-        nonce: STANDARD.encode(nonce),
-        ct: STANDARD.encode(ct),
-    };
+    let slot = KeySlot::plain(
+        SLOT_RECOVERY,
+        SLOT_RECOVERY,
+        STANDARD.encode(nonce),
+        STANDARD.encode(ct),
+    );
     replace_slot(&mut opened.header, slot);
     opened.reuse_payload = true;
     Ok(())
@@ -396,7 +443,223 @@ fn unlock_v2_with_password(sealed: &[u8], password: &SecretString) -> Result<Ope
     let nonce = decode_fixed::<NONCE_LEN>(&slot.nonce)?;
     let wrapped = b64_decode(&slot.ct)?;
     let key = crypto::unwrap_key(&kek, &nonce, &wrapped, &parsed.header.vault_id)?;
+    if hardware_unlock_required(&parsed.header) {
+        return Err(Error::HardwareRequired);
+    }
     decrypt_v2(parsed, key)
+}
+
+pub(crate) fn unlock_with_hardware(
+    sealed: &[u8],
+    password: &SecretString,
+    credential_id: &[u8],
+    hmac_secret: &[u8],
+) -> Result<OpenedVault, Error> {
+    if !is_v2_slots(sealed)? {
+        return Err(Error::InvalidInput);
+    }
+    let parsed = parse_v2(sealed)?;
+    let kdf = kdf_from_header_kdf(&parsed.header.kdf)?;
+    let password_kek = crypto::derive_kek(password, &kdf)?;
+    let password_slot = password_slot(&parsed.header)?;
+    let password_nonce = decode_fixed::<NONCE_LEN>(&password_slot.nonce)?;
+    let password_wrapped = b64_decode(&password_slot.ct)?;
+    let _ = crypto::unwrap_key(
+        &password_kek,
+        &password_nonce,
+        &password_wrapped,
+        &parsed.header.vault_id,
+    )?;
+    let encoded = STANDARD.encode(credential_id);
+    let slot = hardware_slots(&parsed.header)
+        .find(|slot| slot.credential_id.as_deref() == Some(encoded.as_str()))
+        .ok_or(Error::WrongPassword)?;
+    let salt = decode_fixed::<HARDWARE_SALT_LEN>(slot.salt.as_deref().ok_or(Error::Damaged)?)?;
+    let kek = crate::core::hardware::hardware_kek(password, &kdf, &salt, hmac_secret)?;
+    let nonce = decode_fixed::<NONCE_LEN>(&slot.nonce)?;
+    let wrapped = b64_decode(&slot.ct)?;
+    let key = crypto::unwrap_key(&kek, &nonce, &wrapped, &parsed.header.vault_id)?;
+    decrypt_v2(parsed, key)
+}
+
+pub(crate) fn enroll_hardware_slot(
+    opened: &mut OpenedVault,
+    password: &SecretString,
+    nickname: &str,
+    transport: &str,
+    credential_id: &[u8],
+    salt: &[u8; HARDWARE_SALT_LEN],
+    hmac_secret: &[u8],
+) -> Result<(), Error> {
+    if nickname.trim().is_empty() || credential_id.is_empty() {
+        return Err(Error::InvalidInput);
+    }
+    if transport != "nfc" && transport != "usb" {
+        return Err(Error::InvalidInput);
+    }
+    if opened.header.slots.len() >= MAX_SLOTS {
+        return Err(Error::TooLarge);
+    }
+    let encoded = STANDARD.encode(credential_id);
+    if hardware_slots(&opened.header)
+        .any(|slot| slot.credential_id.as_deref() == Some(encoded.as_str()))
+    {
+        return Err(Error::InvalidInput);
+    }
+    let kdf = opened.kdf_params()?;
+    let password_kek = crypto::derive_kek(password, &kdf)?;
+    let password_slot = password_slot(&opened.header)?;
+    let password_nonce = decode_fixed::<NONCE_LEN>(&password_slot.nonce)?;
+    let password_wrapped = b64_decode(&password_slot.ct)?;
+    let unlocked = crypto::unwrap_key(
+        &password_kek,
+        &password_nonce,
+        &password_wrapped,
+        &opened.header.vault_id,
+    )?;
+    if unlocked.as_bytes() != opened.key.as_bytes() {
+        return Err(Error::WrongPassword);
+    }
+    let kek = crate::core::hardware::hardware_kek(password, &kdf, salt, hmac_secret)?;
+    let (nonce, ct) = crypto::wrap_key(opened.key.as_bytes(), &kek, &opened.header.vault_id)?;
+    let id = Uuid::new_v4().to_string();
+    opened.header.slots.push(KeySlot {
+        id,
+        kind: SLOT_HARDWARE.to_string(),
+        alg: ALG_AEAD.to_string(),
+        nonce: STANDARD.encode(nonce),
+        ct: STANDARD.encode(ct),
+        nickname: Some(nickname.trim().to_string()),
+        credential_id: Some(encoded),
+        salt: Some(STANDARD.encode(salt)),
+        transport: Some(transport.to_string()),
+        created_at: Some(now_ms()),
+    });
+    opened.header.hardware_required = true;
+    opened.reuse_payload = true;
+    Ok(())
+}
+
+pub(crate) fn remove_hardware_slot(
+    opened: &mut OpenedVault,
+    password: &SecretString,
+    slot_id: &str,
+) -> Result<(), Error> {
+    let kdf = opened.kdf_params()?;
+    let kek = crypto::derive_kek(password, &kdf)?;
+    let slot = password_slot(&opened.header)?;
+    let nonce = decode_fixed::<NONCE_LEN>(&slot.nonce)?;
+    let wrapped = b64_decode(&slot.ct)?;
+    let unlocked = crypto::unwrap_key(&kek, &nonce, &wrapped, &opened.header.vault_id)?;
+    if unlocked.as_bytes() != opened.key.as_bytes() {
+        return Err(Error::WrongPassword);
+    }
+    let before = opened.header.slots.len();
+    opened
+        .header
+        .slots
+        .retain(|slot| !(slot.kind == SLOT_HARDWARE && slot.id == slot_id));
+    if opened.header.slots.len() == before {
+        return Err(Error::NotFound);
+    }
+    if !has_hardware_slots(&opened.header) {
+        opened.header.hardware_required = false;
+    }
+    if opened.header.slots.is_empty() {
+        return Err(Error::InvalidInput);
+    }
+    opened.reuse_payload = true;
+    Ok(())
+}
+
+pub(crate) fn set_hardware_required(
+    opened: &mut OpenedVault,
+    password: &SecretString,
+    required: bool,
+) -> Result<(), Error> {
+    let kdf = opened.kdf_params()?;
+    let kek = crypto::derive_kek(password, &kdf)?;
+    let slot = password_slot(&opened.header)?;
+    let nonce = decode_fixed::<NONCE_LEN>(&slot.nonce)?;
+    let wrapped = b64_decode(&slot.ct)?;
+    let unlocked = crypto::unwrap_key(&kek, &nonce, &wrapped, &opened.header.vault_id)?;
+    if unlocked.as_bytes() != opened.key.as_bytes() {
+        return Err(Error::WrongPassword);
+    }
+    if required && !has_hardware_slots(&opened.header) {
+        return Err(Error::InvalidInput);
+    }
+    opened.header.hardware_required = required;
+    opened.reuse_payload = true;
+    Ok(())
+}
+
+pub(crate) fn rewrap_hardware_slots(
+    opened: &mut OpenedVault,
+    new_password: &SecretString,
+    hmac_by_credential: &[(Vec<u8>, Vec<u8>)],
+) -> Result<(), Error> {
+    if !has_hardware_slots(&opened.header) {
+        return Ok(());
+    }
+    let kdf = opened.kdf_params()?;
+    let mut updates = Vec::new();
+    for slot in hardware_slots(&opened.header) {
+        let credential = b64_decode(slot.credential_id.as_deref().ok_or(Error::Damaged)?)?;
+        let hmac = hmac_by_credential
+            .iter()
+            .find(|(id, _)| id == &credential)
+            .map(|(_, hmac)| hmac.as_slice())
+            .ok_or(Error::HardwareRequired)?;
+        let salt = decode_fixed::<HARDWARE_SALT_LEN>(slot.salt.as_deref().ok_or(Error::Damaged)?)?;
+        let kek = crate::core::hardware::hardware_kek(new_password, &kdf, &salt, hmac)?;
+        let (nonce, ct) = crypto::wrap_key(opened.key.as_bytes(), &kek, &opened.header.vault_id)?;
+        updates.push((slot.id.clone(), STANDARD.encode(nonce), STANDARD.encode(ct)));
+    }
+    for (id, nonce, ct) in updates {
+        if let Some(slot) = opened.header.slots.iter_mut().find(|slot| slot.id == id) {
+            slot.nonce = nonce;
+            slot.ct = ct;
+        }
+    }
+    opened.reuse_payload = true;
+    Ok(())
+}
+
+pub(crate) fn inspect_hardware(bytes: &[u8]) -> Result<(bool, Vec<HardwareKeyInfo>), Error> {
+    if !is_v2_slots(bytes)? {
+        return Ok((false, Vec::new()));
+    }
+    let parsed = parse_v2(bytes)?;
+    let keys = hardware_slots(&parsed.header)
+        .map(|slot| HardwareKeyInfo {
+            id: slot.id.clone(),
+            nickname: slot.nickname.clone().unwrap_or_default(),
+            transport: slot.transport.clone().unwrap_or_else(|| "nfc".to_string()),
+            created_at: slot.created_at.unwrap_or(0),
+            credential_id: slot
+                .credential_id
+                .as_deref()
+                .and_then(|text| STANDARD.decode(text).ok())
+                .unwrap_or_default(),
+            salt: slot
+                .salt
+                .as_deref()
+                .and_then(|text| STANDARD.decode(text).ok())
+                .unwrap_or_default(),
+        })
+        .collect();
+    Ok((parsed.header.hardware_required, keys))
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct HardwareKeyInfo {
+    pub(crate) id: String,
+    pub(crate) nickname: String,
+    pub(crate) transport: String,
+    pub(crate) created_at: i64,
+    pub(crate) credential_id: Vec<u8>,
+    pub(crate) salt: Vec<u8>,
 }
 
 fn unlock_legacy_with_password(
@@ -575,7 +838,13 @@ fn decrypt_legacy(parsed: ParsedLegacy, key: VaultKey) -> Result<OpenedVault, Er
             alg: parsed.header.wrap.alg,
             nonce: parsed.header.wrap.nonce,
             ct: parsed.header.wrap.ct,
+            nickname: None,
+            credential_id: None,
+            salt: None,
+            transport: None,
+            created_at: None,
         }],
+        hardware_required: false,
     };
     Ok(OpenedVault {
         header,
@@ -684,13 +953,27 @@ fn wrap_password_slot(
 ) -> Result<KeySlot, Error> {
     let kek = crypto::derive_kek(password, kdf)?;
     let (nonce, ct) = crypto::wrap_key(key.as_bytes(), &kek, vault_id)?;
-    Ok(KeySlot {
-        id: SLOT_PASSWORD.to_string(),
-        kind: SLOT_PASSWORD.to_string(),
-        alg: ALG_AEAD.to_string(),
-        nonce: STANDARD.encode(nonce),
-        ct: STANDARD.encode(ct),
-    })
+    Ok(KeySlot::plain(
+        SLOT_PASSWORD,
+        SLOT_PASSWORD,
+        STANDARD.encode(nonce),
+        STANDARD.encode(ct),
+    ))
+}
+
+pub(crate) fn hardware_slots(header: &HeaderV2) -> impl Iterator<Item = &KeySlot> {
+    header
+        .slots
+        .iter()
+        .filter(|slot| slot.kind == SLOT_HARDWARE)
+}
+
+pub(crate) fn has_hardware_slots(header: &HeaderV2) -> bool {
+    hardware_slots(header).next().is_some()
+}
+
+pub(crate) fn hardware_unlock_required(header: &HeaderV2) -> bool {
+    header.hardware_required && has_hardware_slots(header)
 }
 
 fn password_slot(header: &HeaderV2) -> Result<&KeySlot, Error> {

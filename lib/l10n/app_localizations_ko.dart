@@ -2007,4 +2007,69 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get recoveryKeyUpdated => '복구 키를 준비했습니다';
+
+  @override
+  String get hardwareKeys => '하드웨어 키';
+
+  @override
+  String get hardwareKeysHelp => '마스터 비밀번호와 NFC 또는 USB-C FIDO2 키로 잠금을 해제합니다.';
+
+  @override
+  String get addHardwareKey => '하드웨어 키 추가';
+
+  @override
+  String get hardwareKeyNickname => '키 이름';
+
+  @override
+  String get hardwareTransportNfc => 'NFC';
+
+  @override
+  String get hardwareTransportUsb => 'USB-C';
+
+  @override
+  String hardwareKeyAddedOn(String date) {
+    return '$date에 추가됨';
+  }
+
+  @override
+  String get removeHardwareKey => '제거';
+
+  @override
+  String get requireHardwareKey => '하드웨어 키 필요';
+
+  @override
+  String get hardwareTapPrompt => 'NFC 키를 대거나 USB-C 하드웨어 키를 연결하세요.';
+
+  @override
+  String get hardwareWaiting => '하드웨어 키를 기다리는 중…';
+
+  @override
+  String get hardwarePin => '하드웨어 키 PIN';
+
+  @override
+  String get hardwareNfcDisabled => '하드웨어 키를 쓰려면 NFC를 켜세요.';
+
+  @override
+  String get hardwareUsbDenied => 'USB 권한이 거부되었습니다.';
+
+  @override
+  String get hardwareUnsupported => '이 키는 hmac-secret을 지원하지 않습니다.';
+
+  @override
+  String get hardwareCancelled => '하드웨어 키 요청이 취소되었습니다.';
+
+  @override
+  String get hardwarePinRequired => '하드웨어 키 PIN을 입력하세요.';
+
+  @override
+  String get hardwarePinInvalid => '하드웨어 키 PIN이 올바르지 않습니다.';
+
+  @override
+  String get hardwareKeyAdded => '하드웨어 키를 추가했습니다';
+
+  @override
+  String get hardwareKeyRemoved => '하드웨어 키를 제거했습니다';
+
+  @override
+  String get useRecoveryKeyFallback => '복구 키 사용';
 }

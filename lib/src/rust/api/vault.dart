@@ -31,6 +31,24 @@ Future<SessionInfo> unlockVault({
   bootCount: bootCount,
 );
 
+Future<SessionInfo> unlockVaultWithHardware({
+  required String path,
+  required String password,
+  required List<int> credentialId,
+  required List<int> hmacSecret,
+  required PlatformInt64 wallMs,
+  required BigInt elapsedMs,
+  required int bootCount,
+}) => RustLib.instance.api.crateApiVaultUnlockVaultWithHardware(
+  path: path,
+  password: password,
+  credentialId: credentialId,
+  hmacSecret: hmacSecret,
+  wallMs: wallMs,
+  elapsedMs: elapsedMs,
+  bootCount: bootCount,
+);
+
 Future<SessionInfo> unlockVaultWithRecovery({
   required String path,
   required String recoveryKey,
@@ -139,6 +157,96 @@ Future<void> upgradeVaultKdf({
 
 Future<BigInt> benchmarkKdf({required String preset}) =>
     RustLib.instance.api.crateApiVaultBenchmarkKdf(preset: preset);
+
+Future<void> enrollHardwareKey({
+  required BigInt sessionId,
+  required String password,
+  required String nickname,
+  required String transport,
+  required List<int> credentialId,
+  required List<int> salt,
+  required List<int> hmacSecret,
+  required PlatformInt64 wallMs,
+  required BigInt elapsedMs,
+  required int bootCount,
+}) => RustLib.instance.api.crateApiVaultEnrollHardwareKey(
+  sessionId: sessionId,
+  password: password,
+  nickname: nickname,
+  transport: transport,
+  credentialId: credentialId,
+  salt: salt,
+  hmacSecret: hmacSecret,
+  wallMs: wallMs,
+  elapsedMs: elapsedMs,
+  bootCount: bootCount,
+);
+
+Future<void> removeHardwareKey({
+  required BigInt sessionId,
+  required String password,
+  required String slotId,
+  required PlatformInt64 wallMs,
+  required BigInt elapsedMs,
+  required int bootCount,
+}) => RustLib.instance.api.crateApiVaultRemoveHardwareKey(
+  sessionId: sessionId,
+  password: password,
+  slotId: slotId,
+  wallMs: wallMs,
+  elapsedMs: elapsedMs,
+  bootCount: bootCount,
+);
+
+Future<void> setHardwareRequired({
+  required BigInt sessionId,
+  required String password,
+  required bool required_,
+  required PlatformInt64 wallMs,
+  required BigInt elapsedMs,
+  required int bootCount,
+}) => RustLib.instance.api.crateApiVaultSetHardwareRequired(
+  sessionId: sessionId,
+  password: password,
+  required_: required_,
+  wallMs: wallMs,
+  elapsedMs: elapsedMs,
+  bootCount: bootCount,
+);
+
+void rememberHardwareSecret({
+  required BigInt sessionId,
+  required List<int> credentialId,
+  required List<int> hmacSecret,
+}) => RustLib.instance.api.crateApiVaultRememberHardwareSecret(
+  sessionId: sessionId,
+  credentialId: credentialId,
+  hmacSecret: hmacSecret,
+);
+
+/// Runs one CTAP2 step against a mock or returns the next command bytes.
+/// Flutter sends `command` to the Android transport and feeds the response
+/// back with [hardware_ctap_feed].
+Uint8List hardwareCtapStart({
+  required String kind,
+  required List<int> credentialId,
+  required List<int> salt,
+}) => RustLib.instance.api.crateApiVaultHardwareCtapStart(
+  kind: kind,
+  credentialId: credentialId,
+  salt: salt,
+);
+
+Uint8List hardwareCtapSalt() =>
+    RustLib.instance.api.crateApiVaultHardwareCtapSalt();
+
+CtapStepView hardwareCtapFeed({
+  required List<int> response,
+  required String pin,
+}) => RustLib.instance.api.crateApiVaultHardwareCtapFeed(
+  response: response,
+  pin: pin,
+);
 
 List<ItemSummary> listItems({
   required BigInt sessionId,
@@ -858,6 +966,41 @@ class ContactSummary {
           words == other.words;
 }
 
+class CtapStepView {
+  final bool done;
+  final Uint8List command;
+  final Uint8List credentialId;
+  final Uint8List hmacSecret;
+  final String transportHint;
+
+  const CtapStepView({
+    required this.done,
+    required this.command,
+    required this.credentialId,
+    required this.hmacSecret,
+    required this.transportHint,
+  });
+
+  @override
+  int get hashCode =>
+      done.hashCode ^
+      command.hashCode ^
+      credentialId.hashCode ^
+      hmacSecret.hashCode ^
+      transportHint.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CtapStepView &&
+          runtimeType == other.runtimeType &&
+          done == other.done &&
+          command == other.command &&
+          credentialId == other.credentialId &&
+          hmacSecret == other.hmacSecret &&
+          transportHint == other.transportHint;
+}
+
 class ExpiryStatus {
   final String expiresAt;
   final int daysRemaining;
@@ -962,6 +1105,45 @@ class FillLookup {
           usernames == other.usernames &&
           savedCert == other.savedCert &&
           seenCert == other.seenCert;
+}
+
+class HardwareKeyView {
+  final String id;
+  final String nickname;
+  final String transport;
+  final PlatformInt64 createdAt;
+  final Uint8List credentialId;
+  final Uint8List salt;
+
+  const HardwareKeyView({
+    required this.id,
+    required this.nickname,
+    required this.transport,
+    required this.createdAt,
+    required this.credentialId,
+    required this.salt,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      nickname.hashCode ^
+      transport.hashCode ^
+      createdAt.hashCode ^
+      credentialId.hashCode ^
+      salt.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HardwareKeyView &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          nickname == other.nickname &&
+          transport == other.transport &&
+          createdAt == other.createdAt &&
+          credentialId == other.credentialId &&
+          salt == other.salt;
 }
 
 class ImportInspectResult {
@@ -1509,6 +1691,8 @@ class VaultSecurityView {
   final int kdfP;
   final String kdfPreset;
   final bool hasRecoveryKey;
+  final bool hardwareRequired;
+  final List<HardwareKeyView> hardwareKeys;
 
   const VaultSecurityView({
     required this.formatV2,
@@ -1517,6 +1701,8 @@ class VaultSecurityView {
     required this.kdfP,
     required this.kdfPreset,
     required this.hasRecoveryKey,
+    required this.hardwareRequired,
+    required this.hardwareKeys,
   });
 
   @override
@@ -1526,7 +1712,9 @@ class VaultSecurityView {
       kdfT.hashCode ^
       kdfP.hashCode ^
       kdfPreset.hashCode ^
-      hasRecoveryKey.hashCode;
+      hasRecoveryKey.hashCode ^
+      hardwareRequired.hashCode ^
+      hardwareKeys.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1538,5 +1726,7 @@ class VaultSecurityView {
           kdfT == other.kdfT &&
           kdfP == other.kdfP &&
           kdfPreset == other.kdfPreset &&
-          hasRecoveryKey == other.hasRecoveryKey;
+          hasRecoveryKey == other.hasRecoveryKey &&
+          hardwareRequired == other.hardwareRequired &&
+          hardwareKeys == other.hardwareKeys;
 }

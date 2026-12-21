@@ -2681,6 +2681,7 @@ Future<void> pumpKeyvaultForPreview(
   final vaultFile = File('/tmp/keyvault-widget-test-missing.keyvault');
   if (screenshot == 'unlock' ||
       screenshot == 'unlock-recovery' ||
+      screenshot == 'hardware-tap' ||
       screenshot == 'fold-cover-locked') {
     vaultFile.writeAsStringSync('lock');
   } else if (vaultFile.existsSync()) {
@@ -2739,10 +2740,32 @@ Future<void> _pump(
   if (clipboardClearSeconds != null) {
     settings.clipboardClearSeconds = clipboardClearSeconds;
   }
+  final fake = core ?? _FakeCore();
+  if (screenshot == 'hardware-keys' || screenshot == 'hardware-tap') {
+    fake.hardwareRequired = true;
+    fake.hardwareKeys = [
+      HardwareKeyInfo(
+        id: 'hw-1',
+        nickname: 'YubiKey 5 NFC',
+        transport: 'nfc',
+        createdAt: DateTime.utc(2026, 12, 21).millisecondsSinceEpoch,
+        credentialId: Uint8List.fromList(const [1, 2, 3, 4]),
+        salt: Uint8List(32),
+      ),
+      HardwareKeyInfo(
+        id: 'hw-2',
+        nickname: 'Backup USB-C',
+        transport: 'usb',
+        createdAt: DateTime.utc(2026, 12, 21).millisecondsSinceEpoch,
+        credentialId: Uint8List.fromList(const [5, 6, 7, 8]),
+        salt: Uint8List(32),
+      ),
+    ];
+  }
   await tester.pumpWidget(
     KeyvaultApp(
       key: UniqueKey(),
-      core: core ?? _FakeCore(),
+      core: fake,
       settings: settings,
       biometrics: biometrics ?? UnavailableBiometric(),
       vaultPath: '/tmp/keyvault-widget-test-missing.keyvault',
@@ -2927,6 +2950,9 @@ class _FakeCore implements VaultCore {
 
   @override
   Future<SessionInfo> unlockVault(String path, String password) async {
+    if (hardwareRequired) {
+      throw Exception('hardware_required');
+    }
     return SessionInfo(sessionId: _session, vaultId: 'vault');
   }
 
@@ -3639,6 +3665,101 @@ class _FakeCore implements VaultCore {
       kdfP: 4,
       kdfPreset: 'standard',
       hasRecoveryKey: hasRecovery,
+      hardwareRequired: hardwareRequired,
+      hardwareKeys: hardwareKeys,
+    );
+  }
+
+  bool hardwareRequired = false;
+  List<HardwareKeyInfo> hardwareKeys = [];
+
+  @override
+  Future<SessionInfo> unlockVaultWithHardware(
+    String path,
+    String password,
+    Uint8List credentialId,
+    Uint8List hmacSecret,
+  ) async {
+    return SessionInfo(sessionId: _session, vaultId: 'vault');
+  }
+
+  @override
+  Future<void> enrollHardwareKey(
+    BigInt sessionId,
+    String password,
+    String nickname,
+    String transport,
+    Uint8List credentialId,
+    Uint8List salt,
+    Uint8List hmacSecret,
+  ) async {
+    if (password != acceptedPassword) {
+      throw Exception('wrong_password');
+    }
+    hardwareRequired = true;
+    hardwareKeys = [
+      ...hardwareKeys,
+      HardwareKeyInfo(
+        id: 'hw-${hardwareKeys.length + 1}',
+        nickname: nickname,
+        transport: transport,
+        createdAt: 1,
+        credentialId: credentialId,
+        salt: salt,
+      ),
+    ];
+  }
+
+  @override
+  Future<void> removeHardwareKey(
+    BigInt sessionId,
+    String password,
+    String slotId,
+  ) async {
+    if (password != acceptedPassword) {
+      throw Exception('wrong_password');
+    }
+    hardwareKeys = [
+      for (final key in hardwareKeys)
+        if (key.id != slotId) key,
+    ];
+    hardwareRequired = hardwareKeys.isNotEmpty;
+  }
+
+  @override
+  Future<void> setHardwareRequired(
+    BigInt sessionId,
+    String password,
+    bool required,
+  ) async {
+    hardwareRequired = required;
+  }
+
+  @override
+  void rememberHardwareSecret(
+    BigInt sessionId,
+    Uint8List credentialId,
+    Uint8List hmacSecret,
+  ) {}
+
+  @override
+  Uint8List hardwareCtapStart(
+    String kind,
+    Uint8List credentialId,
+    Uint8List salt,
+  ) => Uint8List(0);
+
+  @override
+  Uint8List hardwareCtapSalt() => Uint8List(32);
+
+  @override
+  CtapStepView hardwareCtapFeed(Uint8List response, String pin) {
+    return CtapStepView(
+      done: true,
+      command: Uint8List(0),
+      credentialId: Uint8List.fromList(const [1, 2, 3]),
+      hmacSecret: Uint8List(32),
+      transportHint: '',
     );
   }
 

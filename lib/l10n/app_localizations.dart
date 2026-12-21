@@ -3880,6 +3880,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recovery key ready'**
   String get recoveryKeyUpdated;
+
+  /// No description provided for @hardwareKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware Keys'**
+  String get hardwareKeys;
+
+  /// No description provided for @hardwareKeysHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with the master password and a FIDO2 key over NFC or USB-C.'**
+  String get hardwareKeysHelp;
+
+  /// No description provided for @addHardwareKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Add hardware key'**
+  String get addHardwareKey;
+
+  /// No description provided for @hardwareKeyNickname.
+  ///
+  /// In en, this message translates to:
+  /// **'Key nickname'**
+  String get hardwareKeyNickname;
+
+  /// No description provided for @hardwareTransportNfc.
+  ///
+  /// In en, this message translates to:
+  /// **'NFC'**
+  String get hardwareTransportNfc;
+
+  /// No description provided for @hardwareTransportUsb.
+  ///
+  /// In en, this message translates to:
+  /// **'USB-C'**
+  String get hardwareTransportUsb;
+
+  /// No description provided for @hardwareKeyAddedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {date}'**
+  String hardwareKeyAddedOn(String date);
+
+  /// No description provided for @removeHardwareKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get removeHardwareKey;
+
+  /// No description provided for @requireHardwareKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Require hardware key'**
+  String get requireHardwareKey;
+
+  /// No description provided for @hardwareTapPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap an NFC key or plug in a USB-C hardware key.'**
+  String get hardwareTapPrompt;
+
+  /// No description provided for @hardwareWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the hardware key…'**
+  String get hardwareWaiting;
+
+  /// No description provided for @hardwarePin.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware key PIN'**
+  String get hardwarePin;
+
+  /// No description provided for @hardwareNfcDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on NFC to use a hardware key.'**
+  String get hardwareNfcDisabled;
+
+  /// No description provided for @hardwareUsbDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'USB permission was denied.'**
+  String get hardwareUsbDenied;
+
+  /// No description provided for @hardwareUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This key does not support hmac-secret.'**
+  String get hardwareUnsupported;
+
+  /// No description provided for @hardwareCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware key request cancelled.'**
+  String get hardwareCancelled;
+
+  /// No description provided for @hardwarePinRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the hardware key PIN.'**
+  String get hardwarePinRequired;
+
+  /// No description provided for @hardwarePinInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'That hardware key PIN is not correct.'**
+  String get hardwarePinInvalid;
+
+  /// No description provided for @hardwareKeyAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware key added'**
+  String get hardwareKeyAdded;
+
+  /// No description provided for @hardwareKeyRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware key removed'**
+  String get hardwareKeyRemoved;
+
+  /// No description provided for @useRecoveryKeyFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Use recovery key'**
+  String get useRecoveryKeyFallback;
 }
 
 class _AppLocalizationsDelegate

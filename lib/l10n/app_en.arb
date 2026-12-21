@@ -875,5 +875,33 @@
   "masterPasswordUpdated": "Master password updated",
   "vaultErased": "Vault erased",
   "kdfUpgraded": "KDF upgraded",
-  "recoveryKeyUpdated": "Recovery key ready"
+  "recoveryKeyUpdated": "Recovery key ready",
+  "hardwareKeys": "Hardware Keys",
+  "hardwareKeysHelp": "Unlock with the master password and a FIDO2 key over NFC or USB-C.",
+  "addHardwareKey": "Add hardware key",
+  "hardwareKeyNickname": "Key nickname",
+  "hardwareTransportNfc": "NFC",
+  "hardwareTransportUsb": "USB-C",
+  "hardwareKeyAddedOn": "Added {date}",
+  "@hardwareKeyAddedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "removeHardwareKey": "Remove",
+  "requireHardwareKey": "Require hardware key",
+  "hardwareTapPrompt": "Tap an NFC key or plug in a USB-C hardware key.",
+  "hardwareWaiting": "Waiting for the hardware key…",
+  "hardwarePin": "Hardware key PIN",
+  "hardwareNfcDisabled": "Turn on NFC to use a hardware key.",
+  "hardwareUsbDenied": "USB permission was denied.",
+  "hardwareUnsupported": "This key does not support hmac-secret.",
+  "hardwareCancelled": "Hardware key request cancelled.",
+  "hardwarePinRequired": "Enter the hardware key PIN.",
+  "hardwarePinInvalid": "That hardware key PIN is not correct.",
+  "hardwareKeyAdded": "Hardware key added",
+  "hardwareKeyRemoved": "Hardware key removed",
+  "useRecoveryKeyFallback": "Use recovery key"
 }

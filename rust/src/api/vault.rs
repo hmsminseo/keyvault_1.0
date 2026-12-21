@@ -138,6 +138,28 @@ pub async fn unlock_vault(
         .map_err(Error::token)
 }
 
+pub async fn unlock_vault_with_hardware(
+    path: String,
+    password: String,
+    credential_id: Vec<u8>,
+    hmac_secret: Vec<u8>,
+    wall_ms: i64,
+    elapsed_ms: u64,
+    boot_count: u32,
+) -> Result<SessionInfo, String> {
+    let password = SecretString::from(password);
+    let clock = attempt_clock(wall_ms, elapsed_ms, boot_count);
+    session::unlock_session_with_hardware(
+        Path::new(&path),
+        password,
+        &credential_id,
+        &hmac_secret,
+        clock,
+    )
+    .and_then(info)
+    .map_err(Error::token)
+}
+
 pub async fn unlock_vault_with_recovery(
     path: String,
     mut recovery_key: String,
@@ -221,6 +243,17 @@ pub struct VaultSecurityView {
     pub kdf_p: u32,
     pub kdf_preset: String,
     pub has_recovery_key: bool,
+    pub hardware_required: bool,
+    pub hardware_keys: Vec<HardwareKeyView>,
+}
+
+pub struct HardwareKeyView {
+    pub id: String,
+    pub nickname: String,
+    pub transport: String,
+    pub created_at: i64,
+    pub credential_id: Vec<u8>,
+    pub salt: Vec<u8>,
 }
 
 pub struct RecoveryKeyView {
@@ -237,6 +270,19 @@ fn security_out(view: session::VaultSecurity) -> VaultSecurityView {
         kdf_p: view.kdf_p,
         kdf_preset: view.kdf_preset,
         has_recovery_key: view.has_recovery_key,
+        hardware_required: view.hardware_required,
+        hardware_keys: view
+            .hardware_keys
+            .into_iter()
+            .map(|key| HardwareKeyView {
+                id: key.id,
+                nickname: key.nickname,
+                transport: key.transport,
+                created_at: key.created_at,
+                credential_id: key.credential_id,
+                salt: key.salt,
+            })
+            .collect(),
     }
 }
 
@@ -303,6 +349,106 @@ pub async fn upgrade_vault_kdf(
 
 pub async fn benchmark_kdf(preset: String) -> Result<u64, String> {
     session::benchmark_kdf(&preset).map_err(Error::token)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn enroll_hardware_key(
+    session_id: u64,
+    password: String,
+    nickname: String,
+    transport: String,
+    credential_id: Vec<u8>,
+    salt: Vec<u8>,
+    hmac_secret: Vec<u8>,
+    wall_ms: i64,
+    elapsed_ms: u64,
+    boot_count: u32,
+) -> Result<(), String> {
+    let password = SecretString::from(password);
+    let clock = attempt_clock(wall_ms, elapsed_ms, boot_count);
+    session::enroll_hardware_key(
+        session_id,
+        password,
+        nickname,
+        transport,
+        credential_id,
+        salt,
+        hmac_secret,
+        clock,
+    )
+    .map_err(Error::token)
+}
+
+pub async fn remove_hardware_key(
+    session_id: u64,
+    password: String,
+    slot_id: String,
+    wall_ms: i64,
+    elapsed_ms: u64,
+    boot_count: u32,
+) -> Result<(), String> {
+    let password = SecretString::from(password);
+    let clock = attempt_clock(wall_ms, elapsed_ms, boot_count);
+    session::remove_hardware_key(session_id, password, slot_id, clock).map_err(Error::token)
+}
+
+pub async fn set_hardware_required(
+    session_id: u64,
+    password: String,
+    required: bool,
+    wall_ms: i64,
+    elapsed_ms: u64,
+    boot_count: u32,
+) -> Result<(), String> {
+    let password = SecretString::from(password);
+    let clock = attempt_clock(wall_ms, elapsed_ms, boot_count);
+    session::set_hardware_required(session_id, password, required, clock).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn remember_hardware_secret(
+    session_id: u64,
+    credential_id: Vec<u8>,
+    hmac_secret: Vec<u8>,
+) -> Result<(), String> {
+    session::remember_hardware_secret(session_id, credential_id, hmac_secret).map_err(Error::token)
+}
+
+/// Runs one CTAP2 step against a mock or returns the next command bytes.
+/// Flutter sends `command` to the Android transport and feeds the response
+/// back with [hardware_ctap_feed].
+#[flutter_rust_bridge::frb(sync)]
+pub fn hardware_ctap_start(
+    kind: String,
+    credential_id: Vec<u8>,
+    salt: Vec<u8>,
+) -> Result<Vec<u8>, String> {
+    crate::core::ctap_flow::start(&kind, credential_id, salt).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn hardware_ctap_salt() -> Result<Vec<u8>, String> {
+    crate::core::ctap_flow::current_salt().map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn hardware_ctap_feed(response: Vec<u8>, pin: String) -> Result<CtapStepView, String> {
+    let step = crate::core::ctap_flow::feed(&response, &pin).map_err(Error::token)?;
+    Ok(CtapStepView {
+        done: step.done,
+        command: step.command,
+        credential_id: step.credential_id,
+        hmac_secret: step.hmac_secret,
+        transport_hint: String::new(),
+    })
+}
+
+pub struct CtapStepView {
+    pub done: bool,
+    pub command: Vec<u8>,
+    pub credential_id: Vec<u8>,
+    pub hmac_secret: Vec<u8>,
+    pub transport_hint: String,
 }
 
 #[flutter_rust_bridge::frb(sync)]

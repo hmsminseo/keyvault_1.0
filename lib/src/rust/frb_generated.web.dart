@@ -51,6 +51,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ContactSummary dco_decode_contact_summary(dynamic raw);
 
   @protected
+  CtapStepView dco_decode_ctap_step_view(dynamic raw);
+
+  @protected
   ExpiryStatus dco_decode_expiry_status(dynamic raw);
 
   @protected
@@ -61,6 +64,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FillLookup dco_decode_fill_lookup(dynamic raw);
+
+  @protected
+  HardwareKeyView dco_decode_hardware_key_view(dynamic raw);
 
   @protected
   int dco_decode_i_32(dynamic raw);
@@ -100,6 +106,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<FieldValue> dco_decode_list_field_value(dynamic raw);
+
+  @protected
+  List<HardwareKeyView> dco_decode_list_hardware_key_view(dynamic raw);
 
   @protected
   List<ItemSummary> dco_decode_list_item_summary(dynamic raw);
@@ -199,6 +208,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ContactSummary sse_decode_contact_summary(SseDeserializer deserializer);
 
   @protected
+  CtapStepView sse_decode_ctap_step_view(SseDeserializer deserializer);
+
+  @protected
   ExpiryStatus sse_decode_expiry_status(SseDeserializer deserializer);
 
   @protected
@@ -209,6 +221,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FillLookup sse_decode_fill_lookup(SseDeserializer deserializer);
+
+  @protected
+  HardwareKeyView sse_decode_hardware_key_view(SseDeserializer deserializer);
 
   @protected
   int sse_decode_i_32(SseDeserializer deserializer);
@@ -256,6 +271,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<FieldValue> sse_decode_list_field_value(SseDeserializer deserializer);
+
+  @protected
+  List<HardwareKeyView> sse_decode_list_hardware_key_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<ItemSummary> sse_decode_list_item_summary(SseDeserializer deserializer);
@@ -372,6 +392,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_ctap_step_view(CtapStepView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_expiry_status(ExpiryStatus self, SseSerializer serializer);
 
   @protected
@@ -385,6 +408,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_fill_lookup(FillLookup self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_hardware_key_view(
+    HardwareKeyView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
@@ -440,6 +469,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_field_value(
     List<FieldValue> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_hardware_key_view(
+    List<HardwareKeyView> self,
     SseSerializer serializer,
   );
 

@@ -32,6 +32,7 @@ struct SessionInner {
     opened: OpenedVault,
     pending_import: Option<ParsedImport>,
     travel_mode: bool,
+    hardware_secrets: Vec<(Vec<u8>, Vec<u8>)>,
 }
 
 impl Drop for SessionInner {
@@ -115,6 +116,31 @@ pub(crate) fn unlock_session(
     }
 }
 
+pub(crate) fn unlock_session_with_hardware(
+    path: &Path,
+    password: SecretString,
+    credential_id: &[u8],
+    hmac_secret: &[u8],
+    clock: AttemptClock,
+) -> Result<u64, Error> {
+    enforce_lockout(path, clock)?;
+    let Some(bytes) = FileVaultStore::new(path).read_sealed()? else {
+        return Err(Error::NotFound);
+    };
+    match format::unlock_with_hardware(&bytes, &password, credential_id, hmac_secret) {
+        Ok(mut opened) => {
+            clear_lockout(path)?;
+            migrate_legacy_if_needed(path, &bytes, &mut opened)?;
+            Ok(insert(path, opened))
+        }
+        Err(Error::WrongPassword) => {
+            note_failure(path, clock)?;
+            Err(Error::WrongPassword)
+        }
+        Err(error) => Err(error),
+    }
+}
+
 pub(crate) fn unlock_session_with_recovery(
     path: &Path,
     recovery_key: SecretString,
@@ -166,9 +192,8 @@ pub(crate) fn confirm_master_password(
     let Some(bytes) = FileVaultStore::new(&path).read_sealed()? else {
         return Err(Error::NotFound);
     };
-    match format::unlock_with_password(&bytes, &password) {
-        Ok(mut opened) => {
-            vault::wipe_secrets(&mut opened.body);
+    match format::verify_password(&bytes, &password) {
+        Ok(()) => {
             clear_lockout(&path)?;
             Ok(())
         }
@@ -243,6 +268,11 @@ fn rewrap_master_password(id: u64, new_password: SecretString) -> Result<(), Err
     let previous_header = session.opened.header.clone();
     let previous_reuse = session.opened.reuse_payload;
     format::change_password(&mut session.opened, &new_password)?;
+    if format::has_hardware_slots(&session.opened.header) {
+        let secrets = session.hardware_secrets.clone();
+        format::rewrap_hardware_slots(&mut session.opened, &new_password, &secrets)?;
+        session.hardware_secrets.clear();
+    }
     if let Err(error) = persist_header(session) {
         session.opened.header = previous_header;
         session.opened.reuse_payload = previous_reuse;
@@ -258,6 +288,8 @@ pub(crate) struct VaultSecurity {
     pub(crate) kdf_p: u32,
     pub(crate) kdf_preset: String,
     pub(crate) has_recovery_key: bool,
+    pub(crate) hardware_required: bool,
+    pub(crate) hardware_keys: Vec<format::HardwareKeyInfo>,
 }
 
 pub(crate) fn vault_security(id: u64) -> Result<VaultSecurity, Error> {
@@ -274,6 +306,17 @@ pub(crate) fn vault_security(id: u64) -> Result<VaultSecurity, Error> {
         kdf_p: kdf.p,
         kdf_preset: preset,
         has_recovery_key: session.opened.has_recovery_slot(),
+        hardware_required: format::hardware_unlock_required(&session.opened.header),
+        hardware_keys: format::hardware_slots(&session.opened.header)
+            .map(|slot| format::HardwareKeyInfo {
+                id: slot.id.clone(),
+                nickname: slot.nickname.clone().unwrap_or_default(),
+                transport: slot.transport.clone().unwrap_or_else(|| "nfc".to_string()),
+                created_at: slot.created_at.unwrap_or(0),
+                credential_id: Vec::new(),
+                salt: Vec::new(),
+            })
+            .collect(),
     })
 }
 
@@ -292,7 +335,114 @@ pub(crate) fn inspect_vault_security(path: &Path) -> Result<VaultSecurity, Error
         kdf_p: kdf.p,
         kdf_preset: preset,
         has_recovery_key,
+        hardware_required: format::inspect_hardware(&bytes)
+            .map(|(required, keys)| required && !keys.is_empty())
+            .unwrap_or(false),
+        hardware_keys: format::inspect_hardware(&bytes)
+            .map(|(_, keys)| keys)
+            .unwrap_or_default(),
     })
+}
+
+pub(crate) fn remember_hardware_secret(
+    id: u64,
+    credential_id: Vec<u8>,
+    hmac_secret: Vec<u8>,
+) -> Result<(), Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    session
+        .hardware_secrets
+        .retain(|(existing, _)| existing != &credential_id);
+    session.hardware_secrets.push((credential_id, hmac_secret));
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn enroll_hardware_key(
+    id: u64,
+    password: SecretString,
+    nickname: String,
+    transport: String,
+    credential_id: Vec<u8>,
+    salt: Vec<u8>,
+    hmac_secret: Vec<u8>,
+    clock: AttemptClock,
+) -> Result<(), Error> {
+    confirm_master_password(
+        id,
+        SecretString::from(password.expose_secret().to_string()),
+        clock,
+    )?;
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let previous_header = session.opened.header.clone();
+    let previous_reuse = session.opened.reuse_payload;
+    format::enroll_hardware_slot(
+        &mut session.opened,
+        &password,
+        &nickname,
+        &transport,
+        &credential_id,
+        salt.as_slice()
+            .try_into()
+            .map_err(|_| Error::InvalidInput)?,
+        &hmac_secret,
+    )?;
+    if let Err(error) = persist_header(session) {
+        session.opened.header = previous_header;
+        session.opened.reuse_payload = previous_reuse;
+        return Err(error);
+    }
+    Ok(())
+}
+
+pub(crate) fn remove_hardware_key(
+    id: u64,
+    password: SecretString,
+    slot_id: String,
+    clock: AttemptClock,
+) -> Result<(), Error> {
+    confirm_master_password(
+        id,
+        SecretString::from(password.expose_secret().to_string()),
+        clock,
+    )?;
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let previous_header = session.opened.header.clone();
+    let previous_reuse = session.opened.reuse_payload;
+    format::remove_hardware_slot(&mut session.opened, &password, &slot_id)?;
+    if let Err(error) = persist_header(session) {
+        session.opened.header = previous_header;
+        session.opened.reuse_payload = previous_reuse;
+        return Err(error);
+    }
+    Ok(())
+}
+
+pub(crate) fn set_hardware_required(
+    id: u64,
+    password: SecretString,
+    required: bool,
+    clock: AttemptClock,
+) -> Result<(), Error> {
+    confirm_master_password(
+        id,
+        SecretString::from(password.expose_secret().to_string()),
+        clock,
+    )?;
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let previous_header = session.opened.header.clone();
+    let previous_reuse = session.opened.reuse_payload;
+    format::set_hardware_required(&mut session.opened, &password, required)?;
+    if let Err(error) = persist_header(session) {
+        session.opened.header = previous_header;
+        session.opened.reuse_payload = previous_reuse;
+        return Err(error);
+    }
+    Ok(())
 }
 
 pub(crate) fn generate_recovery_key(
@@ -982,6 +1132,7 @@ fn insert(path: &Path, opened: OpenedVault) -> u64 {
             opened,
             pending_import: None,
             travel_mode: false,
+            hardware_secrets: Vec::new(),
         },
     );
     id
@@ -1680,6 +1831,136 @@ mod tests {
             Some(Error::WrongPassword)
         );
         assert_eq!(fs::read(&path).unwrap(), before);
+        lock_session(id);
+    }
+
+    fn enroll_mock(
+        id: u64,
+        mock: &crate::core::ctap::MockAuthenticator,
+        nickname: &str,
+        transport: &str,
+    ) -> (Vec<u8>, Vec<u8>) {
+        let mut hash = [0u8; 32];
+        crate::core::crypto::fill_random(&mut hash).unwrap();
+        let made = crate::core::ctap::parse_make_credential(&mock.transceive(
+            &crate::core::ctap::make_credential_command(&hash, b"user", None).unwrap(),
+        ))
+        .unwrap();
+        let mut salt = [0u8; 32];
+        crate::core::crypto::fill_random(&mut salt).unwrap();
+        let hmac = mock.hmac_for_salt(&salt).to_vec();
+        enroll_hardware_key(
+            id,
+            pw("correct horse battery staple"),
+            nickname.to_string(),
+            transport.to_string(),
+            made.credential_id.clone(),
+            salt.to_vec(),
+            hmac.clone(),
+            AttemptClock::wall(3_000),
+        )
+        .unwrap();
+        (made.credential_id, hmac)
+    }
+
+    #[test]
+    fn hardware_key_enroll_unlock_remove_and_recovery_fallback() {
+        let scratch = Scratch::new();
+        let path = scratch.vault();
+        let id = fast_create(&path);
+        let recovery = generate_recovery_key(
+            id,
+            pw("correct horse battery staple"),
+            AttemptClock::wall(2_000),
+        )
+        .unwrap();
+        let primary = crate::core::ctap::MockAuthenticator::new();
+        let backup = crate::core::ctap::MockAuthenticator::new();
+        let (primary_id, _) = enroll_mock(id, &primary, "Primary", "nfc");
+        let (backup_id, _) = enroll_mock(id, &backup, "Backup", "usb");
+        lock_session(id);
+
+        assert_eq!(
+            unlock_session(
+                &path,
+                pw("correct horse battery staple"),
+                AttemptClock::wall(4_000)
+            )
+            .unwrap_err(),
+            Error::HardwareRequired
+        );
+        assert_eq!(
+            unlock_session(
+                &path,
+                pw("not-the-master-password"),
+                AttemptClock::wall(5_000)
+            )
+            .unwrap_err(),
+            Error::WrongPassword
+        );
+
+        let bytes = fs::read(&path).unwrap();
+        let (_, keys) = crate::core::format::inspect_hardware(&bytes).unwrap();
+        let primary_slot = keys
+            .iter()
+            .find(|key| key.credential_id == primary_id)
+            .unwrap();
+        let backup_slot = keys
+            .iter()
+            .find(|key| key.credential_id == backup_id)
+            .unwrap();
+        let primary_salt: [u8; 32] = primary_slot.salt.clone().try_into().unwrap();
+        let backup_salt: [u8; 32] = backup_slot.salt.clone().try_into().unwrap();
+
+        assert_eq!(
+            unlock_session_with_hardware(
+                &path,
+                pw("correct horse battery staple"),
+                &primary_id,
+                &[0u8; 32],
+                AttemptClock::wall(12_000),
+            )
+            .unwrap_err(),
+            Error::WrongPassword
+        );
+        let id = unlock_session_with_hardware(
+            &path,
+            pw("correct horse battery staple"),
+            &primary_id,
+            &primary.hmac_for_salt(&primary_salt),
+            AttemptClock::wall(20_000),
+        )
+        .unwrap();
+        lock_session(id);
+        let id = unlock_session_with_hardware(
+            &path,
+            pw("correct horse battery staple"),
+            &backup_id,
+            &backup.hmac_for_salt(&backup_salt),
+            AttemptClock::wall(21_000),
+        )
+        .unwrap();
+        let slot_id = vault_security(id)
+            .unwrap()
+            .hardware_keys
+            .iter()
+            .find(|key| key.nickname == "Backup")
+            .unwrap()
+            .id
+            .clone();
+        remove_hardware_key(
+            id,
+            pw("correct horse battery staple"),
+            slot_id,
+            AttemptClock::wall(22_000),
+        )
+        .unwrap();
+        lock_session(id);
+
+        let id =
+            unlock_session_with_recovery(&path, pw(&recovery.grouped), AttemptClock::wall(23_000))
+                .unwrap();
+        assert!(vault_id(id).is_ok());
         lock_session(id);
     }
 }

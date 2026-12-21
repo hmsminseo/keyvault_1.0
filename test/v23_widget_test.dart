@@ -95,10 +95,7 @@ void main() {
       await tester.pump();
       expect(find.text('Change master password'), findsWidgets);
       expect(find.byKey(const Key('change-password-error')), findsOneWidget);
-      expect(
-        find.text('That master password is not correct.'),
-        findsOneWidget,
-      );
+      expect(find.text('That master password is not correct.'), findsOneWidget);
     },
   );
 
@@ -207,6 +204,17 @@ void main() {
     await tester.pump();
     expect(find.text('Erase everything?'), findsOneWidget);
     expect(find.text('Enter the master password.'), findsOneWidget);
+  });
+
+  testWidgets('hardware keys screen lists enrolled keys', (tester) async {
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'hardware-keys',
+      light: false,
+    );
+    expect(find.text('Hardware Keys'), findsOneWidget);
+    expect(find.text('YubiKey 5 NFC'), findsOneWidget);
+    expect(find.text('Add hardware key'), findsOneWidget);
   });
 
   testWidgets('custom icon takes priority over the letter monogram', (

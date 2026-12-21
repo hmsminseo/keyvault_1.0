@@ -321,6 +321,13 @@ String explainToken(AppLocalizations l10n, String? token, int minLength) {
   return switch (token) {
     'wrong_password' => l10n.wrongPassword,
     'password_required' => l10n.passwordRequired,
+    'hardware_required' => l10n.hardwareTapPrompt,
+    'hardware_nfc_disabled' => l10n.hardwareNfcDisabled,
+    'hardware_usb_denied' => l10n.hardwareUsbDenied,
+    'hardware_unsupported' => l10n.hardwareUnsupported,
+    'hardware_cancelled' => l10n.hardwareCancelled,
+    'hardware_pin_required' => l10n.hardwarePinRequired,
+    'hardware_pin_invalid' => l10n.hardwarePinInvalid,
     'damaged' => l10n.damagedVault,
     'tampered' => l10n.tamperedVault,
     'unsupported_version' => l10n.unsupportedVersion,

@@ -1030,6 +1030,8 @@ class _CopyToastState extends State<_CopyToast>
       CopyKind.vaultErased => l10n.vaultErased,
       CopyKind.kdfUpgraded => l10n.kdfUpgraded,
       CopyKind.recoveryKeyReady => l10n.recoveryKeyUpdated,
+      CopyKind.hardwareKeyAdded => l10n.hardwareKeyAdded,
+      CopyKind.hardwareKeyRemoved => l10n.hardwareKeyRemoved,
       CopyKind.generic => l10n.copied,
     };
   }

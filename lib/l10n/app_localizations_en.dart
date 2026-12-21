@@ -2070,4 +2070,71 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recoveryKeyUpdated => 'Recovery key ready';
+
+  @override
+  String get hardwareKeys => 'Hardware Keys';
+
+  @override
+  String get hardwareKeysHelp =>
+      'Unlock with the master password and a FIDO2 key over NFC or USB-C.';
+
+  @override
+  String get addHardwareKey => 'Add hardware key';
+
+  @override
+  String get hardwareKeyNickname => 'Key nickname';
+
+  @override
+  String get hardwareTransportNfc => 'NFC';
+
+  @override
+  String get hardwareTransportUsb => 'USB-C';
+
+  @override
+  String hardwareKeyAddedOn(String date) {
+    return 'Added $date';
+  }
+
+  @override
+  String get removeHardwareKey => 'Remove';
+
+  @override
+  String get requireHardwareKey => 'Require hardware key';
+
+  @override
+  String get hardwareTapPrompt =>
+      'Tap an NFC key or plug in a USB-C hardware key.';
+
+  @override
+  String get hardwareWaiting => 'Waiting for the hardware key…';
+
+  @override
+  String get hardwarePin => 'Hardware key PIN';
+
+  @override
+  String get hardwareNfcDisabled => 'Turn on NFC to use a hardware key.';
+
+  @override
+  String get hardwareUsbDenied => 'USB permission was denied.';
+
+  @override
+  String get hardwareUnsupported => 'This key does not support hmac-secret.';
+
+  @override
+  String get hardwareCancelled => 'Hardware key request cancelled.';
+
+  @override
+  String get hardwarePinRequired => 'Enter the hardware key PIN.';
+
+  @override
+  String get hardwarePinInvalid => 'That hardware key PIN is not correct.';
+
+  @override
+  String get hardwareKeyAdded => 'Hardware key added';
+
+  @override
+  String get hardwareKeyRemoved => 'Hardware key removed';
+
+  @override
+  String get useRecoveryKeyFallback => 'Use recovery key';
 }

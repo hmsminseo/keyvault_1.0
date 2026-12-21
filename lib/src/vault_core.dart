@@ -19,6 +19,51 @@ abstract class VaultCore {
 
   Future<rust.SessionInfo> unlockVault(String path, String password);
 
+  Future<rust.SessionInfo> unlockVaultWithHardware(
+    String path,
+    String password,
+    Uint8List credentialId,
+    Uint8List hmacSecret,
+  );
+
+  Future<void> enrollHardwareKey(
+    BigInt sessionId,
+    String password,
+    String nickname,
+    String transport,
+    Uint8List credentialId,
+    Uint8List salt,
+    Uint8List hmacSecret,
+  );
+
+  Future<void> removeHardwareKey(
+    BigInt sessionId,
+    String password,
+    String slotId,
+  );
+
+  Future<void> setHardwareRequired(
+    BigInt sessionId,
+    String password,
+    bool required,
+  );
+
+  void rememberHardwareSecret(
+    BigInt sessionId,
+    Uint8List credentialId,
+    Uint8List hmacSecret,
+  );
+
+  Uint8List hardwareCtapStart(
+    String kind,
+    Uint8List credentialId,
+    Uint8List salt,
+  );
+
+  Uint8List hardwareCtapSalt();
+
+  rust.CtapStepView hardwareCtapFeed(Uint8List response, String pin);
+
   Future<void> confirmMasterPassword(BigInt sessionId, String password);
 
   Future<rust.SessionInfo> unlockWithKey(String path, Uint8List vaultKey);
@@ -208,6 +253,8 @@ class VaultSecurityInfo {
     required this.kdfP,
     required this.kdfPreset,
     required this.hasRecoveryKey,
+    this.hardwareRequired = false,
+    this.hardwareKeys = const [],
   });
 
   final bool formatV2;
@@ -216,6 +263,26 @@ class VaultSecurityInfo {
   final int kdfP;
   final String kdfPreset;
   final bool hasRecoveryKey;
+  final bool hardwareRequired;
+  final List<HardwareKeyInfo> hardwareKeys;
+}
+
+class HardwareKeyInfo {
+  const HardwareKeyInfo({
+    required this.id,
+    required this.nickname,
+    required this.transport,
+    required this.createdAt,
+    required this.credentialId,
+    required this.salt,
+  });
+
+  final String id;
+  final String nickname;
+  final String transport;
+  final int createdAt;
+  final Uint8List credentialId;
+  final Uint8List salt;
 }
 
 class RecoveryKeyReveal {
@@ -655,6 +722,18 @@ class RustVaultCore implements VaultCore {
       kdfP: view.kdfP,
       kdfPreset: view.kdfPreset,
       hasRecoveryKey: view.hasRecoveryKey,
+      hardwareRequired: view.hardwareRequired,
+      hardwareKeys: [
+        for (final key in view.hardwareKeys)
+          HardwareKeyInfo(
+            id: key.id,
+            nickname: key.nickname,
+            transport: key.transport,
+            createdAt: key.createdAt.toInt(),
+            credentialId: key.credentialId,
+            salt: key.salt,
+          ),
+      ],
     );
   }
 
@@ -668,7 +747,131 @@ class RustVaultCore implements VaultCore {
       kdfP: view.kdfP,
       kdfPreset: view.kdfPreset,
       hasRecoveryKey: view.hasRecoveryKey,
+      hardwareRequired: view.hardwareRequired,
+      hardwareKeys: [
+        for (final key in view.hardwareKeys)
+          HardwareKeyInfo(
+            id: key.id,
+            nickname: key.nickname,
+            transport: key.transport,
+            createdAt: key.createdAt.toInt(),
+            credentialId: key.credentialId,
+            salt: key.salt,
+          ),
+      ],
     );
+  }
+
+  @override
+  Future<rust.SessionInfo> unlockVaultWithHardware(
+    String path,
+    String password,
+    Uint8List credentialId,
+    Uint8List hmacSecret,
+  ) async {
+    final clock = await AttemptSample.now();
+    return rust.unlockVaultWithHardware(
+      path: path,
+      password: password,
+      credentialId: credentialId,
+      hmacSecret: hmacSecret,
+      wallMs: clock.wallMs,
+      elapsedMs: clock.elapsedMs,
+      bootCount: clock.bootCount,
+    );
+  }
+
+  @override
+  Future<void> enrollHardwareKey(
+    BigInt sessionId,
+    String password,
+    String nickname,
+    String transport,
+    Uint8List credentialId,
+    Uint8List salt,
+    Uint8List hmacSecret,
+  ) async {
+    final clock = await AttemptSample.now();
+    return rust.enrollHardwareKey(
+      sessionId: sessionId,
+      password: password,
+      nickname: nickname,
+      transport: transport,
+      credentialId: credentialId,
+      salt: salt,
+      hmacSecret: hmacSecret,
+      wallMs: clock.wallMs,
+      elapsedMs: clock.elapsedMs,
+      bootCount: clock.bootCount,
+    );
+  }
+
+  @override
+  Future<void> removeHardwareKey(
+    BigInt sessionId,
+    String password,
+    String slotId,
+  ) async {
+    final clock = await AttemptSample.now();
+    return rust.removeHardwareKey(
+      sessionId: sessionId,
+      password: password,
+      slotId: slotId,
+      wallMs: clock.wallMs,
+      elapsedMs: clock.elapsedMs,
+      bootCount: clock.bootCount,
+    );
+  }
+
+  @override
+  Future<void> setHardwareRequired(
+    BigInt sessionId,
+    String password,
+    bool required,
+  ) async {
+    final clock = await AttemptSample.now();
+    return rust.setHardwareRequired(
+      sessionId: sessionId,
+      password: password,
+      required_: required,
+      wallMs: clock.wallMs,
+      elapsedMs: clock.elapsedMs,
+      bootCount: clock.bootCount,
+    );
+  }
+
+  @override
+  void rememberHardwareSecret(
+    BigInt sessionId,
+    Uint8List credentialId,
+    Uint8List hmacSecret,
+  ) {
+    rust.rememberHardwareSecret(
+      sessionId: sessionId,
+      credentialId: credentialId,
+      hmacSecret: hmacSecret,
+    );
+  }
+
+  @override
+  Uint8List hardwareCtapStart(
+    String kind,
+    Uint8List credentialId,
+    Uint8List salt,
+  ) {
+    return rust.hardwareCtapStart(
+      kind: kind,
+      credentialId: credentialId,
+      salt: salt,
+    );
+  }
+
+  @override
+  Uint8List hardwareCtapSalt() => rust.hardwareCtapSalt();
+
+  @override
+  rust.CtapStepView hardwareCtapFeed(Uint8List response, String pin) {
+    return rust.hardwareCtapFeed(response: response, pin: pin);
   }
 
   @override
@@ -735,6 +938,13 @@ String errorToken(Object error) {
   const tokens = [
     'locked_out:',
     'wrong_password',
+    'hardware_required',
+    'hardware_unsupported',
+    'hardware_pin_required',
+    'hardware_pin_invalid',
+    'hardware_cancelled',
+    'hardware_nfc_disabled',
+    'hardware_usb_denied',
     'damaged',
     'tampered',
     'unsupported_version',

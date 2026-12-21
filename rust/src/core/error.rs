@@ -5,6 +5,16 @@
 pub enum Error {
     #[error("wrong_password")]
     WrongPassword,
+    #[error("hardware_required")]
+    HardwareRequired,
+    #[error("hardware_unsupported")]
+    HardwareUnsupported,
+    #[error("hardware_pin_required")]
+    HardwarePinRequired,
+    #[error("hardware_pin_invalid")]
+    HardwarePinInvalid,
+    #[error("hardware_cancelled")]
+    HardwareCancelled,
     /// Seconds remaining before another attempt is accepted.
     #[error("locked_out:{0}")]
     LockedOut(u64),

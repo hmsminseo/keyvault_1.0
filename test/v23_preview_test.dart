@@ -151,6 +151,27 @@ void main() {
         },
       );
       await shoot(
+        'hardware_keys_dark_phone.png',
+        screen: 'hardware-keys',
+        light: false,
+      );
+      await shoot(
+        'hardware_keys_light_phone.png',
+        screen: 'hardware-keys',
+        light: true,
+      );
+      await shoot(
+        'hardware_key_tap_dark_phone.png',
+        screen: 'hardware-tap',
+        light: false,
+      );
+      await shoot(
+        'hardware_keys_dark_desktop.png',
+        screen: 'hardware-keys',
+        light: false,
+        size: const Size(1280, 800),
+      );
+      await shoot(
         'change_password_error_dark_phone.png',
         screen: 'security',
         light: false,

@@ -909,6 +909,8 @@ class _UnlockScreenState extends State<UnlockScreen> {
                     ],
                     if (controller.recoveryPane)
                       UnlockRecoveryPane(controller: controller)
+                    else if (controller.hardwarePane)
+                      _HardwareUnlockPane(controller: controller)
                     else ...[
                       TextField(
                         controller: _password,
@@ -1014,5 +1016,106 @@ class _UnlockScreenState extends State<UnlockScreen> {
         ),
       ),
     );
+  }
+}
+
+class _HardwareUnlockPane extends StatefulWidget {
+  const _HardwareUnlockPane({required this.controller});
+
+  final VaultController controller;
+
+  @override
+  State<_HardwareUnlockPane> createState() => _HardwareUnlockPaneState();
+}
+
+class _HardwareUnlockPaneState extends State<_HardwareUnlockPane> {
+  final _pin = TextEditingController();
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _pin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l10n.hardwareTapPrompt, textAlign: TextAlign.center),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _pin,
+          obscureText: true,
+          enabled: !_busy,
+          decoration: InputDecoration(labelText: l10n.hardwarePin),
+        ),
+        if (_busy) ...[
+          const SizedBox(height: 12),
+          Text(l10n.hardwareWaiting, textAlign: TextAlign.center),
+          const LinearProgressIndicator(),
+        ],
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            _error!,
+            key: const Key('hardware-unlock-error'),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
+        const SizedBox(height: 16),
+        KvFilledButton(
+          label: l10n.hardwareTransportNfc,
+          onPressed: _busy ? null : () => _unlock('nfc'),
+        ),
+        const SizedBox(height: 8),
+        KvFilledButton(
+          label: l10n.hardwareTransportUsb,
+          onPressed: _busy ? null : () => _unlock('usb'),
+        ),
+        TextButton(
+          onPressed: _busy ? null : widget.controller.cancelHardwareUnlock,
+          child: Text(l10n.cancel),
+        ),
+        TextButton(
+          onPressed: _busy
+              ? null
+              : () {
+                  widget.controller.cancelHardwareUnlock();
+                  widget.controller.beginRecoveryUnlock();
+                },
+          child: Text(l10n.useRecoveryKeyFallback),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _unlock(String transport) async {
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    await widget.controller.unlockWithHardware(
+      transport: transport,
+      pin: _pin.text,
+    );
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _error = widget.controller.errorToken == null
+          ? null
+          : explainToken(
+              l10n,
+              widget.controller.errorToken,
+              widget.controller.core.minMasterLength,
+            );
+    });
   }
 }

@@ -7,6 +7,7 @@ import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/biometric_store.dart';
 import 'package:keyvault/src/cover_screen.dart';
 import 'package:keyvault/src/folder_sync.dart' as folder;
+import 'package:keyvault/src/hardware_channel.dart';
 import 'package:keyvault/src/reminders.dart';
 import 'package:keyvault/src/secure_screen.dart';
 import 'package:keyvault/src/security_pages.dart';
@@ -55,6 +56,8 @@ enum CopyKind {
   vaultErased,
   kdfUpgraded,
   recoveryKeyReady,
+  hardwareKeyAdded,
+  hardwareKeyRemoved,
 }
 
 const knownCategories = ['login', 'card', 'identity', 'note', 'password'];
@@ -788,23 +791,26 @@ class VaultController {
     }
   }
 
+  bool hardwarePane = false;
+  String? pendingHardwarePassword;
+
   Future<void> unlock(String password) async {
     await _run(() async {
-      final info = await core.unlockVault(vaultPath, password);
-      sessionId = info.sessionId;
-      biometricNeedsPassword = false;
-      errorToken = null;
-      _active = _now();
-      await _applyTravelMode();
-      await _reload();
-      if (pendingBiometricAfterRestore && !settings.biometricAsked) {
-        phase = await _nextAfterSetup();
-        pendingBiometricAfterRestore = false;
-      } else {
-        phase = VaultPhase.ready;
+      try {
+        final info = await core.unlockVault(vaultPath, password);
+        await _finishUnlock(info);
+      } catch (error) {
+        if (errorTokenOf(error) == 'hardware_required' ||
+            error.toString().contains('hardware_required')) {
+          pendingHardwarePassword = password;
+          hardwarePane = true;
+          errorToken = null;
+          return;
+        }
+        rethrow;
       }
     });
-    if (phase == VaultPhase.ready && errorToken == null) {
+    if (phase == VaultPhase.ready && errorToken == null && !hardwarePane) {
       recoveryPane = false;
       recoveryUnlocked = false;
       restoreSecureScreen();
@@ -813,6 +819,122 @@ class VaultController {
         await syncConnectedFolder();
       }
     }
+  }
+
+  Future<void> _finishUnlock(SessionInfo info) async {
+    sessionId = info.sessionId;
+    biometricNeedsPassword = false;
+    errorToken = null;
+    _active = _now();
+    await _applyTravelMode();
+    await _reload();
+    if (pendingBiometricAfterRestore && !settings.biometricAsked) {
+      phase = await _nextAfterSetup();
+      pendingBiometricAfterRestore = false;
+    } else {
+      phase = VaultPhase.ready;
+    }
+  }
+
+  Future<void> unlockWithHardware({
+    required String transport,
+    String pin = '',
+  }) async {
+    final password = pendingHardwarePassword;
+    if (password == null) {
+      return;
+    }
+    final keys = vaultSecurity?.hardwareKeys ?? const <HardwareKeyInfo>[];
+    await _run(() async {
+      Object? lastError;
+      for (final key in keys) {
+        try {
+          final assertion = await runHardwareCtap(
+            core: core,
+            kind: 'assert',
+            transport: transport,
+            credentialId: key.credentialId,
+            salt: key.salt,
+            pin: pin,
+          );
+          final info = await core.unlockVaultWithHardware(
+            vaultPath,
+            password,
+            assertion.credentialId,
+            assertion.hmacSecret,
+          );
+          hardwarePane = false;
+          pendingHardwarePassword = null;
+          await _finishUnlock(info);
+          return;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      throw lastError ?? Exception('hardware_unsupported');
+    });
+    if (phase == VaultPhase.ready && errorToken == null) {
+      _unlockFeedback(sound: true);
+    }
+  }
+
+  void cancelHardwareUnlock() {
+    hardwarePane = false;
+    pendingHardwarePassword = null;
+    cancelHardwareWait();
+    _notify();
+  }
+
+  Future<void> enrollHardwareKey({
+    required String password,
+    required String nickname,
+    required String transport,
+    String pin = '',
+  }) async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    await _run(() async {
+      final assertion = await runHardwareCtap(
+        core: core,
+        kind: 'enroll',
+        transport: transport,
+        pin: pin,
+      );
+      await core.enrollHardwareKey(
+        id,
+        password,
+        nickname,
+        transport,
+        assertion.credentialId,
+        assertion.salt,
+        assertion.hmacSecret,
+      );
+      refreshVaultSecurity();
+    });
+    if (errorToken == null) {
+      showNotice(CopyKind.hardwareKeyAdded);
+    }
+  }
+
+  Future<bool> removeHardwareKey({
+    required String password,
+    required String slotId,
+  }) async {
+    final id = sessionId;
+    if (id == null) {
+      return false;
+    }
+    await _run(() async {
+      await core.removeHardwareKey(id, password, slotId);
+      refreshVaultSecurity();
+    });
+    if (errorToken == null) {
+      showNotice(CopyKind.hardwareKeyRemoved);
+      return true;
+    }
+    return false;
   }
 
   void _unlockFeedback({required bool sound}) {
@@ -905,6 +1027,8 @@ class VaultController {
   void lock() {
     final id = sessionId;
     sessionId = null;
+    hardwarePane = false;
+    pendingHardwarePassword = null;
     items = [];
     searchHits = null;
     auditRows = [];
@@ -2300,10 +2424,20 @@ class VaultController {
     if (screen != 'unlock') {
       _seedScreenshotItems();
     }
-    if (screen == 'unlock' || screen == 'unlock-recovery') {
+    if (screen == 'unlock' ||
+        screen == 'unlock-recovery' ||
+        screen == 'hardware-tap') {
       lock();
+      refreshVaultSecurity();
       if (screen == 'unlock-recovery') {
         beginRecoveryUnlock();
+      }
+      if (screen == 'hardware-tap') {
+        phase = VaultPhase.unlock;
+        hardwarePane = true;
+        pendingHardwarePassword = 'Screenshot-demo-password-1';
+        enforceSecureScreen();
+        _notify();
       }
       return;
     }
@@ -2315,6 +2449,7 @@ class VaultController {
       'advanced' ||
       'about' ||
       'security' ||
+      'hardware-keys' ||
       'security-v20' ||
       'recovery-key' ||
       'appearance' ||
@@ -2341,7 +2476,8 @@ class VaultController {
     if (screen == 'advanced') {
       settingsPage = SettingsPage.advanced;
     }
-    if (screen == 'security' ||
+    if (screen == 'hardware-keys' ||
+        screen == 'security' ||
         screen == 'security-v20' ||
         screen == 'recovery-key') {
       settingsPage = SettingsPage.security;

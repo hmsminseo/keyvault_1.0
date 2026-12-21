@@ -34,6 +34,7 @@ class MainActivity : FlutterFragmentActivity() {
             pending?.success(granted)
         }
     private val folderStore by lazy { FolderSyncStore(contentResolver) }
+    private val hardwareKeys by lazy { HardwareKeyBridge(this) }
     private val pickFolder =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             val pending = pendingFolderPick
@@ -311,6 +312,34 @@ class MainActivity : FlutterFragmentActivity() {
                     val body = call.argument<String>("body") ?: ""
                     ExpiryReminderScheduler.save(this, enabled, notify, title, body)
                     result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "app.keyvault/hardware",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "status" -> result.success(hardwareKeys.status())
+                "cancel" -> {
+                    hardwareKeys.cancel()
+                    result.success(null)
+                }
+                "transceive" -> {
+                    val transport = call.argument<String>("transport") ?: "nfc"
+                    val command = call.argument<ByteArray>("command") ?: ByteArray(0)
+                    val timeoutMs = (call.argument<Int>("timeoutMs") ?: 30000).toLong()
+                    Thread {
+                        try {
+                            val response = hardwareKeys.transceive(transport, command, timeoutMs)
+                            runOnUiThread { result.success(response) }
+                        } catch (error: HardwareKeyException) {
+                            runOnUiThread { result.error(error.token, error.token, null) }
+                        } catch (error: Exception) {
+                            runOnUiThread { result.error("hardware_unsupported", error.message, null) }
+                        }
+                    }.start()
                 }
                 else -> result.notImplemented()
             }
