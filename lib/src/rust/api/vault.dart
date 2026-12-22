@@ -897,6 +897,9 @@ Future<void> cloudOauthFinish({
   code: code,
 );
 
+String cloudRefreshToken({required BigInt sessionId}) =>
+    RustLib.instance.api.crateApiVaultCloudRefreshToken(sessionId: sessionId);
+
 Future<void> cloudTestConnection({required BigInt sessionId}) =>
     RustLib.instance.api.crateApiVaultCloudTestConnection(sessionId: sessionId);
 

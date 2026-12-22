@@ -18,6 +18,36 @@ class FolderSyncStore(private val resolver: ContentResolver) {
         resolver.takePersistableUriPermission(tree, flags)
     }
 
+    fun persistDocument(uri: Uri) {
+        persist(uri)
+    }
+
+    fun documentDisplayName(uri: Uri): String {
+        resolver.query(
+            uri,
+            arrayOf(Document.COLUMN_DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                return cursor.getString(0) ?: "keyvault.kvault"
+            }
+        }
+        return "keyvault.kvault"
+    }
+
+    fun readDocument(uri: Uri): ByteArray {
+        return resolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
+    }
+
+    fun writeDocument(uri: Uri, bytes: ByteArray) {
+        resolver.openOutputStream(uri, "wt")?.use { stream ->
+            stream.write(bytes)
+            stream.flush()
+        } ?: throw FileNotFoundException("document")
+    }
+
     fun release(tree: Uri) {
         val flags =
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION

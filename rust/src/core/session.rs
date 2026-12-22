@@ -1459,6 +1459,7 @@ pub(crate) fn cloud_status_json(id: u64) -> Result<String, Error> {
         "allow_http": config.allow_http,
         "has_token": !config.secrets.access_token.is_empty() || !config.secrets.refresh_token.is_empty(),
         "redirect_uri": config.redirect_uri,
+        "account_label": config.account_label,
     });
     serde_json::to_string(&value).map_err(|_| Error::Io)
 }
@@ -1480,6 +1481,7 @@ pub(crate) fn cloud_save_config_json(id: u64, json: &str) -> Result<(), Error> {
         ("prefix", &mut config.prefix),
         ("folder_path", &mut config.folder_path),
         ("redirect_uri", &mut config.redirect_uri),
+        ("account_label", &mut config.account_label),
     ] {
         if let Some(value) = incoming.get(key).and_then(|v| v.as_str()) {
             *slot = value.to_string();
@@ -1567,7 +1569,19 @@ pub(crate) fn cloud_oauth_finish(id: u64, code: &str) -> Result<(), Error> {
         config.secrets.refresh_token = refresh;
     }
     config.secrets.pkce_verifier.clear();
+    if let Ok(label) =
+        cloud::oauth_account_label(&http, &config.provider, &config.secrets.access_token)
+    {
+        config.account_label = label;
+    }
     save_session_config(session, &config)
+}
+
+pub(crate) fn cloud_refresh_token(id: u64) -> Result<String, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let config = session_config(session)?;
+    Ok(config.secrets.refresh_token.clone())
 }
 
 pub(crate) fn cloud_test_connection(id: u64) -> Result<(), Error> {

@@ -1548,6 +1548,11 @@ pub async fn cloud_oauth_finish(session_id: u64, code: String) -> Result<(), Str
     session::cloud_oauth_finish(session_id, &code).map_err(Error::token)
 }
 
+#[flutter_rust_bridge::frb(sync)]
+pub fn cloud_refresh_token(session_id: u64) -> Result<String, String> {
+    session::cloud_refresh_token(session_id).map_err(Error::token)
+}
+
 pub async fn cloud_test_connection(session_id: u64) -> Result<(), String> {
     session::cloud_test_connection(session_id).map_err(Error::token)
 }

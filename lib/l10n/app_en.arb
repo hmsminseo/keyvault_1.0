@@ -1059,5 +1059,18 @@
   "cloudConnectionOk": "Connection succeeded",
   "cloudConnectionFailed": "Connection failed",
   "cloudBearerToken": "Bearer token",
-  "cloudIcloudUnavailable": "iCloud Drive is available on iPhone, iPad, and Mac."
+  "cloudIcloudUnavailable": "iCloud Drive is available on iPhone, iPad, and Mac.",
+  "cloudFileSyncTitle": "Cloud File Sync (Google Drive, OneDrive, or Device)",
+  "cloudFileSyncSubtitle": "Pick a file in Drive, OneDrive, or on this device. No account setup.",
+  "cloudFileSyncHelpTitle": "Cloud File Sync",
+  "cloudFileSyncHelpBody": "Create or open one encrypted vault file with the system picker. Google Drive, OneDrive, and device folders all work. Keyvault never sees the other files in that account.",
+  "cloudFileCreate": "Create synced vault file",
+  "cloudFileOpen": "Open existing vault file",
+  "cloudSignInGoogle": "Sign in with Google",
+  "cloudSignInMicrosoft": "Sign in with Microsoft",
+  "cloudSignInDropbox": "Sign in with Dropbox",
+  "cloudSignOut": "Disconnect / Sign out",
+  "cloudSignInUnavailable": "Direct account sign-in is not enabled in this build yet.",
+  "cloudSignInUseFileSync": "Use Cloud File Sync above to sync with Google Drive or OneDrive right away.",
+  "cloudAdvancedSelfHosted": "Advanced (Self-hosted)"
 }

@@ -88,6 +88,8 @@ pub(crate) struct SyncConfig {
     pub(crate) device_id: String,
     #[serde(default)]
     pub(crate) conflict_count: u32,
+    #[serde(default)]
+    pub(crate) account_label: String,
     #[serde(skip)]
     pub(crate) secrets: SyncSecrets,
 }
@@ -109,6 +111,7 @@ impl Default for SyncConfig {
             last_etag: String::new(),
             device_id: String::new(),
             conflict_count: 0,
+            account_label: String::new(),
             secrets: SyncSecrets::default(),
         }
     }
@@ -460,11 +463,11 @@ pub(crate) fn oauth_authorize_url(
         ),
         "onedrive" => (
             "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
-            "offline_access Files.ReadWrite",
+            "Files.ReadWrite.AppFolder offline_access User.Read",
         ),
         "dropbox" => (
             "https://www.dropbox.com/oauth2/authorize",
-            "files.content.write files.content.read",
+            "files.content.write files.content.read account_info.read",
         ),
         _ => return Err(Error::InvalidInput),
     };
@@ -532,6 +535,73 @@ pub(crate) fn exchange_oauth_code(
         body,
     })?;
     parse_token_response(&response.body)
+}
+
+pub(crate) fn oauth_account_label(
+    http: &dyn HttpClient,
+    provider: &str,
+    access_token: &str,
+) -> Result<String, Error> {
+    if access_token.is_empty() {
+        return Err(Error::InvalidInput);
+    }
+    let (method, url, extra) = match provider {
+        "gdrive" => (
+            "GET",
+            "https://www.googleapis.com/oauth2/v2/userinfo",
+            Vec::new(),
+        ),
+        "onedrive" => ("GET", "https://graph.microsoft.com/v1.0/me", Vec::new()),
+        "dropbox" => (
+            "POST",
+            "https://api.dropboxapi.com/2/users/get_current_account",
+            vec![("Content-Type".to_string(), "application/json".to_string())],
+        ),
+        _ => return Err(Error::InvalidInput),
+    };
+    let mut headers = vec![(
+        "Authorization".to_string(),
+        format!("Bearer {access_token}"),
+    )];
+    headers.extend(extra);
+    let response = http.send(HttpRequest {
+        method: method.to_string(),
+        url: url.to_string(),
+        headers,
+        body: if method == "POST" {
+            b"null".to_vec()
+        } else {
+            Vec::new()
+        },
+    })?;
+    if !(200..300).contains(&response.status) {
+        return Err(Error::Io);
+    }
+    let value: serde_json::Value =
+        serde_json::from_slice(&response.body).map_err(|_| Error::Damaged)?;
+    let email = value
+        .get("email")
+        .and_then(|item| item.as_str())
+        .or_else(|| value.get("mail").and_then(|item| item.as_str()))
+        .or_else(|| {
+            value
+                .get("userPrincipalName")
+                .and_then(|item| item.as_str())
+        })
+        .unwrap_or("");
+    let name = value
+        .get("name")
+        .and_then(|item| item.as_str())
+        .or_else(|| value.get("displayName").and_then(|item| item.as_str()))
+        .or_else(|| value.get("display_name").and_then(|item| item.as_str()))
+        .unwrap_or("");
+    if !email.is_empty() {
+        return Ok(email.to_string());
+    }
+    if !name.is_empty() {
+        return Ok(name.to_string());
+    }
+    Ok(String::new())
 }
 
 fn parse_token_response(body: &[u8]) -> Result<(String, String), Error> {
@@ -766,10 +836,10 @@ impl<'a> DriveBackend<'a> {
             provider: "onedrive",
             token: token.to_string(),
             download:
-                "https://graph.microsoft.com/v1.0/me/drive/root:/Keyvault/vault.keyvault:/content"
+                "https://graph.microsoft.com/v1.0/me/drive/special/approot:/vault.keyvault:/content"
                     .to_string(),
             upload:
-                "https://graph.microsoft.com/v1.0/me/drive/root:/Keyvault/vault.keyvault:/content"
+                "https://graph.microsoft.com/v1.0/me/drive/special/approot:/vault.keyvault:/content"
                     .to_string(),
         }
     }

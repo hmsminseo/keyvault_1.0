@@ -2482,4 +2482,46 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get cloudIcloudUnavailable =>
       'iCloud Drive는 iPhone, iPad, Mac에서 사용할 수 있습니다.';
+
+  @override
+  String get cloudFileSyncTitle => '클라우드 파일 동기화 (Google Drive, OneDrive 또는 기기)';
+
+  @override
+  String get cloudFileSyncSubtitle =>
+      'Drive, OneDrive 또는 이 기기에서 파일을 고릅니다. 계정 설정이 필요 없습니다.';
+
+  @override
+  String get cloudFileSyncHelpTitle => '클라우드 파일 동기화';
+
+  @override
+  String get cloudFileSyncHelpBody =>
+      '시스템 선택기로 암호화된 보관함 파일 하나를 만들거나 엽니다. Google Drive, OneDrive, 기기 폴더가 모두 동작합니다. Keyvault는 그 계정의 다른 파일을 보지 않습니다.';
+
+  @override
+  String get cloudFileCreate => '동기화 보관함 파일 만들기';
+
+  @override
+  String get cloudFileOpen => '기존 보관함 파일 열기';
+
+  @override
+  String get cloudSignInGoogle => 'Google로 로그인';
+
+  @override
+  String get cloudSignInMicrosoft => 'Microsoft로 로그인';
+
+  @override
+  String get cloudSignInDropbox => 'Dropbox로 로그인';
+
+  @override
+  String get cloudSignOut => '연결 해제 / 로그아웃';
+
+  @override
+  String get cloudSignInUnavailable => '이 빌드에서는 계정 로그인이 아직 켜져 있지 않습니다.';
+
+  @override
+  String get cloudSignInUseFileSync =>
+      '위의 클라우드 파일 동기화로 Google Drive 또는 OneDrive와 바로 동기화하세요.';
+
+  @override
+  String get cloudAdvancedSelfHosted => '고급 (직접 호스팅)';
 }

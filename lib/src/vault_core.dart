@@ -283,6 +283,8 @@ abstract class VaultCore {
 
   Future<void> cloudOauthFinish(BigInt sessionId, String code);
 
+  String cloudRefreshToken(BigInt sessionId);
+
   Future<void> cloudTestConnection(BigInt sessionId);
 
   Future<String> cloudSyncNow(BigInt sessionId, int nowMs);
@@ -1153,6 +1155,11 @@ class RustVaultCore implements VaultCore {
   @override
   Future<void> cloudOauthFinish(BigInt sessionId, String code) {
     return rust.cloudOauthFinish(sessionId: sessionId, code: code);
+  }
+
+  @override
+  String cloudRefreshToken(BigInt sessionId) {
+    return rust.cloudRefreshToken(sessionId: sessionId);
   }
 
   @override

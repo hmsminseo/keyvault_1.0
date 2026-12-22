@@ -8,6 +8,8 @@ import 'package:flutter/widgets.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/biometric_store.dart';
 import 'package:keyvault/src/cover_screen.dart';
+import 'package:keyvault/src/cloud_file_sync.dart' as cloudfile;
+import 'package:keyvault/src/cloud_oauth.dart' as oauth;
 import 'package:keyvault/src/folder_sync.dart' as folder;
 import 'package:keyvault/src/hardware_channel.dart';
 import 'package:keyvault/src/passkey_channel.dart';
@@ -175,6 +177,10 @@ class VaultController {
   bool icloudSupported = false;
   bool cloudSetupPreview = false;
   String? cloudLastSyncedLabel;
+  String? cloudAccountLabel;
+  String? cloudFileName;
+  String? cloudFileUri;
+  final oauth.CloudTokenStore cloudTokens = oauth.CloudTokenStore();
   bool addSheetOpen = false;
   bool pendingBiometricAfterRestore = false;
   String query = '';
@@ -503,6 +509,18 @@ class VaultController {
           : DateTime.fromMillisecondsSinceEpoch(
               cloudLastSyncedMs,
             ).toLocal().toString();
+      final account = '${raw['account_label'] ?? ''}';
+      cloudAccountLabel = account.isEmpty ? cloudAccountLabel : account;
+      if (cloudProvider == 'cloudfile') {
+        final path = '${raw['folder_path'] ?? ''}';
+        if (path.isNotEmpty) {
+          cloudFileUri = path;
+        }
+        final label = '${raw['account_label'] ?? ''}';
+        cloudFileName = label.isNotEmpty
+            ? label
+            : (path.contains('/') ? path.split('/').last : path);
+      }
     } catch (_) {
       icloudSupported = false;
     }
@@ -529,6 +547,91 @@ class VaultController {
     settings.autoSync = value;
     await settings.save();
     await saveCloudConfig({'auto_sync': value});
+  }
+
+  Future<void> createCloudFileSync() async {
+    if (folderSyncPreview) {
+      cloudProvider = 'cloudfile';
+      cloudStatus = 'connected';
+      cloudFileName = 'keyvault.kvault';
+      autoSync = true;
+      _notify();
+      return;
+    }
+    final picked = await runWithAutoLockSuppressed(cloudfile.createCloudVaultFile);
+    if (picked == null) {
+      return;
+    }
+    cloudFileUri = picked.uri;
+    cloudFileName = picked.name;
+    await saveCloudConfig({
+      'provider': 'cloudfile',
+      'folder_path': picked.uri,
+      'account_label': picked.name,
+      'auto_sync': true,
+    });
+    autoSync = true;
+    await syncCloudNow();
+  }
+
+  Future<void> openCloudFileSync() async {
+    if (folderSyncPreview) {
+      cloudProvider = 'cloudfile';
+      cloudStatus = 'connected';
+      cloudFileName = 'keyvault.kvault';
+      _notify();
+      return;
+    }
+    final picked = await runWithAutoLockSuppressed(cloudfile.openCloudVaultFile);
+    if (picked == null) {
+      return;
+    }
+    cloudFileUri = picked.uri;
+    cloudFileName = picked.name;
+    await saveCloudConfig({
+      'provider': 'cloudfile',
+      'folder_path': picked.uri,
+      'account_label': picked.name,
+      'auto_sync': true,
+    });
+    await syncCloudNow();
+  }
+
+  Future<void> startOneTapCloudSignIn(String provider) async {
+    if (folderSyncPreview) {
+      cloudProvider = provider;
+      cloudStatus = 'connected';
+      cloudAccountLabel = 'preview@example.com';
+      _notify();
+      return;
+    }
+    if (!oauth.cloudSignInEnabled(provider)) {
+      return;
+    }
+    final clientId = oauth.cloudClientIdFor(provider);
+    final redirectUri = oauth.cloudRedirectUriFor(provider);
+    final url = await startCloudOauth(
+      provider,
+      clientId: clientId,
+      redirectUri: redirectUri,
+    );
+    if (url == null || url.isEmpty) {
+      return;
+    }
+    oauth.listenOauthCallbacks((callback) {
+      finishCloudOauthFromCallback(callback);
+    });
+    await launchOauth(url);
+  }
+
+  Future<void> launchOauth(String url) => oauth.launchCloudOauth(url);
+
+  Future<void> finishCloudOauthFromCallback(String callback) async {
+    final code = oauth.oauthCodeFromCallback(callback);
+    if (code == null || code.isEmpty) {
+      return;
+    }
+    await finishCloudOauth(code);
   }
 
   Future<String?> startCloudOauth(
@@ -560,6 +663,12 @@ class VaultController {
       return;
     }
     await core.cloudOauthFinish(id, code);
+    try {
+      final refresh = core.cloudRefreshToken(id);
+      if (cloudProvider.isNotEmpty) {
+        await cloudTokens.saveRefreshToken(cloudProvider, refresh);
+      }
+    } catch (_) {}
     await refreshCloudStatus();
     _notify();
   }
@@ -598,7 +707,9 @@ class VaultController {
     cloudStatus = 'connected';
     _notify();
     try {
-      if (cloudProvider == 'folder' &&
+      if (cloudProvider == 'cloudfile') {
+        await _mergeCloudFileRemote();
+      } else if (cloudProvider == 'folder' &&
           settings.folderUri != null &&
           settings.folderUri!.isNotEmpty) {
         await _mergeFolderRemote();
@@ -617,6 +728,17 @@ class VaultController {
     }
     cloudBusy = false;
     _notify();
+  }
+
+  Future<void> _mergeCloudFileRemote() async {
+    final id = sessionId;
+    final uri = cloudFileUri;
+    if (id == null || uri == null || uri.isEmpty) {
+      return;
+    }
+    final remote = await cloudfile.readCloudVaultFile(uri);
+    final merged = core.cloudMergeRemoteBytes(id, remote, _nowMs);
+    await cloudfile.writeCloudVaultFile(uri, merged);
   }
 
   Future<void> _mergeFolderRemote() async {
@@ -641,9 +763,21 @@ class VaultController {
     if (id != null && !folderSyncPreview) {
       core.cloudDisconnect(id);
     }
+    final previous = cloudProvider;
     cloudProvider = '';
     cloudStatus = 'not_configured';
     cloudConflictCount = 0;
+    cloudAccountLabel = null;
+    if (cloudFileUri != null) {
+      await cloudfile.releaseCloudVaultFile(cloudFileUri!);
+    }
+    cloudFileUri = null;
+    cloudFileName = null;
+    if (previous.isNotEmpty) {
+      try {
+        await cloudTokens.clear(previous);
+      } catch (_) {}
+    }
     await stopFolderSync();
   }
 

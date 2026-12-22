@@ -51,26 +51,20 @@ void main() {
       }
 
       await shoot(
-        'v25_sync_settings_dark_phone.png',
+        'v25_sync_v2_dark_phone.png',
         screen: 'sync',
         light: false,
       );
       await shoot(
-        'v25_sync_settings_light_phone.png',
+        'v25_sync_v2_light_phone.png',
         screen: 'sync',
         light: true,
       );
       await shoot(
-        'v25_sync_setup_solid_phone.png',
+        'v25_sync_v2_sheet_solid_phone.png',
         screen: 'sync-setup-solid',
         light: true,
         liquidGlass: false,
-      );
-      await shoot(
-        'v25_sync_dark_desktop.png',
-        screen: 'sync',
-        light: false,
-        size: const Size(1280, 800),
       );
     },
     skip: (Platform.environment['KEYVAULT_V25_SHOTS'] ?? '').isEmpty,

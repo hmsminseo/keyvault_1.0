@@ -1,5 +1,5 @@
-import 'package:flutter/foundation.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
+import 'package:keyvault/src/cloud_oauth.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/secure_screen.dart';
@@ -20,7 +20,7 @@ class CloudSyncPage extends StatelessWidget {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (controller.cloudSetupPreview) {
           controller.cloudSetupPreview = false;
-          _openSetup(context, 'webdav');
+          _openSetup(context, 'cloudfile');
         }
       });
     }
@@ -60,6 +60,16 @@ class CloudSyncPage extends StatelessWidget {
                   ),
                 ],
               ),
+              if (controller.cloudAccountLabel != null &&
+                  controller.cloudAccountLabel!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(controller.cloudAccountLabel!),
+              ],
+              if (controller.cloudFileName != null &&
+                  controller.cloudFileName!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(controller.cloudFileName!),
+              ],
               const SizedBox(height: 12),
               KvSettingsRow(
                 icon: Icons.schedule,
@@ -83,6 +93,11 @@ class CloudSyncPage extends StatelessWidget {
                     ? null
                     : controller.syncCloudNow,
               ),
+              if (status != 'not_configured')
+                TextButton(
+                  onPressed: controller.disconnectCloud,
+                  child: Text(l10n.cloudSignOut),
+                ),
             ],
           ),
         ),
@@ -96,35 +111,114 @@ class CloudSyncPage extends StatelessWidget {
         KvSectionLabel(l10n.cloudChooseProvider),
         KvGroup(
           children: [
-            for (final provider in _providers)
-              KvSettingsRow(
-                icon: provider.icon,
-                title: provider.title(l10n),
-                subtitle: provider.id == 'icloud' && !controller.icloudSupported
-                    ? l10n.cloudIcloudUnavailable
-                    : null,
-                helpTitle: provider.helpTitle(l10n),
-                helpBody: provider.helpBody(l10n),
-                trailing: StatusPill(
-                  label: provider.id == 'icloud' && !controller.icloudSupported
-                      ? l10n.cloudAppleOnly
-                      : controller.cloudProvider == provider.id
-                      ? _statusLabel(l10n, status)
-                      : l10n.cloudStatusNotConfigured,
-                  tone: provider.id == 'icloud' && !controller.icloudSupported
-                      ? StatusTone.neutral
-                      : controller.cloudProvider == provider.id
-                      ? _statusTone(status)
-                      : StatusTone.neutral,
-                ),
-                enabled: provider.id != 'icloud' || controller.icloudSupported,
-                onTap: provider.id == 'icloud' && !controller.icloudSupported
-                    ? null
-                    : () => _openSetup(context, provider.id),
+            KvSettingsRow(
+              icon: Icons.folder_shared_outlined,
+              title: l10n.cloudFileSyncTitle,
+              subtitle: l10n.cloudFileSyncSubtitle,
+              helpTitle: l10n.cloudFileSyncHelpTitle,
+              helpBody: l10n.cloudFileSyncHelpBody,
+              trailing: StatusPill(
+                label: controller.cloudProvider == 'cloudfile'
+                    ? _statusLabel(l10n, status)
+                    : l10n.cloudStatusNotConfigured,
+                tone: controller.cloudProvider == 'cloudfile'
+                    ? _statusTone(status)
+                    : StatusTone.neutral,
               ),
+              onTap: () => _openSetup(context, 'cloudfile'),
+            ),
+            _accountRow(context, l10n, 'gdrive', l10n.cloudSignInGoogle),
+            _accountRow(context, l10n, 'onedrive', l10n.cloudSignInMicrosoft),
+            _accountRow(context, l10n, 'dropbox', l10n.cloudSignInDropbox),
+            KvSettingsRow(
+              icon: Icons.cloud_outlined,
+              title: l10n.cloudProviderIcloud,
+              subtitle: controller.icloudSupported
+                  ? null
+                  : l10n.cloudIcloudUnavailable,
+              helpTitle: l10n.cloudSyncHelpIcloudTitle,
+              helpBody: l10n.cloudSyncHelpIcloudBody,
+              trailing: StatusPill(
+                label: controller.icloudSupported
+                    ? l10n.cloudStatusNotConfigured
+                    : l10n.cloudAppleOnly,
+                tone: StatusTone.neutral,
+              ),
+              enabled: controller.icloudSupported,
+              onTap: controller.icloudSupported
+                  ? () => _openSetup(context, 'icloud')
+                  : null,
+            ),
+            KvSettingsRow(
+              icon: Icons.folder_open_outlined,
+              title: l10n.cloudProviderFolder,
+              helpTitle: l10n.cloudSyncHelpFolderTitle,
+              helpBody: l10n.cloudSyncHelpFolderBody,
+              trailing: StatusPill(
+                label: controller.cloudProvider == 'folder'
+                    ? _statusLabel(l10n, status)
+                    : l10n.cloudStatusNotConfigured,
+                tone: controller.cloudProvider == 'folder'
+                    ? _statusTone(status)
+                    : StatusTone.neutral,
+              ),
+              onTap: () => _openSetup(context, 'folder'),
+            ),
           ],
         ),
+        const SizedBox(height: 16),
+        GlassPanel(
+          radius: 22,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: ExpansionTile(
+            key: const Key('cloud-advanced-self-hosted'),
+            title: Text(l10n.cloudAdvancedSelfHosted),
+            children: [
+              KvSettingsRow(
+                icon: Icons.dns_outlined,
+                title: l10n.cloudProviderWebdav,
+                helpTitle: l10n.cloudSyncHelpWebdavTitle,
+                helpBody: l10n.cloudSyncHelpWebdavBody,
+                onTap: () => _openSetup(context, 'webdav'),
+              ),
+              KvSettingsRow(
+                icon: Icons.inventory_2_outlined,
+                title: l10n.cloudProviderS3,
+                helpTitle: l10n.cloudSyncHelpS3Title,
+                helpBody: l10n.cloudSyncHelpS3Body,
+                onTap: () => _openSetup(context, 's3'),
+              ),
+            ],
+          ),
+        ),
       ],
+    );
+  }
+
+  Widget _accountRow(
+    BuildContext context,
+    AppLocalizations l10n,
+    String provider,
+    String signInLabel,
+  ) {
+    final connected = controller.cloudProvider == provider;
+    return KvSettingsRow(
+      icon: Icons.cloud_outlined,
+      title: _providerLabel(l10n, provider),
+      subtitle: connected && (controller.cloudAccountLabel ?? '').isNotEmpty
+          ? controller.cloudAccountLabel
+          : signInLabel,
+      helpTitle: l10n.cloudSyncHelpOauthTitle,
+      helpBody: l10n.cloudSyncHelpOauthBody,
+      trailing: StatusPill(
+        label: connected
+            ? _statusLabel(l10n, controller.cloudStatus)
+            : l10n.cloudStatusNotConfigured,
+        tone: connected
+            ? _statusTone(controller.cloudStatus)
+            : StatusTone.neutral,
+      ),
+      onTap: () => _openSetup(context, provider),
     );
   }
 
@@ -167,14 +261,8 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
   final prefix = TextEditingController(text: 'Keyvault/');
   final accessKey = TextEditingController();
   final secretKey = TextEditingController();
-  final clientId = TextEditingController();
-  final redirectUri = TextEditingController(
-    text: 'http://127.0.0.1:17825/oauth',
-  );
-  final authCode = TextEditingController();
   final folderPath = TextEditingController();
   bool allowHttp = false;
-  String? signInLink;
   String? message;
 
   @override
@@ -195,9 +283,6 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
     prefix.dispose();
     accessKey.dispose();
     secretKey.dispose();
-    clientId.dispose();
-    redirectUri.dispose();
-    authCode.dispose();
     folderPath.dispose();
     super.dispose();
   }
@@ -239,25 +324,6 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
                 const SizedBox(height: 8),
                 Text(message!),
               ],
-              const SizedBox(height: 12),
-              KvFilledButton(
-                label: l10n.cloudSetup,
-                onPressed: _save,
-              ),
-              TextButton(
-                onPressed: _test,
-                child: Text(l10n.cloudTestConnection),
-              ),
-              if (widget.controller.cloudProvider == widget.provider)
-                TextButton(
-                  onPressed: () async {
-                    await widget.controller.disconnectCloud();
-                    if (context.mounted) {
-                      Navigator.pop(context);
-                    }
-                  },
-                  child: Text(l10n.cloudDisconnect),
-                ),
             ],
           ),
         ),
@@ -267,6 +333,70 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
 
   List<Widget> _fields(AppLocalizations l10n) {
     switch (widget.provider) {
+      case 'cloudfile':
+        return [
+          Text(l10n.cloudFileSyncHelpBody),
+          const SizedBox(height: 12),
+          KvFilledButton(
+            label: l10n.cloudFileCreate,
+            icon: Icons.note_add_outlined,
+            onPressed: () async {
+              await widget.controller.createCloudFileSync();
+              if (mounted) {
+                Navigator.pop(context);
+              }
+            },
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: () async {
+              await widget.controller.openCloudFileSync();
+              if (mounted) {
+                Navigator.pop(context);
+              }
+            },
+            child: Text(l10n.cloudFileOpen),
+          ),
+        ];
+      case 'gdrive':
+      case 'onedrive':
+      case 'dropbox':
+        if (!cloudSignInEnabled(widget.provider) &&
+            !widget.controller.folderSyncPreview) {
+          return [
+            Text(l10n.cloudSignInUnavailable),
+            const SizedBox(height: 12),
+            Text(l10n.cloudSignInUseFileSync),
+          ];
+        }
+        return [
+          KvFilledButton(
+            label: switch (widget.provider) {
+              'gdrive' => l10n.cloudSignInGoogle,
+              'onedrive' => l10n.cloudSignInMicrosoft,
+              _ => l10n.cloudSignInDropbox,
+            },
+            icon: Icons.login,
+            onPressed: () async {
+              await widget.controller.startOneTapCloudSignIn(widget.provider);
+              if (mounted) {
+                Navigator.pop(context);
+              }
+            },
+          ),
+          if (widget.controller.cloudProvider == widget.provider) ...[
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: () async {
+                await widget.controller.disconnectCloud();
+                if (mounted) {
+                  Navigator.pop(context);
+                }
+              },
+              child: Text(l10n.cloudSignOut),
+            ),
+          ],
+        ];
       case 'webdav':
         return [
           TextField(
@@ -308,6 +438,12 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
             controller: remotePath,
             decoration: InputDecoration(labelText: l10n.cloudRemoteFolder),
           ),
+          const SizedBox(height: 12),
+          KvFilledButton(label: l10n.cloudSetup, onPressed: _saveAdvanced),
+          TextButton(
+            onPressed: _test,
+            child: Text(l10n.cloudTestConnection),
+          ),
         ];
       case 's3':
         return [
@@ -343,44 +479,11 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
             autocorrect: false,
             decoration: InputDecoration(labelText: l10n.cloudSecretKey),
           ),
-        ];
-      case 'gdrive':
-      case 'onedrive':
-      case 'dropbox':
-        return [
-          TextField(
-            controller: clientId,
-            decoration: InputDecoration(labelText: l10n.cloudClientId),
-          ),
           const SizedBox(height: 12),
-          TextField(
-            controller: redirectUri,
-            decoration: InputDecoration(labelText: l10n.cloudRedirectUri),
-          ),
-          const SizedBox(height: 12),
+          KvFilledButton(label: l10n.cloudSetup, onPressed: _saveAdvanced),
           TextButton(
-            onPressed: () async {
-              final link = await widget.controller.startCloudOauth(
-                widget.provider,
-                clientId: clientId.text,
-                redirectUri: redirectUri.text,
-              );
-              setState(() => signInLink = link);
-            },
-            child: Text(l10n.cloudOpenSignIn),
-          ),
-          if (signInLink != null)
-            SelectableText('${l10n.cloudSignInLink}: $signInLink'),
-          const SizedBox(height: 12),
-          TextField(
-            controller: authCode,
-            decoration: InputDecoration(labelText: l10n.cloudAuthCode),
-          ),
-          TextButton(
-            onPressed: () async {
-              await widget.controller.finishCloudOauth(authCode.text);
-            },
-            child: Text(l10n.cloudFinishSignIn),
+            onPressed: _test,
+            child: Text(l10n.cloudTestConnection),
           ),
         ];
       default:
@@ -393,16 +496,21 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
                   : l10n.cloudProviderFolder,
             ),
           ),
-          if (widget.provider == 'folder' && !kIsWeb)
-            TextButton(
-              onPressed: widget.controller.chooseSyncFolder,
-              child: Text(l10n.folderChooseButton),
-            ),
+          const SizedBox(height: 12),
+          KvFilledButton(
+            label: l10n.folderChooseButton,
+            onPressed: () async {
+              await widget.controller.chooseSyncFolder();
+              if (mounted) {
+                Navigator.pop(context);
+              }
+            },
+          ),
         ];
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _saveAdvanced() async {
     await widget.controller.saveCloudConfig({
       'provider': widget.provider,
       'endpoint': endpoint.text,
@@ -415,11 +523,7 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
       'prefix': prefix.text,
       'access_key': accessKey.text,
       'secret_key': secretKey.text,
-      'client_id': clientId.text,
-      'redirect_uri': redirectUri.text,
-      'folder_path': folderPath.text.isEmpty
-          ? (widget.controller.folderName ?? '')
-          : folderPath.text,
+      'folder_path': folderPath.text,
       'allow_http': allowHttp,
       'auto_sync': widget.controller.autoSync,
     });
@@ -429,19 +533,7 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
   }
 
   Future<void> _test() async {
-    await _saveWithoutClose();
-    final ok = await widget.controller.testCloudConnection();
-    if (!mounted) {
-      return;
-    }
-    final l10n = AppLocalizations.of(context);
-    setState(() {
-      message = ok ? l10n.cloudConnectionOk : l10n.cloudConnectionFailed;
-    });
-  }
-
-  Future<void> _saveWithoutClose() {
-    return widget.controller.saveCloudConfig({
+    await widget.controller.saveCloudConfig({
       'provider': widget.provider,
       'endpoint': endpoint.text,
       'username': username.text,
@@ -453,51 +545,23 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
       'prefix': prefix.text,
       'access_key': accessKey.text,
       'secret_key': secretKey.text,
-      'client_id': clientId.text,
-      'redirect_uri': redirectUri.text,
-      'folder_path': folderPath.text,
       'allow_http': allowHttp,
       'auto_sync': widget.controller.autoSync,
+    });
+    final ok = await widget.controller.testCloudConnection();
+    if (!mounted) {
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      message = ok ? l10n.cloudConnectionOk : l10n.cloudConnectionFailed;
     });
   }
 }
 
-class _Provider {
-  const _Provider(this.id, this.icon);
-  final String id;
-  final IconData icon;
-
-  String title(AppLocalizations l10n) => _providerLabel(l10n, id);
-
-  String helpTitle(AppLocalizations l10n) => switch (id) {
-    'webdav' => l10n.cloudSyncHelpWebdavTitle,
-    's3' => l10n.cloudSyncHelpS3Title,
-    'icloud' => l10n.cloudSyncHelpIcloudTitle,
-    'folder' => l10n.cloudSyncHelpFolderTitle,
-    _ => l10n.cloudSyncHelpOauthTitle,
-  };
-
-  String helpBody(AppLocalizations l10n) => switch (id) {
-    'webdav' => l10n.cloudSyncHelpWebdavBody,
-    's3' => l10n.cloudSyncHelpS3Body,
-    'icloud' => l10n.cloudSyncHelpIcloudBody,
-    'folder' => l10n.cloudSyncHelpFolderBody,
-    _ => l10n.cloudSyncHelpOauthBody,
-  };
-}
-
-const _providers = [
-  _Provider('gdrive', Icons.cloud_outlined),
-  _Provider('onedrive', Icons.cloud_outlined),
-  _Provider('dropbox', Icons.cloud_outlined),
-  _Provider('icloud', Icons.cloud_outlined),
-  _Provider('webdav', Icons.dns_outlined),
-  _Provider('s3', Icons.inventory_2_outlined),
-  _Provider('folder', Icons.folder_open_outlined),
-];
-
 String _providerLabel(AppLocalizations l10n, String? id) {
   return switch (id) {
+    'cloudfile' => l10n.cloudFileSyncTitle,
     'gdrive' => l10n.cloudProviderGdrive,
     'onedrive' => l10n.cloudProviderOnedrive,
     'dropbox' => l10n.cloudProviderDropbox,

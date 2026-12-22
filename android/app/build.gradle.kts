@@ -34,6 +34,32 @@ val releaseSigningReady =
         releaseKeyAlias != null &&
         releaseKeyPassword != null
 
+fun googleOAuthScheme(): String {
+    val fromEnv = System.getenv("KEYVAULT_GOOGLE_CLIENT_ID")?.trim().orEmpty()
+    val fromDefine = dartDefine("KEYVAULT_GOOGLE_CLIENT_ID")
+    val clientId = fromEnv.ifEmpty { fromDefine }
+    val suffix = ".apps.googleusercontent.com"
+    if (clientId.endsWith(suffix) && clientId.length > suffix.length) {
+        return "com.googleusercontent.apps.${clientId.removeSuffix(suffix)}"
+    }
+    return "app.keyvault.keyvault.google"
+}
+
+fun dartDefine(name: String): String {
+    val raw = (project.findProperty("dart-defines") as String?) ?: return ""
+    if (raw.isEmpty()) {
+        return ""
+    }
+    for (entry in raw.split(",")) {
+        val decoded = String(java.util.Base64.getDecoder().decode(entry), Charsets.UTF_8)
+        val parts = decoded.split("=", limit = 2)
+        if (parts.size == 2 && parts[0] == name) {
+            return parts[1]
+        }
+    }
+    return ""
+}
+
 android {
     namespace = "app.keyvault.keyvault"
     compileSdk = flutter.compileSdkVersion
@@ -60,6 +86,7 @@ android {
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
+        manifestPlaceholders["googleOAuthScheme"] = googleOAuthScheme()
     }
 
     signingConfigs {

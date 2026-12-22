@@ -2213,8 +2213,9 @@ void main() {
       await _pump(tester, screenshot: 'sync-off');
       expect(find.text('Google Drive'), findsOneWidget);
       expect(find.text('Local Folder'), findsOneWidget);
+      expect(find.text('Sign in with Google'), findsOneWidget);
       await _pump(tester, screenshot: 'sync-connected');
-      expect(find.text('WebDAV'), findsWidgets);
+      expect(find.text('Cloud File Sync (Google Drive, OneDrive, or Device)'), findsOneWidget);
       expect(find.text('Sync now'), findsOneWidget);
     });
 
@@ -3982,6 +3983,9 @@ class _FakeCore implements VaultCore {
 
   @override
   Future<void> cloudOauthFinish(BigInt sessionId, String code) async {}
+
+  @override
+  String cloudRefreshToken(BigInt sessionId) => '';
 
   @override
   Future<void> cloudTestConnection(BigInt sessionId) async {}

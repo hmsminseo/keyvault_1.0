@@ -2549,4 +2549,48 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cloudIcloudUnavailable =>
       'iCloud Drive is available on iPhone, iPad, and Mac.';
+
+  @override
+  String get cloudFileSyncTitle =>
+      'Cloud File Sync (Google Drive, OneDrive, or Device)';
+
+  @override
+  String get cloudFileSyncSubtitle =>
+      'Pick a file in Drive, OneDrive, or on this device. No account setup.';
+
+  @override
+  String get cloudFileSyncHelpTitle => 'Cloud File Sync';
+
+  @override
+  String get cloudFileSyncHelpBody =>
+      'Create or open one encrypted vault file with the system picker. Google Drive, OneDrive, and device folders all work. Keyvault never sees the other files in that account.';
+
+  @override
+  String get cloudFileCreate => 'Create synced vault file';
+
+  @override
+  String get cloudFileOpen => 'Open existing vault file';
+
+  @override
+  String get cloudSignInGoogle => 'Sign in with Google';
+
+  @override
+  String get cloudSignInMicrosoft => 'Sign in with Microsoft';
+
+  @override
+  String get cloudSignInDropbox => 'Sign in with Dropbox';
+
+  @override
+  String get cloudSignOut => 'Disconnect / Sign out';
+
+  @override
+  String get cloudSignInUnavailable =>
+      'Direct account sign-in is not enabled in this build yet.';
+
+  @override
+  String get cloudSignInUseFileSync =>
+      'Use Cloud File Sync above to sync with Google Drive or OneDrive right away.';
+
+  @override
+  String get cloudAdvancedSelfHosted => 'Advanced (Self-hosted)';
 }

@@ -4750,6 +4750,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'iCloud Drive is available on iPhone, iPad, and Mac.'**
   String get cloudIcloudUnavailable;
+
+  /// No description provided for @cloudFileSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud File Sync (Google Drive, OneDrive, or Device)'**
+  String get cloudFileSyncTitle;
+
+  /// No description provided for @cloudFileSyncSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a file in Drive, OneDrive, or on this device. No account setup.'**
+  String get cloudFileSyncSubtitle;
+
+  /// No description provided for @cloudFileSyncHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud File Sync'**
+  String get cloudFileSyncHelpTitle;
+
+  /// No description provided for @cloudFileSyncHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Create or open one encrypted vault file with the system picker. Google Drive, OneDrive, and device folders all work. Keyvault never sees the other files in that account.'**
+  String get cloudFileSyncHelpBody;
+
+  /// No description provided for @cloudFileCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create synced vault file'**
+  String get cloudFileCreate;
+
+  /// No description provided for @cloudFileOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open existing vault file'**
+  String get cloudFileOpen;
+
+  /// No description provided for @cloudSignInGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Google'**
+  String get cloudSignInGoogle;
+
+  /// No description provided for @cloudSignInMicrosoft.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Microsoft'**
+  String get cloudSignInMicrosoft;
+
+  /// No description provided for @cloudSignInDropbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Dropbox'**
+  String get cloudSignInDropbox;
+
+  /// No description provided for @cloudSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect / Sign out'**
+  String get cloudSignOut;
+
+  /// No description provided for @cloudSignInUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct account sign-in is not enabled in this build yet.'**
+  String get cloudSignInUnavailable;
+
+  /// No description provided for @cloudSignInUseFileSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Cloud File Sync above to sync with Google Drive or OneDrive right away.'**
+  String get cloudSignInUseFileSync;
+
+  /// No description provided for @cloudAdvancedSelfHosted.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced (Self-hosted)'**
+  String get cloudAdvancedSelfHosted;
 }
 
 class _AppLocalizationsDelegate

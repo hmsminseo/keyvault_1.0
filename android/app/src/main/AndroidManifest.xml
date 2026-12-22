@@ -40,6 +40,29 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".OAuthCallbackActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@style/LaunchTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data
+                    android:scheme="app.keyvault.keyvault"
+                    android:host="oauth"
+                    android:pathPrefix="/callback"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data
+                    android:scheme="${googleOAuthScheme}"
+                    android:path="/oauth2redirect"/>
+            </intent-filter>
+        </activity>
+        <activity
             android:name=".AutofillActivity"
             android:exported="false"
             android:excludeFromRecents="true"
@@ -118,6 +141,10 @@
         </intent>
         <intent>
             <action android:name="android.settings.SETTINGS"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
         </intent>
     </queries>
 </manifest>

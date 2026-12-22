@@ -2,6 +2,7 @@ package app.keyvault.keyvault
 
 import android.content.ClipData
 import android.content.ClipDescription
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
@@ -26,7 +27,10 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     private var pendingFolderPick: MethodChannel.Result? = null
     private var pendingFolderCreatesChild = true
+    private var pendingCloudFilePick: MethodChannel.Result? = null
     private var pendingNotifyPermission: MethodChannel.Result? = null
+    private var oauthChannel: MethodChannel? = null
+    private var pendingOauthCallback: String? = null
     private val askNotify =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             val pending = pendingNotifyPermission
@@ -35,6 +39,14 @@ class MainActivity : FlutterFragmentActivity() {
         }
     private val folderStore by lazy { FolderSyncStore(contentResolver) }
     private val hardwareKeys by lazy { HardwareKeyBridge(this) }
+    private val createCloudFile =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+            finishCloudFilePick(uri)
+        }
+    private val openCloudFile =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            finishCloudFilePick(uri)
+        }
     private val pickFolder =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             val pending = pendingFolderPick
@@ -96,6 +108,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        captureOauthCallback(intent)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         @Suppress("DEPRECATION")
         window.statusBarColor = Color.TRANSPARENT
@@ -118,6 +131,50 @@ class MainActivity : FlutterFragmentActivity() {
             WindowManager.LayoutParams.FLAG_SECURE,
         )
         preferHighestRefreshRate()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureOauthCallback(intent)
+        pendingOauthCallback?.let { callback ->
+            oauthChannel?.invokeMethod("callback", callback)
+            pendingOauthCallback = null
+        }
+    }
+
+    private fun captureOauthCallback(intent: Intent?) {
+        val extra = intent?.getStringExtra(OAuthCallbackActivity.EXTRA_CALLBACK)
+        val data = intent?.data?.toString()
+        val callback = extra ?: data
+        if (!callback.isNullOrEmpty() &&
+            (callback.contains("oauth2redirect") || callback.contains("oauth/callback"))
+        ) {
+            pendingOauthCallback = callback
+        }
+    }
+
+    private fun finishCloudFilePick(uri: Uri?) {
+        val pending = pendingCloudFilePick
+        pendingCloudFilePick = null
+        if (pending == null) {
+            return
+        }
+        if (uri == null) {
+            pending.success(null)
+            return
+        }
+        try {
+            folderStore.persistDocument(uri)
+            pending.success(
+                mapOf(
+                    "uri" to uri.toString(),
+                    "name" to folderStore.documentDisplayName(uri),
+                ),
+            )
+        } catch (error: Exception) {
+            pending.error("cloudfile", error.message, null)
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -219,6 +276,87 @@ class MainActivity : FlutterFragmentActivity() {
                     PasskeyBridge.summaries = rows ?: emptyList()
                     if (!PasskeyBridge.unlocked) {
                         PasskeyBridge.summaries = emptyList()
+                    }
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        oauthChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "app.keyvault/oauth",
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "launch" -> {
+                        val url = call.argument<String>("url")
+                        if (url.isNullOrEmpty()) {
+                            result.error("oauth", "missing", null)
+                        } else {
+                            try {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                result.success(null)
+                            } catch (error: Exception) {
+                                result.error("oauth", error.message, null)
+                            }
+                        }
+                    }
+                    "takePending" -> {
+                        val pending = pendingOauthCallback
+                        pendingOauthCallback = null
+                        result.success(pending)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+            pendingOauthCallback?.let { callback ->
+                channel.invokeMethod("callback", callback)
+                pendingOauthCallback = null
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "app.keyvault/cloudfile",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "create" -> {
+                    pendingCloudFilePick = result
+                    createCloudFile.launch("keyvault.kvault")
+                }
+                "open" -> {
+                    pendingCloudFilePick = result
+                    openCloudFile.launch(arrayOf("*/*"))
+                }
+                "read" -> {
+                    val uri = call.argument<String>("uri")
+                    if (uri.isNullOrEmpty()) {
+                        result.error("cloudfile", "missing", null)
+                    } else {
+                        try {
+                            result.success(folderStore.readDocument(Uri.parse(uri)))
+                        } catch (error: Exception) {
+                            result.error("cloudfile", error.message, null)
+                        }
+                    }
+                }
+                "write" -> {
+                    val uri = call.argument<String>("uri")
+                    val bytes = call.argument<ByteArray>("bytes")
+                    if (uri.isNullOrEmpty() || bytes == null) {
+                        result.error("cloudfile", "missing", null)
+                    } else {
+                        try {
+                            folderStore.writeDocument(Uri.parse(uri), bytes)
+                            result.success(null)
+                        } catch (error: Exception) {
+                            result.error("cloudfile", error.message, null)
+                        }
+                    }
+                }
+                "release" -> {
+                    val uri = call.argument<String>("uri")
+                    if (!uri.isNullOrEmpty()) {
+                        folderStore.release(Uri.parse(uri))
                     }
                     result.success(null)
                 }

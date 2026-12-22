@@ -846,5 +846,18 @@
   "cloudConnectionOk": "연결에 성공했습니다",
   "cloudConnectionFailed": "연결에 실패했습니다",
   "cloudBearerToken": "Bearer 토큰",
-  "cloudIcloudUnavailable": "iCloud Drive는 iPhone, iPad, Mac에서 사용할 수 있습니다."
+  "cloudIcloudUnavailable": "iCloud Drive는 iPhone, iPad, Mac에서 사용할 수 있습니다.",
+  "cloudFileSyncTitle": "클라우드 파일 동기화 (Google Drive, OneDrive 또는 기기)",
+  "cloudFileSyncSubtitle": "Drive, OneDrive 또는 이 기기에서 파일을 고릅니다. 계정 설정이 필요 없습니다.",
+  "cloudFileSyncHelpTitle": "클라우드 파일 동기화",
+  "cloudFileSyncHelpBody": "시스템 선택기로 암호화된 보관함 파일 하나를 만들거나 엽니다. Google Drive, OneDrive, 기기 폴더가 모두 동작합니다. Keyvault는 그 계정의 다른 파일을 보지 않습니다.",
+  "cloudFileCreate": "동기화 보관함 파일 만들기",
+  "cloudFileOpen": "기존 보관함 파일 열기",
+  "cloudSignInGoogle": "Google로 로그인",
+  "cloudSignInMicrosoft": "Microsoft로 로그인",
+  "cloudSignInDropbox": "Dropbox로 로그인",
+  "cloudSignOut": "연결 해제 / 로그아웃",
+  "cloudSignInUnavailable": "이 빌드에서는 계정 로그인이 아직 켜져 있지 않습니다.",
+  "cloudSignInUseFileSync": "위의 클라우드 파일 동기화로 Google Drive 또는 OneDrive와 바로 동기화하세요.",
+  "cloudAdvancedSelfHosted": "고급 (직접 호스팅)"
 }
