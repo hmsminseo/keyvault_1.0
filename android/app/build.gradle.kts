@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -51,7 +52,7 @@ fun dartDefine(name: String): String {
         return ""
     }
     for (entry in raw.split(",")) {
-        val decoded = String(java.util.Base64.getDecoder().decode(entry), Charsets.UTF_8)
+        val decoded = String(Base64.getDecoder().decode(entry), Charsets.UTF_8)
         val parts = decoded.split("=", limit = 2)
         if (parts.size == 2 && parts[0] == name) {
             return parts[1]
