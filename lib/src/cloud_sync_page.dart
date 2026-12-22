@@ -284,10 +284,12 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
               onChanged: (value) => setState(() => allowHttp = value),
             ),
           ],
+          const SizedBox(height: 12),
           TextField(
             controller: username,
             decoration: InputDecoration(labelText: l10n.cloudUsername),
           ),
+          const SizedBox(height: 12),
           TextField(
             controller: password,
             obscureText: true,
@@ -295,11 +297,13 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
             autocorrect: false,
             decoration: InputDecoration(labelText: l10n.cloudPassword),
           ),
+          const SizedBox(height: 12),
           TextField(
             controller: bearer,
             obscureText: true,
             decoration: InputDecoration(labelText: l10n.cloudBearerToken),
           ),
+          const SizedBox(height: 12),
           TextField(
             controller: remotePath,
             decoration: InputDecoration(labelText: l10n.cloudRemoteFolder),
@@ -311,22 +315,27 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
             controller: endpoint,
             decoration: InputDecoration(labelText: l10n.cloudEndpoint),
           ),
+          const SizedBox(height: 12),
           TextField(
             controller: region,
             decoration: InputDecoration(labelText: l10n.cloudRegion),
           ),
+          const SizedBox(height: 12),
           TextField(
             controller: bucket,
             decoration: InputDecoration(labelText: l10n.cloudBucket),
           ),
+          const SizedBox(height: 12),
           TextField(
             controller: prefix,
             decoration: InputDecoration(labelText: l10n.cloudPrefix),
           ),
+          const SizedBox(height: 12),
           TextField(
             controller: accessKey,
             decoration: InputDecoration(labelText: l10n.cloudAccessKey),
           ),
+          const SizedBox(height: 12),
           TextField(
             controller: secretKey,
             obscureText: true,
@@ -343,10 +352,12 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
             controller: clientId,
             decoration: InputDecoration(labelText: l10n.cloudClientId),
           ),
+          const SizedBox(height: 12),
           TextField(
             controller: redirectUri,
             decoration: InputDecoration(labelText: l10n.cloudRedirectUri),
           ),
+          const SizedBox(height: 12),
           TextButton(
             onPressed: () async {
               final link = await widget.controller.startCloudOauth(
@@ -360,6 +371,7 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
           ),
           if (signInLink != null)
             SelectableText('${l10n.cloudSignInLink}: $signInLink'),
+          const SizedBox(height: 12),
           TextField(
             controller: authCode,
             decoration: InputDecoration(labelText: l10n.cloudAuthCode),

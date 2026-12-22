@@ -30,7 +30,15 @@ void main() {
     expect(find.byType(CloudSetupSheet), findsOneWidget);
     expect(find.byKey(const Key('solid-overlay')), findsWidgets);
     expect(find.text('Server URL'), findsOneWidget);
+    expect(find.text('Username'), findsOneWidget);
+    expect(find.text('Bearer token'), findsOneWidget);
+    expect(find.text('Remote folder'), findsOneWidget);
     expect(find.text('Test connection'), findsOneWidget);
+    final fields = tester.widgetList<TextField>(find.byType(TextField)).toList();
+    expect(fields.length, greaterThanOrEqualTo(2));
+    final first = tester.getRect(find.byType(TextField).at(0));
+    final second = tester.getRect(find.byType(TextField).at(1));
+    expect(second.top - first.bottom, greaterThanOrEqualTo(12));
   });
 
   testWidgets('korean cloud sync labels are localized', (tester) async {
