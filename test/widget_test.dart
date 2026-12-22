@@ -17,7 +17,7 @@ import 'package:keyvault/src/mh2_mark.dart';
 import 'package:keyvault/src/keyvault_app.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:keyvault/src/vault_pages.dart';
-import 'package:keyvault/src/rust/api/vault.dart';
+import 'package:keyvault/src/rust/api/vault.dart' hide PasskeyInfo;
 import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_core.dart';
@@ -3813,6 +3813,108 @@ class _FakeCore implements VaultCore {
 
   final Map<String, Uint8List> websiteIconCache = {};
   bool clearedIconCache = false;
+  final List<PasskeyInfo> _passkeys = [
+    PasskeyInfo(
+      credentialId: 'cGFzc2tleS1iYW5r',
+      rpId: 'bank.example',
+      rpName: 'Example Bank',
+      userName: 'ada@example.com',
+      userDisplayName: 'Ada',
+      algorithm: 'ES256',
+      signCount: 3,
+      discoverable: true,
+      backupEligible: true,
+      backupState: true,
+      createdAt: DateTime.utc(2026, 11, 2).millisecondsSinceEpoch,
+      lastUsedAt: DateTime.utc(2026, 12, 20).millisecondsSinceEpoch,
+    ),
+    PasskeyInfo(
+      credentialId: 'cGFzc2tleS1tYWls',
+      rpId: 'mail.example',
+      rpName: 'Mail',
+      userName: 'ada@example.com',
+      userDisplayName: 'Ada',
+      algorithm: 'EdDSA',
+      signCount: 1,
+      discoverable: true,
+      backupEligible: true,
+      backupState: true,
+      createdAt: DateTime.utc(2026, 12, 1).millisecondsSinceEpoch,
+    ),
+    PasskeyInfo(
+      credentialId: 'cGFzc2tleS12cG4',
+      rpId: 'vpn.example',
+      rpName: 'Work VPN',
+      userName: 'ada',
+      userDisplayName: 'Ada',
+      algorithm: 'ES256',
+      signCount: 0,
+      discoverable: true,
+      backupEligible: true,
+      backupState: true,
+      createdAt: DateTime.utc(2026, 12, 10).millisecondsSinceEpoch,
+    ),
+  ];
+
+  @override
+  List<PasskeyInfo> listAllPasskeys(BigInt sessionId) =>
+      List<PasskeyInfo>.from(_passkeys);
+
+  @override
+  List<PasskeyInfo> listPasskeysForRp(BigInt sessionId, String rpId) => [
+    for (final row in _passkeys)
+      if (row.rpId == rpId) row,
+  ];
+
+  @override
+  List<PasskeyInfo> listPasskeysForItem(BigInt sessionId, String itemId) {
+    final item = _items[itemId];
+    if (item == null) {
+      return const [];
+    }
+    String url = '';
+    for (final field in item.fields) {
+      if (field.key == 'url') {
+        url = field.value;
+      }
+    }
+    final host = url
+        .replaceFirst('https://', '')
+        .replaceFirst('http://', '')
+        .split('/')
+        .first;
+    return [
+      for (final row in _passkeys)
+        if (row.linkedItemId == itemId ||
+            (host.isNotEmpty &&
+                (host == row.rpId || host.endsWith('.${row.rpId}'))))
+          row,
+    ];
+  }
+
+  @override
+  String createPasskey(
+    BigInt sessionId,
+    String requestJson,
+    String origin, {
+    String? callingPackageSigHash,
+    Uint8List? clientDataHash,
+  }) => '{"id":"preview"}';
+
+  @override
+  String getPasskeyAssertion(
+    BigInt sessionId,
+    String requestJson,
+    String credentialId,
+    String origin, {
+    String? callingPackageSigHash,
+    Uint8List? clientDataHash,
+  }) => '{"id":"$credentialId"}';
+
+  @override
+  void deletePasskey(BigInt sessionId, String credentialId) {
+    _passkeys.removeWhere((row) => row.credentialId == credentialId);
+  }
 }
 
 class _SavePicker extends FilePickerPlatform {

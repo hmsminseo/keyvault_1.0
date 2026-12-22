@@ -4138,6 +4138,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Autofill lets Keyvault offer saved logins in other apps and browsers. It stays on this device and fills only after you unlock the vault.'**
   String get helpAutofillBody;
+
+  /// No description provided for @settingsAutofillPasskeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Autofill & Passkeys'**
+  String get settingsAutofillPasskeys;
+
+  /// No description provided for @categoryPasskey.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkeys'**
+  String get categoryPasskey;
+
+  /// No description provided for @passkeyEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No passkeys yet'**
+  String get passkeyEmpty;
+
+  /// No description provided for @passkeyEmptyHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'A site or app can save a passkey here after you turn on Keyvault in Android passkey settings.'**
+  String get passkeyEmptyHelp;
+
+  /// No description provided for @passkeyRpId.
+  ///
+  /// In en, this message translates to:
+  /// **'Site'**
+  String get passkeyRpId;
+
+  /// No description provided for @passkeyUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get passkeyUsername;
+
+  /// No description provided for @passkeyCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Created {date}'**
+  String passkeyCreated(String date);
+
+  /// No description provided for @passkeyLastUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Last used {date}'**
+  String passkeyLastUsed(String date);
+
+  /// No description provided for @passkeyNeverUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not used yet'**
+  String get passkeyNeverUsed;
+
+  /// No description provided for @passkeyDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete passkey'**
+  String get passkeyDelete;
+
+  /// No description provided for @passkeyDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this passkey?'**
+  String get passkeyDeleteTitle;
+
+  /// No description provided for @passkeyDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The site will no longer accept this passkey from Keyvault. A tombstone is kept so a future sync can tell your other devices.'**
+  String get passkeyDeleteBody;
+
+  /// No description provided for @passkeyLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked passkeys'**
+  String get passkeyLinked;
+
+  /// No description provided for @passkeyStandalone.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in this vault'**
+  String get passkeyStandalone;
+
+  /// No description provided for @passkeyAlgorithmEs256.
+  ///
+  /// In en, this message translates to:
+  /// **'ES256'**
+  String get passkeyAlgorithmEs256;
+
+  /// No description provided for @passkeyAlgorithmEd25519.
+  ///
+  /// In en, this message translates to:
+  /// **'Ed25519'**
+  String get passkeyAlgorithmEd25519;
+
+  /// No description provided for @passkeysCredentialManager.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkeys (Android Credential Manager)'**
+  String get passkeysCredentialManager;
+
+  /// No description provided for @passkeysCredentialManagerHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Let Android offer Keyvault passkeys in apps and browsers.'**
+  String get passkeysCredentialManagerHelp;
+
+  /// No description provided for @passkeysOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open passkey settings'**
+  String get passkeysOpenSettings;
+
+  /// No description provided for @passkeysStatusUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Android 14'**
+  String get passkeysStatusUnsupported;
+
+  /// No description provided for @passkeysStatusOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get passkeysStatusOff;
+
+  /// No description provided for @passkeysStatusOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get passkeysStatusOn;
+
+  /// No description provided for @helpPasskeysTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkeys'**
+  String get helpPasskeysTitle;
+
+  /// No description provided for @helpPasskeysBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A passkey lets you sign in without typing a password. Keyvault keeps the passkey in this vault. Android Credential Manager can offer it to apps and browsers after you unlock. Nothing is sent to a Keyvault server.'**
+  String get helpPasskeysBody;
+
+  /// No description provided for @passkeyProviderUnlockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock to use a passkey'**
+  String get passkeyProviderUnlockTitle;
+
+  /// No description provided for @passkeyProviderUnlockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm it is you. The passkey stays in the vault until this succeeds.'**
+  String get passkeyProviderUnlockBody;
+
+  /// No description provided for @passkeyProviderCreateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save this passkey?'**
+  String get passkeyProviderCreateTitle;
+
+  /// No description provided for @passkeyProviderCreateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyvault will keep a passkey for {rp} as {user}.'**
+  String passkeyProviderCreateBody(String rp, String user);
+
+  /// No description provided for @passkeyProviderGetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this passkey?'**
+  String get passkeyProviderGetTitle;
+
+  /// No description provided for @passkeyProviderGetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to {rp} as {user}.'**
+  String passkeyProviderGetBody(String rp, String user);
+
+  /// No description provided for @passkeyProviderConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get passkeyProviderConfirm;
+
+  /// No description provided for @passkeyProviderCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get passkeyProviderCancel;
 }
 
 class _AppLocalizationsDelegate

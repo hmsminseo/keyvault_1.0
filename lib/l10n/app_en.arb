@@ -930,5 +930,59 @@
   "helpBreachCheckTitle": "Breach check",
   "helpBreachCheckBody": "The breach check uses k-anonymity: only a short hash prefix is sent, never the password itself. You can see if a password appeared in a known leak without revealing it.",
   "helpAutofillTitle": "Autofill",
-  "helpAutofillBody": "Autofill lets Keyvault offer saved logins in other apps and browsers. It stays on this device and fills only after you unlock the vault."
+  "helpAutofillBody": "Autofill lets Keyvault offer saved logins in other apps and browsers. It stays on this device and fills only after you unlock the vault.",
+  "settingsAutofillPasskeys": "Autofill & Passkeys",
+  "categoryPasskey": "Passkeys",
+  "passkeyEmpty": "No passkeys yet",
+  "passkeyEmptyHelp": "A site or app can save a passkey here after you turn on Keyvault in Android passkey settings.",
+  "passkeyRpId": "Site",
+  "passkeyUsername": "Username",
+  "passkeyCreated": "Created {date}",
+  "@passkeyCreated": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "passkeyLastUsed": "Last used {date}",
+  "@passkeyLastUsed": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "passkeyNeverUsed": "Not used yet",
+  "passkeyDelete": "Delete passkey",
+  "passkeyDeleteTitle": "Delete this passkey?",
+  "passkeyDeleteBody": "The site will no longer accept this passkey from Keyvault. A tombstone is kept so a future sync can tell your other devices.",
+  "passkeyLinked": "Linked passkeys",
+  "passkeyStandalone": "Saved in this vault",
+  "passkeyAlgorithmEs256": "ES256",
+  "passkeyAlgorithmEd25519": "Ed25519",
+  "passkeysCredentialManager": "Passkeys (Android Credential Manager)",
+  "passkeysCredentialManagerHelp": "Let Android offer Keyvault passkeys in apps and browsers.",
+  "passkeysOpenSettings": "Open passkey settings",
+  "passkeysStatusUnsupported": "Needs Android 14",
+  "passkeysStatusOff": "Off",
+  "passkeysStatusOn": "On",
+  "helpPasskeysTitle": "Passkeys",
+  "helpPasskeysBody": "A passkey lets you sign in without typing a password. Keyvault keeps the passkey in this vault. Android Credential Manager can offer it to apps and browsers after you unlock. Nothing is sent to a Keyvault server.",
+  "passkeyProviderUnlockTitle": "Unlock to use a passkey",
+  "passkeyProviderUnlockBody": "Confirm it is you. The passkey stays in the vault until this succeeds.",
+  "passkeyProviderCreateTitle": "Save this passkey?",
+  "passkeyProviderCreateBody": "Keyvault will keep a passkey for {rp} as {user}.",
+  "@passkeyProviderCreateBody": {
+    "placeholders": {
+      "rp": { "type": "String" },
+      "user": { "type": "String" }
+    }
+  },
+  "passkeyProviderGetTitle": "Use this passkey?",
+  "passkeyProviderGetBody": "Sign in to {rp} as {user}.",
+  "@passkeyProviderGetBody": {
+    "placeholders": {
+      "rp": { "type": "String" },
+      "user": { "type": "String" }
+    }
+  },
+  "passkeyProviderConfirm": "Continue",
+  "passkeyProviderCancel": "Cancel"
 }

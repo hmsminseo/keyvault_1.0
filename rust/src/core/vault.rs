@@ -24,6 +24,7 @@ use super::autofill::{self, LinkedLogin, SavePlan, SaveRequest};
 use super::error::Error;
 use super::expiry;
 use super::history::{self, HISTORY_KEY};
+use super::passkey::{self, PasskeyRecord};
 use super::share::SharingRecord;
 
 pub(crate) const BODY_VERSION: u16 = 2;
@@ -40,6 +41,9 @@ pub(crate) struct VaultBody {
     /// Sharing key and contacts. Missing on vaults written before Phase 2.
     #[serde(default)]
     pub(crate) sharing: SharingRecord,
+    /// Passkeys stored with the encrypted body. Missing on vaults written before v24.
+    #[serde(default)]
+    pub(crate) passkeys: Vec<PasskeyRecord>,
     /// Lowercased search blobs. Rebuilt when items change. Not written to disk.
     #[serde(skip)]
     index: std::cell::RefCell<SearchCache>,
@@ -57,6 +61,7 @@ impl PartialEq for VaultBody {
             && self.vault_id == other.vault_id
             && self.items == other.items
             && self.sharing_same(other)
+            && self.passkeys == other.passkeys
     }
 }
 
@@ -253,6 +258,7 @@ pub(crate) fn wipe_secrets(body: &mut VaultBody) {
         item.custom_icon = None;
     }
     body.sharing.wipe();
+    passkey::wipe_passkeys(&mut body.passkeys);
     let mut cache = body.index.borrow_mut();
     for (_, haystack) in &mut cache.rows {
         haystack.zeroize();
@@ -344,6 +350,7 @@ pub(crate) fn migrate_v1(old: VaultBodyV1) -> Result<VaultBody, Error> {
         vault_id: old.vault_id,
         items,
         sharing: SharingRecord::default(),
+        passkeys: Vec::new(),
         index: std::cell::RefCell::new(SearchCache::default()),
     })
 }
@@ -355,6 +362,7 @@ impl VaultBody {
             vault_id,
             items: Vec::new(),
             sharing: SharingRecord::default(),
+            passkeys: Vec::new(),
             index: std::cell::RefCell::new(SearchCache::default()),
         }
     }
@@ -1078,6 +1086,16 @@ impl VaultBody {
             }
             self.items.push(item.clone());
         }
+        for passkey in &disk.passkeys {
+            if self
+                .passkeys
+                .iter()
+                .any(|own| own.credential_id == passkey.credential_id)
+            {
+                continue;
+            }
+            self.passkeys.push(passkey.clone());
+        }
     }
 
     pub(crate) fn attachment_bytes_used(&self) -> u64 {
@@ -1298,6 +1316,7 @@ pub(crate) fn merge_bodies(local: &VaultBody, remote: &VaultBody) -> Result<Vaul
         vault_id: local.vault_id.clone(),
         items: chosen.into_values().collect(),
         sharing: local.sharing.merged_with(&remote.sharing),
+        passkeys: passkey::merge_passkeys(&local.passkeys, &remote.passkeys),
         index: std::cell::RefCell::new(SearchCache::default()),
     })
 }

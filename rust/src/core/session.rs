@@ -22,6 +22,7 @@ use super::format::{self, OpenedVault};
 use super::hibp;
 use super::history::{self, HistoryEntry};
 use super::import::{self, ImportPreview, ImportResult, ImportSource, ParsedImport};
+use super::passkey::{self, PasskeySummary};
 use super::share::{self, ContactView, Fingerprint, OpenedShare, QrMatrix, ShareField};
 use super::store::{write_private_atomic, FileVaultStore, VaultStore};
 use super::strength;
@@ -1476,6 +1477,84 @@ fn clear_lockout(vault: &Path) -> Result<(), Error> {
     Ok(())
 }
 
+pub(crate) fn create_passkey(
+    id: u64,
+    request_json: &str,
+    origin: &str,
+    calling_package_sig_hash: Option<&str>,
+    client_data_hash: Option<&[u8]>,
+    now_ms: i64,
+) -> Result<String, Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let response = passkey::create_passkey(
+        &mut session.opened.body,
+        request_json,
+        origin,
+        calling_package_sig_hash,
+        client_data_hash,
+        now_ms,
+    )?;
+    persist(session)?;
+    Ok(response)
+}
+
+pub(crate) fn get_passkey_assertion(
+    id: u64,
+    request_json: &str,
+    credential_id: &str,
+    origin: &str,
+    calling_package_sig_hash: Option<&str>,
+    client_data_hash: Option<&[u8]>,
+    now_ms: i64,
+) -> Result<String, Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let response = passkey::get_passkey_assertion(
+        &mut session.opened.body,
+        request_json,
+        credential_id,
+        origin,
+        calling_package_sig_hash,
+        client_data_hash,
+        now_ms,
+    )?;
+    persist(session)?;
+    Ok(response)
+}
+
+pub(crate) fn list_all_passkeys(id: u64) -> Result<Vec<PasskeySummary>, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    Ok(passkey::list_all(&session.opened.body))
+}
+
+pub(crate) fn list_passkeys_for_rp(id: u64, rp_id: &str) -> Result<Vec<PasskeySummary>, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    Ok(passkey::list_for_rp(&session.opened.body, rp_id))
+}
+
+pub(crate) fn list_passkeys_for_item(id: u64, item_id: &str) -> Result<Vec<PasskeySummary>, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let item = session
+        .opened
+        .body
+        .items
+        .iter()
+        .find(|item| item.id == item_id && !item.deleted)
+        .ok_or(Error::NotFound)?;
+    Ok(passkey::list_for_login(&session.opened.body, item))
+}
+
+pub(crate) fn delete_passkey(id: u64, credential_id: &str, now_ms: i64) -> Result<(), Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    passkey::delete_passkey(&mut session.opened.body, credential_id, now_ms)?;
+    persist(session)
+}
+
 fn delay_secs(failures: u32) -> u64 {
     // The first three misses are free. The fourth starts 5, 10, 20, 40, 60.
     match failures {
@@ -1961,6 +2040,38 @@ mod tests {
             unlock_session_with_recovery(&path, pw(&recovery.grouped), AttemptClock::wall(23_000))
                 .unwrap();
         assert!(vault_id(id).is_ok());
+        lock_session(id);
+    }
+
+    #[test]
+    fn passkeys_survive_lock_and_unlock() {
+        let scratch = Scratch::new();
+        let path = scratch.vault();
+        let id = fast_create(&path);
+        let request = serde_json::json!({
+            "rp": {"id": "example.com", "name": "Example"},
+            "user": {
+                "id": "dXNlci1oYW5kbGUtMQ",
+                "name": "ada@example.com",
+                "displayName": "Ada"
+            },
+            "challenge": "Y2hhbGxlbmdlLWJ5dGVzLTEyMzQ1Ng",
+            "pubKeyCredParams": [{"type": "public-key", "alg": -7}]
+        })
+        .to_string();
+        create_passkey(id, &request, "https://example.com", None, None, 2_000).unwrap();
+        assert_eq!(list_all_passkeys(id).unwrap().len(), 1);
+        lock_session(id);
+        let id = unlock_session(
+            &path,
+            pw("correct horse battery staple"),
+            AttemptClock::wall(3_000),
+        )
+        .unwrap();
+        let rows = list_all_passkeys(id).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].rp_id, "example.com");
+        assert_eq!(rows[0].algorithm, "ES256");
         lock_session(id);
     }
 }

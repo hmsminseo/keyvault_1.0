@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `attempt_clock`, `contact_out`, `field_out`, `info`, `security_out`, `summary_out`
+// These functions are ignored because they are not marked as `pub`: `attempt_clock`, `contact_out`, `field_out`, `info`, `passkey_out`, `security_out`, `summary_out`
 
 Future<SessionInfo> createVault({
   required String path,
@@ -806,6 +806,63 @@ Future<Uint8List?> websiteIcon({
 void clearIconCache({required String cacheDir}) =>
     RustLib.instance.api.crateApiVaultClearIconCache(cacheDir: cacheDir);
 
+/// Create a passkey and return the WebAuthn registration response JSON.
+String createPasskey({
+  required BigInt sessionId,
+  required String requestJson,
+  required String origin,
+  String? callingPackageSigHash,
+  Uint8List? clientDataHash,
+}) => RustLib.instance.api.crateApiVaultCreatePasskey(
+  sessionId: sessionId,
+  requestJson: requestJson,
+  origin: origin,
+  callingPackageSigHash: callingPackageSigHash,
+  clientDataHash: clientDataHash,
+);
+
+/// Sign a WebAuthn assertion and return the response JSON.
+String getPasskeyAssertion({
+  required BigInt sessionId,
+  required String requestJson,
+  required String credentialId,
+  required String origin,
+  String? callingPackageSigHash,
+  Uint8List? clientDataHash,
+}) => RustLib.instance.api.crateApiVaultGetPasskeyAssertion(
+  sessionId: sessionId,
+  requestJson: requestJson,
+  credentialId: credentialId,
+  origin: origin,
+  callingPackageSigHash: callingPackageSigHash,
+  clientDataHash: clientDataHash,
+);
+
+List<PasskeyInfo> listPasskeysForRp({
+  required BigInt sessionId,
+  required String rpId,
+}) => RustLib.instance.api.crateApiVaultListPasskeysForRp(
+  sessionId: sessionId,
+  rpId: rpId,
+);
+
+List<PasskeyInfo> listAllPasskeys({required BigInt sessionId}) =>
+    RustLib.instance.api.crateApiVaultListAllPasskeys(sessionId: sessionId);
+
+List<PasskeyInfo> listPasskeysForItem({
+  required BigInt sessionId,
+  required String itemId,
+}) => RustLib.instance.api.crateApiVaultListPasskeysForItem(
+  sessionId: sessionId,
+  itemId: itemId,
+);
+
+void deletePasskey({required BigInt sessionId, required String credentialId}) =>
+    RustLib.instance.api.crateApiVaultDeletePasskey(
+      sessionId: sessionId,
+      credentialId: credentialId,
+    );
+
 class AppFill {
   /// `none`, `offers`, or `signer_changed`.
   final String status;
@@ -1409,6 +1466,73 @@ class ItemSummary {
           expiresAt == other.expiresAt &&
           travelSafe == other.travelSafe &&
           customIcon == other.customIcon;
+}
+
+class PasskeyInfo {
+  final String credentialId;
+  final String rpId;
+  final String rpName;
+  final String userName;
+  final String userDisplayName;
+  final String algorithm;
+  final int signCount;
+  final bool discoverable;
+  final bool backupEligible;
+  final bool backupState;
+  final PlatformInt64 createdAt;
+  final PlatformInt64? lastUsedAt;
+  final String? linkedItemId;
+
+  const PasskeyInfo({
+    required this.credentialId,
+    required this.rpId,
+    required this.rpName,
+    required this.userName,
+    required this.userDisplayName,
+    required this.algorithm,
+    required this.signCount,
+    required this.discoverable,
+    required this.backupEligible,
+    required this.backupState,
+    required this.createdAt,
+    this.lastUsedAt,
+    this.linkedItemId,
+  });
+
+  @override
+  int get hashCode =>
+      credentialId.hashCode ^
+      rpId.hashCode ^
+      rpName.hashCode ^
+      userName.hashCode ^
+      userDisplayName.hashCode ^
+      algorithm.hashCode ^
+      signCount.hashCode ^
+      discoverable.hashCode ^
+      backupEligible.hashCode ^
+      backupState.hashCode ^
+      createdAt.hashCode ^
+      lastUsedAt.hashCode ^
+      linkedItemId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PasskeyInfo &&
+          runtimeType == other.runtimeType &&
+          credentialId == other.credentialId &&
+          rpId == other.rpId &&
+          rpName == other.rpName &&
+          userName == other.userName &&
+          userDisplayName == other.userDisplayName &&
+          algorithm == other.algorithm &&
+          signCount == other.signCount &&
+          discoverable == other.discoverable &&
+          backupEligible == other.backupEligible &&
+          backupState == other.backupState &&
+          createdAt == other.createdAt &&
+          lastUsedAt == other.lastUsedAt &&
+          linkedItemId == other.linkedItemId;
 }
 
 class PasswordHistoryEntry {

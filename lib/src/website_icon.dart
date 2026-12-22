@@ -12,6 +12,7 @@ Color badgeColor(String category) {
     'identity' => KvColors.badgeIdentity,
     'note' => KvColors.badgeNote,
     'password' => KvColors.badgePassword,
+    'passkey' => KvColors.badgeLogin,
     _ => KvColors.badgeOther,
   };
 }

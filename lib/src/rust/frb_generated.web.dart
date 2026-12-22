@@ -42,6 +42,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
+
+  @protected
   ItemInput dco_decode_box_autoadd_item_input(dynamic raw);
 
   @protected
@@ -114,6 +117,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ItemSummary> dco_decode_list_item_summary(dynamic raw);
 
   @protected
+  List<PasskeyInfo> dco_decode_list_passkey_info(dynamic raw);
+
+  @protected
   List<PasswordHistoryEntry> dco_decode_list_password_history_entry(
     dynamic raw,
   );
@@ -128,7 +134,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
+  PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
+
+  @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  PasskeyInfo dco_decode_passkey_info(dynamic raw);
 
   @protected
   PasswordHistoryEntry dco_decode_password_history_entry(dynamic raw);
@@ -195,6 +207,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
   ItemInput sse_decode_box_autoadd_item_input(SseDeserializer deserializer);
@@ -281,6 +296,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ItemSummary> sse_decode_list_item_summary(SseDeserializer deserializer);
 
   @protected
+  List<PasskeyInfo> sse_decode_list_passkey_info(SseDeserializer deserializer);
+
+  @protected
   List<PasswordHistoryEntry> sse_decode_list_password_history_entry(
     SseDeserializer deserializer,
   );
@@ -295,7 +313,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
+  PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  PasskeyInfo sse_decode_passkey_info(SseDeserializer deserializer);
 
   @protected
   PasswordHistoryEntry sse_decode_password_history_entry(
@@ -372,6 +396,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_i_64(
+    PlatformInt64 self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_item_input(
@@ -485,6 +515,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_passkey_info(
+    List<PasskeyInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_password_history_entry(
     List<PasswordHistoryEntry> self,
     SseSerializer serializer,
@@ -503,10 +539,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_i_64(
+    PlatformInt64? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_list_prim_u_8_strict(
     Uint8List? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_passkey_info(PasskeyInfo self, SseSerializer serializer);
 
   @protected
   void sse_encode_password_history_entry(

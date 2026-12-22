@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:keyvault/src/autofill_flow.dart';
+import 'package:keyvault/src/passkey_flow.dart';
 import 'package:keyvault/src/biometric_store.dart';
 import 'package:keyvault/src/keyvault_app.dart';
 import 'package:keyvault/src/rust/frb_generated.dart';
@@ -22,6 +23,24 @@ Future<void> autofillMain() async {
   final path = await _vaultPath();
   runApp(
     AutofillApp(
+      vaultPath: path,
+      settings: settings,
+      biometrics: PlatformBiometric(),
+    ),
+  );
+}
+
+@pragma('vm:entry-point')
+Future<void> passkeyMain() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isAndroid) {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
+  await RustLib.init();
+  final settings = await SettingsStore.load();
+  final path = await _vaultPath();
+  runApp(
+    PasskeyApp(
       vaultPath: path,
       settings: settings,
       biometrics: PlatformBiometric(),

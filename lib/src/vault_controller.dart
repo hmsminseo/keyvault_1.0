@@ -8,10 +8,11 @@ import 'package:keyvault/src/biometric_store.dart';
 import 'package:keyvault/src/cover_screen.dart';
 import 'package:keyvault/src/folder_sync.dart' as folder;
 import 'package:keyvault/src/hardware_channel.dart';
+import 'package:keyvault/src/passkey_channel.dart';
 import 'package:keyvault/src/reminders.dart';
 import 'package:keyvault/src/secure_screen.dart';
 import 'package:keyvault/src/security_pages.dart';
-import 'package:keyvault/src/rust/api/vault.dart';
+import 'package:keyvault/src/rust/api/vault.dart' hide PasskeyInfo;
 import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_core.dart';
@@ -178,6 +179,8 @@ class VaultController {
   String? errorToken;
   bool busy = false;
   String? openItemId;
+  String? openPasskeyId;
+  List<PasskeyInfo> passkeys = [];
   bool adding = false;
   bool editing = false;
   String? draftCategory;
@@ -1030,9 +1033,11 @@ class VaultController {
     hardwarePane = false;
     pendingHardwarePassword = null;
     items = [];
+    passkeys = [];
     searchHits = null;
     auditRows = [];
     openItemId = null;
+    openPasskeyId = null;
     adding = false;
     editing = false;
     draftCategory = null;
@@ -1064,6 +1069,7 @@ class VaultController {
     if (id != null) {
       core.lock(id);
     }
+    publishPasskeyProviderState(unlocked: false, passkeys: const []);
     phase = File(vaultPath).existsSync()
         ? VaultPhase.unlock
         : VaultPhase.welcome;
@@ -1130,9 +1136,106 @@ class VaultController {
 
   void openItem(String id) {
     openItemId = id;
+    openPasskeyId = null;
     adding = false;
     editing = false;
     _notify();
+  }
+
+  void openPasskey(String credentialId) {
+    openPasskeyId = credentialId;
+    openItemId = null;
+    adding = false;
+    editing = false;
+    enforceSecureScreen();
+    _notify();
+  }
+
+  PasskeyInfo? openPasskeyView() {
+    final id = openPasskeyId;
+    if (id == null) {
+      return null;
+    }
+    for (final row in passkeys) {
+      if (row.credentialId == id) {
+        return row;
+      }
+    }
+    return null;
+  }
+
+  List<PasskeyInfo> visiblePasskeys() {
+    final needle = query.trim().toLowerCase();
+    final rows = passkeys.where((row) {
+      if (needle.isEmpty) {
+        return true;
+      }
+      return row.rpId.toLowerCase().contains(needle) ||
+          row.rpName.toLowerCase().contains(needle) ||
+          row.userName.toLowerCase().contains(needle);
+    }).toList();
+    rows.sort((a, b) => a.rpId.compareTo(b.rpId));
+    return rows;
+  }
+
+  List<PasskeyInfo> passkeysForItem(String itemId) {
+    String host = '';
+    for (final item in items) {
+      if (item.id == itemId) {
+        host = item.url;
+        break;
+      }
+    }
+    final bare = host
+        .replaceFirst('https://', '')
+        .replaceFirst('http://', '')
+        .split('/')
+        .first
+        .toLowerCase();
+    return passkeys.where((row) {
+      if (row.linkedItemId == itemId) {
+        return true;
+      }
+      if (bare.isEmpty) {
+        return false;
+      }
+      return bare == row.rpId || bare.endsWith('.${row.rpId}');
+    }).toList();
+  }
+
+  bool get showingPasskeys =>
+      chipCategory == 'passkey' || categoryFilter == 'passkey';
+
+  void deleteOpenPasskey() {
+    final id = sessionId;
+    final cred = openPasskeyId;
+    if (id == null || cred == null) {
+      return;
+    }
+    try {
+      core.deletePasskey(id, cred);
+      openPasskeyId = null;
+      passkeys = core.listAllPasskeys(id);
+      _publishPasskeys();
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
+  void _publishPasskeys() {
+    publishPasskeyProviderState(
+      unlocked: sessionId != null,
+      passkeys: [
+        for (final row in passkeys)
+          {
+            'credentialId': row.credentialId,
+            'rpId': row.rpId,
+            'userName': row.userName,
+            'userDisplayName': row.userDisplayName,
+          },
+      ],
+    );
   }
 
   void useGeneratedPassword(String password) {
@@ -1180,6 +1283,7 @@ class VaultController {
   bool get canBack =>
       adding ||
       openItemId != null ||
+      openPasskeyId != null ||
       settingsPage != null ||
       recoveryScreen ||
       categoryFilter != null ||
@@ -1238,6 +1342,12 @@ class VaultController {
         editing = false;
         draftCategory = null;
       }
+      _notify();
+      return;
+    }
+    if (openPasskeyId != null) {
+      openPasskeyId = null;
+      restoreSecureScreen();
       _notify();
       return;
     }
@@ -2463,6 +2573,7 @@ class VaultController {
       'sync-restore' ||
       'sharing' ||
       'autofill' ||
+      'passkeys-settings' ||
       'import-sources' ||
       'import-unlock' ||
       'import-preview' ||
@@ -2495,8 +2606,12 @@ class VaultController {
     if (screen == 'appearance' || screen == 'settings-icons') {
       settingsPage = SettingsPage.general;
     }
-    if (screen == 'autofill') {
+    if (screen == 'autofill' || screen == 'passkeys-settings') {
       settingsPage = SettingsPage.autofill;
+    }
+    if (screen == 'passkeys') {
+      chipCategory = 'passkey';
+      enforceSecureScreen();
     }
     if (screen == 'sharing') {
       openSharing();
@@ -2971,6 +3086,12 @@ class VaultController {
       return;
     }
     items = core.listItems(id);
+    try {
+      passkeys = core.listAllPasskeys(id);
+    } catch (_) {
+      passkeys = [];
+    }
+    _publishPasskeys();
     _applyQuery();
     audit = core.auditCounts(id, _nowMs, settings.auditMaxAgeDays);
     expiringRows = core.expiringItems(id, _nowMs, settings.expiryLeadDays);

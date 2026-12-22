@@ -243,6 +243,63 @@ abstract class VaultCore {
   RecoveryKeyReveal encodeRecoveryQr(String grouped);
 
   Uint8List normalizeCustomIcon(Uint8List bytes);
+
+  List<PasskeyInfo> listAllPasskeys(BigInt sessionId);
+
+  List<PasskeyInfo> listPasskeysForRp(BigInt sessionId, String rpId);
+
+  List<PasskeyInfo> listPasskeysForItem(BigInt sessionId, String itemId);
+
+  String createPasskey(
+    BigInt sessionId,
+    String requestJson,
+    String origin, {
+    String? callingPackageSigHash,
+    Uint8List? clientDataHash,
+  });
+
+  String getPasskeyAssertion(
+    BigInt sessionId,
+    String requestJson,
+    String credentialId,
+    String origin, {
+    String? callingPackageSigHash,
+    Uint8List? clientDataHash,
+  });
+
+  void deletePasskey(BigInt sessionId, String credentialId);
+}
+
+class PasskeyInfo {
+  const PasskeyInfo({
+    required this.credentialId,
+    required this.rpId,
+    required this.rpName,
+    required this.userName,
+    required this.userDisplayName,
+    required this.algorithm,
+    required this.signCount,
+    required this.discoverable,
+    required this.backupEligible,
+    required this.backupState,
+    required this.createdAt,
+    this.lastUsedAt,
+    this.linkedItemId,
+  });
+
+  final String credentialId;
+  final String rpId;
+  final String rpName;
+  final String userName;
+  final String userDisplayName;
+  final String algorithm;
+  final int signCount;
+  final bool discoverable;
+  final bool backupEligible;
+  final bool backupState;
+  final int createdAt;
+  final int? lastUsedAt;
+  final String? linkedItemId;
 }
 
 class VaultSecurityInfo {
@@ -930,6 +987,95 @@ class RustVaultCore implements VaultCore {
   @override
   Uint8List normalizeCustomIcon(Uint8List bytes) {
     return rust.normalizeCustomIcon(bytes: bytes);
+  }
+
+  PasskeyInfo _passkey(rust.PasskeyInfo row) {
+    return PasskeyInfo(
+      credentialId: row.credentialId,
+      rpId: row.rpId,
+      rpName: row.rpName,
+      userName: row.userName,
+      userDisplayName: row.userDisplayName,
+      algorithm: row.algorithm,
+      signCount: row.signCount,
+      discoverable: row.discoverable,
+      backupEligible: row.backupEligible,
+      backupState: row.backupState,
+      createdAt: row.createdAt.toInt(),
+      lastUsedAt: row.lastUsedAt?.toInt(),
+      linkedItemId: row.linkedItemId,
+    );
+  }
+
+  @override
+  List<PasskeyInfo> listAllPasskeys(BigInt sessionId) {
+    return [
+      for (final row in rust.listAllPasskeys(sessionId: sessionId))
+        _passkey(row),
+    ];
+  }
+
+  @override
+  List<PasskeyInfo> listPasskeysForRp(BigInt sessionId, String rpId) {
+    return [
+      for (final row in rust.listPasskeysForRp(
+        sessionId: sessionId,
+        rpId: rpId,
+      ))
+        _passkey(row),
+    ];
+  }
+
+  @override
+  List<PasskeyInfo> listPasskeysForItem(BigInt sessionId, String itemId) {
+    return [
+      for (final row in rust.listPasskeysForItem(
+        sessionId: sessionId,
+        itemId: itemId,
+      ))
+        _passkey(row),
+    ];
+  }
+
+  @override
+  String createPasskey(
+    BigInt sessionId,
+    String requestJson,
+    String origin, {
+    String? callingPackageSigHash,
+    Uint8List? clientDataHash,
+  }) {
+    return rust.createPasskey(
+      sessionId: sessionId,
+      requestJson: requestJson,
+      origin: origin,
+      callingPackageSigHash: callingPackageSigHash,
+      clientDataHash: clientDataHash,
+    );
+  }
+
+  @override
+  String getPasskeyAssertion(
+    BigInt sessionId,
+    String requestJson,
+    String credentialId,
+    String origin, {
+    String? callingPackageSigHash,
+    Uint8List? clientDataHash,
+  }) {
+    return rust.getPasskeyAssertion(
+      sessionId: sessionId,
+      requestJson: requestJson,
+      credentialId: credentialId,
+      origin: origin,
+      callingPackageSigHash: callingPackageSigHash,
+      clientDataHash: clientDataHash,
+    );
+  }
+
+  @override
+  void deletePasskey(BigInt sessionId, String credentialId) {
+    rust.deletePasskey(sessionId: sessionId, credentialId: credentialId);
   }
 }
 

@@ -14,6 +14,7 @@ use crate::core::format::now_ms;
 use crate::core::generator::{self, PasswordOptions};
 use crate::core::hibp;
 use crate::core::icons;
+use crate::core::passkey::PasskeySummary as CorePasskeySummary;
 use crate::core::session;
 use crate::core::strength;
 use crate::core::totp;
@@ -1410,4 +1411,109 @@ pub fn website_icon(
 #[flutter_rust_bridge::frb(sync)]
 pub fn clear_icon_cache(cache_dir: String) -> Result<(), String> {
     icons::clear_icon_cache(Path::new(&cache_dir)).map_err(Error::token)
+}
+
+pub struct PasskeyInfo {
+    pub credential_id: String,
+    pub rp_id: String,
+    pub rp_name: String,
+    pub user_name: String,
+    pub user_display_name: String,
+    pub algorithm: String,
+    pub sign_count: u32,
+    pub discoverable: bool,
+    pub backup_eligible: bool,
+    pub backup_state: bool,
+    pub created_at: i64,
+    pub last_used_at: Option<i64>,
+    pub linked_item_id: Option<String>,
+}
+
+fn passkey_out(row: CorePasskeySummary) -> PasskeyInfo {
+    PasskeyInfo {
+        credential_id: row.credential_id,
+        rp_id: row.rp_id,
+        rp_name: row.rp_name,
+        user_name: row.user_name,
+        user_display_name: row.user_display_name,
+        algorithm: row.algorithm,
+        sign_count: row.sign_count,
+        discoverable: row.discoverable,
+        backup_eligible: row.backup_eligible,
+        backup_state: row.backup_state,
+        created_at: row.created_at,
+        last_used_at: row.last_used_at,
+        linked_item_id: row.linked_item_id,
+    }
+}
+
+/// Create a passkey and return the WebAuthn registration response JSON.
+#[flutter_rust_bridge::frb(sync)]
+pub fn create_passkey(
+    session_id: u64,
+    request_json: String,
+    origin: String,
+    calling_package_sig_hash: Option<String>,
+    client_data_hash: Option<Vec<u8>>,
+) -> Result<String, String> {
+    session::create_passkey(
+        session_id,
+        &request_json,
+        &origin,
+        calling_package_sig_hash.as_deref(),
+        client_data_hash.as_deref(),
+        now_ms(),
+    )
+    .map_err(Error::token)
+}
+
+/// Sign a WebAuthn assertion and return the response JSON.
+#[flutter_rust_bridge::frb(sync)]
+pub fn get_passkey_assertion(
+    session_id: u64,
+    request_json: String,
+    credential_id: String,
+    origin: String,
+    calling_package_sig_hash: Option<String>,
+    client_data_hash: Option<Vec<u8>>,
+) -> Result<String, String> {
+    session::get_passkey_assertion(
+        session_id,
+        &request_json,
+        &credential_id,
+        &origin,
+        calling_package_sig_hash.as_deref(),
+        client_data_hash.as_deref(),
+        now_ms(),
+    )
+    .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn list_passkeys_for_rp(session_id: u64, rp_id: String) -> Result<Vec<PasskeyInfo>, String> {
+    session::list_passkeys_for_rp(session_id, &rp_id)
+        .map(|rows| rows.into_iter().map(passkey_out).collect())
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn list_all_passkeys(session_id: u64) -> Result<Vec<PasskeyInfo>, String> {
+    session::list_all_passkeys(session_id)
+        .map(|rows| rows.into_iter().map(passkey_out).collect())
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn list_passkeys_for_item(
+    session_id: u64,
+    item_id: String,
+) -> Result<Vec<PasskeyInfo>, String> {
+    session::list_passkeys_for_item(session_id, &item_id)
+        .map(|rows| rows.into_iter().map(passkey_out).collect())
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn delete_passkey(session_id: u64, credential_id: String) -> Result<(), String> {
+    session::delete_passkey(session_id, &credential_id, now_ms()).map_err(Error::token)
 }

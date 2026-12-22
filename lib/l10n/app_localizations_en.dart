@@ -2215,4 +2215,114 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get helpAutofillBody =>
       'Autofill lets Keyvault offer saved logins in other apps and browsers. It stays on this device and fills only after you unlock the vault.';
+
+  @override
+  String get settingsAutofillPasskeys => 'Autofill & Passkeys';
+
+  @override
+  String get categoryPasskey => 'Passkeys';
+
+  @override
+  String get passkeyEmpty => 'No passkeys yet';
+
+  @override
+  String get passkeyEmptyHelp =>
+      'A site or app can save a passkey here after you turn on Keyvault in Android passkey settings.';
+
+  @override
+  String get passkeyRpId => 'Site';
+
+  @override
+  String get passkeyUsername => 'Username';
+
+  @override
+  String passkeyCreated(String date) {
+    return 'Created $date';
+  }
+
+  @override
+  String passkeyLastUsed(String date) {
+    return 'Last used $date';
+  }
+
+  @override
+  String get passkeyNeverUsed => 'Not used yet';
+
+  @override
+  String get passkeyDelete => 'Delete passkey';
+
+  @override
+  String get passkeyDeleteTitle => 'Delete this passkey?';
+
+  @override
+  String get passkeyDeleteBody =>
+      'The site will no longer accept this passkey from Keyvault. A tombstone is kept so a future sync can tell your other devices.';
+
+  @override
+  String get passkeyLinked => 'Linked passkeys';
+
+  @override
+  String get passkeyStandalone => 'Saved in this vault';
+
+  @override
+  String get passkeyAlgorithmEs256 => 'ES256';
+
+  @override
+  String get passkeyAlgorithmEd25519 => 'Ed25519';
+
+  @override
+  String get passkeysCredentialManager =>
+      'Passkeys (Android Credential Manager)';
+
+  @override
+  String get passkeysCredentialManagerHelp =>
+      'Let Android offer Keyvault passkeys in apps and browsers.';
+
+  @override
+  String get passkeysOpenSettings => 'Open passkey settings';
+
+  @override
+  String get passkeysStatusUnsupported => 'Needs Android 14';
+
+  @override
+  String get passkeysStatusOff => 'Off';
+
+  @override
+  String get passkeysStatusOn => 'On';
+
+  @override
+  String get helpPasskeysTitle => 'Passkeys';
+
+  @override
+  String get helpPasskeysBody =>
+      'A passkey lets you sign in without typing a password. Keyvault keeps the passkey in this vault. Android Credential Manager can offer it to apps and browsers after you unlock. Nothing is sent to a Keyvault server.';
+
+  @override
+  String get passkeyProviderUnlockTitle => 'Unlock to use a passkey';
+
+  @override
+  String get passkeyProviderUnlockBody =>
+      'Confirm it is you. The passkey stays in the vault until this succeeds.';
+
+  @override
+  String get passkeyProviderCreateTitle => 'Save this passkey?';
+
+  @override
+  String passkeyProviderCreateBody(String rp, String user) {
+    return 'Keyvault will keep a passkey for $rp as $user.';
+  }
+
+  @override
+  String get passkeyProviderGetTitle => 'Use this passkey?';
+
+  @override
+  String passkeyProviderGetBody(String rp, String user) {
+    return 'Sign in to $rp as $user.';
+  }
+
+  @override
+  String get passkeyProviderConfirm => 'Continue';
+
+  @override
+  String get passkeyProviderCancel => 'Cancel';
 }

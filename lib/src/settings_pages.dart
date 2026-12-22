@@ -10,6 +10,7 @@ import 'package:keyvault/src/folder_sync_page.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/mh2_mark.dart';
+import 'package:keyvault/src/passkey_pages.dart';
 import 'package:keyvault/src/security_pages.dart';
 import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/sharing_pages.dart';
@@ -530,7 +531,7 @@ class SettingsPageBody extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                l10n.autofillOnboardingTitle,
+                l10n.settingsAutofillPasskeys,
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
             ),
@@ -567,8 +568,9 @@ class SettingsPageBody extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         const AutofillServiceRow(),
+        const SizedBox(height: 12),
+        const PasskeySettingsCard(),
         const SizedBox(height: 8),
-        _soon(context, l10n, l10n.passkeys, l10n.passkeysHelp),
         _soon(context, l10n, l10n.autoCopyTotp, l10n.autoCopyTotpHelp),
         _soon(
           context,

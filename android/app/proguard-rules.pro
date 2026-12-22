@@ -23,6 +23,11 @@
 -keep class app.keyvault.keyvault.AutofillActivity { *; }
 -keep class androidx.autofill.** { *; }
 
+-keep class app.keyvault.keyvault.KeyvaultCredentialProviderService { *; }
+-keep class app.keyvault.keyvault.PasskeyProviderActivity { *; }
+-keep class androidx.credentials.** { *; }
+-dontwarn androidx.credentials.**
+
 -keep class androidx.biometric.** { *; }
 -keep class androidx.security.crypto.** { *; }
 -dontwarn androidx.biometric.**

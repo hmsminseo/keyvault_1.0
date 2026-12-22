@@ -2150,4 +2150,112 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get helpAutofillBody =>
       '자동 입력은 다른 앱과 브라우저에서 저장한 로그인을 제안합니다. 이 기기에만 머물고, 보관함을 연 뒤에만 채웁니다.';
+
+  @override
+  String get settingsAutofillPasskeys => '자동 입력 및 패스키';
+
+  @override
+  String get categoryPasskey => '패스키';
+
+  @override
+  String get passkeyEmpty => '아직 패스키가 없습니다';
+
+  @override
+  String get passkeyEmptyHelp =>
+      'Android 패스키 설정에서 Keyvault를 켠 뒤, 사이트나 앱이 여기에 패스키를 저장할 수 있습니다.';
+
+  @override
+  String get passkeyRpId => '사이트';
+
+  @override
+  String get passkeyUsername => '사용자 이름';
+
+  @override
+  String passkeyCreated(String date) {
+    return '만든 날짜 $date';
+  }
+
+  @override
+  String passkeyLastUsed(String date) {
+    return '마지막 사용 $date';
+  }
+
+  @override
+  String get passkeyNeverUsed => '아직 사용하지 않음';
+
+  @override
+  String get passkeyDelete => '패스키 삭제';
+
+  @override
+  String get passkeyDeleteTitle => '이 패스키를 삭제할까요?';
+
+  @override
+  String get passkeyDeleteBody =>
+      '사이트는 더 이상 Keyvault의 이 패스키를 받지 않습니다. 다른 기기에 삭제를 알리기 위해 표시는 남겨 둡니다.';
+
+  @override
+  String get passkeyLinked => '연결된 패스키';
+
+  @override
+  String get passkeyStandalone => '이 보관함에 저장됨';
+
+  @override
+  String get passkeyAlgorithmEs256 => 'ES256';
+
+  @override
+  String get passkeyAlgorithmEd25519 => 'Ed25519';
+
+  @override
+  String get passkeysCredentialManager => '패스키(Android Credential Manager)';
+
+  @override
+  String get passkeysCredentialManagerHelp =>
+      'Android가 앱과 브라우저에서 Keyvault 패스키를 제안하게 합니다.';
+
+  @override
+  String get passkeysOpenSettings => '패스키 설정 열기';
+
+  @override
+  String get passkeysStatusUnsupported => 'Android 14 필요';
+
+  @override
+  String get passkeysStatusOff => '꺼짐';
+
+  @override
+  String get passkeysStatusOn => '켜짐';
+
+  @override
+  String get helpPasskeysTitle => '패스키';
+
+  @override
+  String get helpPasskeysBody =>
+      '패스키는 비밀번호를 입력하지 않고 로그인하게 합니다. Keyvault는 패스키를 이 보관함에 둡니다. 잠금을 푼 뒤 Android Credential Manager가 앱과 브라우저에 제안할 수 있습니다. Keyvault 서버로는 아무것도 보내지 않습니다.';
+
+  @override
+  String get passkeyProviderUnlockTitle => '패스키를 쓰려면 잠금 해제';
+
+  @override
+  String get passkeyProviderUnlockBody => '본인인지 확인하세요. 성공할 때까지 패스키는 보관함에 남습니다.';
+
+  @override
+  String get passkeyProviderCreateTitle => '이 패스키를 저장할까요?';
+
+  @override
+  String passkeyProviderCreateBody(String rp, String user) {
+    return 'Keyvault가 $rp용 패스키를 $user(으)로 보관합니다.';
+  }
+
+  @override
+  String get passkeyProviderGetTitle => '이 패스키를 사용할까요?';
+
+  @override
+  String passkeyProviderGetBody(String rp, String user) {
+    return '$rp에 $user(으)로 로그인합니다.';
+  }
+
+  @override
+  String get passkeyProviderConfirm => '계속';
+
+  @override
+  String get passkeyProviderCancel => '취소';
 }

@@ -184,6 +184,34 @@ class MainActivity : FlutterFragmentActivity() {
         }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
+            PasskeyBridge.CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "status" -> result.success(
+                    mapOf(
+                        "supported" to PasskeyStatus.supported(),
+                        "enabled" to PasskeyStatus.enabled(this),
+                    ),
+                )
+                "openSettings" -> {
+                    PasskeyStatus.open(this)
+                    result.success(null)
+                }
+                "setUnlocked" -> {
+                    PasskeyBridge.unlocked = call.argument<Boolean>("unlocked") ?: false
+                    @Suppress("UNCHECKED_CAST")
+                    val rows = call.argument<List<Map<String, String>>>("passkeys")
+                    PasskeyBridge.summaries = rows ?: emptyList()
+                    if (!PasskeyBridge.unlocked) {
+                        PasskeyBridge.summaries = emptyList()
+                    }
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
             "app.keyvault/folder",
         ).setMethodCallHandler { call, result ->
             when (call.method) {

@@ -8,6 +8,7 @@ import 'package:keyvault/src/generator_controls.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/import_pages.dart';
 import 'package:keyvault/src/item_extras.dart';
+import 'package:keyvault/src/passkey_pages.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/cover_screen.dart';
 import 'package:keyvault/src/kv_widgets.dart';
@@ -47,6 +48,13 @@ String vaultTitle(AppLocalizations l10n, VaultController controller) {
       return l10n.editItem;
     }
     return controller.draftCategory == 'login' ? l10n.addLogin : l10n.addItem;
+  }
+  if (controller.openPasskeyId != null) {
+    final passkey = controller.openPasskeyView();
+    if (passkey != null && passkey.rpName.isNotEmpty) {
+      return passkey.rpName;
+    }
+    return l10n.categoryPasskey;
   }
   if (controller.openItemId != null) {
     final match = controller.items.where(
@@ -93,6 +101,7 @@ String categoryLabel(AppLocalizations l10n, String category) {
     'identity' => l10n.categoryIdentity,
     'note' => l10n.categoryNote,
     'password' => l10n.categoryPassword,
+    'passkey' => l10n.categoryPasskey,
     _ => l10n.categoryMore,
   };
 }
@@ -169,6 +178,7 @@ IconData categoryIcon(String category) {
     'identity' => Icons.badge_outlined,
     'note' => Icons.sticky_note_2_outlined,
     'password' => Icons.password,
+    'passkey' => Icons.key_outlined,
     _ => Icons.more_horiz,
   };
 }
@@ -216,6 +226,7 @@ class VaultBody extends StatelessWidget {
         slot == VaultSlot.primary &&
         !controller.adding &&
         (controller.openItemId != null ||
+            controller.openPasskeyId != null ||
             controller.showingGenerator ||
             controller.auditKind != null ||
             controller.settingsPage != null);
@@ -223,6 +234,9 @@ class VaultBody extends StatelessWidget {
   }
 
   Widget _secondaryPane() {
+    if (controller.openPasskeyId != null && !controller.adding) {
+      return PasskeyDetailPage(controller: controller);
+    }
     if (controller.openItemId != null && !controller.adding) {
       return ItemDetailPage(controller: controller);
     }
@@ -256,6 +270,9 @@ class VaultBody extends StatelessWidget {
         controller: controller,
         category: controller.draftCategory!,
       );
+    }
+    if (controller.openPasskeyId != null && !preferList) {
+      return PasskeyDetailPage(controller: controller);
     }
     if (controller.openItemId != null && !preferList) {
       return ItemDetailPage(controller: controller);
@@ -501,6 +518,7 @@ class ItemListPage extends StatelessWidget {
         '${l10n.categoryIdentity} ${controller.countCategory('identity')}',
       ),
       ('note', '${l10n.categoryNote} ${controller.countCategory('note')}'),
+      ('passkey', '${l10n.passkeys} ${controller.passkeys.length}'),
     ];
     return Column(
       children: [
@@ -542,6 +560,11 @@ class ItemListPage extends StatelessWidget {
                       selected: controller.chipCategory == chip.$1,
                       onSelected: (_) {
                         controller.chipCategory = chip.$1;
+                        if (chip.$1 == 'passkey') {
+                          controller.enforceSecureScreen();
+                        } else {
+                          controller.restoreSecureScreen();
+                        }
                         controller.refreshVisible();
                       },
                     ),
@@ -563,7 +586,9 @@ class ItemListPage extends StatelessWidget {
               }
               return false;
             },
-            child: rows.isEmpty
+            child: !audit && controller.showingPasskeys
+                ? PasskeyListPage(controller: controller)
+                : rows.isEmpty
                 ? _EmptyVault(controller: controller, audit: audit)
                 : ListView.builder(
                     controller: audit ? null : controller.listScroll,
@@ -829,7 +854,15 @@ class BrowsePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final needle = controller.query.trim().toLowerCase();
-    final categories = ['login', 'card', 'identity', 'note', 'password', 'more']
+    final categories = [
+      'login',
+      'card',
+      'identity',
+      'note',
+      'password',
+      'passkey',
+      'more',
+    ]
         .where((id) => categoryLabel(l10n, id).toLowerCase().contains(needle))
         .toList();
     final tags = controller.tagCounts().where((row) {
@@ -864,7 +897,9 @@ class BrowsePage extends StatelessWidget {
                       color: categoryColor(id),
                       label: categoryLabel(l10n, id),
                       count: controller.settings.showItemCounts
-                          ? controller.countCategory(id)
+                          ? (id == 'passkey'
+                                ? controller.passkeys.length
+                                : controller.countCategory(id))
                           : null,
                       onTap: () => controller.openCategory(id),
                     ),
@@ -2397,6 +2432,10 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             ],
           ),
         ),
+        if (item.category == 'login') ...[
+          const SizedBox(height: 12),
+          LinkedPasskeysCard(controller: controller, itemId: item.id),
+        ],
         if (!widget.readOnly) ...[
           const SizedBox(height: 16),
           Row(
