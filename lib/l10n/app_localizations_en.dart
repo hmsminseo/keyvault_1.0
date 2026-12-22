@@ -2282,6 +2282,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get passkeysOpenSettings => 'Open passkey settings';
 
   @override
+  String get passkeysOpenSettingsFailed =>
+      'Android could not open passkey settings. Open Settings, then Passwords, passkeys, and autofill.';
+
+  @override
   String get passkeysStatusUnsupported => 'Needs Android 14';
 
   @override
@@ -2295,7 +2299,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpPasskeysBody =>
-      'A passkey lets you sign in without typing a password. Keyvault keeps the passkey in this vault. Android Credential Manager can offer it to apps and browsers after you unlock. Nothing is sent to a Keyvault server.';
+      'A passkey lets you sign in without typing a password. Keyvault keeps the passkey in this vault and can link it to a login. Nothing is sent to a Keyvault server.';
+
+  @override
+  String get passkeysAppleTitle => 'Passkeys (Apple AutoFill)';
+
+  @override
+  String get passkeysAppleHelp =>
+      'Passkeys stay in this vault and can be linked to a login. Native Apple AutoFill is ready for signed Apple builds.';
+
+  @override
+  String get passkeysDesktopTitle => 'Passkeys';
+
+  @override
+  String get passkeysDesktopHelp =>
+      'The in-app passkey vault and login linking work on this device now. Desktop and browser WebAuthn autofill is planned for v26.';
+
+  @override
+  String get passkeysStatusApple => 'In-app vault active';
+
+  @override
+  String get passkeysStatusDesktop => 'In-app vault active';
+
+  @override
+  String get autofillHostOther =>
+      'System autofill for this platform is not required to store or link passkeys. The vault stays on this device.';
 
   @override
   String get passkeyProviderUnlockTitle => 'Unlock to use a passkey';
@@ -2325,4 +2353,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get passkeyProviderCancel => 'Cancel';
+
+  @override
+  String get passkeyLinkLogin => 'Link to login';
+
+  @override
+  String get passkeyChangeLogin => 'Change login';
+
+  @override
+  String get passkeyUnlinkLogin => 'Unlink';
+
+  @override
+  String get passkeyLinkedLogin => 'Linked login';
+
+  @override
+  String get passkeyNoLinkedLogin => 'Not linked to a login';
+
+  @override
+  String get passkeyPickLogin => 'Choose a login';
+
+  @override
+  String get passkeyLinkPasskey => 'Link passkey';
+
+  @override
+  String get passkeyNoUnlinked => 'No unlinked passkeys';
 }

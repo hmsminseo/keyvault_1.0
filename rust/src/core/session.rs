@@ -1555,6 +1555,18 @@ pub(crate) fn delete_passkey(id: u64, credential_id: &str, now_ms: i64) -> Resul
     persist(session)
 }
 
+pub(crate) fn link_passkey_to_item(
+    id: u64,
+    credential_id: &str,
+    item_id: Option<&str>,
+    now_ms: i64,
+) -> Result<(), Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    passkey::link_passkey_to_item(&mut session.opened.body, credential_id, item_id, now_ms)?;
+    persist(session)
+}
+
 fn delay_secs(failures: u32) -> u64 {
     // The first three misses are free. The fourth starts 5, 10, 20, 40, 60.
     match failures {
@@ -2072,6 +2084,65 @@ mod tests {
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].rp_id, "example.com");
         assert_eq!(rows[0].algorithm, "ES256");
+        lock_session(id);
+    }
+
+    #[test]
+    fn link_passkey_survives_lock_and_unlock() {
+        let scratch = Scratch::new();
+        let path = scratch.vault();
+        let id = fast_create(&path);
+        let login = save_item(
+            id,
+            crate::core::vault::login_draft(
+                "Example",
+                "ada@example.com",
+                "secret",
+                "https://example.com",
+                "",
+                None,
+            ),
+            1_500,
+        )
+        .unwrap();
+        let request = serde_json::json!({
+            "rp": {"id": "example.com", "name": "Example"},
+            "user": {
+                "id": "dXNlci1oYW5kbGUtMQ",
+                "name": "ada@example.com",
+                "displayName": "Ada"
+            },
+            "challenge": "Y2hhbGxlbmdlLWJ5dGVzLTEyMzQ1Ng",
+            "pubKeyCredParams": [{"type": "public-key", "alg": -7}]
+        })
+        .to_string();
+        create_passkey(id, &request, "https://example.com", None, None, 2_000).unwrap();
+        let cred = list_all_passkeys(id).unwrap()[0].credential_id.clone();
+        assert_eq!(
+            list_all_passkeys(id).unwrap()[0].linked_item_id.as_deref(),
+            Some(login.as_str())
+        );
+        link_passkey_to_item(id, &cred, None, 2_500).unwrap();
+        lock_session(id);
+        let id = unlock_session(
+            &path,
+            pw("correct horse battery staple"),
+            AttemptClock::wall(3_000),
+        )
+        .unwrap();
+        assert!(list_all_passkeys(id).unwrap()[0].linked_item_id.is_none());
+        link_passkey_to_item(id, &cred, Some(&login), 3_500).unwrap();
+        lock_session(id);
+        let id = unlock_session(
+            &path,
+            pw("correct horse battery staple"),
+            AttemptClock::wall(4_000),
+        )
+        .unwrap();
+        assert_eq!(
+            list_all_passkeys(id).unwrap()[0].linked_item_id.as_deref(),
+            Some(login.as_str())
+        );
         lock_session(id);
     }
 }

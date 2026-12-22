@@ -1517,3 +1517,14 @@ pub fn list_passkeys_for_item(
 pub fn delete_passkey(session_id: u64, credential_id: String) -> Result<(), String> {
     session::delete_passkey(session_id, &credential_id, now_ms()).map_err(Error::token)
 }
+
+/// Link a passkey to a Login, or unlink it when `item_id` is empty.
+#[flutter_rust_bridge::frb(sync)]
+pub fn link_passkey_to_item(
+    session_id: u64,
+    credential_id: String,
+    item_id: Option<String>,
+) -> Result<(), String> {
+    session::link_passkey_to_item(session_id, &credential_id, item_id.as_deref(), now_ms())
+        .map_err(Error::token)
+}

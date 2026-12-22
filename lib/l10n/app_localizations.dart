@@ -4253,6 +4253,12 @@ abstract class AppLocalizations {
   /// **'Open passkey settings'**
   String get passkeysOpenSettings;
 
+  /// No description provided for @passkeysOpenSettingsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Android could not open passkey settings. Open Settings, then Passwords, passkeys, and autofill.'**
+  String get passkeysOpenSettingsFailed;
+
   /// No description provided for @passkeysStatusUnsupported.
   ///
   /// In en, this message translates to:
@@ -4280,8 +4286,50 @@ abstract class AppLocalizations {
   /// No description provided for @helpPasskeysBody.
   ///
   /// In en, this message translates to:
-  /// **'A passkey lets you sign in without typing a password. Keyvault keeps the passkey in this vault. Android Credential Manager can offer it to apps and browsers after you unlock. Nothing is sent to a Keyvault server.'**
+  /// **'A passkey lets you sign in without typing a password. Keyvault keeps the passkey in this vault and can link it to a login. Nothing is sent to a Keyvault server.'**
   String get helpPasskeysBody;
+
+  /// No description provided for @passkeysAppleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkeys (Apple AutoFill)'**
+  String get passkeysAppleTitle;
+
+  /// No description provided for @passkeysAppleHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkeys stay in this vault and can be linked to a login. Native Apple AutoFill is ready for signed Apple builds.'**
+  String get passkeysAppleHelp;
+
+  /// No description provided for @passkeysDesktopTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkeys'**
+  String get passkeysDesktopTitle;
+
+  /// No description provided for @passkeysDesktopHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The in-app passkey vault and login linking work on this device now. Desktop and browser WebAuthn autofill is planned for v26.'**
+  String get passkeysDesktopHelp;
+
+  /// No description provided for @passkeysStatusApple.
+  ///
+  /// In en, this message translates to:
+  /// **'In-app vault active'**
+  String get passkeysStatusApple;
+
+  /// No description provided for @passkeysStatusDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'In-app vault active'**
+  String get passkeysStatusDesktop;
+
+  /// No description provided for @autofillHostOther.
+  ///
+  /// In en, this message translates to:
+  /// **'System autofill for this platform is not required to store or link passkeys. The vault stays on this device.'**
+  String get autofillHostOther;
 
   /// No description provided for @passkeyProviderUnlockTitle.
   ///
@@ -4330,6 +4378,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancel'**
   String get passkeyProviderCancel;
+
+  /// No description provided for @passkeyLinkLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Link to login'**
+  String get passkeyLinkLogin;
+
+  /// No description provided for @passkeyChangeLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Change login'**
+  String get passkeyChangeLogin;
+
+  /// No description provided for @passkeyUnlinkLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlink'**
+  String get passkeyUnlinkLogin;
+
+  /// No description provided for @passkeyLinkedLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked login'**
+  String get passkeyLinkedLogin;
+
+  /// No description provided for @passkeyNoLinkedLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Not linked to a login'**
+  String get passkeyNoLinkedLogin;
+
+  /// No description provided for @passkeyPickLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a login'**
+  String get passkeyPickLogin;
+
+  /// No description provided for @passkeyLinkPasskey.
+  ///
+  /// In en, this message translates to:
+  /// **'Link passkey'**
+  String get passkeyLinkPasskey;
+
+  /// No description provided for @passkeyNoUnlinked.
+  ///
+  /// In en, this message translates to:
+  /// **'No unlinked passkeys'**
+  String get passkeyNoUnlinked;
 }
 
 class _AppLocalizationsDelegate

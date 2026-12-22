@@ -232,6 +232,39 @@ pub(crate) fn list_for_login(body: &VaultBody, item: &Item) -> Vec<PasskeySummar
         .collect()
 }
 
+/// Link, relink, or unlink a passkey. `item_id` must be a live Login when set.
+pub(crate) fn link_passkey_to_item(
+    body: &mut VaultBody,
+    credential_id: &str,
+    item_id: Option<&str>,
+    now_ms: i64,
+) -> Result<(), Error> {
+    let id = normalize_cred_id(credential_id)?;
+    if let Some(item_id) = item_id {
+        let login = body
+            .items
+            .iter()
+            .find(|item| item.id == item_id && !item.deleted)
+            .ok_or(Error::NotFound)?;
+        if login.category != "login" {
+            return Err(Error::InvalidInput);
+        }
+    }
+    let passkey = body
+        .passkeys
+        .iter_mut()
+        .find(|row| row.credential_id == id && !row.deleted)
+        .ok_or(Error::NotFound)?;
+    let next = item_id.map(str::to_string);
+    if passkey.linked_item_id == next {
+        return Ok(());
+    }
+    passkey.linked_item_id = next;
+    passkey.revision = passkey.revision.saturating_add(1);
+    passkey.modified_ms = now_ms;
+    Ok(())
+}
+
 pub(crate) fn delete_passkey(
     body: &mut VaultBody,
     credential_id: &str,
@@ -1283,6 +1316,95 @@ mod tests {
         delete_passkey(&mut loaded, &cred, 9).unwrap();
         assert!(list_all(&loaded).is_empty());
         assert!(loaded.passkeys[0].private_key.as_bytes().is_empty());
+    }
+
+    #[test]
+    fn create_passkey_prefers_login_with_matching_username() {
+        let mut vault = body();
+        vault
+            .upsert(
+                login_draft(
+                    "Other",
+                    "other@example.com",
+                    "secret",
+                    "https://example.com",
+                    "",
+                    None,
+                ),
+                1,
+            )
+            .unwrap();
+        let matched = vault
+            .upsert(
+                login_draft(
+                    "Ada",
+                    "ada@example.com",
+                    "secret",
+                    "https://login.example.com",
+                    "",
+                    None,
+                ),
+                2,
+            )
+            .unwrap();
+        create_passkey(
+            &mut vault,
+            &create_req(ALG_ES256),
+            "https://example.com",
+            None,
+            None,
+            3,
+        )
+        .unwrap();
+        assert_eq!(
+            vault.passkeys[0].linked_item_id.as_deref(),
+            Some(matched.as_str())
+        );
+    }
+
+    #[test]
+    fn link_passkey_to_item_round_trips() {
+        let mut vault = body();
+        let first = vault
+            .upsert(
+                login_draft("One", "ada", "secret", "https://one.example", "", None),
+                1,
+            )
+            .unwrap();
+        let second = vault
+            .upsert(
+                login_draft("Two", "ada", "secret", "https://two.example", "", None),
+                2,
+            )
+            .unwrap();
+        create_passkey(
+            &mut vault,
+            &create_req(ALG_ES256),
+            "https://example.com",
+            None,
+            None,
+            3,
+        )
+        .unwrap();
+        let cred = vault.passkeys[0].credential_id.clone();
+        link_passkey_to_item(&mut vault, &cred, Some(&first), 4).unwrap();
+        assert_eq!(
+            vault.passkeys[0].linked_item_id.as_deref(),
+            Some(first.as_str())
+        );
+        link_passkey_to_item(&mut vault, &cred, Some(&second), 5).unwrap();
+        let json = serde_json::to_vec(&vault).unwrap();
+        let mut loaded: VaultBody = serde_json::from_slice(&json).unwrap();
+        assert_eq!(
+            loaded.passkeys[0].linked_item_id.as_deref(),
+            Some(second.as_str())
+        );
+        link_passkey_to_item(&mut loaded, &cred, None, 6).unwrap();
+        assert!(loaded.passkeys[0].linked_item_id.is_none());
+        assert_eq!(
+            link_passkey_to_item(&mut loaded, &cred, Some("missing"), 7).unwrap_err(),
+            Error::NotFound
+        );
     }
 
     #[test]

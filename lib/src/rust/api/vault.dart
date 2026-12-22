@@ -863,6 +863,17 @@ void deletePasskey({required BigInt sessionId, required String credentialId}) =>
       credentialId: credentialId,
     );
 
+/// Link a passkey to a Login, or unlink it when `item_id` is empty.
+void linkPasskeyToItem({
+  required BigInt sessionId,
+  required String credentialId,
+  String? itemId,
+}) => RustLib.instance.api.crateApiVaultLinkPasskeyToItem(
+  sessionId: sessionId,
+  credentialId: credentialId,
+  itemId: itemId,
+);
+
 class AppFill {
   /// `none`, `offers`, or `signer_changed`.
   final String status;

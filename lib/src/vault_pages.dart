@@ -2432,10 +2432,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             ],
           ),
         ),
-        if (item.category == 'login') ...[
-          const SizedBox(height: 12),
-          LinkedPasskeysCard(controller: controller, itemId: item.id),
-        ],
         if (!widget.readOnly) ...[
           const SizedBox(height: 16),
           Row(
@@ -2456,6 +2452,10 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
               ),
             ],
           ),
+        ],
+        if (item.category == 'login') ...[
+          const SizedBox(height: 12),
+          LinkedPasskeysCard(controller: controller, itemId: item.id),
         ],
       ],
     );

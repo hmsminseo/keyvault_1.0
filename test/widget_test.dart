@@ -3856,9 +3856,50 @@ class _FakeCore implements VaultCore {
     ),
   ];
 
+  final Set<String> _unlinkedPasskeys = {};
+
+  void _autoLinkPasskeys() {
+    for (var i = 0; i < _passkeys.length; i++) {
+      final row = _passkeys[i];
+      if (row.linkedItemId != null || _unlinkedPasskeys.contains(row.credentialId)) {
+        continue;
+      }
+      for (final item in _items.values) {
+        if (item.category != 'login') {
+          continue;
+        }
+        String url = '';
+        String username = '';
+        for (final field in item.fields) {
+          if (field.key == 'url') {
+            url = field.value;
+          }
+          if (field.key == 'username') {
+            username = field.value;
+          }
+        }
+        final host = url
+            .replaceFirst('https://', '')
+            .replaceFirst('http://', '')
+            .split('/')
+            .first;
+        if (host == row.rpId || host.endsWith('.${row.rpId}')) {
+          if (username == row.userName || row.linkedItemId == null) {
+            _passkeys[i] = row.copyWith(linkedItemId: item.id);
+            if (username == row.userName) {
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+
   @override
-  List<PasskeyInfo> listAllPasskeys(BigInt sessionId) =>
-      List<PasskeyInfo>.from(_passkeys);
+  List<PasskeyInfo> listAllPasskeys(BigInt sessionId) {
+    _autoLinkPasskeys();
+    return List<PasskeyInfo>.from(_passkeys);
+  }
 
   @override
   List<PasskeyInfo> listPasskeysForRp(BigInt sessionId, String rpId) => [
@@ -3914,6 +3955,25 @@ class _FakeCore implements VaultCore {
   @override
   void deletePasskey(BigInt sessionId, String credentialId) {
     _passkeys.removeWhere((row) => row.credentialId == credentialId);
+  }
+
+  @override
+  void linkPasskeyToItem(
+    BigInt sessionId,
+    String credentialId,
+    String? itemId,
+  ) {
+    final index = _passkeys.indexWhere((row) => row.credentialId == credentialId);
+    if (index < 0) {
+      throw Exception('not_found');
+    }
+    if (itemId == null) {
+      _unlinkedPasskeys.add(credentialId);
+      _passkeys[index] = _passkeys[index].copyWith(clearLink: true);
+      return;
+    }
+    _unlinkedPasskeys.remove(credentialId);
+    _passkeys[index] = _passkeys[index].copyWith(linkedItemId: itemId);
   }
 }
 

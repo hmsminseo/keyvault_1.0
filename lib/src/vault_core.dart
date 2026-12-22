@@ -268,6 +268,12 @@ abstract class VaultCore {
   });
 
   void deletePasskey(BigInt sessionId, String credentialId);
+
+  void linkPasskeyToItem(
+    BigInt sessionId,
+    String credentialId,
+    String? itemId,
+  );
 }
 
 class PasskeyInfo {
@@ -300,6 +306,24 @@ class PasskeyInfo {
   final int createdAt;
   final int? lastUsedAt;
   final String? linkedItemId;
+
+  PasskeyInfo copyWith({String? linkedItemId, bool clearLink = false}) {
+    return PasskeyInfo(
+      credentialId: credentialId,
+      rpId: rpId,
+      rpName: rpName,
+      userName: userName,
+      userDisplayName: userDisplayName,
+      algorithm: algorithm,
+      signCount: signCount,
+      discoverable: discoverable,
+      backupEligible: backupEligible,
+      backupState: backupState,
+      createdAt: createdAt,
+      lastUsedAt: lastUsedAt,
+      linkedItemId: clearLink ? null : (linkedItemId ?? this.linkedItemId),
+    );
+  }
 }
 
 class VaultSecurityInfo {
@@ -1076,6 +1100,19 @@ class RustVaultCore implements VaultCore {
   @override
   void deletePasskey(BigInt sessionId, String credentialId) {
     rust.deletePasskey(sessionId: sessionId, credentialId: credentialId);
+  }
+
+  @override
+  void linkPasskeyToItem(
+    BigInt sessionId,
+    String credentialId,
+    String? itemId,
+  ) {
+    rust.linkPasskeyToItem(
+      sessionId: sessionId,
+      credentialId: credentialId,
+      itemId: itemId,
+    );
   }
 }
 

@@ -1223,6 +1223,41 @@ class VaultController {
     _notify();
   }
 
+  ItemSummary? linkedLoginFor(PasskeyInfo passkey) {
+    final linked = passkey.linkedItemId;
+    if (linked != null) {
+      for (final item in items) {
+        if (item.id == linked) {
+          return item;
+        }
+      }
+    }
+    return null;
+  }
+
+  List<ItemSummary> loginChoices() {
+    return items.where((item) => item.category == 'login').toList();
+  }
+
+  List<PasskeyInfo> unlinkedPasskeys() {
+    return passkeys.where((row) => row.linkedItemId == null).toList();
+  }
+
+  void linkPasskey(String credentialId, String? itemId) {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    try {
+      core.linkPasskeyToItem(id, credentialId, itemId);
+      passkeys = core.listAllPasskeys(id);
+      _publishPasskeys();
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
   void _publishPasskeys() {
     publishPasskeyProviderState(
       unlocked: sessionId != null,

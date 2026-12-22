@@ -194,8 +194,11 @@ class MainActivity : FlutterFragmentActivity() {
                     ),
                 )
                 "openSettings" -> {
-                    PasskeyStatus.open(this)
-                    result.success(null)
+                    if (PasskeyStatus.open(this)) {
+                        result.success(null)
+                    } else {
+                        result.error("passkey_settings", "unavailable", null)
+                    }
                 }
                 "setUnlocked" -> {
                     PasskeyBridge.unlocked = call.argument<Boolean>("unlocked") ?: false

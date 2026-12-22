@@ -137,6 +137,11 @@ class PasskeyTile extends StatelessWidget {
                       '${l10n.passkeyCreated(passkeyDate(context, passkey.createdAt))} · $lastUsed',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
+                    if (controller.linkedLoginFor(passkey) != null)
+                      Text(
+                        controller.linkedLoginFor(passkey)!.title,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                   ],
                 ),
               ),
@@ -221,8 +226,37 @@ class PasskeyDetailPage extends StatelessWidget {
                     ? l10n.passkeyNeverUsed
                     : passkeyDate(context, passkey.lastUsedAt!),
               ),
+              const Divider(height: 1, thickness: 1),
+              _LinkedLoginRow(controller: controller, passkey: passkey),
             ],
           ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilledButton.tonal(
+              key: const Key('passkey-link-login'),
+              onPressed: () => showPasskeyLoginPicker(
+                context,
+                controller: controller,
+                credentialId: passkey.credentialId,
+              ),
+              child: Text(
+                passkey.linkedItemId == null
+                    ? l10n.passkeyLinkLogin
+                    : l10n.passkeyChangeLogin,
+              ),
+            ),
+            if (passkey.linkedItemId != null)
+              TextButton(
+                key: const Key('passkey-unlink-login'),
+                onPressed: () =>
+                    controller.linkPasskey(passkey.credentialId, null),
+                child: Text(l10n.passkeyUnlinkLogin),
+              ),
+          ],
         ),
         const SizedBox(height: 16),
         TextButton(
@@ -275,7 +309,8 @@ class LinkedPasskeysCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final rows = controller.passkeysForItem(itemId);
-    if (rows.isEmpty) {
+    final unlinked = controller.unlinkedPasskeys();
+    if (rows.isEmpty && unlinked.isEmpty) {
       return const SizedBox.shrink();
     }
     return GlassPanel(
@@ -290,14 +325,164 @@ class LinkedPasskeysCard extends StatelessWidget {
               style: Theme.of(context).textTheme.titleSmall,
             ),
           ),
+          if (rows.isEmpty)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 8),
+              child: Text(l10n.passkeyNoLinkedLogin),
+            ),
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0) const Divider(height: 1, thickness: 1),
             PasskeyTile(controller: controller, passkey: rows[i]),
           ],
+          if (unlinked.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FilledButton.tonal(
+                  key: const Key('login-link-passkey'),
+                  onPressed: () => showLoginPasskeyPicker(
+                    context,
+                    controller: controller,
+                    itemId: itemId,
+                  ),
+                  child: Text(l10n.passkeyLinkPasskey),
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
+}
+
+class _LinkedLoginRow extends StatelessWidget {
+  const _LinkedLoginRow({required this.controller, required this.passkey});
+
+  final VaultController controller;
+  final PasskeyInfo passkey;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final login = controller.linkedLoginFor(passkey);
+    return InkWell(
+      onTap: login == null ? null : () => controller.openItem(login.id),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                l10n.passkeyLinkedLogin,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            Flexible(
+              child: Text(
+                login?.title ?? l10n.passkeyNoLinkedLogin,
+                textAlign: TextAlign.end,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> showPasskeyLoginPicker(
+  BuildContext context, {
+  required VaultController controller,
+  required String credentialId,
+}) {
+  final l10n = AppLocalizations.of(context);
+  final logins = controller.loginChoices();
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    builder: (context) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: GlassPanel(
+          overlay: true,
+          radius: 22,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    l10n.passkeyPickLogin,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ),
+              for (final login in logins)
+                ListTile(
+                  title: Text(login.title),
+                  subtitle: Text(login.subtitle),
+                  onTap: () {
+                    controller.linkPasskey(credentialId, login.id);
+                    Navigator.pop(context);
+                  },
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+Future<void> showLoginPasskeyPicker(
+  BuildContext context, {
+  required VaultController controller,
+  required String itemId,
+}) {
+  final l10n = AppLocalizations.of(context);
+  final rows = controller.unlinkedPasskeys();
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    builder: (context) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: GlassPanel(
+          overlay: true,
+          radius: 22,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    rows.isEmpty ? l10n.passkeyNoUnlinked : l10n.passkeyLinkPasskey,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ),
+              for (final row in rows)
+                ListTile(
+                  title: Text(row.rpName.isEmpty ? row.rpId : row.rpName),
+                  subtitle: Text(row.userName),
+                  onTap: () {
+                    controller.linkPasskey(row.credentialId, itemId);
+                    Navigator.pop(context);
+                  },
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }
 
 class PasskeySettingsCard extends StatefulWidget {
@@ -341,19 +526,47 @@ class _PasskeySettingsCardState extends State<PasskeySettingsCard>
     }
   }
 
+  Future<void> _openSettings() async {
+    final opened = await openPasskeyProviderSettings();
+    if (!opened && mounted) {
+      final l10n = AppLocalizations.of(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.passkeysOpenSettingsFailed)),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final label = !_status.supported
-        ? l10n.passkeysStatusUnsupported
-        : _status.enabled
-        ? l10n.passkeysStatusOn
-        : l10n.passkeysStatusOff;
-    final tone = !_status.supported
-        ? StatusTone.neutral
-        : _status.enabled
-        ? StatusTone.ok
-        : StatusTone.warn;
+    final host = passkeyHost();
+    final title = switch (host) {
+      PasskeyHost.android => l10n.passkeysCredentialManager,
+      PasskeyHost.apple => l10n.passkeysAppleTitle,
+      PasskeyHost.desktop => l10n.passkeysDesktopTitle,
+    };
+    final help = switch (host) {
+      PasskeyHost.android => l10n.passkeysCredentialManagerHelp,
+      PasskeyHost.apple => l10n.passkeysAppleHelp,
+      PasskeyHost.desktop => l10n.passkeysDesktopHelp,
+    };
+    final label = switch (host) {
+      PasskeyHost.android => !_status.supported
+          ? l10n.passkeysStatusUnsupported
+          : _status.enabled
+          ? l10n.passkeysStatusOn
+          : l10n.passkeysStatusOff,
+      PasskeyHost.apple => l10n.passkeysStatusApple,
+      PasskeyHost.desktop => l10n.passkeysStatusDesktop,
+    };
+    final tone = switch (host) {
+      PasskeyHost.android => !_status.supported
+          ? StatusTone.neutral
+          : _status.enabled
+          ? StatusTone.ok
+          : StatusTone.warn,
+      PasskeyHost.apple || PasskeyHost.desktop => StatusTone.ok,
+    };
     return GlassPanel(
       radius: 22,
       padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
@@ -369,11 +582,11 @@ class _PasskeySettingsCardState extends State<PasskeySettingsCard>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      l10n.passkeysCredentialManager,
+                      title,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     Text(
-                      l10n.passkeysCredentialManagerHelp,
+                      help,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
@@ -393,12 +606,12 @@ class _PasskeySettingsCardState extends State<PasskeySettingsCard>
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               StatusPill(label: label, tone: tone),
-              FilledButton.tonal(
-                onPressed: _status.supported
-                    ? openPasskeyProviderSettings
-                    : null,
-                child: Text(l10n.passkeysOpenSettings),
-              ),
+              if (host == PasskeyHost.android)
+                FilledButton.tonal(
+                  key: const Key('open-passkey-settings'),
+                  onPressed: _status.supported ? _openSettings : null,
+                  child: Text(l10n.passkeysOpenSettings),
+                ),
             ],
           ),
         ],

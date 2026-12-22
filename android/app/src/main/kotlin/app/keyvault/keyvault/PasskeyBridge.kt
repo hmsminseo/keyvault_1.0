@@ -1,9 +1,11 @@
 package app.keyvault.keyvault
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Base64
@@ -62,20 +64,40 @@ internal object PasskeyStatus {
         }
     }
 
-    fun open(activity: Activity) {
+    /**
+     * Opens Android's passkey / credential-provider settings.
+     *
+     * Do not call [Intent.resolveActivity]: on Android 11+ package visibility
+     * hides system Settings unless a matching `<queries>` entry exists, so
+     * resolveActivity returns null and the tap would silently do nothing.
+     */
+    fun open(context: Context): Boolean {
+        val packageUri = Uri.parse("package:${context.packageName}")
         val intents = listOf(
-            Intent("android.settings.CREDENTIAL_PROVIDER"),
+            Intent(ACTION_CREDENTIAL_PROVIDER, packageUri),
+            Intent(ACTION_CREDENTIAL_PROVIDER),
+            Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, packageUri),
             Intent(Settings.ACTION_SYNC_SETTINGS),
             Intent(Settings.ACTION_SETTINGS),
         )
+        val fromActivity = context is Activity
         for (intent in intents) {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (intent.resolveActivity(activity.packageManager) != null) {
-                activity.startActivity(intent)
-                return
+            if (!fromActivity) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            try {
+                context.startActivity(intent)
+                return true
+            } catch (_: ActivityNotFoundException) {
+                // Try the next settings screen.
+            } catch (_: SecurityException) {
+                // Some OEM builds refuse a settings action; keep falling back.
             }
         }
+        return false
     }
+
+    const val ACTION_CREDENTIAL_PROVIDER = "android.settings.CREDENTIAL_PROVIDER"
 
     fun privilegedAllowlist(context: Context): String {
         return context.resources.openRawResource(R.raw.passkey_privileged_apps)

@@ -2216,6 +2216,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get passkeysOpenSettings => '패스키 설정 열기';
 
   @override
+  String get passkeysOpenSettingsFailed =>
+      'Android가 패스키 설정을 열지 못했습니다. 설정에서 비밀번호, 패스키 및 자동 입력을 여세요.';
+
+  @override
   String get passkeysStatusUnsupported => 'Android 14 필요';
 
   @override
@@ -2229,7 +2233,31 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get helpPasskeysBody =>
-      '패스키는 비밀번호를 입력하지 않고 로그인하게 합니다. Keyvault는 패스키를 이 보관함에 둡니다. 잠금을 푼 뒤 Android Credential Manager가 앱과 브라우저에 제안할 수 있습니다. Keyvault 서버로는 아무것도 보내지 않습니다.';
+      '패스키는 비밀번호를 입력하지 않고 로그인하게 합니다. Keyvault는 패스키를 이 보관함에 두고 로그인에 연결할 수 있습니다. Keyvault 서버로는 아무것도 보내지 않습니다.';
+
+  @override
+  String get passkeysAppleTitle => '패스키(Apple 자동 완성)';
+
+  @override
+  String get passkeysAppleHelp =>
+      '패스키는 이 보관함에 남고 로그인에 연결할 수 있습니다. 서명된 Apple 빌드에서 네이티브 Apple 자동 완성을 쓸 수 있습니다.';
+
+  @override
+  String get passkeysDesktopTitle => '패스키';
+
+  @override
+  String get passkeysDesktopHelp =>
+      '이 기기에서 앱 안 패스키 보관함과 로그인 연결이 지금 동작합니다. 데스크톱과 브라우저 WebAuthn 자동 입력은 v26에서 제공할 예정입니다.';
+
+  @override
+  String get passkeysStatusApple => '앱 안 보관함 사용 중';
+
+  @override
+  String get passkeysStatusDesktop => '앱 안 보관함 사용 중';
+
+  @override
+  String get autofillHostOther =>
+      '이 플랫폼의 시스템 자동 입력 없이도 패스키를 저장하고 연결할 수 있습니다. 보관함은 이 기기에 남습니다.';
 
   @override
   String get passkeyProviderUnlockTitle => '패스키를 쓰려면 잠금 해제';
@@ -2258,4 +2286,28 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get passkeyProviderCancel => '취소';
+
+  @override
+  String get passkeyLinkLogin => '로그인에 연결';
+
+  @override
+  String get passkeyChangeLogin => '로그인 바꾸기';
+
+  @override
+  String get passkeyUnlinkLogin => '연결 해제';
+
+  @override
+  String get passkeyLinkedLogin => '연결된 로그인';
+
+  @override
+  String get passkeyNoLinkedLogin => '로그인에 연결되지 않음';
+
+  @override
+  String get passkeyPickLogin => '로그인 선택';
+
+  @override
+  String get passkeyLinkPasskey => '패스키 연결';
+
+  @override
+  String get passkeyNoUnlinked => '연결되지 않은 패스키가 없습니다';
 }

@@ -10,6 +10,7 @@ import 'package:keyvault/src/folder_sync_page.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/mh2_mark.dart';
+import 'package:keyvault/src/passkey_channel.dart';
 import 'package:keyvault/src/passkey_pages.dart';
 import 'package:keyvault/src/security_pages.dart';
 import 'package:keyvault/src/settings_store.dart';
@@ -543,16 +544,22 @@ class SettingsPageBody extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        Text(l10n.autofillIntro),
-        const SizedBox(height: 16),
-        KvGroup(
-          children: [
-            KvSettingsRow(title: '1  ${l10n.autofillStep1}'),
-            KvSettingsRow(title: '2  ${l10n.autofillStep2}'),
-            KvSettingsRow(title: '3  ${l10n.autofillStep3}'),
-          ],
+        Text(
+          passkeyHost() == PasskeyHost.android
+              ? l10n.autofillIntro
+              : l10n.autofillHostOther,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
+        if (passkeyHost() == PasskeyHost.android) ...[
+          KvGroup(
+            children: [
+              KvSettingsRow(title: '1  ${l10n.autofillStep1}'),
+              KvSettingsRow(title: '2  ${l10n.autofillStep2}'),
+              KvSettingsRow(title: '3  ${l10n.autofillStep3}'),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
         KvGroup(
           children: [
             KvSettingsRow(
@@ -567,8 +574,10 @@ class SettingsPageBody extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        const AutofillServiceRow(),
-        const SizedBox(height: 12),
+        if (passkeyHost() == PasskeyHost.android) ...[
+          const AutofillServiceRow(),
+          const SizedBox(height: 12),
+        ],
         const PasskeySettingsCard(),
         const SizedBox(height: 8),
         _soon(context, l10n, l10n.autoCopyTotp, l10n.autoCopyTotpHelp),

@@ -1,6 +1,22 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 const passkeyChannel = MethodChannel('app.keyvault/passkeys');
+
+/// Host OS family for passkey settings. Uses [kIsWeb] so Web never imports
+/// `dart:io`.
+enum PasskeyHost { android, apple, desktop }
+
+PasskeyHost passkeyHost() {
+  if (kIsWeb) {
+    return PasskeyHost.desktop;
+  }
+  return switch (defaultTargetPlatform) {
+    TargetPlatform.android => PasskeyHost.android,
+    TargetPlatform.iOS || TargetPlatform.macOS => PasskeyHost.apple,
+    _ => PasskeyHost.desktop,
+  };
+}
 
 class PasskeyProviderStatus {
   const PasskeyProviderStatus({required this.supported, required this.enabled});
@@ -10,6 +26,9 @@ class PasskeyProviderStatus {
 }
 
 Future<PasskeyProviderStatus> readPasskeyProviderStatus() async {
+  if (passkeyHost() != PasskeyHost.android) {
+    return const PasskeyProviderStatus(supported: false, enabled: false);
+  }
   try {
     final raw = await passkeyChannel.invokeMethod<Map<dynamic, dynamic>>(
       'status',
@@ -22,16 +41,24 @@ Future<PasskeyProviderStatus> readPasskeyProviderStatus() async {
     return const PasskeyProviderStatus(supported: false, enabled: false);
   } on PlatformException {
     return const PasskeyProviderStatus(supported: false, enabled: false);
+  } on UnsupportedError {
+    return const PasskeyProviderStatus(supported: false, enabled: false);
   }
 }
 
-Future<void> openPasskeyProviderSettings() async {
+Future<bool> openPasskeyProviderSettings() async {
+  if (passkeyHost() != PasskeyHost.android) {
+    return false;
+  }
   try {
     await passkeyChannel.invokeMethod<void>('openSettings');
+    return true;
   } on MissingPluginException {
-    // Linux previews have no Android settings screen.
+    return false;
   } on PlatformException {
-    // The activity can reject the call during shutdown.
+    return false;
+  } on UnsupportedError {
+    return false;
   }
 }
 
@@ -48,5 +75,7 @@ Future<void> publishPasskeyProviderState({
     // Tests and desktop builds have no Credential Manager process state.
   } on PlatformException {
     // Ignore shutdown races.
+  } on UnsupportedError {
+    // Web and hosts without the Android plugin stay quiet.
   }
 }
