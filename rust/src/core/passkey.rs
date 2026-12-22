@@ -109,6 +109,10 @@ pub(crate) struct PasskeyRecord {
     pub(crate) revision: u64,
     #[serde(default)]
     pub(crate) modified_ms: i64,
+    #[serde(default)]
+    pub(crate) conflict_copy: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) conflict_of: Option<String>,
 }
 
 fn one() -> u64 {
@@ -163,6 +167,8 @@ impl PartialEq for PasskeyRecord {
             && self.deleted == other.deleted
             && self.revision == other.revision
             && self.modified_ms == other.modified_ms
+            && self.conflict_copy == other.conflict_copy
+            && self.conflict_of == other.conflict_of
     }
 }
 
@@ -288,26 +294,94 @@ pub(crate) fn merge_passkeys(
     remote: &[PasskeyRecord],
 ) -> Vec<PasskeyRecord> {
     let mut chosen = std::collections::BTreeMap::<String, PasskeyRecord>::new();
-    for passkey in local.iter().chain(remote.iter()) {
-        match chosen.get(&passkey.credential_id) {
-            None => {
-                chosen.insert(passkey.credential_id.clone(), passkey.clone());
+    let mut ids: Vec<String> = local
+        .iter()
+        .chain(remote.iter())
+        .map(|passkey| passkey.credential_id.clone())
+        .collect();
+    ids.sort();
+    ids.dedup();
+    let mut conflicts = Vec::new();
+    for id in ids {
+        let left = local.iter().find(|passkey| passkey.credential_id == id);
+        let right = remote.iter().find(|passkey| passkey.credential_id == id);
+        match (left, right) {
+            (Some(passkey), None) | (None, Some(passkey)) => {
+                chosen.insert(id, passkey.clone());
             }
-            Some(current) if prefer_passkey(passkey, current) => {
-                chosen.insert(passkey.credential_id.clone(), passkey.clone());
+            (Some(local_key), Some(remote_key)) => {
+                if passkey_payload_eq(local_key, remote_key) {
+                    let winner = if prefer_passkey(local_key, remote_key) {
+                        local_key.clone()
+                    } else {
+                        remote_key.clone()
+                    };
+                    chosen.insert(id, winner);
+                    continue;
+                }
+                let concurrent = local_key.revision == remote_key.revision;
+                let (winner, loser) = if prefer_passkey(local_key, remote_key) {
+                    (local_key, remote_key)
+                } else {
+                    (remote_key, local_key)
+                };
+                chosen.insert(id, winner.clone());
+                if concurrent && !loser.deleted {
+                    conflicts.push(conflict_copy_passkey(loser));
+                }
             }
-            Some(_) => {}
+            (None, None) => {}
         }
+    }
+    for copy in conflicts {
+        chosen.entry(copy.credential_id.clone()).or_insert(copy);
     }
     chosen.into_values().collect()
 }
 
+fn passkey_payload_eq(left: &PasskeyRecord, right: &PasskeyRecord) -> bool {
+    left.rp_id == right.rp_id
+        && left.rp_name == right.rp_name
+        && left.user_handle == right.user_handle
+        && left.user_name == right.user_name
+        && left.user_display_name == right.user_display_name
+        && left.algorithm == right.algorithm
+        && left.private_key.as_bytes() == right.private_key.as_bytes()
+        && left.sign_count == right.sign_count
+        && left.discoverable == right.discoverable
+        && left.backup_eligible == right.backup_eligible
+        && left.backup_state == right.backup_state
+        && left.linked_item_id == right.linked_item_id
+        && left.deleted == right.deleted
+}
+
+fn conflict_copy_passkey(loser: &PasskeyRecord) -> PasskeyRecord {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(b"keyvault-conflict-passkey-v25");
+    hasher.update(loser.credential_id.as_bytes());
+    hasher.update(loser.modified_ms.to_le_bytes());
+    hasher.update(loser.revision.to_le_bytes());
+    let digest = hasher.finalize();
+    let mut copy = loser.clone();
+    copy.credential_id = format!("conflict-{}", hex_of(&digest[..16]));
+    copy.conflict_copy = true;
+    copy.conflict_of = Some(loser.credential_id.clone());
+    copy.deleted = false;
+    copy.revision = 1;
+    copy
+}
+
+fn hex_of(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 fn prefer_passkey(candidate: &PasskeyRecord, current: &PasskeyRecord) -> bool {
-    if candidate.revision != current.revision {
-        return candidate.revision > current.revision;
-    }
     if candidate.modified_ms != current.modified_ms {
         return candidate.modified_ms > current.modified_ms;
+    }
+    if candidate.revision != current.revision {
+        return candidate.revision > current.revision;
     }
     candidate.sign_count > current.sign_count
 }
@@ -373,6 +447,8 @@ pub(crate) fn create_passkey(
         deleted: false,
         revision: 1,
         modified_ms: now_ms,
+        conflict_copy: false,
+        conflict_of: None,
     });
 
     let public_key_spki = spki_from_cose_placeholder(algorithm, &cose_key)?;

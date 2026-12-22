@@ -62,6 +62,15 @@ pub enum Error {
     /// The selected export is encrypted and needs a master password.
     #[error("needs_password")]
     NeedsPassword,
+    /// Conditional write lost the race. Pull, merge, and retry.
+    #[error("sync_conflict")]
+    SyncConflict,
+    /// iCloud Drive is only available on Apple devices.
+    #[error("apple_only")]
+    AppleOnly,
+    /// HTTP was used without the explicit opt-in.
+    #[error("insecure_http")]
+    InsecureHttp,
 }
 
 impl Error {

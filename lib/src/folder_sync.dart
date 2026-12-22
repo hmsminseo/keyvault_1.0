@@ -1,7 +1,9 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:keyvault/src/rust/api/vault.dart' as rust;
+
+import 'folder_sync_platform.dart'
+    if (dart.library.io) 'folder_sync_platform_io.dart';
 
 const folderChannel = MethodChannel('app.keyvault/folder');
 
@@ -13,12 +15,17 @@ class PickedFolder {
 }
 
 Future<PickedFolder?> pickSyncFolder({bool restore = false}) async {
-  if (!Platform.isAndroid) {
+  if (kIsWeb || !folderSyncIsAndroid) {
     return null;
   }
-  final raw = await folderChannel.invokeMapMethod<String, String>(
-    restore ? 'pickRestore' : 'pick',
-  );
+  Map<String, String>? raw;
+  try {
+    raw = await folderChannel.invokeMapMethod<String, String>(
+      restore ? 'pickRestore' : 'pick',
+    );
+  } on MissingPluginException {
+    return null;
+  }
   if (raw == null) {
     return null;
   }
@@ -34,46 +41,72 @@ String displaySyncFolder(String pickedName) {
   return rust.folderSyncDisplay(pickedDisplay: pickedName);
 }
 
-Future<void> writeFolderVault(String uri, Uint8List bytes) {
-  return folderChannel.invokeMethod<void>('writeVault', {
-    'uri': uri,
-    'bytes': bytes,
-  });
+Future<void> writeFolderVault(String uri, Uint8List bytes) async {
+  try {
+    await folderChannel.invokeMethod<void>('writeVault', {
+      'uri': uri,
+      'bytes': bytes,
+    });
+  } on MissingPluginException {
+    return;
+  }
 }
 
-Future<void> writeFolderManifest(String uri, Uint8List bytes) {
-  return folderChannel.invokeMethod<void>('writeManifest', {
-    'uri': uri,
-    'bytes': bytes,
-  });
+Future<void> writeFolderManifest(String uri, Uint8List bytes) async {
+  try {
+    await folderChannel.invokeMethod<void>('writeManifest', {
+      'uri': uri,
+      'bytes': bytes,
+    });
+  } on MissingPluginException {
+    return;
+  }
 }
 
-Future<Uint8List?> findFolderRestore(String uri) {
-  return folderChannel.invokeMethod<Uint8List>('findRestore', {'uri': uri});
+Future<Uint8List?> findFolderRestore(String uri) async {
+  try {
+    return await folderChannel.invokeMethod<Uint8List>('findRestore', {
+      'uri': uri,
+    });
+  } on MissingPluginException {
+    return null;
+  }
 }
 
-Future<void> releaseSyncFolder(String uri) {
-  return folderChannel.invokeMethod<void>('release', {'uri': uri});
+Future<void> releaseSyncFolder(String uri) async {
+  try {
+    await folderChannel.invokeMethod<void>('release', {'uri': uri});
+  } on MissingPluginException {
+    return;
+  }
 }
 
 Future<void> syncFolderAttachments({
   required String uri,
   required String localDir,
   required List<String> liveIds,
-}) {
-  return folderChannel.invokeMethod<void>('syncAttachments', {
-    'uri': uri,
-    'localDir': localDir,
-    'liveIds': liveIds,
-  });
+}) async {
+  try {
+    await folderChannel.invokeMethod<void>('syncAttachments', {
+      'uri': uri,
+      'localDir': localDir,
+      'liveIds': liveIds,
+    });
+  } on MissingPluginException {
+    return;
+  }
 }
 
 Future<void> restoreFolderAttachments({
   required String uri,
   required String localDir,
-}) {
-  return folderChannel.invokeMethod<void>('restoreAttachments', {
-    'uri': uri,
-    'localDir': localDir,
-  });
+}) async {
+  try {
+    await folderChannel.invokeMethod<void>('restoreAttachments', {
+      'uri': uri,
+      'localDir': localDir,
+    });
+  } on MissingPluginException {
+    return;
+  }
 }

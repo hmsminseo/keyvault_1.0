@@ -690,7 +690,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get fillTotpAutomaticallyHelp => '사이트가 코드를 요청하면 현재 코드를 칸에 넣습니다.';
 
   @override
-  String get settingsSync => '동기화 및 백업';
+  String get settingsSync => '클라우드 동기화';
 
   @override
   String get driveSync => 'Google Drive 동기화';
@@ -2310,4 +2310,176 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get passkeyNoUnlinked => '연결되지 않은 패스키가 없습니다';
+
+  @override
+  String get cloudSyncHelpTitle => '영지식 동기화';
+
+  @override
+  String get cloudSyncHelpBody =>
+      'Keyvault는 무엇이든 올리기 전에 이 기기에서 보관함을 암호화합니다. 원격 저장소에는 봉인된 파일과 시각·해시만 있는 짧은 메모만 보입니다. 제목, 사용자 이름, 비밀번호, 패스키, 아이콘은 보이지 않습니다.';
+
+  @override
+  String get cloudSyncHelpWebdavTitle => 'WebDAV';
+
+  @override
+  String get cloudSyncHelpWebdavBody =>
+      'WebDAV는 직접 고른 서버에 파일을 두는 표준 방식입니다. Keyvault는 암호화된 보관함만 올립니다. https를 쓰세요. 네트워크가 전송 중인 봉인 파일을 볼 수 있음을 받아들일 때만 http를 쓰세요.';
+
+  @override
+  String get cloudSyncHelpS3Title => 'S3 호환 저장소';
+
+  @override
+  String get cloudSyncHelpS3Body =>
+      'Cloudflare R2, Backblaze B2, MinIO, AWS S3, Wasabi와 함께 동작합니다. 엔드포인트, 버킷, 키를 입력합니다. Keyvault가 이 기기에서 요청에 서명하고 암호화된 보관함만 올립니다.';
+
+  @override
+  String get cloudSyncHelpOauthTitle => '계정 로그인';
+
+  @override
+  String get cloudSyncHelpOauthBody =>
+      'Google Drive, OneDrive, Dropbox는 로그인을 요청합니다. Keyvault는 로그인 비밀을 이 기기에 두는 PKCE를 씁니다. 토큰은 보관함 키로 암호화되어 저장되며 일반 설정에는 남지 않습니다.';
+
+  @override
+  String get cloudSyncHelpIcloudTitle => 'iCloud Drive';
+
+  @override
+  String get cloudSyncHelpIcloudBody =>
+      'iCloud Drive 동기화는 iPhone, iPad, Mac에서 동작합니다. 다른 시스템에서는 그 상태를 보여 주고 버튼은 동작하지 않습니다. 이 기기에서는 아무것도 올라가지 않습니다.';
+
+  @override
+  String get cloudSyncHelpFolderTitle => '로컬 폴더';
+
+  @override
+  String get cloudSyncHelpFolderBody =>
+      '이 기기의 폴더, 카드, 또는 다른 앱이 이미 동기화하는 폴더입니다. Keyvault는 같은 암호화된 보관함을 쓰고 클라우드 대상과 같은 병합 규칙을 사용합니다.';
+
+  @override
+  String get cloudProviderGdrive => 'Google Drive';
+
+  @override
+  String get cloudProviderOnedrive => 'OneDrive';
+
+  @override
+  String get cloudProviderDropbox => 'Dropbox';
+
+  @override
+  String get cloudProviderIcloud => 'iCloud Drive';
+
+  @override
+  String get cloudProviderWebdav => 'WebDAV';
+
+  @override
+  String get cloudProviderS3 => 'S3 호환';
+
+  @override
+  String get cloudProviderFolder => '로컬 폴더';
+
+  @override
+  String get cloudStatusConnected => '연결됨';
+
+  @override
+  String get cloudStatusSynced => '동기화됨';
+
+  @override
+  String get cloudStatusOffline => '오프라인';
+
+  @override
+  String get cloudStatusConflict => '충돌';
+
+  @override
+  String get cloudStatusNotConfigured => '설정되지 않음';
+
+  @override
+  String get cloudAppleOnly => 'iOS 및 macOS 전용';
+
+  @override
+  String get cloudChooseProvider => '동기화 대상 선택';
+
+  @override
+  String get cloudSetup => '설정';
+
+  @override
+  String get cloudDisconnect => '연결 해제';
+
+  @override
+  String get cloudTestConnection => '연결 시험';
+
+  @override
+  String get cloudServerUrl => '서버 URL';
+
+  @override
+  String get cloudUsername => '사용자 이름';
+
+  @override
+  String get cloudPassword => '비밀번호';
+
+  @override
+  String get cloudRemoteFolder => '원격 폴더';
+
+  @override
+  String get cloudHttpWarning =>
+      '이 주소는 http를 사용합니다. 봉인된 보관함이 네트워크에 보일 수 있습니다. 그 네트워크를 믿을 때만 계속하세요.';
+
+  @override
+  String get cloudAllowHttp => '이 서버에 http 허용';
+
+  @override
+  String get cloudEndpoint => '엔드포인트 URL';
+
+  @override
+  String get cloudRegion => '지역';
+
+  @override
+  String get cloudBucket => '버킷';
+
+  @override
+  String get cloudPrefix => '경로 접두사';
+
+  @override
+  String get cloudAccessKey => '액세스 키';
+
+  @override
+  String get cloudSecretKey => '비밀 키';
+
+  @override
+  String get cloudClientId => '클라이언트 ID';
+
+  @override
+  String get cloudRedirectUri => '리디렉션 URI';
+
+  @override
+  String get cloudAuthCode => '인증 코드';
+
+  @override
+  String get cloudOpenSignIn => '로그인 링크 만들기';
+
+  @override
+  String get cloudFinishSignIn => '로그인 마치기';
+
+  @override
+  String get cloudSignInLink => '로그인 링크';
+
+  @override
+  String get cloudAutoSyncUnlockSave => '잠금 해제와 저장 때 자동 동기화';
+
+  @override
+  String get cloudNeverSynced => '아직 동기화하지 않음';
+
+  @override
+  String cloudConflictBanner(int count) {
+    return '아무것도 잃지 않도록 충돌 사본 $count개를 보관했습니다.';
+  }
+
+  @override
+  String get cloudConnectionOk => '연결에 성공했습니다';
+
+  @override
+  String get cloudConnectionFailed => '연결에 실패했습니다';
+
+  @override
+  String get cloudBearerToken => 'Bearer 토큰';
+
+  @override
+  String get cloudIcloudUnavailable =>
+      'iCloud Drive는 iPhone, iPad, Mac에서 사용할 수 있습니다.';
 }

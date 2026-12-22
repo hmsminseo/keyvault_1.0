@@ -1418,7 +1418,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSync.
   ///
   /// In en, this message translates to:
-  /// **'Sync & Backup'**
+  /// **'Cloud Sync'**
   String get settingsSync;
 
   /// No description provided for @driveSync.
@@ -4426,6 +4426,330 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No unlinked passkeys'**
   String get passkeyNoUnlinked;
+
+  /// No description provided for @cloudSyncHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Zero-knowledge sync'**
+  String get cloudSyncHelpTitle;
+
+  /// No description provided for @cloudSyncHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyvault encrypts the vault on this device before anything is uploaded. The remote store only sees a sealed file and a small note with a time and a hash. It never sees titles, usernames, passwords, passkeys, or icons.'**
+  String get cloudSyncHelpBody;
+
+  /// No description provided for @cloudSyncHelpWebdavTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'WebDAV'**
+  String get cloudSyncHelpWebdavTitle;
+
+  /// No description provided for @cloudSyncHelpWebdavBody.
+  ///
+  /// In en, this message translates to:
+  /// **'WebDAV is a standard way to keep files on a server you choose. Keyvault uploads only the encrypted vault. Prefer https. Use http only if you accept that the network can see the sealed file in transit.'**
+  String get cloudSyncHelpWebdavBody;
+
+  /// No description provided for @cloudSyncHelpS3Title.
+  ///
+  /// In en, this message translates to:
+  /// **'S3-compatible storage'**
+  String get cloudSyncHelpS3Title;
+
+  /// No description provided for @cloudSyncHelpS3Body.
+  ///
+  /// In en, this message translates to:
+  /// **'This works with Cloudflare R2, Backblaze B2, MinIO, AWS S3, and Wasabi. You enter the endpoint, bucket, and keys. Keyvault signs each request on this device and uploads only the encrypted vault.'**
+  String get cloudSyncHelpS3Body;
+
+  /// No description provided for @cloudSyncHelpOauthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Account sign-in'**
+  String get cloudSyncHelpOauthTitle;
+
+  /// No description provided for @cloudSyncHelpOauthBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Drive, OneDrive, and Dropbox ask you to sign in. Keyvault uses PKCE, which keeps the sign-in secret on this device. Tokens are stored encrypted with the vault key, never in plain settings.'**
+  String get cloudSyncHelpOauthBody;
+
+  /// No description provided for @cloudSyncHelpIcloudTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'iCloud Drive'**
+  String get cloudSyncHelpIcloudTitle;
+
+  /// No description provided for @cloudSyncHelpIcloudBody.
+  ///
+  /// In en, this message translates to:
+  /// **'iCloud Drive sync works on iPhone, iPad, and Mac. On other systems Keyvault shows that status and leaves the button idle. Nothing is uploaded from this device.'**
+  String get cloudSyncHelpIcloudBody;
+
+  /// No description provided for @cloudSyncHelpFolderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local folder'**
+  String get cloudSyncHelpFolderTitle;
+
+  /// No description provided for @cloudSyncHelpFolderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A folder on this device, a card, or a folder another app already syncs. Keyvault writes the same encrypted vault and uses the same merge rules as the cloud targets.'**
+  String get cloudSyncHelpFolderBody;
+
+  /// No description provided for @cloudProviderGdrive.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Drive'**
+  String get cloudProviderGdrive;
+
+  /// No description provided for @cloudProviderOnedrive.
+  ///
+  /// In en, this message translates to:
+  /// **'OneDrive'**
+  String get cloudProviderOnedrive;
+
+  /// No description provided for @cloudProviderDropbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Dropbox'**
+  String get cloudProviderDropbox;
+
+  /// No description provided for @cloudProviderIcloud.
+  ///
+  /// In en, this message translates to:
+  /// **'iCloud Drive'**
+  String get cloudProviderIcloud;
+
+  /// No description provided for @cloudProviderWebdav.
+  ///
+  /// In en, this message translates to:
+  /// **'WebDAV'**
+  String get cloudProviderWebdav;
+
+  /// No description provided for @cloudProviderS3.
+  ///
+  /// In en, this message translates to:
+  /// **'S3-compatible'**
+  String get cloudProviderS3;
+
+  /// No description provided for @cloudProviderFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Folder'**
+  String get cloudProviderFolder;
+
+  /// No description provided for @cloudStatusConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get cloudStatusConnected;
+
+  /// No description provided for @cloudStatusSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced'**
+  String get cloudStatusSynced;
+
+  /// No description provided for @cloudStatusOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get cloudStatusOffline;
+
+  /// No description provided for @cloudStatusConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflict'**
+  String get cloudStatusConflict;
+
+  /// No description provided for @cloudStatusNotConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Not configured'**
+  String get cloudStatusNotConfigured;
+
+  /// No description provided for @cloudAppleOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'iOS and macOS only'**
+  String get cloudAppleOnly;
+
+  /// No description provided for @cloudChooseProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a sync target'**
+  String get cloudChooseProvider;
+
+  /// No description provided for @cloudSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get cloudSetup;
+
+  /// No description provided for @cloudDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get cloudDisconnect;
+
+  /// No description provided for @cloudTestConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Test connection'**
+  String get cloudTestConnection;
+
+  /// No description provided for @cloudServerUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Server URL'**
+  String get cloudServerUrl;
+
+  /// No description provided for @cloudUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get cloudUsername;
+
+  /// No description provided for @cloudPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get cloudPassword;
+
+  /// No description provided for @cloudRemoteFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote folder'**
+  String get cloudRemoteFolder;
+
+  /// No description provided for @cloudHttpWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This address uses http. The sealed vault can be seen on the network. Continue only if you trust that network.'**
+  String get cloudHttpWarning;
+
+  /// No description provided for @cloudAllowHttp.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow http for this server'**
+  String get cloudAllowHttp;
+
+  /// No description provided for @cloudEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint URL'**
+  String get cloudEndpoint;
+
+  /// No description provided for @cloudRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'Region'**
+  String get cloudRegion;
+
+  /// No description provided for @cloudBucket.
+  ///
+  /// In en, this message translates to:
+  /// **'Bucket'**
+  String get cloudBucket;
+
+  /// No description provided for @cloudPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Path prefix'**
+  String get cloudPrefix;
+
+  /// No description provided for @cloudAccessKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Access key'**
+  String get cloudAccessKey;
+
+  /// No description provided for @cloudSecretKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret key'**
+  String get cloudSecretKey;
+
+  /// No description provided for @cloudClientId.
+  ///
+  /// In en, this message translates to:
+  /// **'Client ID'**
+  String get cloudClientId;
+
+  /// No description provided for @cloudRedirectUri.
+  ///
+  /// In en, this message translates to:
+  /// **'Redirect URI'**
+  String get cloudRedirectUri;
+
+  /// No description provided for @cloudAuthCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorization code'**
+  String get cloudAuthCode;
+
+  /// No description provided for @cloudOpenSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Create sign-in link'**
+  String get cloudOpenSignIn;
+
+  /// No description provided for @cloudFinishSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish sign-in'**
+  String get cloudFinishSignIn;
+
+  /// No description provided for @cloudSignInLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in link'**
+  String get cloudSignInLink;
+
+  /// No description provided for @cloudAutoSyncUnlockSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-sync on unlock and save'**
+  String get cloudAutoSyncUnlockSave;
+
+  /// No description provided for @cloudNeverSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Not synced yet'**
+  String get cloudNeverSynced;
+
+  /// No description provided for @cloudConflictBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} conflict copies were kept so nothing was lost.'**
+  String cloudConflictBanner(int count);
+
+  /// No description provided for @cloudConnectionOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection succeeded'**
+  String get cloudConnectionOk;
+
+  /// No description provided for @cloudConnectionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection failed'**
+  String get cloudConnectionFailed;
+
+  /// No description provided for @cloudBearerToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Bearer token'**
+  String get cloudBearerToken;
+
+  /// No description provided for @cloudIcloudUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'iCloud Drive is available on iPhone, iPad, and Mac.'**
+  String get cloudIcloudUnavailable;
 }
 
 class _AppLocalizationsDelegate

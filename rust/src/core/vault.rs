@@ -95,6 +95,12 @@ pub(crate) struct Item {
         with = "opt_icon_b64"
     )]
     pub(crate) custom_icon: Option<Vec<u8>>,
+    /// True when this item is the losing side of a concurrent same-item edit.
+    #[serde(default)]
+    pub(crate) conflict_copy: bool,
+    /// Original item id this conflict copy was taken from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) conflict_of: Option<String>,
 }
 
 mod opt_icon_b64 {
@@ -342,6 +348,8 @@ pub(crate) fn migrate_v1(old: VaultBodyV1) -> Result<VaultBody, Error> {
                 travel_safe: false,
                 custom_icon: None,
                 attachments: Vec::new(),
+                conflict_copy: false,
+                conflict_of: None,
             }
         })
         .collect();
@@ -412,6 +420,8 @@ impl VaultBody {
             travel_safe: draft.travel_safe,
             attachments: Vec::new(),
             custom_icon: normalize_draft_icon(draft.custom_icon)?,
+            conflict_copy: false,
+            conflict_of: None,
         });
         Ok(id)
     }
@@ -1275,41 +1285,151 @@ fn push_folded(haystack: &mut String, value: &str) {
 }
 
 fn prefer(candidate: &Item, current: &Item) -> bool {
-    if candidate.revision != current.revision {
-        return candidate.revision > current.revision;
-    }
     if candidate.modified_ms != current.modified_ms {
         return candidate.modified_ms > current.modified_ms;
+    }
+    if candidate.revision != current.revision {
+        return candidate.revision > current.revision;
     }
     canonical_greater(candidate, current)
 }
 
+fn item_payload_eq(left: &Item, right: &Item) -> bool {
+    left.deleted == right.deleted
+        && left.favorite == right.favorite
+        && left.tags == right.tags
+        && left.audit_excluded == right.audit_excluded
+        && left.category == right.category
+        && left.fields == right.fields
+        && left.expires_at == right.expires_at
+        && left.travel_safe == right.travel_safe
+        && left.attachments == right.attachments
+        && left.custom_icon == right.custom_icon
+        && left.conflict_copy == right.conflict_copy
+        && left.conflict_of == right.conflict_of
+}
+
+fn concurrent_item_edit(left: &Item, right: &Item) -> bool {
+    left.revision == right.revision && !item_payload_eq(left, right)
+}
+
+fn conflict_item_id(original_id: &str, loser: &Item) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(b"keyvault-conflict-item-v25");
+    hasher.update(original_id.as_bytes());
+    hasher.update(serde_json::to_vec(loser).unwrap_or_default());
+    let digest = hasher.finalize();
+    let mut bytes = [0u8; 16];
+    bytes.copy_from_slice(&digest[..16]);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    Uuid::from_bytes(bytes).to_string()
+}
+
+fn conflict_copy_item(loser: &Item) -> Item {
+    let mut copy = loser.clone();
+    copy.id = conflict_item_id(&loser.id, loser);
+    copy.conflict_copy = true;
+    copy.conflict_of = Some(loser.id.clone());
+    copy.deleted = false;
+    copy.revision = 1;
+    copy
+}
+
+pub(crate) fn conflict_copy_count(body: &VaultBody) -> u32 {
+    let items = body
+        .items
+        .iter()
+        .filter(|item| item.conflict_copy && !item.deleted)
+        .count() as u32;
+    let passkeys = body
+        .passkeys
+        .iter()
+        .filter(|passkey| passkey.conflict_copy && !passkey.deleted)
+        .count() as u32;
+    items.saturating_add(passkeys)
+}
+
 #[allow(dead_code)] // Called by the Phase 2 sync boundary and by tests.
 pub(crate) fn merge_bodies(local: &VaultBody, remote: &VaultBody) -> Result<VaultBody, Error> {
+    merge_bodies_with_base(local, remote, None)
+}
+
+pub(crate) fn merge_bodies_with_base(
+    local: &VaultBody,
+    remote: &VaultBody,
+    base: Option<&VaultBody>,
+) -> Result<VaultBody, Error> {
     if local.v != remote.v || local.vault_id != remote.vault_id {
         return Err(Error::VaultIdMismatch);
     }
-    let mut chosen: BTreeMap<String, Item> = BTreeMap::new();
-    for item in local.items.iter().chain(remote.items.iter()) {
-        match chosen.get(&item.id) {
-            None => {
-                chosen.insert(item.id.clone(), item.clone());
-            }
-            Some(current) if prefer(item, current) => {
-                let mut winner = item.clone();
-                if !winner.deleted {
-                    merge_item_history(&mut winner, current);
-                }
-                chosen.insert(item.id.clone(), winner);
-            }
-            Some(_) => {
-                if let Some(kept) = chosen.get_mut(&item.id) {
-                    if !kept.deleted {
-                        merge_item_history(kept, item);
-                    }
-                }
-            }
+    if let Some(base) = base {
+        if base.vault_id != local.vault_id {
+            return Err(Error::VaultIdMismatch);
         }
+    }
+    let mut chosen: BTreeMap<String, Item> = BTreeMap::new();
+    let mut conflicts: Vec<Item> = Vec::new();
+    let mut ids: Vec<String> = local
+        .items
+        .iter()
+        .chain(remote.items.iter())
+        .map(|item| item.id.clone())
+        .collect();
+    ids.sort();
+    ids.dedup();
+    for id in ids {
+        let left = local.items.iter().find(|item| item.id == id);
+        let right = remote.items.iter().find(|item| item.id == id);
+        match (left, right) {
+            (Some(item), None) | (None, Some(item)) => {
+                chosen.insert(id, item.clone());
+            }
+            (Some(local_item), Some(remote_item)) => {
+                if item_payload_eq(local_item, remote_item) {
+                    let winner = if prefer(local_item, remote_item) {
+                        local_item.clone()
+                    } else {
+                        remote_item.clone()
+                    };
+                    chosen.insert(id, winner);
+                    continue;
+                }
+                let three_way = base.and_then(|body| {
+                    let ancestor = body.items.iter().find(|item| item.id == id)?;
+                    let local_changed = !item_payload_eq(local_item, ancestor);
+                    let remote_changed = !item_payload_eq(remote_item, ancestor);
+                    Some((local_changed, remote_changed))
+                });
+                let concurrent = match three_way {
+                    Some((true, true)) => true,
+                    Some(_) => false,
+                    None => {
+                        concurrent_item_edit(local_item, remote_item)
+                            || (local_item.deleted != remote_item.deleted
+                                && local_item.revision == remote_item.revision)
+                    }
+                };
+                let (winner, loser) = if prefer(local_item, remote_item) {
+                    (local_item, remote_item)
+                } else {
+                    (remote_item, local_item)
+                };
+                let mut kept = winner.clone();
+                if !kept.deleted {
+                    merge_item_history(&mut kept, loser);
+                }
+                chosen.insert(id, kept);
+                if concurrent && !loser.deleted {
+                    conflicts.push(conflict_copy_item(loser));
+                }
+            }
+            (None, None) => {}
+        }
+    }
+    for copy in conflicts {
+        chosen.entry(copy.id.clone()).or_insert(copy);
     }
     Ok(VaultBody {
         v: local.v,
@@ -1484,15 +1604,64 @@ mod tests {
         local.items[0].modified_ms = 50;
         remote.items[0].modified_ms = 40;
         let merged = merge_bodies(&local, &remote).unwrap();
-        assert_eq!(field_value(&merged.items[0], "title"), "Local");
+        let live = merged
+            .items
+            .iter()
+            .find(|item| !item.conflict_copy)
+            .unwrap();
+        assert_eq!(field_value(live, "title"), "Local");
+        assert!(merged.items.iter().any(|item| item.conflict_copy));
 
         local.items[0].modified_ms = 40;
         let merged = merge_bodies(&local, &remote).unwrap();
         let again = merge_bodies(&remote, &local).unwrap();
-        assert_eq!(
-            field_value(&merged.items[0], "title"),
-            field_value(&again.items[0], "title")
+        let live_title = |body: &VaultBody| {
+            let live = body.items.iter().find(|item| !item.conflict_copy).unwrap();
+            field_value(live, "title").to_string()
+        };
+        assert_eq!(live_title(&merged), live_title(&again));
+    }
+
+    #[test]
+    fn concurrent_same_item_edit_keeps_a_conflict_copy() {
+        let mut local = VaultBody::empty("same".to_string());
+        let id = local.upsert(draft("Bank"), 10).unwrap();
+        let mut remote = local.clone();
+        local.items[0].revision = 2;
+        local.items[0].modified_ms = 20;
+        set_field(
+            &mut local.items[0].fields,
+            "password",
+            "local-secret".into(),
         );
+        remote.items[0].revision = 2;
+        remote.items[0].modified_ms = 30;
+        set_field(
+            &mut remote.items[0].fields,
+            "password",
+            "remote-secret".into(),
+        );
+        let merged = merge_bodies(&local, &remote).unwrap();
+        assert_eq!(conflict_copy_count(&merged), 1);
+        let live = merged.items.iter().find(|item| item.id == id).unwrap();
+        assert_eq!(field_value(live, "password"), "remote-secret");
+        let copy = merged.items.iter().find(|item| item.conflict_copy).unwrap();
+        assert_eq!(copy.conflict_of.as_deref(), Some(id.as_str()));
+        assert_eq!(field_value(copy, "password"), "local-secret");
+    }
+
+    #[test]
+    fn delete_tombstone_propagates_and_does_not_resurrect() {
+        let mut local = VaultBody::empty("same".to_string());
+        let id = local.upsert(draft("Bank"), 1).unwrap();
+        let mut remote = local.clone();
+        remote.delete(&id, 5).unwrap();
+        let merged = merge_bodies(&local, &remote).unwrap();
+        assert!(merged
+            .items
+            .iter()
+            .any(|item| item.id == id && item.deleted));
+        assert!(merged.list("").is_empty());
     }
 
     #[test]

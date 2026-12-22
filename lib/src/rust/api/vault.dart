@@ -874,6 +874,61 @@ void linkPasskeyToItem({
   itemId: itemId,
 );
 
+String cloudStatusJson({required BigInt sessionId}) =>
+    RustLib.instance.api.crateApiVaultCloudStatusJson(sessionId: sessionId);
+
+void cloudSaveConfigJson({required BigInt sessionId, required String json}) =>
+    RustLib.instance.api.crateApiVaultCloudSaveConfigJson(
+      sessionId: sessionId,
+      json: json,
+    );
+
+String cloudOauthStart({required BigInt sessionId, required String provider}) =>
+    RustLib.instance.api.crateApiVaultCloudOauthStart(
+      sessionId: sessionId,
+      provider: provider,
+    );
+
+Future<void> cloudOauthFinish({
+  required BigInt sessionId,
+  required String code,
+}) => RustLib.instance.api.crateApiVaultCloudOauthFinish(
+  sessionId: sessionId,
+  code: code,
+);
+
+Future<void> cloudTestConnection({required BigInt sessionId}) =>
+    RustLib.instance.api.crateApiVaultCloudTestConnection(sessionId: sessionId);
+
+Future<String> cloudSyncNow({
+  required BigInt sessionId,
+  required PlatformInt64 nowMs,
+}) => RustLib.instance.api.crateApiVaultCloudSyncNow(
+  sessionId: sessionId,
+  nowMs: nowMs,
+);
+
+void cloudDisconnect({required BigInt sessionId}) =>
+    RustLib.instance.api.crateApiVaultCloudDisconnect(sessionId: sessionId);
+
+Uint8List cloudMergeRemoteBytes({
+  required BigInt sessionId,
+  required List<int> remote,
+  required PlatformInt64 nowMs,
+}) => RustLib.instance.api.crateApiVaultCloudMergeRemoteBytes(
+  sessionId: sessionId,
+  remote: remote,
+  nowMs: nowMs,
+);
+
+Uint8List cloudReadMergedBytes({required BigInt sessionId}) => RustLib
+    .instance
+    .api
+    .crateApiVaultCloudReadMergedBytes(sessionId: sessionId);
+
+bool icloudSyncSupported() =>
+    RustLib.instance.api.crateApiVaultIcloudSyncSupported();
+
 class AppFill {
   /// `none`, `offers`, or `signer_changed`.
   final String status;

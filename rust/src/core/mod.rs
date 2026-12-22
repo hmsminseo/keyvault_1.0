@@ -2,6 +2,7 @@
 
 pub(crate) mod attachments;
 pub(crate) mod autofill;
+pub(crate) mod cloud;
 pub(crate) mod crypto;
 pub(crate) mod csv;
 pub(crate) mod ctap;

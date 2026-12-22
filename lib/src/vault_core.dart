@@ -274,6 +274,26 @@ abstract class VaultCore {
     String credentialId,
     String? itemId,
   );
+
+  String cloudStatusJson(BigInt sessionId);
+
+  void cloudSaveConfigJson(BigInt sessionId, String json);
+
+  String cloudOauthStart(BigInt sessionId, String provider);
+
+  Future<void> cloudOauthFinish(BigInt sessionId, String code);
+
+  Future<void> cloudTestConnection(BigInt sessionId);
+
+  Future<String> cloudSyncNow(BigInt sessionId, int nowMs);
+
+  void cloudDisconnect(BigInt sessionId);
+
+  Uint8List cloudMergeRemoteBytes(BigInt sessionId, Uint8List remote, int nowMs);
+
+  Uint8List cloudReadMergedBytes(BigInt sessionId);
+
+  bool icloudSyncSupported();
 }
 
 class PasskeyInfo {
@@ -1114,6 +1134,62 @@ class RustVaultCore implements VaultCore {
       itemId: itemId,
     );
   }
+
+  @override
+  String cloudStatusJson(BigInt sessionId) {
+    return rust.cloudStatusJson(sessionId: sessionId);
+  }
+
+  @override
+  void cloudSaveConfigJson(BigInt sessionId, String json) {
+    rust.cloudSaveConfigJson(sessionId: sessionId, json: json);
+  }
+
+  @override
+  String cloudOauthStart(BigInt sessionId, String provider) {
+    return rust.cloudOauthStart(sessionId: sessionId, provider: provider);
+  }
+
+  @override
+  Future<void> cloudOauthFinish(BigInt sessionId, String code) {
+    return rust.cloudOauthFinish(sessionId: sessionId, code: code);
+  }
+
+  @override
+  Future<void> cloudTestConnection(BigInt sessionId) {
+    return rust.cloudTestConnection(sessionId: sessionId);
+  }
+
+  @override
+  Future<String> cloudSyncNow(BigInt sessionId, int nowMs) {
+    return rust.cloudSyncNow(sessionId: sessionId, nowMs: nowMs);
+  }
+
+  @override
+  void cloudDisconnect(BigInt sessionId) {
+    rust.cloudDisconnect(sessionId: sessionId);
+  }
+
+  @override
+  Uint8List cloudMergeRemoteBytes(
+    BigInt sessionId,
+    Uint8List remote,
+    int nowMs,
+  ) {
+    return rust.cloudMergeRemoteBytes(
+      sessionId: sessionId,
+      remote: remote,
+      nowMs: nowMs,
+    );
+  }
+
+  @override
+  Uint8List cloudReadMergedBytes(BigInt sessionId) {
+    return rust.cloudReadMergedBytes(sessionId: sessionId);
+  }
+
+  @override
+  bool icloudSyncSupported() => rust.icloudSyncSupported();
 }
 
 String errorToken(Object error) {

@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
@@ -165,6 +167,14 @@ class VaultController {
   String? folderName;
   bool folderSyncPreview = false;
   bool restoreFolderPreview = false;
+  String cloudProvider = '';
+  String cloudStatus = 'not_configured';
+  int cloudConflictCount = 0;
+  int cloudLastSyncedMs = 0;
+  bool cloudBusy = false;
+  bool icloudSupported = false;
+  bool cloudSetupPreview = false;
+  String? cloudLastSyncedLabel;
   bool addSheetOpen = false;
   bool pendingBiometricAfterRestore = false;
   String query = '';
@@ -461,11 +471,180 @@ class VaultController {
     if (!autoSync) {
       return;
     }
+    if (cloudProvider.isNotEmpty) {
+      await syncCloudNow();
+      return;
+    }
     final uri = settings.folderUri;
     if (uri == null || uri.isEmpty) {
       return;
     }
     await syncConnectedFolder();
+  }
+
+  Future<void> refreshCloudStatus() async {
+    if (folderSyncPreview) {
+      return;
+    }
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    try {
+      icloudSupported = kIsWeb ? false : core.icloudSyncSupported();
+      final raw = jsonDecode(core.cloudStatusJson(id)) as Map<String, dynamic>;
+      cloudProvider = '${raw['provider'] ?? ''}';
+      cloudStatus = '${raw['status'] ?? 'not_configured'}';
+      cloudConflictCount = (raw['conflict_count'] as num?)?.toInt() ?? 0;
+      cloudLastSyncedMs = (raw['last_synced_ms'] as num?)?.toInt() ?? 0;
+      autoSync = raw['auto_sync'] == true || autoSync;
+      cloudLastSyncedLabel = cloudLastSyncedMs <= 0
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(
+              cloudLastSyncedMs,
+            ).toLocal().toString();
+    } catch (_) {
+      icloudSupported = false;
+    }
+  }
+
+  Future<void> saveCloudConfig(Map<String, Object?> values) async {
+    if (folderSyncPreview) {
+      cloudProvider = '${values['provider'] ?? ''}';
+      cloudStatus = 'connected';
+      _notify();
+      return;
+    }
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    core.cloudSaveConfigJson(id, jsonEncode(values));
+    await refreshCloudStatus();
+    _notify();
+  }
+
+  Future<void> setCloudAutoSync(bool value) async {
+    autoSync = value;
+    settings.autoSync = value;
+    await settings.save();
+    await saveCloudConfig({'auto_sync': value});
+  }
+
+  Future<String?> startCloudOauth(
+    String provider, {
+    required String clientId,
+    required String redirectUri,
+  }) async {
+    await saveCloudConfig({
+      'provider': provider,
+      'client_id': clientId,
+      'redirect_uri': redirectUri,
+    });
+    final id = sessionId;
+    if (id == null) {
+      return null;
+    }
+    try {
+      return core.cloudOauthStart(id, provider);
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      _notify();
+      return null;
+    }
+  }
+
+  Future<void> finishCloudOauth(String code) async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    await core.cloudOauthFinish(id, code);
+    await refreshCloudStatus();
+    _notify();
+  }
+
+  Future<bool> testCloudConnection() async {
+    if (folderSyncPreview) {
+      return true;
+    }
+    final id = sessionId;
+    if (id == null) {
+      return false;
+    }
+    try {
+      await core.cloudTestConnection(id);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> syncCloudNow() async {
+    if (folderSyncPreview) {
+      cloudStatus = 'synced';
+      _notify();
+      return;
+    }
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    if (cloudProvider.isEmpty) {
+      await syncConnectedFolder();
+      return;
+    }
+    cloudBusy = true;
+    cloudStatus = 'connected';
+    _notify();
+    try {
+      if (cloudProvider == 'folder' &&
+          settings.folderUri != null &&
+          settings.folderUri!.isNotEmpty) {
+        await _mergeFolderRemote();
+      } else {
+        final raw = await core.cloudSyncNow(id, _nowMs);
+        final parsed = jsonDecode(raw) as Map<String, dynamic>;
+        cloudConflictCount = (parsed['conflict_count'] as num?)?.toInt() ?? 0;
+        cloudStatus = '${parsed['status'] ?? 'synced'}';
+      }
+      await _reload();
+      await refreshCloudStatus();
+      errorToken = null;
+    } catch (error) {
+      cloudStatus = 'offline';
+      errorToken = errorTokenOf(error);
+    }
+    cloudBusy = false;
+    _notify();
+  }
+
+  Future<void> _mergeFolderRemote() async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    Uint8List remote = Uint8List(0);
+    final uri = settings.folderUri;
+    if (uri != null && uri.isNotEmpty && !kIsWeb && Platform.isAndroid) {
+      remote = await folder.findFolderRestore(uri) ?? Uint8List(0);
+    }
+    final merged = core.cloudMergeRemoteBytes(id, remote, _nowMs);
+    if (uri != null && uri.isNotEmpty && !kIsWeb && Platform.isAndroid) {
+      await folder.writeFolderVault(uri, merged);
+    }
+    await syncConnectedFolder();
+  }
+
+  Future<void> disconnectCloud() async {
+    final id = sessionId;
+    if (id != null && !folderSyncPreview) {
+      core.cloudDisconnect(id);
+    }
+    cloudProvider = '';
+    cloudStatus = 'not_configured';
+    cloudConflictCount = 0;
+    await stopFolderSync();
   }
 
   Future<void> stopFolderSync() async {
@@ -819,7 +998,7 @@ class VaultController {
       restoreSecureScreen();
       _unlockFeedback(sound: true);
       if (autoSync) {
-        await syncConnectedFolder();
+        await syncCloudNow();
       }
     }
   }
@@ -831,6 +1010,7 @@ class VaultController {
     _active = _now();
     await _applyTravelMode();
     await _reload();
+    await refreshCloudStatus();
     if (pendingBiometricAfterRestore && !settings.biometricAsked) {
       phase = await _nextAfterSetup();
       pendingBiometricAfterRestore = false;
@@ -2606,6 +2786,7 @@ class VaultController {
       'sync-error' ||
       'sync-conflict' ||
       'sync-restore' ||
+      'sync-setup-solid' ||
       'sharing' ||
       'autofill' ||
       'passkeys-settings' ||
@@ -2663,9 +2844,20 @@ class VaultController {
         'sync-restore' => FolderSyncStatus.connected,
         _ => FolderSyncStatus.off,
       };
+      cloudProvider = screen == 'sync' || screen == 'sync-setup-solid'
+          ? ''
+          : 'webdav';
+      cloudStatus = switch (screen) {
+        'sync-conflict' => 'conflict',
+        'sync-connected' || 'sync-setup-solid' => 'connected',
+        _ => cloudProvider.isEmpty ? 'not_configured' : 'synced',
+      };
+      cloudConflictCount = screen == 'sync-conflict' ? 1 : 0;
+      cloudSetupPreview = screen == 'sync-setup-solid';
+      icloudSupported = false;
+      autoSync = true;
       if (folderStatus != FolderSyncStatus.off) {
         folderName = 'Documents / Keyvault';
-        autoSync = true;
         settings.folderName = folderName;
         settings.autoSync = true;
       }

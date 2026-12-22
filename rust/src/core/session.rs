@@ -15,6 +15,7 @@ use zeroize::Zeroize;
 
 use super::attachments::{self, AttachmentView};
 use super::autofill::{self, FillDecision, SaveRequest};
+use super::cloud::{self, SyncConfig, UreqClient};
 use super::crypto::{KdfParams, VaultKey};
 use super::error::Error;
 use super::expiry;
@@ -1406,6 +1407,253 @@ fn same_path(left: &Path, right: &Path) -> bool {
         (Ok(left), Ok(right)) => left == right,
         _ => left == right,
     }
+}
+
+fn session_config(session: &SessionInner) -> Result<SyncConfig, Error> {
+    cloud::read_config(
+        &session.path,
+        &session.opened.key,
+        &session.opened.body.vault_id,
+    )
+}
+
+fn save_session_config(session: &SessionInner, config: &SyncConfig) -> Result<(), Error> {
+    cloud::write_config(
+        &session.path,
+        &session.opened.key,
+        &session.opened.body.vault_id,
+        config,
+    )
+}
+
+fn sealed_now(session: &mut SessionInner) -> Result<Vec<u8>, Error> {
+    format::seal_keep_payload(&mut session.opened)
+}
+
+pub(crate) fn cloud_status_json(id: u64) -> Result<String, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let config = session_config(session)?;
+    let status = if config.provider.is_empty() {
+        "not_configured"
+    } else if config.conflict_count > 0 {
+        "conflict"
+    } else if config.last_synced_ms > 0 {
+        "synced"
+    } else {
+        "connected"
+    };
+    let value = serde_json::json!({
+        "provider": config.provider,
+        "status": status,
+        "auto_sync": config.auto_sync,
+        "last_synced_ms": config.last_synced_ms,
+        "conflict_count": config.conflict_count.max(super::vault::conflict_copy_count(&session.opened.body)),
+        "icloud_supported": cloud::icloud_supported(),
+        "endpoint": config.endpoint,
+        "remote_path": config.remote_path,
+        "region": config.region,
+        "bucket": config.bucket,
+        "prefix": config.prefix,
+        "folder_path": config.folder_path,
+        "allow_http": config.allow_http,
+        "has_token": !config.secrets.access_token.is_empty() || !config.secrets.refresh_token.is_empty(),
+        "redirect_uri": config.redirect_uri,
+    });
+    serde_json::to_string(&value).map_err(|_| Error::Io)
+}
+
+pub(crate) fn cloud_save_config_json(id: u64, json: &str) -> Result<(), Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let mut incoming: serde_json::Value =
+        serde_json::from_str(json).map_err(|_| Error::InvalidInput)?;
+    let mut config = session_config(session).unwrap_or_default();
+    if let Some(provider) = incoming.get("provider").and_then(|v| v.as_str()) {
+        config.provider = provider.to_string();
+    }
+    for (key, slot) in [
+        ("endpoint", &mut config.endpoint),
+        ("remote_path", &mut config.remote_path),
+        ("region", &mut config.region),
+        ("bucket", &mut config.bucket),
+        ("prefix", &mut config.prefix),
+        ("folder_path", &mut config.folder_path),
+        ("redirect_uri", &mut config.redirect_uri),
+    ] {
+        if let Some(value) = incoming.get(key).and_then(|v| v.as_str()) {
+            *slot = value.to_string();
+        }
+    }
+    if let Some(value) = incoming.get("allow_http").and_then(|v| v.as_bool()) {
+        config.allow_http = value;
+    }
+    if let Some(value) = incoming.get("auto_sync").and_then(|v| v.as_bool()) {
+        config.auto_sync = value;
+    }
+    if config.device_id.is_empty() {
+        config.device_id = uuid::Uuid::new_v4().to_string();
+    }
+    let secrets = &mut config.secrets;
+    for (key, slot) in [
+        ("username", &mut secrets.username),
+        ("password", &mut secrets.password),
+        ("bearer", &mut secrets.bearer),
+        ("access_key", &mut secrets.access_key),
+        ("secret_key", &mut secrets.secret_key),
+        ("client_id", &mut secrets.client_id),
+        ("client_secret", &mut secrets.client_secret),
+        ("access_token", &mut secrets.access_token),
+        ("refresh_token", &mut secrets.refresh_token),
+    ] {
+        if let Some(value) = incoming.get(key).and_then(|v| v.as_str()) {
+            if !value.is_empty() {
+                *slot = value.to_string();
+            }
+        }
+    }
+    if let Some(object) = incoming.as_object_mut() {
+        for key in [
+            "password",
+            "bearer",
+            "secret_key",
+            "client_secret",
+            "access_token",
+            "refresh_token",
+        ] {
+            if let Some(value) = object.get_mut(key) {
+                *value = serde_json::Value::String(String::new());
+            }
+        }
+    }
+    save_session_config(session, &config)
+}
+
+pub(crate) fn cloud_oauth_start(id: u64, provider: &str) -> Result<String, Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let mut config = session_config(session)?;
+    config.provider = provider.to_string();
+    let (verifier, challenge) = cloud::pkce_pair()?;
+    config.secrets.pkce_verifier = verifier;
+    if config.secrets.client_id.is_empty() {
+        return Err(Error::InvalidInput);
+    }
+    let url = cloud::oauth_authorize_url(
+        provider,
+        &config.secrets.client_id,
+        &config.redirect_uri,
+        &challenge,
+    )?;
+    save_session_config(session, &config)?;
+    Ok(url)
+}
+
+pub(crate) fn cloud_oauth_finish(id: u64, code: &str) -> Result<(), Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let mut config = session_config(session)?;
+    let http = UreqClient;
+    let (access, refresh) = cloud::exchange_oauth_code(
+        &http,
+        &config.provider,
+        &config.secrets.client_id,
+        &config.redirect_uri,
+        code,
+        &config.secrets.pkce_verifier,
+    )?;
+    config.secrets.access_token = access;
+    if !refresh.is_empty() {
+        config.secrets.refresh_token = refresh;
+    }
+    config.secrets.pkce_verifier.clear();
+    save_session_config(session, &config)
+}
+
+pub(crate) fn cloud_test_connection(id: u64) -> Result<(), Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let config = session_config(session)?;
+    let http = UreqClient;
+    let mut backend = cloud::backend_for(&config, &http)?;
+    backend.test_connection()
+}
+
+pub(crate) fn cloud_disconnect(id: u64) -> Result<(), Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let path = cloud::config_path(&session.path);
+    if path.is_file() {
+        fs::remove_file(path).map_err(|_| Error::Io)?;
+    }
+    Ok(())
+}
+
+fn apply_sync_result(
+    session: &mut SessionInner,
+    merged: Vec<u8>,
+    conflicts: u32,
+    etag: String,
+    now_ms: i64,
+) -> Result<String, Error> {
+    cloud::apply_merged_session(&mut session.opened, &merged)?;
+    persist(session)?;
+    let mut config = session_config(session)?;
+    config.last_synced_ms = now_ms;
+    config.last_etag = etag;
+    config.conflict_count = conflicts;
+    save_session_config(session, &config)?;
+    let value = serde_json::json!({
+        "conflict_count": conflicts,
+        "last_synced_ms": now_ms,
+        "status": if conflicts > 0 { "conflict" } else { "synced" },
+    });
+    serde_json::to_string(&value).map_err(|_| Error::Io)
+}
+
+pub(crate) fn cloud_sync_now(id: u64, now_ms: i64) -> Result<String, Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let config = session_config(session)?;
+    if config.provider.is_empty() {
+        return Err(Error::InvalidInput);
+    }
+    let local = sealed_now(session)?;
+    let http = UreqClient;
+    let mut backend = cloud::backend_for(&config, &http)?;
+    let (merged, report) = cloud::sync_with_backend(
+        backend.as_mut(),
+        &local,
+        &session.opened.key,
+        &session.path,
+        &config.last_etag,
+    )?;
+    apply_sync_result(session, merged, report.conflict_count, report.etag, now_ms)
+}
+
+pub(crate) fn cloud_merge_remote_bytes(
+    id: u64,
+    remote: Vec<u8>,
+    now_ms: i64,
+) -> Result<Vec<u8>, Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let local = sealed_now(session)?;
+    let remote_opt = if remote.is_empty() {
+        None
+    } else {
+        Some(remote.as_slice())
+    };
+    let (merged, conflicts) =
+        cloud::merge_remote_into_local(&local, remote_opt, &session.opened.key, &session.path)?;
+    apply_sync_result(session, merged.clone(), conflicts, String::new(), now_ms)?;
+    Ok(merged)
+}
+
+pub(crate) fn cloud_read_merged_bytes(id: u64) -> Result<Vec<u8>, Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    sealed_now(session)
 }
 
 fn lockout_path(vault: &Path) -> PathBuf {

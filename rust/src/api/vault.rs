@@ -1528,3 +1528,54 @@ pub fn link_passkey_to_item(
     session::link_passkey_to_item(session_id, &credential_id, item_id.as_deref(), now_ms())
         .map_err(Error::token)
 }
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn cloud_status_json(session_id: u64) -> Result<String, String> {
+    session::cloud_status_json(session_id).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn cloud_save_config_json(session_id: u64, json: String) -> Result<(), String> {
+    session::cloud_save_config_json(session_id, &json).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn cloud_oauth_start(session_id: u64, provider: String) -> Result<String, String> {
+    session::cloud_oauth_start(session_id, &provider).map_err(Error::token)
+}
+
+pub async fn cloud_oauth_finish(session_id: u64, code: String) -> Result<(), String> {
+    session::cloud_oauth_finish(session_id, &code).map_err(Error::token)
+}
+
+pub async fn cloud_test_connection(session_id: u64) -> Result<(), String> {
+    session::cloud_test_connection(session_id).map_err(Error::token)
+}
+
+pub async fn cloud_sync_now(session_id: u64, now_ms: i64) -> Result<String, String> {
+    session::cloud_sync_now(session_id, now_ms).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn cloud_disconnect(session_id: u64) -> Result<(), String> {
+    session::cloud_disconnect(session_id).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn cloud_merge_remote_bytes(
+    session_id: u64,
+    remote: Vec<u8>,
+    now_ms: i64,
+) -> Result<Vec<u8>, String> {
+    session::cloud_merge_remote_bytes(session_id, remote, now_ms).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn cloud_read_merged_bytes(session_id: u64) -> Result<Vec<u8>, String> {
+    session::cloud_read_merged_bytes(session_id).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn icloud_sync_supported() -> bool {
+    crate::core::cloud::icloud_supported()
+}

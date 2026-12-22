@@ -6,6 +6,7 @@ import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/autofill_flow.dart';
 import 'package:keyvault/src/breach_prompt.dart';
 import 'package:keyvault/src/device_status.dart';
+import 'package:keyvault/src/cloud_sync_page.dart';
 import 'package:keyvault/src/folder_sync_page.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/kv_widgets.dart';
@@ -102,13 +103,11 @@ class SettingsMenu extends StatelessWidget {
             KvSettingsRow(
               icon: Icons.sync,
               title: l10n.settingsSync,
-              subtitle: l10n.syncBackupValue(
-                controller.folderStatus == FolderSyncStatus.off
-                    ? l10n.syncOff
-                    : l10n.synced,
-              ),
-              helpTitle: l10n.helpFolderSyncTitle,
-              helpBody: l10n.helpFolderSyncBody,
+              subtitle: controller.cloudProvider.isEmpty
+                  ? l10n.cloudStatusNotConfigured
+                  : l10n.cloudStatusSynced,
+              helpTitle: l10n.cloudSyncHelpTitle,
+              helpBody: l10n.cloudSyncHelpBody,
               onTap: () => controller.openSettings(SettingsPage.sync),
             ),
             KvSettingsRow(
@@ -239,10 +238,9 @@ class SettingsPageBody extends StatelessWidget {
       SettingsPage.general => _general(context, l10n),
       SettingsPage.security => _security(context, l10n),
       SettingsPage.autofill => _autofill(context, l10n),
-      SettingsPage.sync => FolderSyncPage(
-        controller: controller,
-        restore: controller.restoreFolderPreview,
-      ),
+      SettingsPage.sync => controller.restoreFolderPreview
+          ? FolderSyncPage(controller: controller, restore: true)
+          : CloudSyncPage(controller: controller),
       SettingsPage.advanced => _advanced(context, l10n),
       SettingsPage.about => _about(context, l10n),
       SettingsPage.sharing => SharingPage(controller: controller),

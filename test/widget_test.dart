@@ -1261,8 +1261,8 @@ void main() {
       await _savePng(tester, '$dir/autofill-light.png');
       _expectPngSize(File('$dir/autofill-light.png'), 412, 915);
 
-      await openPage('Sync & Backup');
-      expect(find.text('Google Drive sync'), findsOneWidget);
+      await openPage('Cloud Sync');
+      expect(find.text('Google Drive'), findsOneWidget);
       await _savePng(tester, '$dir/sync-dark.png');
       _expectPngSize(File('$dir/sync-dark.png'), 412, 915);
 
@@ -2091,7 +2091,7 @@ void main() {
         'Appearance',
         'Security',
         'Autofill',
-        'Sync & Backup',
+        'Cloud Sync',
         'Import from another app',
         'Advanced',
         'About',
@@ -2211,18 +2211,11 @@ void main() {
       expect(find.text('암호화된 보관함(.kdbx)'), findsOneWidget);
 
       await _pump(tester, screenshot: 'sync-off');
-      expect(
-        find.textContaining('creates a Keyvault folder inside it'),
-        findsOneWidget,
-      );
+      expect(find.text('Google Drive'), findsOneWidget);
+      expect(find.text('Local Folder'), findsOneWidget);
       await _pump(tester, screenshot: 'sync-connected');
-      expect(find.text('Documents / Keyvault'), findsOneWidget);
-      expect(
-        find.text(
-          'Files stay in the Keyvault folder inside the folder you choose.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('WebDAV'), findsWidgets);
+      expect(find.text('Sync now'), findsOneWidget);
     });
 
     testWidgets('closes an item, then its edit form, one level at a time', (
@@ -3975,6 +3968,43 @@ class _FakeCore implements VaultCore {
     _unlinkedPasskeys.remove(credentialId);
     _passkeys[index] = _passkeys[index].copyWith(linkedItemId: itemId);
   }
+
+  @override
+  String cloudStatusJson(BigInt sessionId) =>
+      '{"provider":"","status":"not_configured","auto_sync":false,"last_synced_ms":0,"conflict_count":0,"icloud_supported":false}';
+
+  @override
+  void cloudSaveConfigJson(BigInt sessionId, String json) {}
+
+  @override
+  String cloudOauthStart(BigInt sessionId, String provider) =>
+      'https://example.invalid/oauth';
+
+  @override
+  Future<void> cloudOauthFinish(BigInt sessionId, String code) async {}
+
+  @override
+  Future<void> cloudTestConnection(BigInt sessionId) async {}
+
+  @override
+  Future<String> cloudSyncNow(BigInt sessionId, int nowMs) async =>
+      '{"conflict_count":0,"last_synced_ms":0,"status":"synced"}';
+
+  @override
+  void cloudDisconnect(BigInt sessionId) {}
+
+  @override
+  Uint8List cloudMergeRemoteBytes(
+    BigInt sessionId,
+    Uint8List remote,
+    int nowMs,
+  ) => remote;
+
+  @override
+  Uint8List cloudReadMergedBytes(BigInt sessionId) => Uint8List(0);
+
+  @override
+  bool icloudSyncSupported() => false;
 }
 
 class _SavePicker extends FilePickerPlatform {

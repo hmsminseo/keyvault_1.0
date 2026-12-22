@@ -704,7 +704,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Put the current code into the field when a site asks for it.';
 
   @override
-  String get settingsSync => 'Sync & Backup';
+  String get settingsSync => 'Cloud Sync';
 
   @override
   String get driveSync => 'Google Drive sync';
@@ -2377,4 +2377,176 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get passkeyNoUnlinked => 'No unlinked passkeys';
+
+  @override
+  String get cloudSyncHelpTitle => 'Zero-knowledge sync';
+
+  @override
+  String get cloudSyncHelpBody =>
+      'Keyvault encrypts the vault on this device before anything is uploaded. The remote store only sees a sealed file and a small note with a time and a hash. It never sees titles, usernames, passwords, passkeys, or icons.';
+
+  @override
+  String get cloudSyncHelpWebdavTitle => 'WebDAV';
+
+  @override
+  String get cloudSyncHelpWebdavBody =>
+      'WebDAV is a standard way to keep files on a server you choose. Keyvault uploads only the encrypted vault. Prefer https. Use http only if you accept that the network can see the sealed file in transit.';
+
+  @override
+  String get cloudSyncHelpS3Title => 'S3-compatible storage';
+
+  @override
+  String get cloudSyncHelpS3Body =>
+      'This works with Cloudflare R2, Backblaze B2, MinIO, AWS S3, and Wasabi. You enter the endpoint, bucket, and keys. Keyvault signs each request on this device and uploads only the encrypted vault.';
+
+  @override
+  String get cloudSyncHelpOauthTitle => 'Account sign-in';
+
+  @override
+  String get cloudSyncHelpOauthBody =>
+      'Google Drive, OneDrive, and Dropbox ask you to sign in. Keyvault uses PKCE, which keeps the sign-in secret on this device. Tokens are stored encrypted with the vault key, never in plain settings.';
+
+  @override
+  String get cloudSyncHelpIcloudTitle => 'iCloud Drive';
+
+  @override
+  String get cloudSyncHelpIcloudBody =>
+      'iCloud Drive sync works on iPhone, iPad, and Mac. On other systems Keyvault shows that status and leaves the button idle. Nothing is uploaded from this device.';
+
+  @override
+  String get cloudSyncHelpFolderTitle => 'Local folder';
+
+  @override
+  String get cloudSyncHelpFolderBody =>
+      'A folder on this device, a card, or a folder another app already syncs. Keyvault writes the same encrypted vault and uses the same merge rules as the cloud targets.';
+
+  @override
+  String get cloudProviderGdrive => 'Google Drive';
+
+  @override
+  String get cloudProviderOnedrive => 'OneDrive';
+
+  @override
+  String get cloudProviderDropbox => 'Dropbox';
+
+  @override
+  String get cloudProviderIcloud => 'iCloud Drive';
+
+  @override
+  String get cloudProviderWebdav => 'WebDAV';
+
+  @override
+  String get cloudProviderS3 => 'S3-compatible';
+
+  @override
+  String get cloudProviderFolder => 'Local Folder';
+
+  @override
+  String get cloudStatusConnected => 'Connected';
+
+  @override
+  String get cloudStatusSynced => 'Synced';
+
+  @override
+  String get cloudStatusOffline => 'Offline';
+
+  @override
+  String get cloudStatusConflict => 'Conflict';
+
+  @override
+  String get cloudStatusNotConfigured => 'Not configured';
+
+  @override
+  String get cloudAppleOnly => 'iOS and macOS only';
+
+  @override
+  String get cloudChooseProvider => 'Choose a sync target';
+
+  @override
+  String get cloudSetup => 'Set up';
+
+  @override
+  String get cloudDisconnect => 'Disconnect';
+
+  @override
+  String get cloudTestConnection => 'Test connection';
+
+  @override
+  String get cloudServerUrl => 'Server URL';
+
+  @override
+  String get cloudUsername => 'Username';
+
+  @override
+  String get cloudPassword => 'Password';
+
+  @override
+  String get cloudRemoteFolder => 'Remote folder';
+
+  @override
+  String get cloudHttpWarning =>
+      'This address uses http. The sealed vault can be seen on the network. Continue only if you trust that network.';
+
+  @override
+  String get cloudAllowHttp => 'Allow http for this server';
+
+  @override
+  String get cloudEndpoint => 'Endpoint URL';
+
+  @override
+  String get cloudRegion => 'Region';
+
+  @override
+  String get cloudBucket => 'Bucket';
+
+  @override
+  String get cloudPrefix => 'Path prefix';
+
+  @override
+  String get cloudAccessKey => 'Access key';
+
+  @override
+  String get cloudSecretKey => 'Secret key';
+
+  @override
+  String get cloudClientId => 'Client ID';
+
+  @override
+  String get cloudRedirectUri => 'Redirect URI';
+
+  @override
+  String get cloudAuthCode => 'Authorization code';
+
+  @override
+  String get cloudOpenSignIn => 'Create sign-in link';
+
+  @override
+  String get cloudFinishSignIn => 'Finish sign-in';
+
+  @override
+  String get cloudSignInLink => 'Sign-in link';
+
+  @override
+  String get cloudAutoSyncUnlockSave => 'Auto-sync on unlock and save';
+
+  @override
+  String get cloudNeverSynced => 'Not synced yet';
+
+  @override
+  String cloudConflictBanner(int count) {
+    return '$count conflict copies were kept so nothing was lost.';
+  }
+
+  @override
+  String get cloudConnectionOk => 'Connection succeeded';
+
+  @override
+  String get cloudConnectionFailed => 'Connection failed';
+
+  @override
+  String get cloudBearerToken => 'Bearer token';
+
+  @override
+  String get cloudIcloudUnavailable =>
+      'iCloud Drive is available on iPhone, iPad, and Mac.';
 }

@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-    <!-- Only the optional Have I Been Pwned check uses the network. -->
+    <!-- Have I Been Pwned and user-configured zero-knowledge sync. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Asked only when the user opens the QR scanner. -->
     <uses-permission android:name="android.permission.CAMERA" />
