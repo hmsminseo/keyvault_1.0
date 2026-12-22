@@ -609,7 +609,7 @@ class _PasskeySettingsCardState extends State<PasskeySettingsCard>
               if (host == PasskeyHost.android)
                 FilledButton.tonal(
                   key: const Key('open-passkey-settings'),
-                  onPressed: _status.supported ? _openSettings : null,
+                  onPressed: _openSettings,
                   child: Text(l10n.passkeysOpenSettings),
                 ),
             ],

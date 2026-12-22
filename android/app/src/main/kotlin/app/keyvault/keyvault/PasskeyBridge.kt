@@ -1,9 +1,9 @@
 package app.keyvault.keyvault
 
 import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -52,15 +52,18 @@ internal object PasskeyStatus {
     fun supported(): Boolean = Build.VERSION.SDK_INT >= 34
 
     fun enabled(context: Context): Boolean {
-        if (!supported()) {
-            return false
-        }
-        val raw = Settings.Secure.getString(
-            context.contentResolver,
-            "credential_service",
-        ) ?: return false
-        return raw.split(':', ',').any { token ->
-            token.contains(context.packageName)
+        return try {
+            if (Build.VERSION.SDK_INT < 34) {
+                return false
+            }
+            val manager = context.getSystemService(
+                android.credentials.CredentialManager::class.java,
+            ) ?: return false
+            manager.isEnabledCredentialProviderService(
+                ComponentName(context, KeyvaultCredentialProviderService::class.java),
+            )
+        } catch (_: Throwable) {
+            false
         }
     }
 
@@ -88,10 +91,8 @@ internal object PasskeyStatus {
             try {
                 context.startActivity(intent)
                 return true
-            } catch (_: ActivityNotFoundException) {
-                // Try the next settings screen.
-            } catch (_: SecurityException) {
-                // Some OEM builds refuse a settings action; keep falling back.
+            } catch (_: Throwable) {
+                // OEM quirks must not abort the fallback chain.
             }
         }
         return false

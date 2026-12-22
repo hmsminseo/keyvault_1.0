@@ -65,6 +65,39 @@ void main() {
     expect(opened, 1);
   });
 
+  testWidgets('android passkey settings button stays enabled if status fails', (
+    tester,
+  ) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      passkeyChannel,
+      (call) async {
+        if (call.method == 'status') {
+          throw PlatformException(code: 'security');
+        }
+        if (call.method == 'openSettings') {
+          return null;
+        }
+        return null;
+      },
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        passkeyChannel,
+        null,
+      );
+    });
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'passkeys-settings',
+      light: false,
+    );
+    final button = tester.widget<FilledButton>(
+      find.byKey(const Key('open-passkey-settings')),
+    );
+    expect(button.onPressed, isNotNull);
+    expect(find.text('Needs Android 14'), findsNothing);
+  });
+
   testWidgets('passkeys settings button reports a failed open', (tester) async {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       passkeyChannel,

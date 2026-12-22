@@ -38,12 +38,21 @@ Future<PasskeyProviderStatus> readPasskeyProviderStatus() async {
       enabled: raw?['enabled'] == true,
     );
   } on MissingPluginException {
-    return const PasskeyProviderStatus(supported: false, enabled: false);
+    return _androidStatusFallback();
   } on PlatformException {
-    return const PasskeyProviderStatus(supported: false, enabled: false);
+    return _androidStatusFallback();
   } on UnsupportedError {
-    return const PasskeyProviderStatus(supported: false, enabled: false);
+    return _androidStatusFallback();
   }
+}
+
+PasskeyProviderStatus _androidStatusFallback() {
+  // A failed status read must not mark Android 14+ as unsupported.
+  // The Open button stays available either way.
+  return PasskeyProviderStatus(
+    supported: passkeyHost() == PasskeyHost.android,
+    enabled: false,
+  );
 }
 
 Future<bool> openPasskeyProviderSettings() async {

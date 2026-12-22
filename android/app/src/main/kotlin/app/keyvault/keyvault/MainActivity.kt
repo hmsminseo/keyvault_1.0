@@ -187,12 +187,24 @@ class MainActivity : FlutterFragmentActivity() {
             PasskeyBridge.CHANNEL,
         ).setMethodCallHandler { call, result ->
             when (call.method) {
-                "status" -> result.success(
-                    mapOf(
-                        "supported" to PasskeyStatus.supported(),
-                        "enabled" to PasskeyStatus.enabled(this),
-                    ),
-                )
+                "status" -> {
+                    val supported = try {
+                        PasskeyStatus.supported()
+                    } catch (_: Throwable) {
+                        android.os.Build.VERSION.SDK_INT >= 34
+                    }
+                    val enabled = try {
+                        PasskeyStatus.enabled(this)
+                    } catch (_: Throwable) {
+                        false
+                    }
+                    result.success(
+                        mapOf(
+                            "supported" to supported,
+                            "enabled" to enabled,
+                        ),
+                    )
+                }
                 "openSettings" -> {
                     if (PasskeyStatus.open(this)) {
                         result.success(null)
