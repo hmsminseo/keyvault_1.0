@@ -2611,4 +2611,79 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudAdvancedSelfHosted => 'Advanced (Self-hosted)';
+
+  @override
+  String get desktopSettingsTitle => 'Desktop';
+
+  @override
+  String get desktopSettingsSubtitle =>
+      'Window, idle lock, clipboard, and tray';
+
+  @override
+  String get desktopSettingsHelpTitle => 'Desktop';
+
+  @override
+  String get desktopSettingsHelpBody =>
+      'These options apply to the Windows, macOS, and Linux app. Auto-lock still uses the idle timer in Security. Clipboard auto-clear still uses the timer in Security. Close-to-tray hides the window when a system tray is available. On a headless Linux session the window simply closes.';
+
+  @override
+  String get desktopAutoLockHelp =>
+      'Uses the Auto-lock timer from Security. The vault locks after that idle time.';
+
+  @override
+  String get desktopClipboardHelp =>
+      'Uses the clipboard clear timer from Security. A copied password is removed after that time.';
+
+  @override
+  String get desktopCloseToTray => 'Close to tray';
+
+  @override
+  String get desktopCloseToTrayHelp =>
+      'Keep Keyvault running in the tray when you close the window. If this computer has no tray, closing the window quits.';
+
+  @override
+  String get browserExtensionTitle => 'Browser Extension';
+
+  @override
+  String get browserExtensionSubtitle =>
+      'Fill logins from this unlocked desktop vault';
+
+  @override
+  String get browserExtensionHelpTitle => 'Browser Extension';
+
+  @override
+  String get browserExtensionHelpBody =>
+      'The extension never stores your master password or vault. It asks the unlocked Keyvault desktop app for matching logins. If the vault is locked, the extension shows Locked and receives no secrets. Install browser integration writes the native messaging files for Chrome, Chromium, Edge, Brave, and Firefox. Then add the Keyvault extension in the browser.';
+
+  @override
+  String get browserExtensionConnected => 'Connected';
+
+  @override
+  String get browserExtensionLocked => 'Locked';
+
+  @override
+  String get browserExtensionInstalled =>
+      'Browser integration is installed for this user.';
+
+  @override
+  String get browserExtensionNotInstalled =>
+      'Browser integration is not installed yet.';
+
+  @override
+  String get browserExtensionPairing => 'Allow browser pairing';
+
+  @override
+  String get browserExtensionPairingHelp =>
+      'When this is off, the extension is treated as locked and receives no secrets.';
+
+  @override
+  String get browserExtensionInstall => 'Install browser integration';
+
+  @override
+  String get browserExtensionInstallDone =>
+      'Native messaging manifests were written for this user.';
+
+  @override
+  String get browserExtensionInstallMissingHost =>
+      'The keyvault-nmh helper was not found next to the app.';
 }

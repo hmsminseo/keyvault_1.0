@@ -6,6 +6,8 @@ import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/adaptive_layout.dart';
 import 'package:keyvault/src/biometric_store.dart';
 import 'package:keyvault/src/cover_screen.dart';
+import 'package:keyvault/src/desktop_host.dart';
+import 'package:keyvault/src/desktop_shortcuts.dart';
 import 'package:keyvault/src/device_status.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/screens.dart';
@@ -82,6 +84,8 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
       }
     });
     SecureWindow.setSecure(!widget.settings.allowScreenshots);
+    configureDesktopWindow();
+    setCloseToTrayNative(widget.settings.closeToTray);
     _controller.start(screenshot: widget.screenshot).then((_) {
       final staged = widget.stagedRestore;
       if (!mounted || staged == null) {
@@ -215,7 +219,10 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
             ),
           );
         },
-        home: glass ? GlassBackdrop(child: home) : home,
+        home: DesktopShortcuts(
+          controller: _controller,
+          child: glass ? GlassBackdrop(child: home) : home,
+        ),
       ),
     );
   }
@@ -310,8 +317,9 @@ class _VaultShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final phone = spec.usesPhoneBar;
-    final split = spec.isDualPane || spec.isTriPane;
+    final desktopShell = isDesktopOs && spec.size.width >= kDesktopMinWidth;
+    final phone = spec.usesPhoneBar && !desktopShell;
+    final split = spec.isDualPane || spec.isTriPane || desktopShell;
     final showPhoneBar = phone && !controller.canBack;
     final duration = MediaQuery.disableAnimationsOf(context)
         ? kReducedMotion
@@ -363,7 +371,11 @@ class _VaultShell extends StatelessWidget {
                     desktop: false,
                     hideSearch: spec.isLargeSlab,
                   )
-                : _PaneRow(controller: controller, spec: spec),
+                : _PaneRow(
+                    controller: controller,
+                    spec: spec,
+                    desktopShell: desktopShell,
+                  ),
           ),
         ),
       ),
@@ -454,14 +466,19 @@ class _SlimRail extends StatelessWidget {
 }
 
 class _PaneRow extends StatelessWidget {
-  const _PaneRow({required this.controller, required this.spec});
+  const _PaneRow({
+    required this.controller,
+    required this.spec,
+    this.desktopShell = false,
+  });
 
   final VaultController controller;
   final AdaptiveSpec spec;
+  final bool desktopShell;
 
   @override
   Widget build(BuildContext context) {
-    if (spec.isTriPane) {
+    if (spec.isTriPane || desktopShell) {
       final folds = spec.verticalFolds;
       final leftGutter = hingeGutter(
         folds.isEmpty ? null : folds.first,

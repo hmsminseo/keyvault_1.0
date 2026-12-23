@@ -1564,7 +1564,8 @@ mod tests {
             "auto_sync":true,
             "last_synced_ms":1700000000000
         }"#;
-        let sealed_folder = aead_seal(&key, &nonce, folder, opened.body.vault_id.as_bytes()).unwrap();
+        let sealed_folder =
+            aead_seal(&key, &nonce, folder, opened.body.vault_id.as_bytes()).unwrap();
         let mut sealed = Vec::new();
         sealed.extend_from_slice(CONFIG_MAGIC);
         sealed.extend_from_slice(&nonce);
@@ -1794,9 +1795,7 @@ mod tests {
             "redirect_uri=com.googleusercontent.apps.753233265007-avjbrdepmoanrcfiv85h47naev2c2c1v%3A%2Foauth2redirect"
         ));
         assert!(google.contains("code_challenge_method=S256"));
-        assert!(google.contains(
-            "scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.appdata"
-        ));
+        assert!(google.contains("scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.appdata"));
         assert!(google.contains("access_type=offline"));
         assert!(google.contains("prompt=consent"));
         assert!(!google.contains(":/oauth2redirect") || google.contains("%3A%2Foauth2redirect"));
@@ -1815,9 +1814,7 @@ mod tests {
         assert!(dropbox.starts_with("https://www.dropbox.com/oauth2/authorize?"));
         assert!(dropbox.contains("response_type=code"));
         assert!(dropbox.contains("client_id=l68dou7uv210geg"));
-        assert!(dropbox.contains(
-            "redirect_uri=app.keyvault.keyvault%3A%2F%2Foauth%2Fcallback"
-        ));
+        assert!(dropbox.contains("redirect_uri=app.keyvault.keyvault%3A%2F%2Foauth%2Fcallback"));
         assert!(!dropbox.contains("oauth%2Fcallback%2F"));
         assert!(dropbox.contains("token_access_type=offline"));
         assert!(dropbox.contains("code_challenge_method=S256"));
@@ -1872,9 +1869,9 @@ mod tests {
         )
         .unwrap();
         let dropbox_body = String::from_utf8(dropbox_http.body.borrow().clone()).unwrap();
-        assert!(dropbox_body.contains(
-            "redirect_uri=app.keyvault.keyvault%3A%2F%2Foauth%2Fcallback"
-        ));
+        assert!(
+            dropbox_body.contains("redirect_uri=app.keyvault.keyvault%3A%2F%2Foauth%2Fcallback")
+        );
         assert!(!dropbox_body.contains("oauth%2Fcallback%2F"));
     }
 

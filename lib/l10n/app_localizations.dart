@@ -4858,6 +4858,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Advanced (Self-hosted)'**
   String get cloudAdvancedSelfHosted;
+
+  /// No description provided for @desktopSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Desktop'**
+  String get desktopSettingsTitle;
+
+  /// No description provided for @desktopSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Window, idle lock, clipboard, and tray'**
+  String get desktopSettingsSubtitle;
+
+  /// No description provided for @desktopSettingsHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Desktop'**
+  String get desktopSettingsHelpTitle;
+
+  /// No description provided for @desktopSettingsHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'These options apply to the Windows, macOS, and Linux app. Auto-lock still uses the idle timer in Security. Clipboard auto-clear still uses the timer in Security. Close-to-tray hides the window when a system tray is available. On a headless Linux session the window simply closes.'**
+  String get desktopSettingsHelpBody;
+
+  /// No description provided for @desktopAutoLockHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses the Auto-lock timer from Security. The vault locks after that idle time.'**
+  String get desktopAutoLockHelp;
+
+  /// No description provided for @desktopClipboardHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses the clipboard clear timer from Security. A copied password is removed after that time.'**
+  String get desktopClipboardHelp;
+
+  /// No description provided for @desktopCloseToTray.
+  ///
+  /// In en, this message translates to:
+  /// **'Close to tray'**
+  String get desktopCloseToTray;
+
+  /// No description provided for @desktopCloseToTrayHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Keyvault running in the tray when you close the window. If this computer has no tray, closing the window quits.'**
+  String get desktopCloseToTrayHelp;
+
+  /// No description provided for @browserExtensionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser Extension'**
+  String get browserExtensionTitle;
+
+  /// No description provided for @browserExtensionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill logins from this unlocked desktop vault'**
+  String get browserExtensionSubtitle;
+
+  /// No description provided for @browserExtensionHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser Extension'**
+  String get browserExtensionHelpTitle;
+
+  /// No description provided for @browserExtensionHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The extension never stores your master password or vault. It asks the unlocked Keyvault desktop app for matching logins. If the vault is locked, the extension shows Locked and receives no secrets. Install browser integration writes the native messaging files for Chrome, Chromium, Edge, Brave, and Firefox. Then add the Keyvault extension in the browser.'**
+  String get browserExtensionHelpBody;
+
+  /// No description provided for @browserExtensionConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get browserExtensionConnected;
+
+  /// No description provided for @browserExtensionLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get browserExtensionLocked;
+
+  /// No description provided for @browserExtensionInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser integration is installed for this user.'**
+  String get browserExtensionInstalled;
+
+  /// No description provided for @browserExtensionNotInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser integration is not installed yet.'**
+  String get browserExtensionNotInstalled;
+
+  /// No description provided for @browserExtensionPairing.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow browser pairing'**
+  String get browserExtensionPairing;
+
+  /// No description provided for @browserExtensionPairingHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'When this is off, the extension is treated as locked and receives no secrets.'**
+  String get browserExtensionPairingHelp;
+
+  /// No description provided for @browserExtensionInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install browser integration'**
+  String get browserExtensionInstall;
+
+  /// No description provided for @browserExtensionInstallDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Native messaging manifests were written for this user.'**
+  String get browserExtensionInstallDone;
+
+  /// No description provided for @browserExtensionInstallMissingHost.
+  ///
+  /// In en, this message translates to:
+  /// **'The keyvault-nmh helper was not found next to the app.'**
+  String get browserExtensionInstallMissingHost;
 }
 
 class _AppLocalizationsDelegate

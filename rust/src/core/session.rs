@@ -177,6 +177,7 @@ pub(crate) fn unlock_with_vault_key(path: &Path, key: VaultKey) -> Result<u64, E
 
 pub(crate) fn lock_session(id: u64) {
     sessions().remove(&id);
+    crate::desktop_bridge::on_session_locked();
 }
 
 /// Checks the master password against the vault file without opening another
@@ -1111,7 +1112,7 @@ pub(crate) fn breached_item_titles(id: u64) -> Result<Vec<String>, Error> {
     Ok(titles)
 }
 
-fn create_with_kdf(
+pub(crate) fn create_with_kdf(
     path: &Path,
     password: SecretString,
     kdf: KdfParams,
@@ -1137,6 +1138,7 @@ fn insert(path: &Path, opened: OpenedVault) -> u64 {
             hardware_secrets: Vec::new(),
         },
     );
+    crate::desktop_bridge::on_session_opened();
     id
 }
 
@@ -1956,7 +1958,10 @@ mod tests {
             status["folder_path"],
             "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FKeyVault"
         );
-        assert_eq!(status["account_label"], "Internal storage/Documents/KeyVault");
+        assert_eq!(
+            status["account_label"],
+            "Internal storage/Documents/KeyVault"
+        );
         lock_session(opened);
     }
 

@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Keyvault",
+  "version": "26.0.0",
+  "description": "Fill logins from the unlocked Keyvault desktop app.",
+  "action": { "default_popup": "popup.html", "default_title": "Keyvault" },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["nativeMessaging", "activeTab", "clipboardWrite"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'none'"
+  }
+}

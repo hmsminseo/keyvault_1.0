@@ -10,6 +10,8 @@ import 'package:keyvault/src/biometric_store.dart';
 import 'package:keyvault/src/cover_screen.dart';
 import 'package:keyvault/src/cloud_file_sync.dart' as cloudfile;
 import 'package:keyvault/src/cloud_oauth.dart' as oauth;
+import 'package:keyvault/src/desktop_host.dart';
+import 'package:keyvault/src/desktop_oauth.dart';
 import 'package:keyvault/src/folder_sync.dart' as folder;
 import 'package:keyvault/src/hardware_channel.dart';
 import 'package:keyvault/src/passkey_channel.dart';
@@ -45,6 +47,8 @@ enum SettingsPage {
   about,
   sharing,
   importPasswords,
+  desktop,
+  browserExtension,
 }
 
 enum ImportPane { sources, unlock, preview, done }
@@ -90,6 +94,7 @@ class VaultController {
 
   final List<void Function()> _listeners = [];
   final ScrollController listScroll = ScrollController();
+  final FocusNode searchFocus = FocusNode();
   VaultPhase phase = VaultPhase.loading;
   VaultSection section = VaultSection.items;
   SettingsPage? settingsPage;
@@ -731,6 +736,10 @@ class VaultController {
       return;
     }
     final clientId = oauth.cloudClientIdFor(provider);
+    if (isDesktopOs) {
+      await _startDesktopLoopbackOauth(provider, clientId);
+      return;
+    }
     final redirectUri = oauth.cloudRedirectUriFor(provider);
     final url = await startCloudOauth(
       provider,
@@ -744,6 +753,36 @@ class VaultController {
       finishCloudOauthFromCallback(callback);
     });
     await launchOauth(url);
+  }
+
+  Future<void> _startDesktopLoopbackOauth(
+    String provider,
+    String clientId,
+  ) async {
+    LoopbackOauthSession? loopback;
+    try {
+      loopback = await bindLoopbackOauth();
+      final url = await startCloudOauth(
+        provider,
+        clientId: clientId,
+        redirectUri: loopback.redirectUri,
+      );
+      if (url == null || url.isEmpty) {
+        await loopback.close();
+        return;
+      }
+      await launchDesktopBrowser(url);
+      final code = await waitForLoopbackCode(loopback);
+      loopback = null;
+      if (code == null || code.isEmpty) {
+        return;
+      }
+      await finishCloudOauth(code);
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      _notify();
+      await loopback?.close();
+    }
   }
 
   Future<void> launchOauth(String url) => oauth.launchCloudOauth(url);
@@ -1013,6 +1052,7 @@ class VaultController {
 
   void dispose() {
     _idle?.cancel();
+    searchFocus.dispose();
     _totpCopyTimer?.cancel();
     _clipboardClearTimer?.cancel();
     _graceTimer?.cancel();
@@ -1029,6 +1069,14 @@ class VaultController {
   }
 
   void _checkIdle() {
+    if (isDesktopOs && sessionId != null && phase == VaultPhase.ready) {
+      try {
+        core.listItems(sessionId!, query: '');
+      } catch (_) {
+        lock();
+        return;
+      }
+    }
     if (!autoLock || sessionId == null || phase != VaultPhase.ready) {
       return;
     }
@@ -1284,6 +1332,10 @@ class VaultController {
     biometricNeedsPassword = false;
     errorToken = null;
     _active = _now();
+    writeDesktopPrefsSync(
+      autoCopyTotp: settings.autoCopyTotp,
+      pairingEnabled: settings.browserPairing,
+    );
     await _applyTravelMode();
     await _reload();
     await refreshCloudStatus();
@@ -1545,6 +1597,77 @@ class VaultController {
     _notify();
   }
 
+  void focusSearch() {
+    if (phase != VaultPhase.ready) {
+      return;
+    }
+    showSection(VaultSection.items);
+    searchFocus.requestFocus();
+  }
+
+  void shortcutNewItem() {
+    if (phase != VaultPhase.ready) {
+      return;
+    }
+    beginAdd();
+  }
+
+  void shortcutLock() {
+    if (phase == VaultPhase.ready) {
+      lock();
+    }
+  }
+
+  Future<void> shortcutCopyPassword() async {
+    final id = openItemId ?? (items.isEmpty ? null : items.first.id);
+    if (id == null) {
+      return;
+    }
+    final secret = readSecret(id, 'password');
+    if (secret == null || secret.isEmpty) {
+      return;
+    }
+    await copy(secret, kind: CopyKind.password, itemId: id);
+  }
+
+  Future<void> shortcutCopyPasswordIfNoSelection() async {
+    final focus = FocusManager.instance.primaryFocus;
+    final editable = focus?.context
+        ?.findAncestorStateOfType<EditableTextState>();
+    if (editable != null && !editable.textEditingValue.selection.isCollapsed) {
+      return;
+    }
+    await shortcutCopyPassword();
+  }
+
+  void shortcutEscape() {
+    if (searchFocus.hasFocus) {
+      searchFocus.unfocus();
+      if (query.isNotEmpty) {
+        setQuery('');
+      }
+      return;
+    }
+    handleBack();
+  }
+
+  Future<void> setBrowserPairing(bool value) async {
+    settings.browserPairing = value;
+    await settings.save();
+    writeDesktopPrefsSync(
+      autoCopyTotp: settings.autoCopyTotp,
+      pairingEnabled: value,
+    );
+    _notify();
+  }
+
+  Future<void> setCloseToTray(bool value) async {
+    settings.closeToTray = value;
+    await settings.save();
+    await setCloseToTrayNative(value);
+    _notify();
+  }
+
   void _applyQuery() {
     final id = sessionId;
     final needle = query.trim();
@@ -1600,6 +1723,10 @@ class VaultController {
   Future<void> setAutoCopyTotp(bool value) async {
     settings.autoCopyTotp = value;
     await settings.save();
+    writeDesktopPrefsSync(
+      autoCopyTotp: value,
+      pairingEnabled: settings.browserPairing,
+    );
     _notify();
   }
 
@@ -3141,7 +3268,9 @@ class VaultController {
       'import-sources' ||
       'import-unlock' ||
       'import-preview' ||
-      'import-done' => VaultSection.settings,
+      'import-done' ||
+      'desktop' ||
+      'browser-extension' => VaultSection.settings,
       'fold-cover-2fa' || 'travel-banner' => VaultSection.items,
       _ => VaultSection.items,
     };
@@ -3172,6 +3301,12 @@ class VaultController {
     }
     if (screen == 'autofill' || screen == 'passkeys-settings') {
       settingsPage = SettingsPage.autofill;
+    }
+    if (screen == 'desktop') {
+      settingsPage = SettingsPage.desktop;
+    }
+    if (screen == 'browser-extension') {
+      settingsPage = SettingsPage.browserExtension;
     }
     if (screen == 'passkeys') {
       chipCategory = 'passkey';

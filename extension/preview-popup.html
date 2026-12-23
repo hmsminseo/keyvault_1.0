@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+    <title>Keyvault</title>
+    <style>
+      .totp { --ring: 220; }
+    </style>
+  </head>
+  <body>
+    <header><strong>Keyvault</strong></header>
+    <main id="app">
+      <input id="search" type="search" value="" placeholder="Search logins" />
+      <section id="list">
+        <article class="card">
+          <h2>Example Mail</h2>
+          <p>ada@example.com</p>
+          <div class="actions">
+            <button>Fill</button>
+            <button>Copy username</button>
+            <button>Copy password</button>
+            <button class="totp">Copy code 482193 · 18s</button>
+          </div>
+        </article>
+        <article class="card">
+          <h2>Bank</h2>
+          <p>harris</p>
+          <div class="actions">
+            <button>Fill</button>
+            <button>Copy username</button>
+            <button>Copy password</button>
+          </div>
+        </article>
+      </section>
+    </main>
+  </body>
+</html>

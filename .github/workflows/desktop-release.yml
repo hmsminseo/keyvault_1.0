@@ -1,0 +1,94 @@
+name: desktop-release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.93.1
+        with:
+          components: rustfmt, clippy
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+          cache: true
+      - name: Linux desktop packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+      - name: cargo fmt
+        run: cargo fmt --manifest-path rust/Cargo.toml --check
+      - name: cargo clippy
+        run: cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
+      - name: cargo test
+        run: cargo test --manifest-path rust/Cargo.toml
+      - name: flutter pub get
+        run: flutter pub get
+      - name: flutter analyze
+        run: flutter analyze
+      - name: flutter test
+        run: flutter test
+      - name: Build Linux
+        if: runner.os == 'Linux'
+        run: |
+          cargo build --release --manifest-path rust/Cargo.toml --bin keyvault-nmh
+          flutter build linux --release
+          cp rust/target/release/keyvault-nmh build/linux/x64/release/bundle/
+          tar -C build/linux/x64/release -czf keyvault-linux-x64.tar.gz bundle
+      - name: Build Windows
+        if: runner.os == 'Windows'
+        run: |
+          cargo build --release --manifest-path rust/Cargo.toml --bin keyvault-nmh
+          flutter build windows --release
+          copy rust\target\release\keyvault-nmh.exe build\windows\x64\runner\Release\
+          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath keyvault-windows-x64.zip
+      - name: Build macOS
+        if: runner.os == 'macOS'
+        run: |
+          cargo build --release --manifest-path rust/Cargo.toml --bin keyvault-nmh
+          flutter build macos --release
+          cp rust/target/release/keyvault-nmh "build/macos/Build/Products/Release/Keyvault.app/Contents/MacOS/"
+          ditto -c -k --keepParent "build/macos/Build/Products/Release/Keyvault.app" keyvault-macos.zip
+          hdiutil create -volname Keyvault -srcfolder "build/macos/Build/Products/Release/Keyvault.app" -ov -format UDZO keyvault-macos.dmg
+      - name: Upload desktop artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: keyvault-${{ runner.os }}
+          path: |
+            keyvault-linux-x64.tar.gz
+            keyvault-windows-x64.zip
+            keyvault-macos.zip
+            keyvault-macos.dmg
+
+  extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Extension typecheck, test, build
+        working-directory: extension
+        run: |
+          npm install
+          npm run typecheck
+          npm test
+          npm run build
+          cd dist/chrome && zip -r ../../../keyvault-extension-chrome.zip .
+          cd ../firefox && zip -r ../../../keyvault-extension-firefox.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keyvault-extension
+          path: |
+            keyvault-extension-chrome.zip
+            keyvault-extension-firefox.zip
