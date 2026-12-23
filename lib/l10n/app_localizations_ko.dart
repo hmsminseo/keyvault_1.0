@@ -2540,4 +2540,74 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get cloudAdvancedSelfHosted => '고급 (직접 호스팅)';
+
+  @override
+  String get desktopSettingsTitle => '데스크톱';
+
+  @override
+  String get desktopSettingsSubtitle => '창, 유휴 잠금, 클립보드, 트레이';
+
+  @override
+  String get desktopSettingsHelpTitle => '데스크톱';
+
+  @override
+  String get desktopSettingsHelpBody =>
+      '이 옵션은 Windows, macOS, Linux 앱에 적용됩니다. 자동 잠금은 보안의 유휴 타이머를 그대로 씁니다. 클립보드 자동 지우기도 보안의 타이머를 씁니다. 트레이로 닫기는 시스템 트레이가 있을 때 창을 숨깁니다. 헤드리스 Linux에서는 창이 그냥 닫힙니다.';
+
+  @override
+  String get desktopAutoLockHelp =>
+      '보안의 자동 잠금 타이머를 사용합니다. 그 시간 동안 입력이 없으면 보관함이 잠깁니다.';
+
+  @override
+  String get desktopClipboardHelp =>
+      '보안의 클립보드 지우기 타이머를 사용합니다. 복사한 비밀번호는 그 시간이 지나면 지워집니다.';
+
+  @override
+  String get desktopCloseToTray => '트레이로 닫기';
+
+  @override
+  String get desktopCloseToTrayHelp =>
+      '창을 닫아도 트레이에서 Keyvault를 유지합니다. 트레이가 없으면 창을 닫을 때 종료됩니다.';
+
+  @override
+  String get browserExtensionTitle => '브라우저 확장';
+
+  @override
+  String get browserExtensionSubtitle => '잠금 해제된 데스크톱 보관함에서 로그인을 채웁니다';
+
+  @override
+  String get browserExtensionHelpTitle => '브라우저 확장';
+
+  @override
+  String get browserExtensionHelpBody =>
+      '확장은 마스터 비밀번호나 보관함을 저장하지 않습니다. 잠금 해제된 Keyvault 데스크톱 앱에 맞는 로그인을 요청합니다. 보관함이 잠겨 있으면 확장 프로그램은 잠김을 보여 주고 비밀을 받지 않습니다. 브라우저 통합 설치는 Chrome, Chromium, Edge, Brave, Firefox용 네이티브 메시징 파일을 씁니다. 그다음 브라우저에 Keyvault 확장을 추가하세요.';
+
+  @override
+  String get browserExtensionConnected => '연결됨';
+
+  @override
+  String get browserExtensionLocked => '잠김';
+
+  @override
+  String get browserExtensionInstalled => '이 사용자에 브라우저 통합이 설치되어 있습니다.';
+
+  @override
+  String get browserExtensionNotInstalled => '아직 브라우저 통합이 설치되지 않았습니다.';
+
+  @override
+  String get browserExtensionPairing => '브라우저 페어링 허용';
+
+  @override
+  String get browserExtensionPairingHelp =>
+      '이 옵션이 꺼져 있으면 확장은 잠긴 것으로 처리되고 비밀을 받지 않습니다.';
+
+  @override
+  String get browserExtensionInstall => '브라우저 통합 설치';
+
+  @override
+  String get browserExtensionInstallDone => '이 사용자에 네이티브 메시징 매니페스트를 썼습니다.';
+
+  @override
+  String get browserExtensionInstallMissingHost =>
+      '앱 옆에서 keyvault-nmh 도우미를 찾지 못했습니다.';
 }

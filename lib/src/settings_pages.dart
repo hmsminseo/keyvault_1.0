@@ -6,7 +6,9 @@ import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/autofill_flow.dart';
 import 'package:keyvault/src/breach_prompt.dart';
 import 'package:keyvault/src/device_status.dart';
+import 'package:keyvault/src/browser_extension_page.dart';
 import 'package:keyvault/src/cloud_sync_page.dart';
+import 'package:keyvault/src/desktop_host.dart';
 import 'package:keyvault/src/folder_sync_page.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/kv_widgets.dart';
@@ -82,19 +84,20 @@ class SettingsMenu extends StatelessWidget {
               subtitle: l10n.securityValue(timeout),
               onTap: () => controller.openSettings(SettingsPage.security),
             ),
-            KvSettingsRow(
-              icon: Icons.password,
-              title: l10n.settingsAutofill,
-              subtitle: l10n.autofillOffHelp,
-              helpTitle: l10n.helpAutofillTitle,
-              helpBody: l10n.helpAutofillBody,
-              trailing: StatusPill(
-                label: l10n.autofillStatusOff,
-                tone: StatusTone.warn,
-                icon: Icons.warning_amber_rounded,
+            if (!isDesktopOs)
+              KvSettingsRow(
+                icon: Icons.password,
+                title: l10n.settingsAutofill,
+                subtitle: l10n.autofillOffHelp,
+                helpTitle: l10n.helpAutofillTitle,
+                helpBody: l10n.helpAutofillBody,
+                trailing: StatusPill(
+                  label: l10n.autofillStatusOff,
+                  tone: StatusTone.warn,
+                  icon: Icons.warning_amber_rounded,
+                ),
+                onTap: () => controller.openSettings(SettingsPage.autofill),
               ),
-              onTap: () => controller.openSettings(SettingsPage.autofill),
-            ),
           ],
         ),
         KvSectionLabel(l10n.sectionVault),
@@ -164,6 +167,30 @@ class SettingsMenu extends StatelessWidget {
             ),
           ],
         ),
+        if (isDesktopOs) ...[
+          KvSectionLabel(l10n.desktopSettingsTitle),
+          KvGroup(
+            children: [
+              KvSettingsRow(
+                icon: Icons.desktop_windows_outlined,
+                title: l10n.desktopSettingsTitle,
+                subtitle: l10n.desktopSettingsSubtitle,
+                helpTitle: l10n.desktopSettingsHelpTitle,
+                helpBody: l10n.desktopSettingsHelpBody,
+                onTap: () => controller.openSettings(SettingsPage.desktop),
+              ),
+              KvSettingsRow(
+                icon: Icons.extension_outlined,
+                title: l10n.browserExtensionTitle,
+                subtitle: l10n.browserExtensionSubtitle,
+                helpTitle: l10n.browserExtensionHelpTitle,
+                helpBody: l10n.browserExtensionHelpBody,
+                onTap: () =>
+                    controller.openSettings(SettingsPage.browserExtension),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -245,6 +272,10 @@ class SettingsPageBody extends StatelessWidget {
       SettingsPage.about => _about(context, l10n),
       SettingsPage.sharing => SharingPage(controller: controller),
       SettingsPage.importPasswords => const SizedBox.shrink(),
+      SettingsPage.desktop => _desktop(context, l10n),
+      SettingsPage.browserExtension => BrowserExtensionPage(
+        controller: controller,
+      ),
       null => const SizedBox.shrink(),
     };
   }
@@ -594,6 +625,44 @@ class SettingsPageBody extends StatelessWidget {
           subtitle: Text(l10n.autoCopyTotpHelp),
           value: controller.settings.autoCopyTotp,
           onChanged: controller.setAutoCopyTotp,
+        ),
+      ],
+    );
+  }
+
+  Widget _desktop(BuildContext context, AppLocalizations l10n) {
+    final settings = controller.settings;
+    return ListView(
+      padding: _pagePadding(context),
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: KvHelpButton(
+            key: const Key('setting-help-desktop'),
+            title: l10n.desktopSettingsHelpTitle,
+            body: l10n.desktopSettingsHelpBody,
+          ),
+        ),
+        KvGroup(
+          children: [
+            KvSettingsRow(
+              icon: Icons.timer_outlined,
+              title: l10n.autoLock,
+              subtitle: l10n.desktopAutoLockHelp,
+            ),
+            KvSettingsRow(
+              icon: Icons.content_paste_off_outlined,
+              title: l10n.clearClipboard,
+              subtitle: l10n.desktopClipboardHelp,
+            ),
+            SwitchListTile(
+              key: const Key('setting-close-to-tray'),
+              title: Text(l10n.desktopCloseToTray),
+              subtitle: Text(l10n.desktopCloseToTrayHelp),
+              value: settings.closeToTray,
+              onChanged: controller.setCloseToTray,
+            ),
+          ],
         ),
       ],
     );

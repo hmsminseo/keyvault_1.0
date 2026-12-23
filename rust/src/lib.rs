@@ -5,6 +5,7 @@
 
 pub mod api;
 mod core;
+pub mod desktop_bridge;
 
 #[cfg(feature = "fuzzing")]
 pub mod fuzz_entry;

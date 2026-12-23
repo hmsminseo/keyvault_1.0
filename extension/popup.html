@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'none'" />
+    <link rel="stylesheet" href="popup.css" />
+    <title>Keyvault</title>
+  </head>
+  <body>
+    <header>
+      <strong>Keyvault</strong>
+    </header>
+    <p id="locked" hidden></p>
+    <main id="app" hidden>
+      <input id="search" type="search" autocomplete="off" />
+      <p id="empty" hidden></p>
+      <section id="list"></section>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

@@ -10,6 +10,7 @@ const double kMiniCoverMaxHeight = 500;
 const double kCompactMaxWidth = 430;
 const double kDualPaneMinWidth = 600;
 const double kTriPaneMinWidth = 1060;
+const double kDesktopShellMinWidth = 840;
 const double kDualHingeGutter = 28;
 const double kTriHingeGutter = 24;
 const double kFlexHingeGutter = 28;

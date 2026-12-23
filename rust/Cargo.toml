@@ -11,6 +11,10 @@ description = "Local-first vault core for the Keyvault password manager."
 name = "rust_lib_keyvault"
 crate-type = ["cdylib", "staticlib", "rlib"]
 
+[[bin]]
+name = "keyvault-nmh"
+path = "src/bin/keyvault_nmh.rs"
+
 [dependencies]
 flutter_rust_bridge = "=2.13.0"
 argon2 = "=0.6.0"

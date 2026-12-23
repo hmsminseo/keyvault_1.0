@@ -86,6 +86,8 @@ class SettingsStore {
     this.travelMode = false,
     this.websiteIcons = false,
     this.autoCopyTotp = false,
+    this.closeToTray = false,
+    this.browserPairing = true,
   });
 
   /// In-memory settings for tests and screenshots.
@@ -113,7 +115,9 @@ class SettingsStore {
       expiryLeadDays = 30,
       travelMode = false,
       websiteIcons = false,
-      autoCopyTotp = false;
+      autoCopyTotp = false,
+      closeToTray = false,
+      browserPairing = true;
 
   /// Seconds before an idle vault locks. Zero means the next idle check.
   static const timeouts = <int>[0, 30, 60, 300, 900];
@@ -185,6 +189,12 @@ class SettingsStore {
   /// After a password copy, also copy the current one-time code.
   bool autoCopyTotp;
 
+  /// Desktop: hide the window in the tray instead of quitting, when a tray exists.
+  bool closeToTray;
+
+  /// Desktop: allow the browser extension to talk to this unlocked vault.
+  bool browserPairing;
+
   static const expiryLeadChoices = <int>[7, 14, 30];
 
   static Future<SettingsStore> load() async {
@@ -224,6 +234,8 @@ class SettingsStore {
       travelMode: prefs.getBool('travel_mode') ?? false,
       websiteIcons: prefs.getBool('website_icons') ?? false,
       autoCopyTotp: prefs.getBool('auto_copy_totp') ?? false,
+      closeToTray: prefs.getBool('close_to_tray') ?? false,
+      browserPairing: prefs.getBool('browser_pairing') ?? true,
       generator: GeneratorSettings(
         passphrase: prefs.getBool('gen_passphrase') ?? defaults.passphrase,
         length: prefs.getInt('gen_length') ?? defaults.length,
@@ -266,6 +278,8 @@ class SettingsStore {
     await prefs.setBool('travel_mode', travelMode);
     await prefs.setBool('website_icons', websiteIcons);
     await prefs.setBool('auto_copy_totp', autoCopyTotp);
+    await prefs.setBool('close_to_tray', closeToTray);
+    await prefs.setBool('browser_pairing', browserPairing);
     if (folderName == null || folderName!.isEmpty) {
       await prefs.remove('folder_name');
     } else {

@@ -152,6 +152,8 @@ String settingsLabel(AppLocalizations l10n, VaultController controller) {
     SettingsPage.advanced => l10n.settingsAdvanced,
     SettingsPage.about => l10n.settingsAbout,
     SettingsPage.sharing => l10n.sharingMineTitle,
+    SettingsPage.desktop => l10n.desktopSettingsTitle,
+    SettingsPage.browserExtension => l10n.browserExtensionTitle,
     SettingsPage.importPasswords => switch (controller.importPane) {
       ImportPane.sources => l10n.importSourceTitle,
       ImportPane.unlock => l10n.importUnlockTitle,
@@ -422,6 +424,7 @@ class ItemSearchField extends StatelessWidget {
               Expanded(
                 child: TextField(
                   key: const Key('item-search-field'),
+                  focusNode: controller.searchFocus,
                   textAlignVertical: TextAlignVertical.center,
                   style: textStyle,
                   decoration: InputDecoration(
