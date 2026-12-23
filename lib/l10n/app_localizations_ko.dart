@@ -2337,7 +2337,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get cloudSyncHelpOauthBody =>
-      'Google Drive, OneDrive, Dropbox는 로그인을 요청합니다. Keyvault는 로그인 비밀을 이 기기에 두는 PKCE를 씁니다. 토큰은 보관함 키로 암호화되어 저장되며 일반 설정에는 남지 않습니다.';
+      'Google Drive와 Dropbox는 로그인을 요청합니다. Keyvault는 로그인 비밀을 이 기기에 두는 PKCE를 씁니다. 토큰은 보관함 키로 암호화되어 저장되며 일반 설정에는 남지 않습니다.';
 
   @override
   String get cloudSyncHelpIcloudTitle => 'iCloud Drive';
@@ -2484,18 +2484,18 @@ class AppLocalizationsKo extends AppLocalizations {
       'iCloud Drive는 iPhone, iPad, Mac에서 사용할 수 있습니다.';
 
   @override
-  String get cloudFileSyncTitle => '클라우드 파일 동기화 (Google Drive, OneDrive 또는 기기)';
+  String get cloudFileSyncTitle => '클라우드 파일 동기화 (Google Drive 또는 기기)';
 
   @override
   String get cloudFileSyncSubtitle =>
-      'Drive, OneDrive 또는 이 기기에서 파일을 고릅니다. 계정 설정이 필요 없습니다.';
+      'Drive 또는 이 기기에서 파일을 고릅니다. 계정 설정이 필요 없습니다.';
 
   @override
   String get cloudFileSyncHelpTitle => '클라우드 파일 동기화';
 
   @override
   String get cloudFileSyncHelpBody =>
-      '시스템 선택기로 암호화된 보관함 파일 하나를 만들거나 엽니다. Google Drive, OneDrive, 기기 폴더가 모두 동작합니다. Keyvault는 그 계정의 다른 파일을 보지 않습니다.';
+      '시스템 선택기로 암호화된 보관함 파일 하나를 만들거나 엽니다. Google Drive와 기기 폴더가 모두 동작합니다. Keyvault는 그 계정의 다른 파일을 보지 않습니다.';
 
   @override
   String get cloudFileCreate => '동기화 보관함 파일 만들기';
@@ -2520,7 +2520,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get cloudSignInUseFileSync =>
-      '위의 클라우드 파일 동기화로 Google Drive 또는 OneDrive와 바로 동기화하세요.';
+      '위의 클라우드 파일 동기화로 Google Drive와 바로 동기화하세요.';
 
   @override
   String get cloudAdvancedSelfHosted => '고급 (직접 호스팅)';

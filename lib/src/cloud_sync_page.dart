@@ -128,7 +128,6 @@ class CloudSyncPage extends StatelessWidget {
               onTap: () => _openSetup(context, 'cloudfile'),
             ),
             _accountRow(context, l10n, 'gdrive', l10n.cloudSignInGoogle),
-            _accountRow(context, l10n, 'onedrive', l10n.cloudSignInMicrosoft),
             _accountRow(context, l10n, 'dropbox', l10n.cloudSignInDropbox),
             KvSettingsRow(
               icon: Icons.cloud_outlined,
@@ -359,7 +358,6 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
           ),
         ];
       case 'gdrive':
-      case 'onedrive':
       case 'dropbox':
         if (!cloudSignInEnabled(widget.provider) &&
             !widget.controller.folderSyncPreview) {
@@ -371,11 +369,9 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
         }
         return [
           KvFilledButton(
-            label: switch (widget.provider) {
-              'gdrive' => l10n.cloudSignInGoogle,
-              'onedrive' => l10n.cloudSignInMicrosoft,
-              _ => l10n.cloudSignInDropbox,
-            },
+            label: widget.provider == 'gdrive'
+                ? l10n.cloudSignInGoogle
+                : l10n.cloudSignInDropbox,
             icon: Icons.login,
             onPressed: () async {
               await widget.controller.startOneTapCloudSignIn(widget.provider);

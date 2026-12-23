@@ -4472,7 +4472,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSyncHelpOauthBody.
   ///
   /// In en, this message translates to:
-  /// **'Google Drive, OneDrive, and Dropbox ask you to sign in. Keyvault uses PKCE, which keeps the sign-in secret on this device. Tokens are stored encrypted with the vault key, never in plain settings.'**
+  /// **'Google Drive and Dropbox ask you to sign in. Keyvault uses PKCE, which keeps the sign-in secret on this device. Tokens are stored encrypted with the vault key, never in plain settings.'**
   String get cloudSyncHelpOauthBody;
 
   /// No description provided for @cloudSyncHelpIcloudTitle.
@@ -4754,13 +4754,13 @@ abstract class AppLocalizations {
   /// No description provided for @cloudFileSyncTitle.
   ///
   /// In en, this message translates to:
-  /// **'Cloud File Sync (Google Drive, OneDrive, or Device)'**
+  /// **'Cloud File Sync (Google Drive or Device)'**
   String get cloudFileSyncTitle;
 
   /// No description provided for @cloudFileSyncSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Pick a file in Drive, OneDrive, or on this device. No account setup.'**
+  /// **'Pick a file in Drive or on this device. No account setup.'**
   String get cloudFileSyncSubtitle;
 
   /// No description provided for @cloudFileSyncHelpTitle.
@@ -4772,7 +4772,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudFileSyncHelpBody.
   ///
   /// In en, this message translates to:
-  /// **'Create or open one encrypted vault file with the system picker. Google Drive, OneDrive, and device folders all work. Keyvault never sees the other files in that account.'**
+  /// **'Create or open one encrypted vault file with the system picker. Google Drive and device folders both work. Keyvault never sees the other files in that account.'**
   String get cloudFileSyncHelpBody;
 
   /// No description provided for @cloudFileCreate.
@@ -4820,7 +4820,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSignInUseFileSync.
   ///
   /// In en, this message translates to:
-  /// **'Use Cloud File Sync above to sync with Google Drive or OneDrive right away.'**
+  /// **'Use Cloud File Sync above to sync with Google Drive right away.'**
   String get cloudSignInUseFileSync;
 
   /// No description provided for @cloudAdvancedSelfHosted.

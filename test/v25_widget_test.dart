@@ -8,13 +8,13 @@ void main() {
   testWidgets('cloud sync shows file sync and one-tap accounts', (tester) async {
     await pumpKeyvaultForPreview(tester, screenshot: 'sync', light: false);
     expect(
-      find.text('Cloud File Sync (Google Drive, OneDrive, or Device)'),
+      find.text('Cloud File Sync (Google Drive or Device)'),
       findsOneWidget,
     );
     expect(find.text('Google Drive'), findsOneWidget);
     expect(find.text('Sign in with Google'), findsOneWidget);
-    expect(find.text('OneDrive'), findsOneWidget);
-    expect(find.text('Sign in with Microsoft'), findsOneWidget);
+    expect(find.text('OneDrive'), findsNothing);
+    expect(find.text('Sign in with Microsoft'), findsNothing);
     expect(find.text('Dropbox'), findsOneWidget);
     expect(find.text('Sign in with Dropbox'), findsOneWidget);
     expect(find.text('iCloud Drive'), findsOneWidget);

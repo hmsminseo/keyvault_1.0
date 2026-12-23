@@ -2404,7 +2404,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudSyncHelpOauthBody =>
-      'Google Drive, OneDrive, and Dropbox ask you to sign in. Keyvault uses PKCE, which keeps the sign-in secret on this device. Tokens are stored encrypted with the vault key, never in plain settings.';
+      'Google Drive and Dropbox ask you to sign in. Keyvault uses PKCE, which keeps the sign-in secret on this device. Tokens are stored encrypted with the vault key, never in plain settings.';
 
   @override
   String get cloudSyncHelpIcloudTitle => 'iCloud Drive';
@@ -2551,19 +2551,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'iCloud Drive is available on iPhone, iPad, and Mac.';
 
   @override
-  String get cloudFileSyncTitle =>
-      'Cloud File Sync (Google Drive, OneDrive, or Device)';
+  String get cloudFileSyncTitle => 'Cloud File Sync (Google Drive or Device)';
 
   @override
   String get cloudFileSyncSubtitle =>
-      'Pick a file in Drive, OneDrive, or on this device. No account setup.';
+      'Pick a file in Drive or on this device. No account setup.';
 
   @override
   String get cloudFileSyncHelpTitle => 'Cloud File Sync';
 
   @override
   String get cloudFileSyncHelpBody =>
-      'Create or open one encrypted vault file with the system picker. Google Drive, OneDrive, and device folders all work. Keyvault never sees the other files in that account.';
+      'Create or open one encrypted vault file with the system picker. Google Drive and device folders both work. Keyvault never sees the other files in that account.';
 
   @override
   String get cloudFileCreate => 'Create synced vault file';
@@ -2589,7 +2588,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudSignInUseFileSync =>
-      'Use Cloud File Sync above to sync with Google Drive or OneDrive right away.';
+      'Use Cloud File Sync above to sync with Google Drive right away.';
 
   @override
   String get cloudAdvancedSelfHosted => 'Advanced (Self-hosted)';

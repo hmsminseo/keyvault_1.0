@@ -2215,7 +2215,7 @@ void main() {
       expect(find.text('Local Folder'), findsOneWidget);
       expect(find.text('Sign in with Google'), findsOneWidget);
       await _pump(tester, screenshot: 'sync-connected');
-      expect(find.text('Cloud File Sync (Google Drive, OneDrive, or Device)'), findsOneWidget);
+      expect(find.text('Cloud File Sync (Google Drive or Device)'), findsOneWidget);
       expect(find.text('Sync now'), findsOneWidget);
     });
 
