@@ -36,6 +36,10 @@ val releaseSigningReady =
         releaseKeyPassword != null
 
 fun googleOAuthScheme(): String {
+    val fromProperty = (project.findProperty("googleOAuthScheme") as String?)?.trim().orEmpty()
+    if (fromProperty.isNotEmpty()) {
+        return fromProperty
+    }
     val fromEnv = System.getenv("KEYVAULT_GOOGLE_CLIENT_ID")?.trim().orEmpty()
     val fromDefine = dartDefine("KEYVAULT_GOOGLE_CLIENT_ID")
     val clientId = fromEnv.ifEmpty { fromDefine }

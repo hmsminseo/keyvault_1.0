@@ -471,8 +471,13 @@ pub(crate) fn oauth_authorize_url(
         ),
         _ => return Err(Error::InvalidInput),
     };
+    let extra = match provider {
+        "gdrive" => "&access_type=offline&prompt=consent",
+        "dropbox" => "&token_access_type=offline",
+        _ => "",
+    };
     Ok(format!(
-        "{base}?response_type=code&client_id={}&redirect_uri={}&code_challenge={challenge}&code_challenge_method=S256&scope={}",
+        "{base}?response_type=code&client_id={}&redirect_uri={}&code_challenge={challenge}&code_challenge_method=S256&scope={}{extra}",
         urlencoding_lite(client_id),
         urlencoding_lite(redirect_uri),
         urlencoding_lite(scope)
@@ -1693,11 +1698,11 @@ mod tests {
                 .unwrap()
                 .contains("login.microsoftonline.com")
         );
-        assert!(
-            oauth_authorize_url("dropbox", "client", "http://127.0.0.1/oauth", &challenge)
-                .unwrap()
-                .contains("dropbox.com")
-        );
+        let dropbox =
+            oauth_authorize_url("dropbox", "client", "http://127.0.0.1/oauth", &challenge).unwrap();
+        assert!(dropbox.contains("dropbox.com"));
+        assert!(dropbox.contains("token_access_type=offline"));
+        assert!(dropbox.contains("code_challenge_method=S256"));
     }
 
     #[test]
