@@ -98,6 +98,17 @@ class EncryptionRecoverySection extends StatelessWidget {
               ),
               onTap: () => controller.openRecoveryKey(),
             ),
+            ListTile(
+              key: const Key('setting-emergency-kit'),
+              title: Text(l10n.emergencyKitTitle),
+              subtitle: Text(l10n.emergencyKitSubtitle),
+              trailing: KvHelpButton(
+                key: const Key('setting-help-emergency-kit-row'),
+                title: l10n.helpEmergencyKitTitle,
+                body: l10n.helpEmergencyKitBody,
+              ),
+              onTap: () => controller.openEmergencyKit(),
+            ),
           ],
         ),
       ],

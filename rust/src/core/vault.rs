@@ -30,7 +30,9 @@ use super::share::SharingRecord;
 pub(crate) const BODY_VERSION: u16 = 2;
 pub(crate) const BODY_VERSION_V1: u16 = 1;
 
-pub(crate) const CATEGORIES: [&str; 5] = ["login", "card", "note", "identity", "password"];
+pub(crate) const CATEGORIES: [&str; 7] = [
+    "login", "card", "note", "identity", "password", "ssh", "api",
+];
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -101,6 +103,19 @@ pub(crate) struct Item {
     /// Original item id this conflict copy was taken from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) conflict_of: Option<String>,
+    /// Extra fields on any item. Missing on vaults written before v27.
+    #[serde(default)]
+    pub(crate) custom_fields: Vec<CustomField>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct CustomField {
+    pub(crate) id: String,
+    pub(crate) label: String,
+    /// `text`, `hidden`, `url`, `date`, or `totp`.
+    pub(crate) kind: String,
+    pub(crate) value: String,
 }
 
 mod opt_icon_b64 {
@@ -185,6 +200,7 @@ pub(crate) struct ItemDraft {
     pub(crate) expires_at: Option<String>,
     pub(crate) travel_safe: bool,
     pub(crate) custom_icon: Option<Vec<u8>>,
+    pub(crate) custom_fields: Vec<CustomField>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -202,6 +218,8 @@ pub(crate) struct ItemRow {
     pub(crate) expires_at: Option<String>,
     pub(crate) travel_safe: bool,
     pub(crate) custom_icon: Option<Vec<u8>>,
+    pub(crate) has_attachments: bool,
+    pub(crate) expiry_badge: Option<String>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -218,6 +236,7 @@ pub(crate) struct ItemView {
     pub(crate) travel_safe: bool,
     pub(crate) attachments: Vec<AttachmentView>,
     pub(crate) custom_icon: Option<Vec<u8>>,
+    pub(crate) custom_fields: Vec<CustomField>,
 }
 
 impl ItemView {
@@ -246,12 +265,19 @@ pub(crate) struct ItemQuery {
     pub(crate) favorites_only: bool,
     pub(crate) category: Option<String>,
     pub(crate) tag: Option<String>,
+    pub(crate) smart: Option<String>,
+    pub(crate) now_ms: i64,
 }
 
 pub(crate) fn wipe_secrets(body: &mut VaultBody) {
     for item in &mut body.items {
         for field in &mut item.fields {
             if field.sensitive {
+                field.value.zeroize();
+            }
+        }
+        for field in &mut item.custom_fields {
+            if field.kind == "hidden" || field.kind == "totp" {
                 field.value.zeroize();
             }
         }
@@ -298,6 +324,22 @@ pub(crate) fn blank_fields(category: &str) -> Result<Vec<Field>, Error> {
             "phone",
             "address",
             "id_number",
+            "notes",
+        ],
+        "ssh" => &[
+            "title",
+            "comment",
+            "public_key",
+            "private_key",
+            "fingerprint",
+            "notes",
+        ],
+        "api" => &[
+            "title",
+            "provider",
+            "token",
+            "scopes",
+            "environment",
             "notes",
         ],
         _ => return Err(Error::InvalidInput),
@@ -350,6 +392,7 @@ pub(crate) fn migrate_v1(old: VaultBodyV1) -> Result<VaultBody, Error> {
                 attachments: Vec::new(),
                 conflict_copy: false,
                 conflict_of: None,
+                custom_fields: Vec::new(),
             }
         })
         .collect();
@@ -384,6 +427,7 @@ impl VaultBody {
             return Err(Error::InvalidInput);
         }
         normalize_fields(&draft.category, &mut draft.fields);
+        let custom_fields = normalize_custom_fields(draft.custom_fields)?;
         let expires_at = normalize_expiry(&draft.category, draft.expires_at.as_deref())?;
         let tags = normalize_tags(draft.tags);
         let id = match draft.id.clone() {
@@ -403,6 +447,7 @@ impl VaultBody {
             existing.expires_at = expires_at;
             existing.travel_safe = draft.travel_safe;
             existing.custom_icon = normalize_draft_icon(draft.custom_icon)?;
+            existing.custom_fields = custom_fields;
             return Ok(id);
         }
         clear_password_history(&mut draft.fields);
@@ -422,6 +467,7 @@ impl VaultBody {
             custom_icon: normalize_draft_icon(draft.custom_icon)?,
             conflict_copy: false,
             conflict_of: None,
+            custom_fields,
         });
         Ok(id)
     }
@@ -483,6 +529,10 @@ impl VaultBody {
         item.expires_at = None;
         item.travel_safe = false;
         item.custom_icon = None;
+        for field in &mut item.custom_fields {
+            field.value.zeroize();
+        }
+        item.custom_fields.clear();
         Ok(())
     }
 
@@ -527,7 +577,13 @@ impl VaultBody {
                     .as_ref()
                     .is_none_or(|tag| item.tags.iter().any(|own| own == tag))
             })
-            .map(summary_of)
+            .filter(|item| {
+                query
+                    .smart
+                    .as_ref()
+                    .is_none_or(|smart| super::smart::matches(self, item, smart, query.now_ms))
+            })
+            .map(|item| summary_of_at(item, query.now_ms))
             .collect();
         rows.sort_by(|a, b| {
             a.title
@@ -574,6 +630,7 @@ impl VaultBody {
                 .map(AttachmentRecord::view)
                 .collect(),
             custom_icon: item.custom_icon.clone(),
+            custom_fields: item.custom_fields.clone(),
         })
     }
 
@@ -731,6 +788,7 @@ fn blank_login_draft() -> ItemDraft {
         expires_at: None,
         travel_safe: false,
         custom_icon: None,
+        custom_fields: Vec::new(),
     }
 }
 
@@ -752,6 +810,7 @@ fn draft_from_view(existing: &ItemView) -> ItemDraft {
         expires_at: existing.expires_at.clone(),
         travel_safe: existing.travel_safe,
         custom_icon: existing.custom_icon.clone(),
+        custom_fields: existing.custom_fields.clone(),
     }
 }
 
@@ -783,6 +842,7 @@ pub(crate) fn login_draft(
         expires_at: None,
         travel_safe: false,
         custom_icon: None,
+        custom_fields: Vec::new(),
     }
 }
 
@@ -791,7 +851,15 @@ pub(crate) fn is_sensitive(category: &str, key: &str) -> bool {
         (category, key),
         (
             _,
-            "password" | "totp" | "number" | "cvv" | "pin" | "id_number" | "password_history"
+            "password"
+                | "totp"
+                | "number"
+                | "cvv"
+                | "pin"
+                | "id_number"
+                | "password_history"
+                | "private_key"
+                | "token"
         ) | ("note", "body")
     )
 }
@@ -882,6 +950,7 @@ impl VaultBody {
             expires_at: existing.expires_at.clone(),
             travel_safe: existing.travel_safe,
             custom_icon: existing.custom_icon.clone(),
+            custom_fields: existing.custom_fields.clone(),
         };
         set_field(&mut draft.fields, "password", restored);
         // upsert records the current password, then we write the restored list
@@ -953,8 +1022,20 @@ fn summary_of(item: &Item) -> ItemRow {
         "login" => field_value(item, "username").to_string(),
         "card" => mask_number(field_value(item, "number")),
         "identity" => field_value(item, "email").to_string(),
+        "ssh" => field_value(item, "fingerprint").to_string(),
+        "api" => field_value(item, "provider").to_string(),
         _ => String::new(),
     };
+    summary_row(item, title, subtitle, 0)
+}
+
+fn summary_of_at(item: &Item, now_ms: i64) -> ItemRow {
+    let mut row = summary_of(item);
+    row.expiry_badge = super::smart::expiry_badge(item, now_ms).map(str::to_string);
+    row
+}
+
+fn summary_row(item: &Item, title: String, subtitle: String, now_ms: i64) -> ItemRow {
     ItemRow {
         id: item.id.clone(),
         title,
@@ -962,14 +1043,46 @@ fn summary_of(item: &Item) -> ItemRow {
         url: field_value(item, "url").to_string(),
         category: item.category.clone(),
         favorite: item.favorite,
-        has_totp: !field_value(item, "totp").is_empty(),
+        has_totp: super::smart::has_totp(item),
         tags: item.tags.clone(),
         revision: item.revision,
         modified_ms: item.modified_ms,
         expires_at: item.expires_at.clone(),
         travel_safe: item.travel_safe,
         custom_icon: item.custom_icon.clone(),
+        has_attachments: !item.attachments.is_empty(),
+        expiry_badge: super::smart::expiry_badge(item, now_ms).map(str::to_string),
     }
+}
+
+fn normalize_custom_fields(fields: Vec<CustomField>) -> Result<Vec<CustomField>, Error> {
+    let mut out = Vec::new();
+    for mut field in fields {
+        let kind = field.kind.trim().to_ascii_lowercase();
+        if !matches!(kind.as_str(), "text" | "hidden" | "url" | "date" | "totp") {
+            return Err(Error::InvalidInput);
+        }
+        let label = field.label.trim().to_string();
+        if label.is_empty() || label.len() > 64 {
+            return Err(Error::InvalidInput);
+        }
+        if kind == "date" && !field.value.trim().is_empty() {
+            super::expiry::parse_ymd(field.value.trim())?;
+        }
+        if kind == "totp" && !field.value.trim().is_empty() {
+            super::totp::totp_code(field.value.trim(), 0)?;
+        }
+        let id = if field.id.trim().is_empty() {
+            Uuid::new_v4().to_string()
+        } else {
+            field.id.trim().to_string()
+        };
+        field.id = id;
+        field.label = label;
+        field.kind = kind;
+        out.push(field);
+    }
+    Ok(out)
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -1268,6 +1381,12 @@ impl VaultBody {
                 }
                 push_folded(&mut haystack, &field.value);
             }
+            for field in &item.custom_fields {
+                push_folded(&mut haystack, &field.label);
+                if field.kind != "hidden" && field.kind != "totp" {
+                    push_folded(&mut haystack, &field.value);
+                }
+            }
             rows.push((item.id.clone(), haystack));
         }
         let mut cache = self.index.borrow_mut();
@@ -1307,6 +1426,7 @@ fn item_payload_eq(left: &Item, right: &Item) -> bool {
         && left.custom_icon == right.custom_icon
         && left.conflict_copy == right.conflict_copy
         && left.conflict_of == right.conflict_of
+        && left.custom_fields == right.custom_fields
 }
 
 fn concurrent_item_edit(left: &Item, right: &Item) -> bool {
@@ -1530,6 +1650,7 @@ mod tests {
             expires_at: None,
             travel_safe: false,
             custom_icon: None,
+            custom_fields: Vec::new(),
         };
         set_field(&mut card.fields, "title", "Visa".to_string());
         set_field(&mut card.fields, "number", "4111111111114242".to_string());
@@ -1975,6 +2096,7 @@ mod tests {
             expires_at: Some("2027-01-01".to_string()),
             travel_safe: true,
             custom_icon: None,
+            custom_fields: Vec::new(),
         };
         set_field(&mut card.fields, "title", "Visa".to_string());
         let safe = body.upsert(card, 1).unwrap();
@@ -1988,6 +2110,7 @@ mod tests {
             expires_at: Some("2026-12-01".to_string()),
             travel_safe: false,
             custom_icon: None,
+            custom_fields: Vec::new(),
         };
         set_field(&mut note.fields, "title", "Secret".to_string());
         set_field(&mut note.fields, "body", "hidden".to_string());
@@ -2046,5 +2169,31 @@ mod tests {
         let mut bad = login_draft("Bad", "ada", "secret", "", "", None);
         bad.custom_icon = Some(b"not-an-image".to_vec());
         assert_eq!(body.upsert(bad, 2).unwrap_err(), Error::InvalidInput);
+    }
+
+    #[test]
+    fn custom_fields_default_on_older_vaults_and_round_trip() {
+        let item: Item = serde_json::from_str(
+            r#"{"id":"legacy","revision":1,"modified_ms":1,"deleted":false,"favorite":false,"tags":[],"audit_excluded":false,"category":"login","fields":[],"attachments":[]}"#,
+        )
+        .unwrap();
+        assert!(item.custom_fields.is_empty());
+
+        let mut body = VaultBody::empty("vault".to_string());
+        let mut draft = login_draft("Bank", "ada", "secret-value", "", "", None);
+        draft.custom_fields.push(CustomField {
+            id: String::new(),
+            label: "Account".to_string(),
+            kind: "text".to_string(),
+            value: "123".to_string(),
+        });
+        let id = body.upsert(draft, 1).unwrap();
+        let view = body.get(&id).unwrap();
+        assert_eq!(view.custom_fields.len(), 1);
+        assert_eq!(view.custom_fields[0].label, "Account");
+        assert!(!view.custom_fields[0].id.is_empty());
+        let json = serde_json::to_vec(&body).unwrap();
+        let loaded: VaultBody = serde_json::from_slice(&json).unwrap();
+        assert_eq!(loaded.get(&id).unwrap().custom_fields[0].value, "123");
     }
 }

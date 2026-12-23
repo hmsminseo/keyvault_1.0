@@ -19,6 +19,7 @@ import 'package:keyvault/src/settings_pages.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/tile_grid.dart';
 import 'package:keyvault/src/vault_controller.dart';
+import 'package:keyvault/src/vault_features.dart';
 import 'package:keyvault/src/website_icon.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,6 +38,9 @@ EdgeInsetsGeometry barClearance(
 }
 
 String vaultTitle(AppLocalizations l10n, VaultController controller) {
+  if (controller.emergencyKitOpen) {
+    return l10n.emergencyKitTitle;
+  }
   if (controller.recoveryScreen) {
     return l10n.emergencyRecoveryKey;
   }
@@ -102,6 +106,8 @@ String categoryLabel(AppLocalizations l10n, String category) {
     'note' => l10n.categoryNote,
     'password' => l10n.categoryPassword,
     'passkey' => l10n.categoryPasskey,
+    'ssh' => l10n.categorySsh,
+    'api' => l10n.categoryApi,
     _ => l10n.categoryMore,
   };
 }
@@ -126,6 +132,14 @@ String fieldLabel(AppLocalizations l10n, String key) {
     'address' => l10n.address,
     'id_number' => l10n.idNumber,
     'history' => l10n.autofillHistory,
+    'comment' => l10n.sshComment,
+    'public_key' => l10n.sshPublicKey,
+    'private_key' => l10n.sshPrivateKey,
+    'fingerprint' => l10n.sshFingerprint,
+    'provider' => l10n.apiProvider,
+    'token' => l10n.apiToken,
+    'scopes' => l10n.apiScopes,
+    'environment' => l10n.apiEnvironment,
     _ => key,
   };
 }
@@ -181,6 +195,8 @@ IconData categoryIcon(String category) {
     'note' => Icons.sticky_note_2_outlined,
     'password' => Icons.password,
     'passkey' => Icons.key_outlined,
+    'ssh' => Icons.terminal,
+    'api' => Icons.vpn_key_outlined,
     _ => Icons.more_horiz,
   };
 }
@@ -254,6 +270,9 @@ class VaultBody extends StatelessWidget {
     if (controller.settingsPage == SettingsPage.importPasswords) {
       return ImportPage(controller: controller);
     }
+    if (controller.emergencyKitOpen) {
+      return EmergencyKitPage(controller: controller);
+    }
     if (controller.recoveryScreen) {
       return RecoveryKeyScreen(controller: controller);
     }
@@ -291,6 +310,9 @@ class VaultBody extends StatelessWidget {
     if (controller.settingsPage == SettingsPage.importPasswords &&
         !preferList) {
       return ImportPage(controller: controller);
+    }
+    if (controller.emergencyKitOpen && !preferList) {
+      return EmergencyKitPage(controller: controller);
     }
     if (controller.recoveryScreen && !preferList) {
       return RecoveryKeyScreen(controller: controller);
@@ -522,6 +544,8 @@ class ItemListPage extends StatelessWidget {
       ),
       ('note', '${l10n.categoryNote} ${controller.countCategory('note')}'),
       ('passkey', '${l10n.passkeys} ${controller.passkeys.length}'),
+      ('ssh', '${l10n.categorySsh} ${controller.countCategory('ssh')}'),
+      ('api', '${l10n.categoryApi} ${controller.countCategory('api')}'),
     ];
     return Column(
       children: [
@@ -575,6 +599,8 @@ class ItemListPage extends StatelessWidget {
               ],
             ),
           ),
+        if (!audit) SmartFilterBar(controller: controller),
+        if (!audit) BulkActionBar(controller: controller),
         Expanded(
           child: NotificationListener<ScrollNotification>(
             onNotification: (notification) {
@@ -755,7 +781,14 @@ class _ItemRow extends StatelessWidget {
               ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.16)
               : Colors.transparent,
           child: InkWell(
-            onTap: () => controller.openItem(item.id),
+            onTap: () {
+              if (controller.selecting) {
+                controller.toggleSelected(item.id);
+              } else {
+                controller.openItem(item.id);
+              }
+            },
+            onLongPress: () => controller.toggleSelected(item.id),
             child: Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: 16,
@@ -1299,7 +1332,7 @@ class CategoryPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    const ids = ['login', 'card', 'identity', 'note', 'password'];
+    const ids = ['login', 'card', 'identity', 'note', 'password', 'ssh', 'api'];
     return ListView(
       children: [
         for (final id in ids)
@@ -1353,6 +1386,7 @@ class _ItemFormState extends State<ItemForm> {
   bool _excluded = false;
   bool _travelSafe = false;
   Uint8List? _customIcon;
+  List<CustomFieldValue> _customFields = [];
   bool _showOptions = false;
   bool _reveal = false;
   bool _more = false;
@@ -1373,6 +1407,8 @@ class _ItemFormState extends State<ItemForm> {
       'note' => const ['title', 'body'],
       'identity' => const ['title', 'first_name', 'last_name', 'email'],
       'password' => const ['title', 'password'],
+      'ssh' => const ['title', 'public_key', 'fingerprint'],
+      'api' => const ['title', 'provider', 'token'],
       _ => const ['title'],
     };
   }
@@ -1399,7 +1435,9 @@ class _ItemFormState extends State<ItemForm> {
         key == 'cvv' ||
         key == 'totp' ||
         key == 'pin' ||
-        key == 'id_number';
+        key == 'id_number' ||
+        key == 'private_key' ||
+        key == 'token';
   }
 
   bool _visible(String key) {
@@ -1432,6 +1470,7 @@ class _ItemFormState extends State<ItemForm> {
     _excluded = existing?.auditExcluded ?? false;
     _travelSafe = existing?.travelSafe ?? false;
     _customIcon = existing?.customIcon;
+    _customFields = [...?existing?.customFields];
     _expires.text = existing?.expiresAt ?? '';
     _tags.text = existing?.tags.join(', ') ?? '';
     _showOptions = controller.showGeneratorOptions;
@@ -1519,6 +1558,7 @@ class _ItemFormState extends State<ItemForm> {
         expiresAt: _expires.text.trim().isEmpty ? null : _expires.text.trim(),
         travelSafe: _travelSafe,
         customIcon: _customIcon,
+        customFields: _customFields,
         fields: [
           for (final entry in _fields.entries)
             FieldValue(
@@ -1731,6 +1771,26 @@ class _ItemFormState extends State<ItemForm> {
               },
             ),
           ],
+          if (widget.category == 'ssh')
+            TextButton.icon(
+              key: const Key('ssh-generate'),
+              onPressed: () {
+                final pair = widget.controller.core.generateSshEd25519(
+                  _fields['comment']?.text ?? '',
+                );
+                setState(() {
+                  _fields['public_key']?.text = pair.publicOpenssh;
+                  _fields['private_key']?.text = pair.privateOpenssh;
+                  _fields['fingerprint']?.text = pair.fingerprint;
+                });
+              },
+              icon: const Icon(Icons.vpn_key),
+              label: Text(l10n.sshGenerate),
+            ),
+          CustomFieldsEditor(
+            fields: _customFields,
+            onChanged: (fields) => setState(() => _customFields = fields),
+          ),
           if (widget.controller.editing) ...[
             const SizedBox(height: 12),
             if (widget.controller.readOpenItem() != null)
@@ -2373,6 +2433,10 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             icon: Icons.warning_amber_rounded,
           ),
         ],
+        if (item.customFields.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          CustomFieldsDetail(controller: controller, fields: item.customFields),
+        ],
         if (item.expiresAt != null && item.expiresAt!.isNotEmpty) ...[
           const SizedBox(height: 12),
           GlassPanel(
@@ -2464,6 +2528,41 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             ],
           ),
         ],
+        if (!widget.readOnly) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            children: [
+              TextButton(
+                key: const Key('move-to-vault'),
+                onPressed: () => showMoveCopySheet(context, controller, copy: false),
+                child: Text(l10n.moveToVault),
+              ),
+              TextButton(
+                key: const Key('copy-to-vault'),
+                onPressed: () => showMoveCopySheet(context, controller, copy: true),
+                child: Text(l10n.copyToVault),
+              ),
+              if (item.category == 'ssh') ...[
+                TextButton(
+                  onPressed: () => controller.copy(fieldValue(item, 'public_key')),
+                  child: Text(l10n.sshCopyPublic),
+                ),
+                TextButton(
+                  onPressed: () => controller.copy(fieldValue(item, 'fingerprint')),
+                  child: Text(l10n.sshCopyFingerprint),
+                ),
+                TextButton(
+                  onPressed: () {
+                    final secret = controller.readSecret(item.id, 'private_key') ?? '';
+                    controller.copy(secret);
+                  },
+                  child: Text(l10n.sshCopyPrivate),
+                ),
+              ],
+            ],
+          ),
+        ],
         if (item.category == 'login') ...[
           const SizedBox(height: 12),
           LinkedPasskeysCard(controller: controller, itemId: item.id),
@@ -2489,7 +2588,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         widget.controller.settings.hideSensitiveFields &&
         (field.key == 'password' ||
             field.key == 'cvv' ||
-            field.key == 'number');
+            field.key == 'number' ||
+            field.key == 'private_key' ||
+            field.key == 'token');
     final revealed = widget.readOnly
         ? widget.controller.revealPassword
         : _reveal;
@@ -2498,6 +2599,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
       'password' => hidden ? field.value : (_password ?? field.value),
       'cvv' when hidden => '•••',
       'number' when hidden => _maskCard(field.value),
+      'private_key' || 'token' when hidden => '••••••••',
       _ => field.value,
     };
     final secret =

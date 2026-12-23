@@ -296,6 +296,63 @@ abstract class VaultCore {
   Uint8List cloudReadMergedBytes(BigInt sessionId);
 
   bool icloudSyncSupported();
+
+  List<rust.VaultInfo> migrateVaults(String path, {bool localeKo = false});
+
+  List<rust.VaultInfo> listVaults(String path);
+
+  rust.VaultInfo activeVault(String path);
+
+  Future<rust.SessionInfo> createExtraVault(
+    String path,
+    String name,
+    String password,
+    String icon,
+    String color, {
+    bool localeKo = false,
+  });
+
+  rust.VaultInfo renameVault(
+    String path,
+    String id,
+    String name,
+    String icon,
+    String color,
+  );
+
+  void deleteVault(String path, String id, String confirm);
+
+  rust.VaultInfo switchActiveVault(String path, String id);
+
+  void setActiveSession(BigInt sessionId);
+
+  String transferItem(
+    BigInt fromSession,
+    BigInt toSession,
+    String itemId, {
+    required bool copy,
+  });
+
+  List<rust.ItemSummary> listItemsSmart(
+    BigInt sessionId, {
+    String query = '',
+    bool favoritesOnly = false,
+    String? category,
+    String? tag,
+    String? smart,
+    int nowMs = 0,
+  });
+
+  rust.SshKeyView generateSshEd25519(String comment);
+
+  Uint8List generateEmergencyKit(
+    BigInt sessionId,
+    String vaultName,
+    String created, {
+    bool localeKo = false,
+  });
+
+  String vaultPathForId(String path, String id);
 }
 
 class PasskeyInfo {
@@ -1197,6 +1254,129 @@ class RustVaultCore implements VaultCore {
 
   @override
   bool icloudSyncSupported() => rust.icloudSyncSupported();
+
+  @override
+  List<rust.VaultInfo> migrateVaults(String path, {bool localeKo = false}) {
+    return rust.migrateVaults(path: path, localeKo: localeKo);
+  }
+
+  @override
+  List<rust.VaultInfo> listVaults(String path) => rust.listVaults(path: path);
+
+  @override
+  rust.VaultInfo activeVault(String path) => rust.activeVault(path: path);
+
+  @override
+  Future<rust.SessionInfo> createExtraVault(
+    String path,
+    String name,
+    String password,
+    String icon,
+    String color, {
+    bool localeKo = false,
+  }) {
+    return rust.createExtraVault(
+      path: path,
+      name: name,
+      password: password,
+      icon: icon,
+      color: color,
+      localeKo: localeKo,
+    );
+  }
+
+  @override
+  rust.VaultInfo renameVault(
+    String path,
+    String id,
+    String name,
+    String icon,
+    String color,
+  ) {
+    return rust.renameVault(
+      path: path,
+      id: id,
+      name: name,
+      icon: icon,
+      color: color,
+    );
+  }
+
+  @override
+  void deleteVault(String path, String id, String confirm) {
+    rust.deleteVault(path: path, id: id, confirm: confirm);
+  }
+
+  @override
+  rust.VaultInfo switchActiveVault(String path, String id) {
+    return rust.switchActiveVault(path: path, id: id);
+  }
+
+  @override
+  void setActiveSession(BigInt sessionId) {
+    rust.setActiveSession(sessionId: sessionId);
+  }
+
+  @override
+  String transferItem(
+    BigInt fromSession,
+    BigInt toSession,
+    String itemId, {
+    required bool copy,
+  }) {
+    return rust.transferItem(
+      fromSession: fromSession,
+      toSession: toSession,
+      itemId: itemId,
+      copy: copy,
+    );
+  }
+
+  @override
+  List<rust.ItemSummary> listItemsSmart(
+    BigInt sessionId, {
+    String query = '',
+    bool favoritesOnly = false,
+    String? category,
+    String? tag,
+    String? smart,
+    int nowMs = 0,
+  }) {
+    return rust.listItemsSmart(
+      sessionId: sessionId,
+      query: query,
+      favoritesOnly: favoritesOnly,
+      category: category,
+      tag: tag,
+      smart: smart,
+      nowMs: nowMs,
+    );
+  }
+
+  @override
+  rust.SshKeyView generateSshEd25519(String comment) {
+    return rust.generateSshEd25519(comment: comment);
+  }
+
+  @override
+  Uint8List generateEmergencyKit(
+    BigInt sessionId,
+    String vaultName,
+    String created, {
+    bool localeKo = false,
+  }) {
+    return rust.generateEmergencyKit(
+      sessionId: sessionId,
+      vaultName: vaultName,
+      created: created,
+      localeKo: localeKo,
+    );
+  }
+
+  @override
+  String vaultPathForId(String path, String id) {
+    return rust.vaultPathForId(path: path, id: id);
+  }
 }
 
 String errorToken(Object error) {

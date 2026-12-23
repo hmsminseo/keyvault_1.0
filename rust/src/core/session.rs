@@ -24,6 +24,7 @@ use super::hibp;
 use super::history::{self, HistoryEntry};
 use super::import::{self, ImportPreview, ImportResult, ImportSource, ParsedImport};
 use super::passkey::{self, PasskeySummary};
+use super::registry;
 use super::share::{self, ContactView, Fingerprint, OpenedShare, QrMatrix, ShareField};
 use super::store::{write_private_atomic, FileVaultStore, VaultStore};
 use super::strength;
@@ -47,6 +48,7 @@ impl Drop for SessionInner {
 static SESSIONS: std::sync::LazyLock<Mutex<HashMap<u64, SessionInner>>> =
     std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+static ACTIVE_SESSION: AtomicU64 = AtomicU64::new(0);
 
 /// Wall time plus a monotonic sample. A clock set forward shrinks the wall
 /// wait; the elapsed time on the same boot does not move with it. The
@@ -108,6 +110,7 @@ pub(crate) fn unlock_session(
         Ok(mut opened) => {
             clear_lockout(path)?;
             migrate_legacy_if_needed(path, &bytes, &mut opened)?;
+            let _ = registry::ensure_migrated(path, false);
             Ok(insert(path, opened))
         }
         Err(Error::WrongPassword) => {
@@ -133,6 +136,7 @@ pub(crate) fn unlock_session_with_hardware(
         Ok(mut opened) => {
             clear_lockout(path)?;
             migrate_legacy_if_needed(path, &bytes, &mut opened)?;
+            let _ = registry::ensure_migrated(path, false);
             Ok(insert(path, opened))
         }
         Err(Error::WrongPassword) => {
@@ -155,6 +159,7 @@ pub(crate) fn unlock_session_with_recovery(
     match format::unlock_with_recovery(&bytes, recovery_key.expose_secret()) {
         Ok(opened) => {
             clear_lockout(path)?;
+            let _ = registry::ensure_migrated(path, false);
             Ok(insert(path, opened))
         }
         Err(Error::WrongPassword) | Err(Error::InvalidInput) => {
@@ -172,12 +177,55 @@ pub(crate) fn unlock_with_vault_key(path: &Path, key: VaultKey) -> Result<u64, E
     let mut opened = format::unlock_with_key(&bytes, &key)?;
     clear_lockout(path)?;
     migrate_legacy_if_needed(path, &bytes, &mut opened)?;
+    let _ = registry::ensure_migrated(path, false);
     Ok(insert(path, opened))
 }
 
 pub(crate) fn lock_session(id: u64) {
     sessions().remove(&id);
+    if ACTIVE_SESSION.load(Ordering::SeqCst) == id {
+        let next = sessions().keys().copied().max().unwrap_or(0);
+        ACTIVE_SESSION.store(next, Ordering::SeqCst);
+    }
     crate::desktop_bridge::on_session_locked();
+}
+
+pub(crate) fn set_active_session(id: u64) -> Result<(), Error> {
+    if !sessions().contains_key(&id) {
+        return Err(Error::SessionExpired);
+    }
+    ACTIVE_SESSION.store(id, Ordering::SeqCst);
+    if let Ok(path) = session_path(id) {
+        if let Ok(vault_id) = registry::id_for_path(&path) {
+            let _ = registry::set_active(&path, &vault_id);
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn session_path(id: u64) -> Result<PathBuf, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    Ok(session.path.clone())
+}
+
+pub(crate) fn session_for_path(path: &Path) -> Option<u64> {
+    sessions()
+        .iter()
+        .find(|(_, session)| session.path == path)
+        .map(|(id, _)| *id)
+}
+
+pub(crate) fn live_item_count(id: u64) -> Result<u32, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    Ok(session
+        .opened
+        .body
+        .items
+        .iter()
+        .filter(|item| !item.deleted)
+        .count() as u32)
 }
 
 /// Checks the master password against the vault file without opening another
@@ -524,6 +572,45 @@ pub(crate) fn list_items(id: u64, query: &ItemQuery) -> Result<Vec<ItemRow>, Err
     Ok(session.opened.body.list_filtered(query))
 }
 
+pub(crate) fn transfer_item(
+    from_id: u64,
+    to_id: u64,
+    item_id: &str,
+    copy: bool,
+    now_ms: i64,
+) -> Result<String, Error> {
+    if from_id == to_id {
+        return Err(Error::InvalidInput);
+    }
+    let view = get_item(from_id, item_id)?;
+    let attachments = view.attachments.clone();
+    let draft = ItemDraft {
+        id: None,
+        category: view.category.clone(),
+        favorite: view.favorite,
+        tags: view.tags.clone(),
+        audit_excluded: view.audit_excluded,
+        fields: view.fields.clone(),
+        expires_at: view.expires_at.clone(),
+        travel_safe: view.travel_safe,
+        custom_icon: view.custom_icon.clone(),
+        custom_fields: view.custom_fields.clone(),
+    };
+    let new_id = save_item(to_id, draft, now_ms)?;
+    let from_path = session_path(from_id)?;
+    let to_path = session_path(to_id)?;
+    let _ = (from_path, to_path);
+    for attachment in attachments {
+        if let Ok(bytes) = read_attachment(from_id, item_id, &attachment.id) {
+            let _ = add_attachment(to_id, &new_id, &attachment.filename, &bytes, now_ms);
+        }
+    }
+    if !copy {
+        delete_item(from_id, item_id, now_ms)?;
+    }
+    Ok(new_id)
+}
+
 pub(crate) fn item_tags(id: u64) -> Result<Vec<String>, Error> {
     let map = sessions();
     let session = map.get(&id).ok_or(Error::SessionExpired)?;
@@ -545,7 +632,12 @@ pub(crate) fn save_item(id: u64, draft: ItemDraft, now_ms: i64) -> Result<String
 }
 
 pub(crate) fn active_session() -> Option<u64> {
-    sessions().keys().copied().max()
+    let active = ACTIVE_SESSION.load(Ordering::SeqCst);
+    let map = sessions();
+    if active != 0 && map.contains_key(&active) {
+        return Some(active);
+    }
+    map.keys().copied().max()
 }
 
 pub(crate) struct AutofillHit {
@@ -983,6 +1075,7 @@ pub(crate) fn import_share(id: u64, blob: &[u8], now_ms: i64) -> Result<String, 
         expires_at: None,
         travel_safe: false,
         custom_icon: None,
+        custom_fields: Vec::new(),
         fields: opened
             .fields
             .into_iter()
@@ -1123,6 +1216,7 @@ pub(crate) fn create_with_kdf(
     let bytes = format::seal(&mut opened)?;
     FileVaultStore::new(path).write_sealed(&bytes)?;
     clear_lockout(path)?;
+    let _ = registry::ensure_migrated(path, false);
     Ok(insert(path, opened))
 }
 
@@ -1138,6 +1232,7 @@ fn insert(path: &Path, opened: OpenedVault) -> u64 {
             hardware_secrets: Vec::new(),
         },
     );
+    ACTIVE_SESSION.store(id, Ordering::SeqCst);
     crate::desktop_bridge::on_session_opened();
     id
 }
@@ -1146,6 +1241,16 @@ fn persist(session: &mut SessionInner) -> Result<(), Error> {
     session.opened.mark_payload_dirty();
     persist_header(session)?;
     attachments::remove_orphans(&session.path, &live_ids_for_cleanup(session)?)?;
+    let count = session
+        .opened
+        .body
+        .items
+        .iter()
+        .filter(|item| !item.deleted)
+        .count() as u32;
+    if let Ok(vault_id) = registry::id_for_path(&session.path) {
+        let _ = registry::set_item_count(&session.path, &vault_id, count);
+    }
     Ok(())
 }
 

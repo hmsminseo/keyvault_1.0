@@ -39,6 +39,8 @@ pub struct ItemSummary {
     pub expires_at: Option<String>,
     pub travel_safe: bool,
     pub custom_icon: Option<Vec<u8>>,
+    pub has_attachments: bool,
+    pub expiry_badge: Option<String>,
 }
 
 pub struct FieldValue {
@@ -60,6 +62,14 @@ pub struct ItemDetail {
     pub travel_safe: bool,
     pub attachments: Vec<AttachmentInfo>,
     pub custom_icon: Option<Vec<u8>>,
+    pub custom_fields: Vec<CustomFieldValue>,
+}
+
+pub struct CustomFieldValue {
+    pub id: String,
+    pub label: String,
+    pub kind: String,
+    pub value: String,
 }
 
 pub struct ItemInput {
@@ -72,6 +82,7 @@ pub struct ItemInput {
     pub expires_at: Option<String>,
     pub travel_safe: bool,
     pub custom_icon: Option<Vec<u8>>,
+    pub custom_fields: Vec<CustomFieldValue>,
 }
 
 pub struct AuditCounts {
@@ -467,6 +478,8 @@ pub fn list_items(
             favorites_only,
             category,
             tag,
+            smart: None,
+            now_ms: 0,
         },
     )
     .map(|rows| rows.into_iter().map(summary_out).collect())
@@ -512,6 +525,16 @@ pub fn get_item(session_id: u64, id: String) -> Result<ItemDetail, String> {
             expires_at: item.expires_at,
             travel_safe: item.travel_safe,
             custom_icon: item.custom_icon,
+            custom_fields: item
+                .custom_fields
+                .into_iter()
+                .map(|field| CustomFieldValue {
+                    id: field.id,
+                    label: field.label,
+                    kind: field.kind,
+                    value: field.value,
+                })
+                .collect(),
             attachments: item
                 .attachments
                 .into_iter()
@@ -546,6 +569,16 @@ pub fn save_item(session_id: u64, input: ItemInput) -> Result<String, String> {
         expires_at: input.expires_at,
         travel_safe: input.travel_safe,
         custom_icon: input.custom_icon,
+        custom_fields: input
+            .custom_fields
+            .into_iter()
+            .map(|field| vault::CustomField {
+                id: field.id,
+                label: field.label,
+                kind: field.kind,
+                value: field.value,
+            })
+            .collect(),
         fields: input
             .fields
             .into_iter()
@@ -619,6 +652,8 @@ fn summary_out(row: vault::ItemRow) -> ItemSummary {
         expires_at: row.expires_at,
         travel_safe: row.travel_safe,
         custom_icon: row.custom_icon,
+        has_attachments: row.has_attachments,
+        expiry_badge: row.expiry_badge,
     }
 }
 
@@ -1583,4 +1618,196 @@ pub fn cloud_read_merged_bytes(session_id: u64) -> Result<Vec<u8>, String> {
 #[flutter_rust_bridge::frb(sync)]
 pub fn icloud_sync_supported() -> bool {
     crate::core::cloud::icloud_supported()
+}
+
+pub struct VaultInfo {
+    pub id: String,
+    pub name: String,
+    pub icon: String,
+    pub color: String,
+    pub path: String,
+    pub item_count: u32,
+    pub created_ms: i64,
+    pub is_default: bool,
+    pub unlocked: bool,
+    pub session_id: u64,
+}
+
+pub struct SshKeyView {
+    pub public_openssh: String,
+    pub private_openssh: String,
+    pub fingerprint: String,
+}
+
+fn vault_info_out(path: &std::path::Path, record: crate::core::registry::VaultRecord) -> VaultInfo {
+    let file = crate::core::registry::vault_file_path(path, &record);
+    let session = session::session_for_path(&file).unwrap_or(0);
+    let item_count = if session != 0 {
+        session::live_item_count(session).unwrap_or(record.item_count)
+    } else {
+        record.item_count
+    };
+    VaultInfo {
+        id: record.id,
+        name: record.name,
+        icon: record.icon,
+        color: record.color,
+        path: file.to_string_lossy().into_owned(),
+        item_count,
+        created_ms: record.created_ms,
+        is_default: record.default,
+        unlocked: session != 0,
+        session_id: session,
+    }
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn migrate_vaults(path: String, locale_ko: bool) -> Result<Vec<VaultInfo>, String> {
+    crate::core::registry::ensure_migrated(std::path::Path::new(&path), locale_ko)
+        .map_err(Error::token)?;
+    list_vaults(path)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn list_vaults(path: String) -> Result<Vec<VaultInfo>, String> {
+    let root = std::path::Path::new(&path);
+    crate::core::registry::list(root)
+        .map(|rows| {
+            rows.into_iter()
+                .map(|record| vault_info_out(root, record))
+                .collect()
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn active_vault(path: String) -> Result<VaultInfo, String> {
+    let root = std::path::Path::new(&path);
+    crate::core::registry::active(root)
+        .map(|record| vault_info_out(root, record))
+        .map_err(Error::token)
+}
+
+pub async fn create_extra_vault(
+    path: String,
+    name: String,
+    password: String,
+    icon: String,
+    color: String,
+    locale_ko: bool,
+) -> Result<SessionInfo, String> {
+    let root = std::path::Path::new(&path);
+    crate::core::registry::ensure_migrated(root, locale_ko).map_err(Error::token)?;
+    let (_id, extra) = crate::core::registry::allocate_extra_path(root).map_err(Error::token)?;
+    let password = SecretString::from(password);
+    let session_id = session::create_session(&extra, password, now_ms()).map_err(Error::token)?;
+    crate::core::registry::register_created(&extra, &name, &icon, &color, locale_ko)
+        .map_err(Error::token)?;
+    info(session_id).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn rename_vault(
+    path: String,
+    id: String,
+    name: String,
+    icon: String,
+    color: String,
+) -> Result<VaultInfo, String> {
+    let root = std::path::Path::new(&path);
+    crate::core::registry::rename(root, &id, &name, Some(&icon), Some(&color))
+        .map(|record| vault_info_out(root, record))
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn delete_vault(path: String, id: String, confirm: String) -> Result<(), String> {
+    crate::core::registry::delete_vault(std::path::Path::new(&path), &id, &confirm)
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn switch_active_vault(path: String, id: String) -> Result<VaultInfo, String> {
+    let root = std::path::Path::new(&path);
+    let record = crate::core::registry::set_active(root, &id).map_err(Error::token)?;
+    let file = crate::core::registry::vault_file_path(root, &record);
+    if let Some(session_id) = session::session_for_path(&file) {
+        session::set_active_session(session_id).map_err(Error::token)?;
+    }
+    Ok(vault_info_out(root, record))
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_active_session(session_id: u64) -> Result<(), String> {
+    session::set_active_session(session_id).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn transfer_item(
+    from_session: u64,
+    to_session: u64,
+    item_id: String,
+    copy: bool,
+) -> Result<String, String> {
+    session::transfer_item(from_session, to_session, &item_id, copy, now_ms()).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn list_items_smart(
+    session_id: u64,
+    query: String,
+    favorites_only: bool,
+    category: Option<String>,
+    tag: Option<String>,
+    smart: Option<String>,
+    now_ms: i64,
+) -> Result<Vec<ItemSummary>, String> {
+    session::list_items(
+        session_id,
+        &ItemQuery {
+            text: query,
+            favorites_only,
+            category,
+            tag,
+            smart,
+            now_ms,
+        },
+    )
+    .map(|rows| rows.into_iter().map(summary_out).collect())
+    .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn generate_ssh_ed25519(comment: String) -> Result<SshKeyView, String> {
+    crate::core::sshkey::generate(&comment)
+        .map(|pair| SshKeyView {
+            public_openssh: pair.public_openssh,
+            private_openssh: pair.private_openssh,
+            fingerprint: pair.fingerprint,
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn generate_emergency_kit(
+    session_id: u64,
+    vault_name: String,
+    created: String,
+    locale_ko: bool,
+) -> Result<Vec<u8>, String> {
+    let vault_id = session::vault_id(session_id).map_err(Error::token)?;
+    crate::core::emergency::render_pdf(&crate::core::emergency::EmergencyKit {
+        vault_name,
+        vault_id,
+        created,
+        locale_ko,
+    })
+    .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn vault_path_for_id(path: String, id: String) -> Result<String, String> {
+    crate::core::registry::path_for_id(std::path::Path::new(&path), &id)
+        .map(|file| file.to_string_lossy().into_owned())
+        .map_err(Error::token)
 }

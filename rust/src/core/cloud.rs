@@ -1289,10 +1289,20 @@ impl StoredConfig {
 }
 
 pub(crate) fn config_path(vault_path: &Path) -> PathBuf {
-    vault_path
-        .parent()
-        .unwrap_or_else(|| Path::new("."))
-        .join(CONFIG_FILE)
+    let parent = vault_path.parent().unwrap_or_else(|| Path::new("."));
+    let name = vault_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("");
+    if name == "vault.keyvault" || name.is_empty() {
+        parent.join(CONFIG_FILE)
+    } else {
+        let stem = vault_path
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .unwrap_or("vault");
+        parent.join(format!("{stem}.sync.config"))
+    }
 }
 
 pub(crate) fn write_config(

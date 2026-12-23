@@ -2686,4 +2686,181 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get browserExtensionInstallMissingHost =>
       'The keyvault-nmh helper was not found next to the app.';
+
+  @override
+  String get vaultSwitcher => 'Vaults';
+
+  @override
+  String get vaultPersonal => 'Personal';
+
+  @override
+  String get vaultNew => 'New vault';
+
+  @override
+  String get vaultManage => 'Manage vaults';
+
+  @override
+  String get vaultName => 'Vault name';
+
+  @override
+  String get vaultCreate => 'Create vault';
+
+  @override
+  String get vaultDelete => 'Delete vault';
+
+  @override
+  String vaultDeleteConfirm(String name) {
+    return 'Delete $name? This cannot be undone.';
+  }
+
+  @override
+  String vaultItemCount(int count) {
+    return '$count items';
+  }
+
+  @override
+  String get vaultIdLabel => 'Vault ID';
+
+  @override
+  String get categorySsh => 'SSH Key';
+
+  @override
+  String get categoryApi => 'API Token';
+
+  @override
+  String get sshComment => 'Comment';
+
+  @override
+  String get sshPublicKey => 'Public key';
+
+  @override
+  String get sshPrivateKey => 'Private key';
+
+  @override
+  String get sshFingerprint => 'Fingerprint';
+
+  @override
+  String get sshGenerate => 'Generate Ed25519 key';
+
+  @override
+  String get sshCopyPublic => 'Copy public key';
+
+  @override
+  String get sshCopyFingerprint => 'Copy fingerprint';
+
+  @override
+  String get sshCopyPrivate => 'Copy private key';
+
+  @override
+  String get apiProvider => 'Service';
+
+  @override
+  String get apiToken => 'Token';
+
+  @override
+  String get apiScopes => 'Scopes';
+
+  @override
+  String get apiEnvironment => 'Environment';
+
+  @override
+  String get customFields => 'Custom fields';
+
+  @override
+  String get customFieldAdd => 'Add custom field';
+
+  @override
+  String get customFieldLabel => 'Label';
+
+  @override
+  String get customFieldValue => 'Value';
+
+  @override
+  String get customFieldText => 'Text';
+
+  @override
+  String get customFieldHidden => 'Hidden';
+
+  @override
+  String get customFieldUrl => 'URL';
+
+  @override
+  String get customFieldDate => 'Date';
+
+  @override
+  String get customFieldTotp => 'One-time code';
+
+  @override
+  String get moveUp => 'Move up';
+
+  @override
+  String get reveal => 'Reveal';
+
+  @override
+  String get copy => 'Copy';
+
+  @override
+  String get filterWeak => 'Weak';
+
+  @override
+  String get filterReused => 'Reused';
+
+  @override
+  String get filterExpiring => 'Expiring';
+
+  @override
+  String get filterHas2fa => 'Has 2FA';
+
+  @override
+  String get filterAttachments => 'Attachments';
+
+  @override
+  String get bulkSelect => 'Select';
+
+  @override
+  String bulkSelected(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get bulkAddTag => 'Add tag';
+
+  @override
+  String bulkDeleteConfirm(int count) {
+    return 'Delete $count items?';
+  }
+
+  @override
+  String get moveToVault => 'Move to vault';
+
+  @override
+  String get copyToVault => 'Copy to vault';
+
+  @override
+  String get emergencyKitTitle => 'Emergency Kit';
+
+  @override
+  String get emergencyKitSubtitle => 'Printable offline recovery sheet';
+
+  @override
+  String get emergencyKitUnlock =>
+      'Enter the master password to preview the Emergency Kit.';
+
+  @override
+  String get emergencyKitPasswordBlank =>
+      'Master password: write it here by hand. It is never printed.';
+
+  @override
+  String get emergencyKitInstructions =>
+      'Keep this sheet offline. Restore the vault file, then enter the master password you wrote down. If you forget it, use the recovery key.';
+
+  @override
+  String get emergencyKitSave => 'Save PDF';
+
+  @override
+  String get helpEmergencyKitTitle => 'Emergency Kit';
+
+  @override
+  String get helpEmergencyKitBody =>
+      'The Emergency Kit is a printable sheet with the vault name, vault ID, and creation date. It never prints the master password. Write the password by hand and store the sheet offline, away from the vault file. Generation stays on this device and makes no network calls.';
 }

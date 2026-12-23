@@ -13,6 +13,8 @@ Color badgeColor(String category) {
     'note' => KvColors.badgeNote,
     'password' => KvColors.badgePassword,
     'passkey' => KvColors.badgeLogin,
+    'ssh' => KvColors.badgePassword,
+    'api' => KvColors.badgeIdentity,
     _ => KvColors.badgeOther,
   };
 }

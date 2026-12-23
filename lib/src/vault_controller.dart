@@ -69,7 +69,16 @@ enum CopyKind {
   hardwareKeyRemoved,
 }
 
-const knownCategories = ['login', 'card', 'identity', 'note', 'password'];
+const knownCategories = [
+  'login',
+  'card',
+  'identity',
+  'note',
+  'password',
+  'ssh',
+  'api',
+];
+const smartFilters = ['weak', 'reused', 'expiring', 'totp', 'attachments'];
 const countedAudits = ['weak', 'identical', 'old', 'totp', 'excluded'];
 const onlineAudits = ['compromised', 'breached'];
 
@@ -90,7 +99,7 @@ class VaultController {
   final VaultCore core;
   final SettingsStore settings;
   final BiometricStore biometrics;
-  final String vaultPath;
+  String vaultPath;
 
   final List<void Function()> _listeners = [];
   final ScrollController listScroll = ScrollController();
@@ -210,6 +219,14 @@ class VaultController {
     }
     return 'connected';
   }
+  List<VaultInfo> vaults = [];
+  String? smartFilter;
+  bool selecting = false;
+  final Set<String> selectedIds = {};
+  bool emergencyKitOpen = false;
+  bool emergencyKitVerified = false;
+  Uint8List? emergencyPdfBytes;
+  String? pendingUnlockVaultId;
   bool addSheetOpen = false;
   bool pendingBiometricAfterRestore = false;
   String query = '';
@@ -396,6 +413,14 @@ class VaultController {
       autoLock = false;
       await _prepareScreenshot(screenshot);
       return;
+    }
+    try {
+      vaults = core.migrateVaults(
+        vaultPath,
+        localeKo: settings.languageCode == 'ko',
+      );
+    } catch (_) {
+      vaults = [];
     }
     phase = File(vaultPath).existsSync()
         ? VaultPhase.unlock
@@ -1676,7 +1701,12 @@ class VaultController {
       return;
     }
     try {
-      searchHits = core.listItems(id, query: needle);
+      searchHits = core.listItemsSmart(
+        id,
+        query: needle,
+        smart: smartFilter,
+        nowMs: _nowMs,
+      );
     } catch (error) {
       errorToken = errorTokenOf(error);
       searchHits = [];
@@ -1942,6 +1972,14 @@ class VaultController {
         finishBiometricStep(enable: false);
         return true;
       case VaultPhase.ready:
+        if (emergencyKitOpen) {
+          closeEmergencyKit();
+          return true;
+        }
+        if (selecting) {
+          toggleSelecting(false);
+          return true;
+        }
         if (canBack) {
           back();
           return true;
@@ -2588,6 +2626,9 @@ class VaultController {
         if (favoritesOnlyFilter && !item.favorite) {
           return false;
         }
+        if (smartFilter != null && searchHits == null) {
+          // Smart filters are applied in Rust via listItemsSmart.
+        }
       }
       if (fromRust || needle.isEmpty) {
         return true;
@@ -2676,6 +2717,7 @@ class VaultController {
         travelSafe: item.travelSafe,
         customIcon: item.customIcon,
         attachments: item.attachments,
+        customFields: item.customFields,
         fields: [
           for (final field in item.fields)
             if ((field.key == 'password' || field.key == 'cvv') &&
@@ -3219,6 +3261,12 @@ class VaultController {
       'Screenshot-demo-password-1',
     );
     sessionId = info.sessionId;
+    try {
+      vaults = core.migrateVaults(
+        vaultPath,
+        localeKo: settings.languageCode == 'ko',
+      );
+    } catch (_) {}
     if (screen != 'unlock') {
       _seedScreenshotItems();
     }
@@ -3453,6 +3501,47 @@ class VaultController {
       copyKind = CopyKind.password;
       copyNotice++;
     }
+    if (screen == 'v27-add') {
+      adding = true;
+      editing = false;
+      openItemId = null;
+      draftCategory = null;
+    }
+    if (screen == 'v27-switcher' ||
+        screen == 'v27-custom' ||
+        screen == 'v27-desktop' ||
+        screen == 'v27-kit' ||
+        screen == 'v27-kit-lock' ||
+        screen == 'v27-add') {
+      selecting = screen == 'v27-desktop';
+      if (screen == 'v27-desktop' && items.isNotEmpty) {
+        selectedIds.add(items.first.id);
+      }
+      if (screen == 'v27-custom' || screen == 'v27-desktop') {
+        final ssh = items.where(
+          (row) => row.category == 'ssh' || row.category == 'api',
+        );
+        if (ssh.isNotEmpty) {
+          openItemId = ssh.first.id;
+        }
+      }
+      if (screen == 'v27-kit' || screen == 'v27-kit-lock') {
+        settingsPage = SettingsPage.security;
+        section = VaultSection.settings;
+        openEmergencyKit();
+        emergencyKitVerified = screen == 'v27-kit';
+        if (screen != 'v27-kit') {
+          emergencyPdfBytes = null;
+        } else {
+          emergencyPdfBytes = core.generateEmergencyKit(
+            sessionId!,
+            vaults.isEmpty ? 'Personal' : vaults.first.name,
+            '2026-12-23',
+            localeKo: settings.languageCode == 'ko',
+          );
+        }
+      }
+    }
     _notify();
   }
 
@@ -3600,6 +3689,72 @@ class VaultController {
       ),
     );
     core.setAuditExcluded(id, locker, true);
+    if (screenshotScreen == null ||
+        !(screenshotScreen!.startsWith('v27'))) {
+      return;
+    }
+    final ssh = saved(
+      _item(
+        category: 'ssh',
+        favorite: false,
+        tags: const ['dev'],
+        fields: {
+          'title': korean ? '배포 키' : 'Deploy key',
+          'comment': 'ada@keyvault',
+          'public_key':
+              'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakePublicKeyForPreviewOnly0001 ada@keyvault',
+          'private_key':
+              '-----BEGIN OPENSSH PRIVATE KEY-----\nZmFrZQ==\n-----END OPENSSH PRIVATE KEY-----',
+          'fingerprint': 'SHA256:FakeFingerprintForPreviewOnly000000000000',
+        },
+      ),
+    );
+    try {
+      final item = core.getItem(id, ssh);
+      core.saveItem(
+        id,
+        ItemInput(
+          id: ssh,
+          category: item.category,
+          favorite: item.favorite,
+          auditExcluded: item.auditExcluded,
+          tags: item.tags,
+          fields: item.fields,
+          expiresAt: item.expiresAt,
+          travelSafe: item.travelSafe,
+          customIcon: item.customIcon,
+          customFields: [
+            CustomFieldValue(
+              id: 'cf-note',
+              label: korean ? '호스트' : 'Host',
+              kind: 'text',
+              value: 'git.example',
+            ),
+            CustomFieldValue(
+              id: 'cf-hidden',
+              label: korean ? '암호' : 'Passphrase',
+              kind: 'hidden',
+              value: 'demo-passphrase',
+            ),
+          ],
+        ),
+      );
+    } catch (_) {}
+    saved(
+      _item(
+        category: 'api',
+        favorite: false,
+        tags: const ['dev'],
+        expiresAt: '2026-12-28',
+        fields: {
+          'title': korean ? '깃허브 토큰' : 'GitHub token',
+          'provider': 'GitHub',
+          'token': 'ghp_demo_token_value',
+          'scopes': 'repo, read:org',
+          'environment': 'production',
+        },
+      ),
+    );
   }
 
   void _seedScreenshotHistory() {
@@ -3810,7 +3965,12 @@ class VaultController {
       items = [];
       return;
     }
-    items = core.listItems(id);
+    items = core.listItemsSmart(
+      id,
+      smart: smartFilter,
+      nowMs: _nowMs,
+    );
+    refreshVaults();
     try {
       passkeys = core.listAllPasskeys(id);
     } catch (_) {
@@ -3853,6 +4013,265 @@ class VaultController {
         settings.auditMaxAgeDays,
       );
     }
+  }
+
+  void refreshVaults() {
+    try {
+      vaults = core.listVaults(vaultPath);
+    } catch (_) {}
+  }
+
+  VaultInfo? get activeVault {
+    if (vaults.isEmpty) {
+      return null;
+    }
+    return vaults.cast<VaultInfo?>().firstWhere(
+      (vault) => vault!.path == vaultPath || vault.unlocked && vault.sessionId == sessionId,
+      orElse: () => vaults.first,
+    );
+  }
+
+  Future<void> createNamedVault({
+    required String name,
+    required String password,
+    String icon = 'lock',
+    String color = '#14808D',
+  }) async {
+    await _run(() async {
+      final info = await core.createExtraVault(
+        vaultPath,
+        name,
+        password,
+        icon,
+        color,
+        localeKo: settings.languageCode == 'ko',
+      );
+      sessionId = info.sessionId;
+      vaultPath = core.vaultPathForId(vaultPath, core.activeVault(vaultPath).id);
+      refreshVaults();
+      await _reload();
+    });
+  }
+
+  Future<void> switchToVault(String id, {String? password}) async {
+    final match = vaults.where((vault) => vault.id == id);
+    if (match.isEmpty) {
+      return;
+    }
+    final vault = match.first;
+    if (vault.unlocked && vault.sessionId != BigInt.zero) {
+      sessionId = vault.sessionId;
+      vaultPath = vault.path;
+      core.setActiveSession(vault.sessionId);
+      core.switchActiveVault(vaultPath, id);
+      await _reload();
+      _notify();
+      return;
+    }
+    if (password == null || password.isEmpty) {
+      pendingUnlockVaultId = id;
+      _notify();
+      return;
+    }
+    await _run(() async {
+      final info = await core.unlockVault(vault.path, password);
+      sessionId = info.sessionId;
+      vaultPath = vault.path;
+      core.setActiveSession(info.sessionId);
+      core.switchActiveVault(vault.path, id);
+      pendingUnlockVaultId = null;
+      phase = VaultPhase.ready;
+      await _reload();
+    });
+  }
+
+  void renameVaultEntry(String id, String name) {
+    try {
+      final current = vaults.firstWhere((vault) => vault.id == id);
+      core.renameVault(vaultPath, id, name, current.icon, current.color);
+      refreshVaults();
+      _notify();
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      _notify();
+    }
+  }
+
+  void deleteVaultEntry(String id, String confirm) {
+    try {
+      core.deleteVault(vaultPath, id, confirm);
+      refreshVaults();
+      _notify();
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+      _notify();
+    }
+  }
+
+  Future<void> transferOpenItem(String targetVaultId, {required bool copy}) async {
+    final from = sessionId;
+    final itemId = openItemId;
+    if (from == null || itemId == null) {
+      return;
+    }
+    final target = vaults.where((vault) => vault.id == targetVaultId);
+    if (target.isEmpty) {
+      return;
+    }
+    if (!target.first.unlocked) {
+      pendingUnlockVaultId = targetVaultId;
+      _notify();
+      return;
+    }
+    await _run(() async {
+      core.transferItem(from, target.first.sessionId, itemId, copy: copy);
+      if (!copy) {
+        openItemId = null;
+      }
+      await _reload();
+    });
+  }
+
+  void toggleSelecting([bool? value]) {
+    selecting = value ?? !selecting;
+    if (!selecting) {
+      selectedIds.clear();
+    }
+    _notify();
+  }
+
+  void toggleSelected(String id) {
+    if (!selectedIds.add(id)) {
+      selectedIds.remove(id);
+    }
+    selecting = true;
+    _notify();
+  }
+
+  Future<void> bulkAddTag(String tag) async {
+    final id = sessionId;
+    if (id == null || tag.trim().isEmpty) {
+      return;
+    }
+    await _run(() async {
+      for (final itemId in selectedIds) {
+        final item = core.getItem(id, itemId);
+        final tags = {...item.tags, tag.trim()}.toList();
+        core.saveItem(
+          id,
+          ItemInput(
+            id: item.id,
+            category: item.category,
+            favorite: item.favorite,
+            auditExcluded: item.auditExcluded,
+            tags: tags,
+            fields: item.fields,
+            expiresAt: item.expiresAt,
+            travelSafe: item.travelSafe,
+            customIcon: item.customIcon,
+            customFields: item.customFields,
+          ),
+        );
+      }
+      selectedIds.clear();
+      selecting = false;
+      await _reload();
+    });
+  }
+
+  Future<void> bulkTravelSafe() async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    await _run(() async {
+      for (final itemId in selectedIds) {
+        final item = core.getItem(id, itemId);
+        core.setTravelSafe(id, itemId, !item.travelSafe);
+      }
+      selectedIds.clear();
+      selecting = false;
+      await _reload();
+    });
+  }
+
+  Future<void> bulkDelete() async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    await _run(() async {
+      for (final itemId in selectedIds.toList()) {
+        core.deleteItem(id, itemId);
+      }
+      selectedIds.clear();
+      selecting = false;
+      openItemId = null;
+      await _reload();
+    });
+  }
+
+  Future<void> bulkMoveToVault(String targetVaultId) async {
+    final from = sessionId;
+    if (from == null) {
+      return;
+    }
+    final target = vaults.where((vault) => vault.id == targetVaultId);
+    if (target.isEmpty || !target.first.unlocked) {
+      pendingUnlockVaultId = targetVaultId;
+      _notify();
+      return;
+    }
+    await _run(() async {
+      for (final itemId in selectedIds.toList()) {
+        core.transferItem(from, target.first.sessionId, itemId, copy: false);
+      }
+      selectedIds.clear();
+      selecting = false;
+      await _reload();
+    });
+  }
+
+  void setSmartFilter(String? filter) {
+    smartFilter = filter;
+    chipCategory = null;
+    _reload();
+    _notify();
+  }
+
+  void openEmergencyKit() {
+    emergencyKitOpen = true;
+    emergencyKitVerified = false;
+    emergencyPdfBytes = null;
+    enforceSecureScreen();
+    _notify();
+  }
+
+  Future<void> verifyEmergencyKit(String password) async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    await _run(() async {
+      await core.confirmMasterPassword(id, password);
+      emergencyKitVerified = true;
+      final name = activeVault?.name ?? 'Personal';
+      final created = DateTime.now().toIso8601String().split('T').first;
+      emergencyPdfBytes = core.generateEmergencyKit(
+        id,
+        name,
+        created,
+        localeKo: settings.languageCode == 'ko',
+      );
+    });
+  }
+
+  void closeEmergencyKit() {
+    emergencyKitOpen = false;
+    emergencyKitVerified = false;
+    emergencyPdfBytes = null;
+    restoreSecureScreen();
+    _notify();
   }
 
   Future<void> _run(Future<void> Function() action) async {

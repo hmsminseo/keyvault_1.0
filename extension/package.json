@@ -1,6 +1,6 @@
 {
   "name": "keyvault-extension",
-  "version": "26.0.0",
+  "version": "27.0.0",
   "private": true,
   "license": "MIT",
   "description": "Keyvault Manifest V3 browser extension",

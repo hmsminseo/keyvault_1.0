@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `attempt_clock`, `contact_out`, `field_out`, `info`, `passkey_out`, `security_out`, `summary_out`
+// These functions are ignored because they are not marked as `pub`: `attempt_clock`, `contact_out`, `field_out`, `info`, `passkey_out`, `security_out`, `summary_out`, `vault_info_out`
 
 Future<SessionInfo> createVault({
   required String path,
@@ -932,6 +932,112 @@ Uint8List cloudReadMergedBytes({required BigInt sessionId}) => RustLib
 bool icloudSyncSupported() =>
     RustLib.instance.api.crateApiVaultIcloudSyncSupported();
 
+List<VaultInfo> migrateVaults({required String path, required bool localeKo}) =>
+    RustLib.instance.api.crateApiVaultMigrateVaults(
+      path: path,
+      localeKo: localeKo,
+    );
+
+List<VaultInfo> listVaults({required String path}) =>
+    RustLib.instance.api.crateApiVaultListVaults(path: path);
+
+VaultInfo activeVault({required String path}) =>
+    RustLib.instance.api.crateApiVaultActiveVault(path: path);
+
+Future<SessionInfo> createExtraVault({
+  required String path,
+  required String name,
+  required String password,
+  required String icon,
+  required String color,
+  required bool localeKo,
+}) => RustLib.instance.api.crateApiVaultCreateExtraVault(
+  path: path,
+  name: name,
+  password: password,
+  icon: icon,
+  color: color,
+  localeKo: localeKo,
+);
+
+VaultInfo renameVault({
+  required String path,
+  required String id,
+  required String name,
+  required String icon,
+  required String color,
+}) => RustLib.instance.api.crateApiVaultRenameVault(
+  path: path,
+  id: id,
+  name: name,
+  icon: icon,
+  color: color,
+);
+
+void deleteVault({
+  required String path,
+  required String id,
+  required String confirm,
+}) => RustLib.instance.api.crateApiVaultDeleteVault(
+  path: path,
+  id: id,
+  confirm: confirm,
+);
+
+VaultInfo switchActiveVault({required String path, required String id}) =>
+    RustLib.instance.api.crateApiVaultSwitchActiveVault(path: path, id: id);
+
+void setActiveSession({required BigInt sessionId}) =>
+    RustLib.instance.api.crateApiVaultSetActiveSession(sessionId: sessionId);
+
+String transferItem({
+  required BigInt fromSession,
+  required BigInt toSession,
+  required String itemId,
+  required bool copy,
+}) => RustLib.instance.api.crateApiVaultTransferItem(
+  fromSession: fromSession,
+  toSession: toSession,
+  itemId: itemId,
+  copy: copy,
+);
+
+List<ItemSummary> listItemsSmart({
+  required BigInt sessionId,
+  required String query,
+  required bool favoritesOnly,
+  String? category,
+  String? tag,
+  String? smart,
+  required PlatformInt64 nowMs,
+}) => RustLib.instance.api.crateApiVaultListItemsSmart(
+  sessionId: sessionId,
+  query: query,
+  favoritesOnly: favoritesOnly,
+  category: category,
+  tag: tag,
+  smart: smart,
+  nowMs: nowMs,
+);
+
+SshKeyView generateSshEd25519({required String comment}) =>
+    RustLib.instance.api.crateApiVaultGenerateSshEd25519(comment: comment);
+
+Uint8List generateEmergencyKit({
+  required BigInt sessionId,
+  required String vaultName,
+  required String created,
+  required bool localeKo,
+}) => RustLib.instance.api.crateApiVaultGenerateEmergencyKit(
+  sessionId: sessionId,
+  vaultName: vaultName,
+  created: created,
+  localeKo: localeKo,
+);
+
+String vaultPathForId({required String path, required String id}) =>
+    RustLib.instance.api.crateApiVaultVaultPathForId(path: path, id: id);
+
 class AppFill {
   /// `none`, `offers`, or `signer_changed`.
   final String status;
@@ -1125,6 +1231,34 @@ class CtapStepView {
           credentialId == other.credentialId &&
           hmacSecret == other.hmacSecret &&
           transportHint == other.transportHint;
+}
+
+class CustomFieldValue {
+  final String id;
+  final String label;
+  final String kind;
+  final String value;
+
+  const CustomFieldValue({
+    required this.id,
+    required this.label,
+    required this.kind,
+    required this.value,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^ label.hashCode ^ kind.hashCode ^ value.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CustomFieldValue &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          label == other.label &&
+          kind == other.kind &&
+          value == other.value;
 }
 
 class ExpiryStatus {
@@ -1369,6 +1503,7 @@ class ItemDetail {
   final bool travelSafe;
   final List<AttachmentInfo> attachments;
   final Uint8List? customIcon;
+  final List<CustomFieldValue> customFields;
 
   const ItemDetail({
     required this.id,
@@ -1383,6 +1518,7 @@ class ItemDetail {
     required this.travelSafe,
     required this.attachments,
     this.customIcon,
+    this.customFields = const [],
   });
 
   @override
@@ -1398,7 +1534,8 @@ class ItemDetail {
       expiresAt.hashCode ^
       travelSafe.hashCode ^
       attachments.hashCode ^
-      customIcon.hashCode;
+      customIcon.hashCode ^
+      customFields.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1416,7 +1553,8 @@ class ItemDetail {
           expiresAt == other.expiresAt &&
           travelSafe == other.travelSafe &&
           attachments == other.attachments &&
-          customIcon == other.customIcon;
+          customIcon == other.customIcon &&
+          customFields == other.customFields;
 }
 
 class ItemInput {
@@ -1429,6 +1567,7 @@ class ItemInput {
   final String? expiresAt;
   final bool travelSafe;
   final Uint8List? customIcon;
+  final List<CustomFieldValue> customFields;
 
   const ItemInput({
     this.id,
@@ -1440,6 +1579,7 @@ class ItemInput {
     this.expiresAt,
     required this.travelSafe,
     this.customIcon,
+    this.customFields = const [],
   });
 
   @override
@@ -1452,7 +1592,8 @@ class ItemInput {
       fields.hashCode ^
       expiresAt.hashCode ^
       travelSafe.hashCode ^
-      customIcon.hashCode;
+      customIcon.hashCode ^
+      customFields.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1467,7 +1608,8 @@ class ItemInput {
           fields == other.fields &&
           expiresAt == other.expiresAt &&
           travelSafe == other.travelSafe &&
-          customIcon == other.customIcon;
+          customIcon == other.customIcon &&
+          customFields == other.customFields;
 }
 
 class ItemSummary {
@@ -1484,6 +1626,8 @@ class ItemSummary {
   final String? expiresAt;
   final bool travelSafe;
   final Uint8List? customIcon;
+  final bool hasAttachments;
+  final String? expiryBadge;
 
   const ItemSummary({
     required this.id,
@@ -1499,6 +1643,8 @@ class ItemSummary {
     this.expiresAt,
     required this.travelSafe,
     this.customIcon,
+    this.hasAttachments = false,
+    this.expiryBadge,
   });
 
   @override
@@ -1515,7 +1661,9 @@ class ItemSummary {
       modifiedMs.hashCode ^
       expiresAt.hashCode ^
       travelSafe.hashCode ^
-      customIcon.hashCode;
+      customIcon.hashCode ^
+      hasAttachments.hashCode ^
+      expiryBadge.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1534,7 +1682,9 @@ class ItemSummary {
           modifiedMs == other.modifiedMs &&
           expiresAt == other.expiresAt &&
           travelSafe == other.travelSafe &&
-          customIcon == other.customIcon;
+          customIcon == other.customIcon &&
+          hasAttachments == other.hasAttachments &&
+          expiryBadge == other.expiryBadge;
 }
 
 class PasskeyInfo {
@@ -1852,6 +2002,31 @@ class SharingKeyView {
           qrDark == other.qrDark;
 }
 
+class SshKeyView {
+  final String publicOpenssh;
+  final String privateOpenssh;
+  final String fingerprint;
+
+  const SshKeyView({
+    required this.publicOpenssh,
+    required this.privateOpenssh,
+    required this.fingerprint,
+  });
+
+  @override
+  int get hashCode =>
+      publicOpenssh.hashCode ^ privateOpenssh.hashCode ^ fingerprint.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SshKeyView &&
+          runtimeType == other.runtimeType &&
+          publicOpenssh == other.publicOpenssh &&
+          privateOpenssh == other.privateOpenssh &&
+          fingerprint == other.fingerprint;
+}
+
 class TotpView {
   final String code;
   final int period;
@@ -1875,6 +2050,61 @@ class TotpView {
           code == other.code &&
           period == other.period &&
           secondsRemaining == other.secondsRemaining;
+}
+
+class VaultInfo {
+  final String id;
+  final String name;
+  final String icon;
+  final String color;
+  final String path;
+  final int itemCount;
+  final PlatformInt64 createdMs;
+  final bool isDefault;
+  final bool unlocked;
+  final BigInt sessionId;
+
+  const VaultInfo({
+    required this.id,
+    required this.name,
+    required this.icon,
+    required this.color,
+    required this.path,
+    required this.itemCount,
+    required this.createdMs,
+    required this.isDefault,
+    required this.unlocked,
+    required this.sessionId,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      name.hashCode ^
+      icon.hashCode ^
+      color.hashCode ^
+      path.hashCode ^
+      itemCount.hashCode ^
+      createdMs.hashCode ^
+      isDefault.hashCode ^
+      unlocked.hashCode ^
+      sessionId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is VaultInfo &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          icon == other.icon &&
+          color == other.color &&
+          path == other.path &&
+          itemCount == other.itemCount &&
+          createdMs == other.createdMs &&
+          isDefault == other.isDefault &&
+          unlocked == other.unlocked &&
+          sessionId == other.sessionId;
 }
 
 class VaultSecurityView {

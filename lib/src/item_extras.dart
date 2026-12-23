@@ -10,6 +10,9 @@ import 'package:keyvault/src/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 bool categoryHasExpiry(String category) {
+  if (category == 'api') {
+    return true;
+  }
   return category == 'card' || category == 'identity' || category == 'note';
 }
 
