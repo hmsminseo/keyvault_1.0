@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keyvault/src/cloud_sync_page.dart';
+import 'package:keyvault/src/desktop_host.dart';
 import 'package:keyvault/src/folder_sync.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -274,6 +275,8 @@ void main() {
       );
     });
 
+    debugDesktopHostOverride = false;
+    addTearDown(() => debugDesktopHostOverride = null);
     await pumpKeyvaultForPreview(tester, screenshot: 'settings', light: false);
     await tester.tap(find.text('Autofill'));
     await tester.pump();

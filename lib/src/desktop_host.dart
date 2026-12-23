@@ -6,9 +6,17 @@ import 'package:flutter/services.dart';
 
 const desktopChannel = MethodChannel('app.keyvault/desktop');
 
+/// Test override. Null uses the real operating system.
+@visibleForTesting
+bool? debugDesktopHostOverride;
+
 bool get isDesktopOs {
   if (kIsWeb) {
     return false;
+  }
+  final override = debugDesktopHostOverride;
+  if (override != null) {
+    return override;
   }
   return Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 }

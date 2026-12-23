@@ -84,19 +84,20 @@ class SettingsMenu extends StatelessWidget {
               subtitle: l10n.securityValue(timeout),
               onTap: () => controller.openSettings(SettingsPage.security),
             ),
-            KvSettingsRow(
-              icon: Icons.password,
-              title: l10n.settingsAutofill,
-              subtitle: l10n.autofillOffHelp,
-              helpTitle: l10n.helpAutofillTitle,
-              helpBody: l10n.helpAutofillBody,
-              trailing: StatusPill(
-                label: l10n.autofillStatusOff,
-                tone: StatusTone.warn,
-                icon: Icons.warning_amber_rounded,
+            if (!isDesktopOs)
+              KvSettingsRow(
+                icon: Icons.password,
+                title: l10n.settingsAutofill,
+                subtitle: l10n.autofillOffHelp,
+                helpTitle: l10n.helpAutofillTitle,
+                helpBody: l10n.helpAutofillBody,
+                trailing: StatusPill(
+                  label: l10n.autofillStatusOff,
+                  tone: StatusTone.warn,
+                  icon: Icons.warning_amber_rounded,
+                ),
+                onTap: () => controller.openSettings(SettingsPage.autofill),
               ),
-              onTap: () => controller.openSettings(SettingsPage.autofill),
-            ),
           ],
         ),
         KvSectionLabel(l10n.sectionVault),

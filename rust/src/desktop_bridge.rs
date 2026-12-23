@@ -719,8 +719,13 @@ mod tests {
         assert!(!tokens_match("abc", "ab"));
     }
 
+    static TEST_IPC_LOCK: Mutex<()> = Mutex::new(());
+
     #[test]
     fn locked_vault_returns_no_secrets() {
+        let _guard = TEST_IPC_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let dir = std::env::temp_dir().join(format!("kv-ipc-{}", std::process::id()));
         let _ = fs::create_dir_all(&dir);
         std::env::set_var("KEYVAULT_IPC_DIR", &dir);
@@ -841,14 +846,27 @@ mod tests {
 
     #[test]
     fn ipc_round_trip_over_user_socket() {
+        let _guard = TEST_IPC_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let dir =
             std::env::temp_dir().join(format!("kv-ipc-rt-{}-{}", std::process::id(), now_ms()));
         let _ = fs::create_dir_all(&dir);
         std::env::set_var("KEYVAULT_IPC_DIR", &dir);
+        IPC_STOP.store(true, Ordering::SeqCst);
+        thread::sleep(Duration::from_millis(60));
         IPC_STARTED.store(false, Ordering::SeqCst);
+        IPC_STOP.store(false, Ordering::SeqCst);
         ensure_ipc_started();
-        thread::sleep(Duration::from_millis(80));
-        let endpoint = read_endpoint().expect("endpoint");
+        let mut endpoint = None;
+        for _ in 0..50 {
+            if let Some(found) = read_endpoint() {
+                endpoint = Some(found);
+                break;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        let endpoint = endpoint.expect("endpoint");
         let payload = format!(r#"{{"token":"{}","action":"status"}}"#, endpoint.token);
         let reply = ipc_roundtrip(&endpoint, payload.as_bytes()).unwrap();
         let value: Value = serde_json::from_slice(&reply).unwrap();

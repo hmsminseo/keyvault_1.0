@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:keyvault/app_name.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/biometric_store.dart';
+import 'package:keyvault/src/desktop_host.dart';
 import 'package:flutter/foundation.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/mh2_mark.dart';
@@ -1192,6 +1193,8 @@ void main() {
     (tester) async {
       debugDisableShadows = false;
       addTearDown(() => debugDisableShadows = true);
+      debugDesktopHostOverride = false;
+      addTearDown(() => debugDesktopHostOverride = null);
       final dir = Platform.environment['KEYVAULT_GLASS_SHOTS']!;
       Directory(dir).createSync(recursive: true);
       await _loadPreviewFonts(tester);
@@ -1927,6 +1930,8 @@ void main() {
   testWidgets(
     'writes the v17 settings autofill screenshots',
     (tester) async {
+      debugDesktopHostOverride = false;
+      addTearDown(() => debugDesktopHostOverride = null);
       final dir = Platform.environment['KEYVAULT_V17_SHOTS']!;
       Directory(dir).createSync(recursive: true);
       await _loadPreviewFonts(tester);
@@ -2148,6 +2153,8 @@ void main() {
     testWidgets('returns from every settings page, then to All Items', (
       tester,
     ) async {
+      debugDesktopHostOverride = false;
+      addTearDown(() => debugDesktopHostOverride = null);
       await _pump(tester, screenshot: 'settings');
       recordSystemPops();
       const pages = [
