@@ -714,7 +714,11 @@ class _ItemRow extends StatelessWidget {
         if (direction == DismissDirection.startToEnd) {
           final secret = controller.readSecret(item.id, 'password');
           if (secret != null && secret.isNotEmpty) {
-            await controller.copy(secret, kind: CopyKind.password);
+            await controller.copy(
+              secret,
+              kind: CopyKind.password,
+              itemId: item.id,
+            );
           }
         } else {
           await controller.toggleFavoriteId(item.id);
@@ -2335,7 +2339,11 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                     onTap: () async {
                       final value =
                           controller.readSecret(item.id, 'password') ?? '';
-                      await controller.copy(value, kind: CopyKind.password);
+                      await controller.copy(
+                        value,
+                        kind: CopyKind.password,
+                        itemId: item.id,
+                      );
                     },
                   ),
                 ),
@@ -2561,6 +2569,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                   kind: field.key == 'password'
                       ? CopyKind.password
                       : CopyKind.username,
+                  itemId: field.key == 'password'
+                      ? widget.controller.openItemId
+                      : null,
                 );
               },
               icon: const Icon(Icons.copy),

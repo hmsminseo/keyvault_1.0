@@ -1,5 +1,6 @@
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/cloud_oauth.dart';
+import 'package:keyvault/src/folder_sync.dart' show readableFolderPath;
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/secure_screen.dart';
@@ -70,11 +71,13 @@ class CloudSyncPage extends StatelessWidget {
                 Text(controller.cloudAccountLabel!),
               ],
               if (controller.cloudProvider == 'folder' &&
-                  controller.folderName != null &&
-                  controller.folderName!.isNotEmpty &&
-                  controller.folderName != controller.cloudAccountLabel) ...[
+                  _localFolderPath(controller) != null) ...[
                 const SizedBox(height: 8),
-                Text(controller.folderName!),
+                Text(
+                  _localFolderPath(controller)!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
               if (controller.cloudFileName != null &&
                   controller.cloudFileName!.isNotEmpty) ...[
@@ -181,6 +184,9 @@ class CloudSyncPage extends StatelessWidget {
             KvSettingsRow(
               icon: Icons.folder_open_outlined,
               title: l10n.cloudProviderFolder,
+              subtitle: controller.cloudProvider == 'folder'
+                  ? _localFolderPath(controller)
+                  : null,
               helpTitle: l10n.cloudSyncHelpFolderTitle,
               helpBody: l10n.cloudSyncHelpFolderBody,
               trailing: StatusPill(
@@ -515,6 +521,14 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
       case 'folder':
         return [
           Text(l10n.cloudSyncHelpFolderBody),
+          if (_localFolderPath(widget.controller) != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _localFolderPath(widget.controller)!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
           const SizedBox(height: 12),
           KvFilledButton(
             key: const Key('cloud-choose-folder'),
@@ -585,6 +599,16 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
       message = ok ? l10n.cloudConnectionOk : l10n.cloudConnectionFailed;
     });
   }
+}
+
+String? _localFolderPath(VaultController controller) {
+  final uri = controller.settings.folderUri ?? '';
+  final name = controller.folderName ?? controller.cloudAccountLabel ?? '';
+  if (uri.isEmpty && name.isEmpty) {
+    return null;
+  }
+  final path = readableFolderPath(uri.isEmpty ? name : uri, name);
+  return path.isEmpty ? null : path;
 }
 
 String _providerLabel(AppLocalizations l10n, String? id) {

@@ -581,7 +581,16 @@ class SettingsPageBody extends StatelessWidget {
         SwitchListTile(
           key: const Key('setting-auto-copy-totp'),
           contentPadding: EdgeInsets.zero,
-          title: Text(l10n.autoCopyTotp),
+          title: Row(
+            children: [
+              Expanded(child: Text(l10n.autoCopyTotp)),
+              KvHelpButton(
+                key: const Key('setting-help-auto-copy-totp'),
+                title: l10n.autoCopyTotp,
+                body: l10n.autoCopyTotpHelpBody,
+              ),
+            ],
+          ),
           subtitle: Text(l10n.autoCopyTotpHelp),
           value: controller.settings.autoCopyTotp,
           onChanged: controller.setAutoCopyTotp,

@@ -669,7 +669,17 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoCopyTotp => '일회용 코드 자동 복사';
 
   @override
-  String get autoCopyTotpHelp => '항목을 열면 현재 코드를 복사합니다.';
+  String get autoCopyTotpHelp => '비밀번호를 복사하면 5초 뒤에 현재 일회용 코드를 복사합니다.';
+
+  @override
+  String get autoCopyTotpHelpBody =>
+      '이 설정이 켜져 있고 로그인 비밀번호를 복사하면, Keyvault가 먼저 비밀번호를 복사해 붙여넣을 시간을 줍니다. 5초 뒤에 현재 일회용 코드를 복사합니다. 항목을 여는 것만으로는 아무것도 복사하지 않습니다. Android 자동 입력이 일회용 코드가 있는 로그인을 채우면 현재 코드를 바로 복사합니다.';
+
+  @override
+  String get passwordCopiedTotpSoon => '비밀번호를 복사했습니다 — 일회용 코드는 5초 뒤에 복사됩니다';
+
+  @override
+  String get copyNow => '지금 복사';
 
   @override
   String get autofillAccessibility => '접근성으로 자동 입력';

@@ -18,6 +18,26 @@ class FolderSyncPolicyTest {
     }
 
     @Test
+    fun readableTreePathFormatsStorageIds() {
+        assertEquals(
+            "Internal storage/Documents/KeyVault",
+            FolderSyncPolicy.readableTreePath("primary:Documents/KeyVault"),
+        )
+        assertEquals(
+            "Internal storage",
+            FolderSyncPolicy.readableTreePath("primary:"),
+        )
+        assertEquals(
+            "1234-ABCD/Folder/Subfolder",
+            FolderSyncPolicy.readableTreePath("1234-ABCD:Folder/Subfolder"),
+        )
+        assertEquals(
+            "Download",
+            FolderSyncPolicy.readableTreePath("", "Download"),
+        )
+    }
+
+    @Test
     fun friendlyFolderNameDecodesTreeUris() {
         assertEquals("Documents", FolderSyncPolicy.friendlyFolderName("Documents"))
         assertEquals(

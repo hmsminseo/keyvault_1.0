@@ -613,7 +613,11 @@ class _FlexShell extends StatelessWidget {
                         }
                         final secret = controller.readSecret(id, 'password');
                         if (secret != null) {
-                          controller.copy(secret, kind: CopyKind.password);
+                          controller.copy(
+                            secret,
+                            kind: CopyKind.password,
+                            itemId: id,
+                          );
                         }
                       },
                       child: Text(l10n.copyPassword),
@@ -1104,15 +1108,57 @@ class _CopyToastState extends State<_CopyToast>
   void didUpdateWidget(covariant _CopyToast oldWidget) {
     super.didUpdateWidget(oldWidget);
     final notice = widget.controller.copyNotice;
-    if (notice == _seen) {
-      return;
+    if (notice != _seen) {
+      _seen = notice;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _show();
+        }
+      });
     }
-    _seen = notice;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _show();
+        _syncTotpSnack();
       }
     });
+  }
+
+  void _syncTotpSnack() {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) {
+      return;
+    }
+    if (!widget.controller.totpCopyPending) {
+      messenger.hideCurrentSnackBar();
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(l10n.passwordCopiedTotpSoon),
+          duration:
+              widget.controller.totpAutoCopyDelay + const Duration(seconds: 1),
+          action: SnackBarAction(
+            label: l10n.copyNow,
+            onPressed: () {
+              widget.controller.copyPendingTotpNow();
+            },
+          ),
+        ),
+      ).closed.then((reason) {
+        if (!mounted) {
+          return;
+        }
+        if (reason == SnackBarClosedReason.action) {
+          return;
+        }
+        if (widget.controller.totpCopyPending) {
+          widget.controller.cancelPendingTotpCopy();
+          widget.controller.refreshVisible();
+        }
+      });
   }
 
   String _label(AppLocalizations l10n) {

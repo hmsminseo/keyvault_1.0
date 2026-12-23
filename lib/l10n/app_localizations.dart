@@ -1376,8 +1376,26 @@ abstract class AppLocalizations {
   /// No description provided for @autoCopyTotpHelp.
   ///
   /// In en, this message translates to:
-  /// **'Copy the current code when you open an item.'**
+  /// **'After you copy a password, copy the current one-time code 5 seconds later.'**
   String get autoCopyTotpHelp;
+
+  /// No description provided for @autoCopyTotpHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'When this is on and you copy a login password, Keyvault copies the password first so you can paste it. Five seconds later it copies the current one-time code. Opening an item never copies anything. If Android autofill fills a login that has a one-time code, the current code is copied immediately.'**
+  String get autoCopyTotpHelpBody;
+
+  /// No description provided for @passwordCopiedTotpSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Password copied — one-time code will copy in 5s'**
+  String get passwordCopiedTotpSoon;
+
+  /// No description provided for @copyNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy now'**
+  String get copyNow;
 
   /// No description provided for @autofillAccessibility.
   ///

@@ -233,6 +233,8 @@ class VaultController {
   String? prefillPassword;
   DateTime _active = DateTime.now();
   Timer? _idle;
+  Timer? _totpCopyTimer;
+  Timer? _clipboardClearTimer;
   int _copyGeneration = 0;
   int _lockSerial = 0;
   int? _promptedSerial;
@@ -425,7 +427,7 @@ class VaultController {
       if (picked == null) {
         return;
       }
-      final display = folder.friendlyFolderLabel(picked.uri, picked.name);
+      final display = folder.readableFolderPath(picked.uri, picked.name);
       settings.folderUri = picked.uri;
       settings.folderName = display;
       settings.autoSync = true;
@@ -602,8 +604,9 @@ class VaultController {
         }
         final label = '${raw['account_label'] ?? ''}';
         if (label.isNotEmpty) {
-          folderName = folder.friendlyFolderLabel(path, label);
+          folderName = folder.readableFolderPath(path, label);
           settings.folderName = folderName;
+          cloudAccountLabel = folderName;
         }
       }
     } catch (_) {
@@ -976,6 +979,8 @@ class VaultController {
 
   void dispose() {
     _idle?.cancel();
+    _totpCopyTimer?.cancel();
+    _clipboardClearTimer?.cancel();
     _graceTimer?.cancel();
     final id = sessionId;
     sessionId = null;
@@ -1486,6 +1491,7 @@ class VaultController {
     shareContactId = null;
     errorToken = null;
     _copyGeneration++;
+    cancelPendingTotpCopy();
     biometricNeedsPassword = false;
     _lockSerial++;
     if (id != null) {
@@ -1562,19 +1568,6 @@ class VaultController {
     adding = false;
     editing = false;
     _notify();
-    if (settings.autoCopyTotp) {
-      unawaited(_copyOpenTotp(id));
-    }
-  }
-
-  Future<void> _copyOpenTotp(String id) async {
-    final secret = readSecret(id, 'totp') ?? '';
-    if (secret.isEmpty) {
-      return;
-    }
-    try {
-      await copy(totp(secret).code, kind: CopyKind.otp);
-    } catch (_) {}
   }
 
   Future<void> setAutoCopyTotp(bool value) async {
@@ -2653,7 +2646,37 @@ class VaultController {
     return core.totpNow(secret, seconds);
   }
 
-  Future<void> copy(String value, {CopyKind kind = CopyKind.generic}) async {
+  bool totpCopyPending = false;
+  String? _pendingTotpItemId;
+  int _totpCopyGeneration = 0;
+  Duration totpAutoCopyDelay = const Duration(seconds: 5);
+
+  void cancelPendingTotpCopy() {
+    _totpCopyGeneration++;
+    _totpCopyTimer?.cancel();
+    _totpCopyTimer = null;
+    totpCopyPending = false;
+    _pendingTotpItemId = null;
+  }
+
+  Future<void> copyPendingTotpNow() async {
+    final itemId = _pendingTotpItemId;
+    cancelPendingTotpCopy();
+    if (itemId == null) {
+      _notify();
+      return;
+    }
+    await _copyLiveTotp(itemId);
+  }
+
+  Future<void> copy(
+    String value, {
+    CopyKind kind = CopyKind.generic,
+    String? itemId,
+  }) async {
+    if (kind != CopyKind.otp) {
+      cancelPendingTotpCopy();
+    }
     const channel = MethodChannel('app.keyvault/clipboard');
     try {
       await channel.invokeMethod<void>('setSensitive', {'text': value});
@@ -2664,23 +2687,58 @@ class VaultController {
     copyKind = kind;
     copyNotice++;
     _notify();
+    if (kind == CopyKind.password && itemId != null) {
+      _scheduleTotpCopy(itemId);
+    }
     final seconds = settings.clipboardClearSeconds;
     if (seconds <= 0) {
       return;
     }
     final generation = ++_copyGeneration;
-    unawaited(
-      Future<void>.delayed(Duration(seconds: seconds), () async {
-        if (generation != _copyGeneration) {
-          return;
-        }
-        try {
-          await channel.invokeMethod<void>('clear');
-        } catch (_) {
-          await Clipboard.setData(const ClipboardData(text: ''));
-        }
-      }),
-    );
+    _clipboardClearTimer?.cancel();
+    _clipboardClearTimer = Timer(Duration(seconds: seconds), () async {
+      if (generation != _copyGeneration) {
+        return;
+      }
+      try {
+        await channel.invokeMethod<void>('clear');
+      } catch (_) {
+        await Clipboard.setData(const ClipboardData(text: ''));
+      }
+    });
+  }
+
+  void _scheduleTotpCopy(String itemId) {
+    if (!settings.autoCopyTotp) {
+      return;
+    }
+    final secret = readSecret(itemId, 'totp') ?? '';
+    if (secret.isEmpty) {
+      return;
+    }
+    totpCopyPending = true;
+    _pendingTotpItemId = itemId;
+    final generation = ++_totpCopyGeneration;
+    _notify();
+    _totpCopyTimer?.cancel();
+    _totpCopyTimer = Timer(totpAutoCopyDelay, () {
+      if (generation != _totpCopyGeneration) {
+        return;
+      }
+      totpCopyPending = false;
+      _pendingTotpItemId = null;
+      unawaited(_copyLiveTotp(itemId));
+    });
+  }
+
+  Future<void> _copyLiveTotp(String itemId) async {
+    final secret = readSecret(itemId, 'totp') ?? '';
+    if (secret.isEmpty) {
+      return;
+    }
+    try {
+      await copy(totp(secret).code, kind: CopyKind.otp);
+    } catch (_) {}
   }
 
   Future<void> setAutoLock(int seconds) async {

@@ -680,7 +680,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoCopyTotp => 'Auto-copy one-time codes';
 
   @override
-  String get autoCopyTotpHelp => 'Copy the current code when you open an item.';
+  String get autoCopyTotpHelp =>
+      'After you copy a password, copy the current one-time code 5 seconds later.';
+
+  @override
+  String get autoCopyTotpHelpBody =>
+      'When this is on and you copy a login password, Keyvault copies the password first so you can paste it. Five seconds later it copies the current one-time code. Opening an item never copies anything. If Android autofill fills a login that has a one-time code, the current code is copied immediately.';
+
+  @override
+  String get passwordCopiedTotpSoon =>
+      'Password copied — one-time code will copy in 5s';
+
+  @override
+  String get copyNow => 'Copy now';
 
   @override
   String get autofillAccessibility => 'Autofill using accessibility';

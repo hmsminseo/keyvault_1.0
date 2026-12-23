@@ -21,14 +21,30 @@ void main() {
         'content://com.android.externalstorage.documents/tree/primary%3ADocuments',
         '',
       ),
-      'Documents',
+      'Internal storage/Documents',
     );
     expect(
-      friendlyFolderLabel(
-        'content://com.android.externalstorage.documents/tree/primary%3ADocuments',
-        'Documents',
+      readableFolderPath(
+        'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FKeyVault',
+        'KeyVault',
       ),
-      'Documents',
+      'Internal storage/Documents/KeyVault',
+    );
+    expect(
+      readablePathFromTreeUri(
+        'content://com.android.externalstorage.documents/tree/primary%3A',
+      ),
+      'Internal storage',
+    );
+    expect(
+      readablePathFromTreeUri(
+        'content://com.android.externalstorage.documents/tree/1234-ABCD%3AFolder%2FSubfolder',
+      ),
+      '1234-ABCD/Folder/Subfolder',
+    );
+    expect(
+      readableFolderPath('/home/harris/Vaults/Keyvault', 'Keyvault'),
+      '/home/harris/Vaults/Keyvault',
     );
     expect(
       isAndroidTreeUri(
@@ -68,7 +84,7 @@ void main() {
 
     final picked = await pickLocalFolder();
     expect(picked, isNotNull);
-    expect(picked!.name, 'Documents');
+    expect(picked!.name, 'Internal storage/Documents');
     expect(picked.uri.startsWith('content:'), isTrue);
     await checkLocalFolderAccess(picked.uri);
     await writeLocalFolderVault(picked.uri, Uint8List.fromList(const [9, 8, 7]));
@@ -108,8 +124,7 @@ void main() {
               return {
                 'uri':
                     'content://com.android.externalstorage.documents/tree/primary%3ADocuments',
-                'name':
-                    'content://com.android.externalstorage.documents/tree/primary%3ADocuments',
+                'name': 'Documents',
               };
             case 'checkLocal':
               return true;
@@ -144,6 +159,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(wrote, isTrue);
     expect(find.text('Local Folder'), findsWidgets);
+    expect(find.text('Internal storage/Documents'), findsWidgets);
     expect(find.text('Synced'), findsWidgets);
     expect(find.text('Sync failed'), findsNothing);
   });
@@ -208,5 +224,92 @@ void main() {
     expect(find.text('Match exact website address'), findsNothing);
     expect(find.text('Coming soon'), findsNothing);
     expect(find.text('준비 중'), findsNothing);
+    expect(
+      find.text(
+        'After you copy a password, copy the current one-time code 5 seconds later.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('opening an item never copies a one-time code', (tester) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('app.keyvault/clipboard'),
+      (call) async {
+        if (call.method == 'setSensitive') {
+          copied.add('${(call.arguments as Map)['text']}');
+        }
+        return null;
+      },
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('app.keyvault/clipboard'),
+        null,
+      );
+    });
+    await pumpKeyvaultForPreview(tester, screenshot: 'detail', light: false);
+    expect(copied, isEmpty);
+    expect(find.text('287 082'), findsOneWidget);
+  });
+
+  testWidgets('password copy schedules the one-time code, not item open', (
+    tester,
+  ) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('app.keyvault/clipboard'),
+      (call) async {
+        if (call.method == 'setSensitive') {
+          copied.add('${(call.arguments as Map)['text']}');
+        }
+        return null;
+      },
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('app.keyvault/clipboard'),
+        null,
+      );
+    });
+
+    await pumpKeyvaultForPreview(tester, screenshot: 'settings', light: false);
+    await tester.tap(find.text('Autofill'));
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('setting-auto-copy-totp')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const Key('setting-auto-copy-totp')));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    await tester.tap(find.text('Example Bank'));
+    await tester.pump();
+    expect(copied, isEmpty);
+
+    await tester.tap(find.byTooltip('Copy password'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(copied, isNotEmpty);
+    expect(copied.last, 'demo-bank-password');
+    expect(
+      find.text('Password copied — one-time code will copy in 5s'),
+      findsOneWidget,
+    );
+    expect(find.text('Copy now'), findsOneWidget);
+
+    final password = copied.last;
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Copy now'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(copied.last, isNot(password));
+    expect(copied.last, isNotEmpty);
+    expect(find.text('One-time code copied'), findsWidgets);
   });
 }

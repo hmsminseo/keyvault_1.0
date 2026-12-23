@@ -24,6 +24,15 @@ class FolderSyncStore(
     }
 
     fun localFolderName(tree: Uri): String {
+        val documentId = try {
+            DocumentsContract.getTreeDocumentId(tree)
+        } catch (_: Exception) {
+            ""
+        }
+        val fromId = FolderSyncPolicy.readableTreePath(documentId, null)
+        if (fromId.isNotEmpty() && fromId != FolderSyncPolicy.DIR_NAME) {
+            return fromId
+        }
         val document = context?.let { DocumentFile.fromTreeUri(it, tree) }
         val fromDocument = document?.name?.trim().orEmpty()
         if (fromDocument.isNotEmpty() && !fromDocument.startsWith("content:", ignoreCase = true)) {

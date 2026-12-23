@@ -574,6 +574,34 @@ class _AutofillGateState extends State<AutofillGate> {
       'username': secret.username,
       'password': secret.password,
     });
+    await _copyAutofillTotp(session, choice.id);
+  }
+
+  Future<void> _copyAutofillTotp(BigInt session, String itemId) async {
+    try {
+      final settings = await SettingsStore.load();
+      if (!settings.autoCopyTotp) {
+        return;
+      }
+      final totpSecret = rust.readSecret(
+        sessionId: session,
+        id: itemId,
+        key: 'totp',
+      );
+      if (totpSecret.isEmpty) {
+        return;
+      }
+      final code = rust.totpNow(
+        secret: totpSecret,
+        unixSeconds: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      ).code;
+      const channel = MethodChannel('app.keyvault/clipboard');
+      try {
+        await channel.invokeMethod<void>('setSensitive', {'text': code});
+      } catch (_) {
+        await Clipboard.setData(ClipboardData(text: code));
+      }
+    } catch (_) {}
   }
 
   Future<void> _confirmSave() async {

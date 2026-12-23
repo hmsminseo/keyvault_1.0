@@ -182,7 +182,7 @@ class SettingsStore {
   /// Fetch website icons. Off until the user opts in. Only bare domains are sent.
   bool websiteIcons;
 
-  /// Copy the current one-time code when an item with TOTP is opened.
+  /// After a password copy, also copy the current one-time code.
   bool autoCopyTotp;
 
   static const expiryLeadChoices = <int>[7, 14, 30];

@@ -20,22 +20,61 @@ class PickedFolder {
   final String name;
 }
 
-String friendlyFolderLabel(String uri, String name) {
+String readableFolderPath(
+  String uri,
+  String name, {
+  String internalStorage = 'Internal storage',
+}) {
+  if (isAndroidTreeUri(uri)) {
+    final fromUri = readablePathFromTreeUri(
+      uri,
+      internalStorage: internalStorage,
+    );
+    if (fromUri.isNotEmpty) {
+      return fromUri;
+    }
+  }
+  final trimmedUri = uri.trim();
+  if (trimmedUri.isNotEmpty && !isAndroidTreeUri(trimmedUri)) {
+    return trimmedUri;
+  }
   final trimmed = name.trim();
-  if (trimmed.isNotEmpty &&
-      !trimmed.toLowerCase().startsWith('content:') &&
-      !trimmed.contains('%')) {
+  if (trimmed.isNotEmpty && !trimmed.toLowerCase().startsWith('content:')) {
     return trimmed;
   }
+  return trimmedUri.isNotEmpty ? trimmedUri : 'Folder';
+}
+
+String readablePathFromTreeUri(
+  String uri, {
+  String internalStorage = 'Internal storage',
+}) {
   final decoded = Uri.decodeFull(uri);
   final tree = decoded.contains('/tree/')
       ? decoded.split('/tree/').last
       : decoded;
-  final segment = tree.split('/').last.split(':').last.trim();
-  if (segment.isEmpty || segment.toLowerCase().startsWith('content:')) {
-    return trimmed.isNotEmpty ? trimmed : 'Folder';
+  final documentId = tree.split('/document/').first.trim();
+  if (documentId.isEmpty || documentId.toLowerCase().startsWith('content:')) {
+    return '';
   }
-  return segment;
+  final colon = documentId.indexOf(':');
+  if (colon < 0) {
+    return documentId;
+  }
+  final volume = documentId.substring(0, colon).trim();
+  final rest = documentId.substring(colon + 1).trim();
+  final root = volume.toLowerCase() == 'primary' ? internalStorage : volume;
+  if (root.isEmpty) {
+    return rest;
+  }
+  if (rest.isEmpty) {
+    return root;
+  }
+  return '$root/$rest';
+}
+
+String friendlyFolderLabel(String uri, String name) {
+  return readableFolderPath(uri, name);
 }
 
 bool isAndroidTreeUri(String uri) => uri.startsWith('content:');
@@ -55,10 +94,7 @@ Future<PickedFolder?> pickLocalFolder() async {
   if (path.isEmpty) {
     return null;
   }
-  final parts = path
-      .split(Platform.pathSeparator)
-      .where((part) => part.isNotEmpty);
-  return PickedFolder(uri: path, name: parts.isEmpty ? path : parts.last);
+  return PickedFolder(uri: path, name: path);
 }
 
 Future<Uint8List> readLocalFolderVault(String uri) async {
