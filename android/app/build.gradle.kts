@@ -157,5 +157,6 @@ dependencies {
     implementation("androidx.autofill:autofill:1.1.0")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.documentfile:documentfile:1.0.1")
     testImplementation("junit:junit:4.13.2")
 }

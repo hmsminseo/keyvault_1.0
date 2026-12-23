@@ -176,6 +176,7 @@ class VaultController {
   bool cloudBusy = false;
   bool icloudSupported = false;
   bool cloudSetupPreview = false;
+  String cloudSetupProvider = 'cloudfile';
   String? cloudLastSyncedLabel;
   String? cloudAccountLabel;
   String? cloudFileName;
@@ -409,6 +410,45 @@ class VaultController {
     }());
   }
 
+  Future<void> connectLocalFolder() async {
+    if (folderSyncPreview) {
+      cloudProvider = 'folder';
+      cloudStatus = 'connected';
+      folderName = 'Documents';
+      settings.folderName = folderName;
+      autoSync = true;
+      _notify();
+      return;
+    }
+    try {
+      final picked = await runWithAutoLockSuppressed(folder.pickLocalFolder);
+      if (picked == null) {
+        return;
+      }
+      final display = folder.friendlyFolderLabel(picked.uri, picked.name);
+      settings.folderUri = picked.uri;
+      settings.folderName = display;
+      settings.autoSync = true;
+      folderName = display;
+      cloudAccountLabel = display;
+      autoSync = true;
+      await settings.save();
+      await saveCloudConfig({
+        'provider': 'folder',
+        'folder_path': picked.uri,
+        'account_label': display,
+        'auto_sync': true,
+      });
+      await syncCloudNow();
+    } catch (error) {
+      cloudProvider = 'folder';
+      cloudStatus = 'failed';
+      cloudLastError = errorTokenOf(error);
+      errorToken = cloudLastError;
+      _notify();
+    }
+  }
+
   Future<void> chooseSyncFolder() async {
     if (folderSyncPreview) {
       folderStatus = FolderSyncStatus.connected;
@@ -554,6 +594,17 @@ class VaultController {
         cloudFileName = label.isNotEmpty
             ? label
             : (path.contains('/') ? path.split('/').last : path);
+      }
+      if (cloudProvider == 'folder') {
+        final path = '${raw['folder_path'] ?? ''}';
+        if (path.isNotEmpty) {
+          settings.folderUri = path;
+        }
+        final label = '${raw['account_label'] ?? ''}';
+        if (label.isNotEmpty) {
+          folderName = folder.friendlyFolderLabel(path, label);
+          settings.folderName = folderName;
+        }
       }
     } catch (_) {
       icloudSupported = false;
@@ -755,9 +806,7 @@ class VaultController {
     try {
       if (cloudProvider == 'cloudfile') {
         await _mergeCloudFileRemote();
-      } else if (cloudProvider == 'folder' &&
-          settings.folderUri != null &&
-          settings.folderUri!.isNotEmpty) {
+      } else if (cloudProvider == 'folder') {
         await _mergeFolderRemote();
       } else {
         final raw = await core.cloudSyncNow(id, _nowMs);
@@ -794,19 +843,21 @@ class VaultController {
 
   Future<void> _mergeFolderRemote() async {
     final id = sessionId;
-    if (id == null) {
+    final uri = settings.folderUri;
+    if (id == null || uri == null || uri.isEmpty) {
+      throw Exception('not_found');
+    }
+    await folder.checkLocalFolderAccess(uri);
+    if (folder.folderSyncIsAndroid || folder.isAndroidTreeUri(uri)) {
+      final remote = await folder.readLocalFolderVault(uri);
+      final merged = core.cloudMergeRemoteBytes(id, remote, _nowMs);
+      await folder.writeLocalFolderVault(uri, merged);
       return;
     }
-    Uint8List remote = Uint8List(0);
-    final uri = settings.folderUri;
-    if (uri != null && uri.isNotEmpty && !kIsWeb && Platform.isAndroid) {
-      remote = await folder.findFolderRestore(uri) ?? Uint8List(0);
-    }
-    final merged = core.cloudMergeRemoteBytes(id, remote, _nowMs);
-    if (uri != null && uri.isNotEmpty && !kIsWeb && Platform.isAndroid) {
-      await folder.writeFolderVault(uri, merged);
-    }
-    await syncConnectedFolder();
+    final raw = await core.cloudSyncNow(id, _nowMs);
+    final parsed = jsonDecode(raw) as Map<String, dynamic>;
+    cloudConflictCount = (parsed['conflict_count'] as num?)?.toInt() ?? 0;
+    cloudStatus = '${parsed['status'] ?? 'synced'}';
   }
 
   Future<void> disconnectCloud() async {
@@ -1510,6 +1561,25 @@ class VaultController {
     openPasskeyId = null;
     adding = false;
     editing = false;
+    _notify();
+    if (settings.autoCopyTotp) {
+      unawaited(_copyOpenTotp(id));
+    }
+  }
+
+  Future<void> _copyOpenTotp(String id) async {
+    final secret = readSecret(id, 'totp') ?? '';
+    if (secret.isEmpty) {
+      return;
+    }
+    try {
+      await copy(totp(secret).code, kind: CopyKind.otp);
+    } catch (_) {}
+  }
+
+  Future<void> setAutoCopyTotp(bool value) async {
+    settings.autoCopyTotp = value;
+    await settings.save();
     _notify();
   }
 
@@ -2978,6 +3048,7 @@ class VaultController {
       'sync-conflict' ||
       'sync-restore' ||
       'sync-setup-solid' ||
+      'sync-folder-setup' ||
       'sync-failed' ||
       'sharing' ||
       'autofill' ||
@@ -3036,7 +3107,10 @@ class VaultController {
         'sync-restore' => FolderSyncStatus.connected,
         _ => FolderSyncStatus.off,
       };
-      cloudProvider = screen == 'sync' || screen == 'sync-setup-solid'
+      cloudProvider =
+          screen == 'sync' ||
+              screen == 'sync-setup-solid' ||
+              screen == 'sync-folder-setup'
           ? ''
           : screen == 'sync-failed'
           ? 'cloudfile'
@@ -3045,7 +3119,7 @@ class VaultController {
         'sync-conflict' => 'conflict',
         'sync-failed' => 'failed',
         'sync-connected' => 'connected',
-        'sync-setup-solid' => 'not_configured',
+        'sync-setup-solid' || 'sync-folder-setup' => 'not_configured',
         _ => cloudProvider.isEmpty ? 'not_configured' : 'synced',
       };
       cloudLastError = screen == 'sync-failed' ? 'sync_failed' : null;
@@ -3053,7 +3127,11 @@ class VaultController {
         cloudFileName = 'keyvault.kvault';
       }
       cloudConflictCount = screen == 'sync-conflict' ? 1 : 0;
-      cloudSetupPreview = screen == 'sync-setup-solid';
+      cloudSetupPreview =
+          screen == 'sync-setup-solid' || screen == 'sync-folder-setup';
+      cloudSetupProvider = screen == 'sync-folder-setup'
+          ? 'folder'
+          : 'cloudfile';
       icloudSupported = false;
       autoSync = true;
       if (folderStatus != FolderSyncStatus.off) {

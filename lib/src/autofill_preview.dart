@@ -48,12 +48,12 @@ class AutofillSettingsPreview extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          ListTile(
+          SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            enabled: false,
-            title: Text(l10n.autofillAccessibility),
-            subtitle: Text(l10n.autofillAccessibilityHelp),
-            trailing: Text(l10n.comingSoon),
+            title: Text(l10n.autoCopyTotp),
+            subtitle: Text(l10n.autoCopyTotpHelp),
+            value: false,
+            onChanged: (_) {},
           ),
         ],
       ),

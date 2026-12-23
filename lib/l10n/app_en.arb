@@ -1026,6 +1026,7 @@
   "cloudStatusConflict": "Conflict",
   "cloudStatusNotConfigured": "Not configured",
   "cloudStatusFailed": "Sync failed",
+  "cloudFolderPermission": "Folder access was revoked. Choose the folder again.",
   "cloudAppleOnly": "iOS and macOS only",
   "cloudChooseProvider": "Choose a sync target",
   "cloudSetup": "Set up",

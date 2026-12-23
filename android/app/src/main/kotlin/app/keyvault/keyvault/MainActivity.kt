@@ -27,6 +27,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     private var pendingFolderPick: MethodChannel.Result? = null
     private var pendingFolderCreatesChild = true
+    private var pendingFolderLocal = false
     private var pendingCloudFilePick: MethodChannel.Result? = null
     private var pendingNotifyPermission: MethodChannel.Result? = null
     private var oauthChannel: MethodChannel? = null
@@ -37,7 +38,7 @@ class MainActivity : FlutterFragmentActivity() {
             pendingNotifyPermission = null
             pending?.success(granted)
         }
-    private val folderStore by lazy { FolderSyncStore(contentResolver) }
+    private val folderStore by lazy { FolderSyncStore(contentResolver, this) }
     private val hardwareKeys by lazy { HardwareKeyBridge(this) }
     private val createCloudFile =
         registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -48,20 +49,27 @@ class MainActivity : FlutterFragmentActivity() {
             finishCloudFilePick(uri)
         }
     private val pickFolder =
-        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { activityResult ->
             val pending = pendingFolderPick
+            val local = pendingFolderLocal
             pendingFolderPick = null
+            pendingFolderLocal = false
             if (pending == null) {
                 return@registerForActivityResult
             }
+            val uri = activityResult.data?.data
             if (uri == null) {
                 pending.success(null)
                 return@registerForActivityResult
             }
             try {
                 folderStore.persist(uri)
-                val name = folderStore.displayName(uri)
-                if (pendingFolderCreatesChild) {
+                val name = if (local) {
+                    folderStore.localFolderName(uri)
+                } else {
+                    folderStore.displayName(uri)
+                }
+                if (!local && pendingFolderCreatesChild) {
                     folderStore.ensureSyncDir(uri)
                 }
                 pending.success(
@@ -74,6 +82,18 @@ class MainActivity : FlutterFragmentActivity() {
                 pending.error("folder", error.message, null)
             }
         }
+
+    private fun launchFolderPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
+            )
+        }
+        pickFolder.launch(intent)
+    }
     /**
      * Root back backgrounds the task. Finishing the activity would drop the
      * Flutter state and could lock the vault even when lock-on-leave is off.
@@ -370,13 +390,60 @@ class MainActivity : FlutterFragmentActivity() {
             when (call.method) {
                 "pick" -> {
                     pendingFolderCreatesChild = true
+                    pendingFolderLocal = false
                     pendingFolderPick = result
-                    pickFolder.launch(null)
+                    launchFolderPicker()
+                }
+                "pickLocal" -> {
+                    pendingFolderCreatesChild = false
+                    pendingFolderLocal = true
+                    pendingFolderPick = result
+                    launchFolderPicker()
                 }
                 "pickRestore" -> {
                     pendingFolderCreatesChild = false
+                    pendingFolderLocal = false
                     pendingFolderPick = result
-                    pickFolder.launch(null)
+                    launchFolderPicker()
+                }
+                "readLocal" -> {
+                    val uri = call.argument<String>("uri")
+                    if (uri.isNullOrEmpty()) {
+                        result.error("folder", "missing", null)
+                    } else {
+                        try {
+                            result.success(folderStore.readLocalVault(Uri.parse(uri)))
+                        } catch (error: Exception) {
+                            result.error("folder", error.message, null)
+                        }
+                    }
+                }
+                "writeLocal" -> {
+                    val uri = call.argument<String>("uri")
+                    val bytes = call.argument<ByteArray>("bytes")
+                    if (uri.isNullOrEmpty() || bytes == null) {
+                        result.error("folder", "missing", null)
+                    } else {
+                        try {
+                            folderStore.writeLocalVault(Uri.parse(uri), bytes)
+                            result.success(null)
+                        } catch (error: Exception) {
+                            result.error("folder", error.message, null)
+                        }
+                    }
+                }
+                "checkLocal" -> {
+                    val uri = call.argument<String>("uri")
+                    if (uri.isNullOrEmpty()) {
+                        result.error("folder", "missing", null)
+                    } else {
+                        try {
+                            folderStore.checkLocalAccess(Uri.parse(uri))
+                            result.success(true)
+                        } catch (error: Exception) {
+                            result.error("folder", error.message, null)
+                        }
+                    }
                 }
                 "writeVault" -> {
                     val uri = call.argument<String>("uri")

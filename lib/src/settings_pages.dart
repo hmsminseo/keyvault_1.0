@@ -578,18 +578,13 @@ class SettingsPageBody extends StatelessWidget {
         ],
         const PasskeySettingsCard(),
         const SizedBox(height: 8),
-        _soon(context, l10n, l10n.autoCopyTotp, l10n.autoCopyTotpHelp),
-        _soon(
-          context,
-          l10n,
-          l10n.autofillAccessibility,
-          l10n.autofillAccessibilityHelp,
-        ),
-        _soon(
-          context,
-          l10n,
-          l10n.autofillExactMatch,
-          l10n.autofillExactMatchHelp,
+        SwitchListTile(
+          key: const Key('setting-auto-copy-totp'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.autoCopyTotp),
+          subtitle: Text(l10n.autoCopyTotpHelp),
+          value: controller.settings.autoCopyTotp,
+          onChanged: controller.setAutoCopyTotp,
         ),
       ],
     );
@@ -626,8 +621,6 @@ class SettingsPageBody extends StatelessWidget {
           ),
           onTap: () => _checkBreaches(context),
         ),
-        _soon(context, l10n, l10n.desktopApp, l10n.desktopAppHelp),
-        _soon(context, l10n, l10n.browserExtension, l10n.browserExtensionHelp),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Row(
@@ -729,22 +722,6 @@ class SettingsPageBody extends StatelessWidget {
           onTap: () => _note(context, l10n.termsOfUse, l10n.termsBody),
         ),
       ],
-    );
-  }
-
-  Widget _soon(
-    BuildContext context,
-    AppLocalizations l10n,
-    String title,
-    String help,
-  ) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      enabled: false,
-      onTap: null,
-      title: Text(title),
-      subtitle: Text(help),
-      trailing: Text(l10n.comingSoon),
     );
   }
 

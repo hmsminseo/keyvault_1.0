@@ -2460,6 +2460,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudStatusFailed => 'Sync failed';
 
   @override
+  String get cloudFolderPermission =>
+      'Folder access was revoked. Choose the folder again.';
+
+  @override
   String get cloudAppleOnly => 'iOS and macOS only';
 
   @override

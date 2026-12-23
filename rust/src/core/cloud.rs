@@ -937,6 +937,9 @@ pub(crate) struct FolderBackend {
 
 impl FolderBackend {
     pub(crate) fn new(path: &Path) -> Result<Self, Error> {
+        if path.to_string_lossy().starts_with("content:") {
+            return Err(Error::InvalidInput);
+        }
         let dir = folder::ensure_sync_folder(path)?;
         Ok(Self { dir })
     }
@@ -1635,6 +1638,16 @@ mod tests {
         round_trip_backend(&mut onedrive, &sealed);
         let mut dropbox = DriveBackend::dropbox(&http, "token");
         round_trip_backend(&mut dropbox, &sealed);
+    }
+
+    #[test]
+    fn folder_backend_rejects_android_content_uris() {
+        assert!(matches!(
+            FolderBackend::new(Path::new(
+                "content://com.android.externalstorage.documents/tree/primary%3ADocuments"
+            )),
+            Err(Error::InvalidInput)
+        ));
     }
 
     #[test]

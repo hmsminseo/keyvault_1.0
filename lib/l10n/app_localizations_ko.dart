@@ -2393,6 +2393,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cloudStatusFailed => '동기화 실패';
 
   @override
+  String get cloudFolderPermission => '폴더 접근 권한이 해제되었습니다. 폴더를 다시 고르세요.';
+
+  @override
   String get cloudAppleOnly => 'iOS 및 macOS 전용';
 
   @override

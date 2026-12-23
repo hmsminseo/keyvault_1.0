@@ -14,5 +14,23 @@ class FolderSyncPolicyTest {
         assertFalse(FolderSyncPolicy.needsChildFolder("keyvault"))
         assertEquals("vault.keyvault.bak.1", FolderSyncPolicy.backupName(1))
         assertEquals(5, FolderSyncPolicy.BACKUP_COPIES)
+        assertEquals("keyvault.kvault", FolderSyncPolicy.LOCAL_VAULT_FILE)
+    }
+
+    @Test
+    fun friendlyFolderNameDecodesTreeUris() {
+        assertEquals("Documents", FolderSyncPolicy.friendlyFolderName("Documents"))
+        assertEquals(
+            "Documents",
+            FolderSyncPolicy.friendlyFolderName(
+                "content://com.android.externalstorage.documents/tree/primary%3ADocuments",
+            ),
+        )
+        assertEquals(
+            "Keyvault",
+            FolderSyncPolicy.friendlyFolderName(
+                "content://com.android.externalstorage.documents/tree/primary%3A",
+            ),
+        )
     }
 }

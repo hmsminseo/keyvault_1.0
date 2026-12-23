@@ -20,7 +20,7 @@ class CloudSyncPage extends StatelessWidget {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (controller.cloudSetupPreview) {
           controller.cloudSetupPreview = false;
-          _openSetup(context, 'cloudfile');
+          _openSetup(context, controller.cloudSetupProvider);
         }
       });
     }
@@ -69,6 +69,13 @@ class CloudSyncPage extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(controller.cloudAccountLabel!),
               ],
+              if (controller.cloudProvider == 'folder' &&
+                  controller.folderName != null &&
+                  controller.folderName!.isNotEmpty &&
+                  controller.folderName != controller.cloudAccountLabel) ...[
+                const SizedBox(height: 8),
+                Text(controller.folderName!),
+              ],
               if (controller.cloudFileName != null &&
                   controller.cloudFileName!.isNotEmpty) ...[
                 const SizedBox(height: 8),
@@ -81,6 +88,12 @@ class CloudSyncPage extends StatelessWidget {
                       controller.cloudLastError == null ||
                           controller.cloudLastError!.isEmpty
                       ? l10n.cloudStatusFailed
+                      : (controller.cloudLastError == 'permission' ||
+                            controller.cloudLastError == 'not_found' ||
+                            (controller.cloudLastError ?? '').contains(
+                              'permission',
+                            ))
+                      ? '${l10n.cloudStatusFailed}. ${l10n.cloudFolderPermission}'
                       : '${l10n.cloudStatusFailed}. ${controller.cloudLastError}',
                   tone: StatusTone.err,
                   icon: Icons.error_outline,
@@ -499,25 +512,27 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
             child: Text(l10n.cloudTestConnection),
           ),
         ];
-      default:
+      case 'folder':
         return [
-          TextField(
-            controller: folderPath,
-            decoration: InputDecoration(
-              labelText: widget.provider == 'icloud'
-                  ? l10n.cloudProviderIcloud
-                  : l10n.cloudProviderFolder,
-            ),
-          ),
+          Text(l10n.cloudSyncHelpFolderBody),
           const SizedBox(height: 12),
           KvFilledButton(
+            key: const Key('cloud-choose-folder'),
             label: l10n.folderChooseButton,
+            icon: Icons.folder_open_outlined,
             onPressed: () async {
-              await widget.controller.chooseSyncFolder();
+              await widget.controller.connectLocalFolder();
               if (mounted) {
                 Navigator.pop(context);
               }
             },
+          ),
+        ];
+      default:
+        return [
+          TextField(
+            controller: folderPath,
+            decoration: InputDecoration(labelText: l10n.cloudProviderIcloud),
           ),
         ];
     }

@@ -1,3 +1,5 @@
 import 'dart:io';
 
-bool get folderSyncIsAndroid => Platform.isAndroid;
+bool? debugFolderSyncAndroid;
+
+bool get folderSyncIsAndroid => debugFolderSyncAndroid ?? Platform.isAndroid;

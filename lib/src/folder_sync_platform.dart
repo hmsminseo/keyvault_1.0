@@ -1,1 +1,3 @@
-bool get folderSyncIsAndroid => false;
+bool? debugFolderSyncAndroid;
+
+bool get folderSyncIsAndroid => debugFolderSyncAndroid ?? false;

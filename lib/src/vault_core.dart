@@ -1220,6 +1220,7 @@ String errorToken(Object error) {
     'breach_unavailable',
     'invalid_input',
     'not_found',
+    'permission',
     'session_expired',
     'too_large',
     'already_imported',

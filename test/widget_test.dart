@@ -1246,7 +1246,9 @@ void main() {
       await openPage('Autofill');
       expect(find.text('Keyvault keyboard'), findsNothing);
       expect(find.text('Clear keyboard suggestions after'), findsNothing);
-      expect(find.text('Autofill using accessibility'), findsOneWidget);
+      expect(find.text('Auto-copy one-time codes'), findsOneWidget);
+      expect(find.text('Autofill using accessibility'), findsNothing);
+      expect(find.text('Coming soon'), findsNothing);
       await _savePng(tester, '$dir/autofill-dark.png');
       await _pump(
         tester,
@@ -1901,7 +1903,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.text('Set as autofill service'), findsOneWidget);
         expect(find.text(enabled ? 'On' : 'Off'), findsOneWidget);
-        expect(find.text('Autofill using accessibility'), findsOneWidget);
+        expect(find.text('Auto-copy one-time codes'), findsOneWidget);
+        expect(find.text('Autofill using accessibility'), findsNothing);
+        expect(find.text('Coming soon'), findsNothing);
         await _savePng(tester, '$dir/$name', pixelRatio: ratio);
       }
 
@@ -2886,6 +2890,10 @@ class _FakeCore implements VaultCore {
   bool previewVerified = true;
   String acceptedPassword = 'right-password';
   bool travelMode = false;
+  String cloudProvider = '';
+  String cloudStatus = 'not_configured';
+  String cloudFolderPath = '';
+  String cloudAccountLabel = '';
   final Map<String, Uint8List> _blobs = {};
 
   @override
@@ -3972,10 +3980,25 @@ class _FakeCore implements VaultCore {
 
   @override
   String cloudStatusJson(BigInt sessionId) =>
-      '{"provider":"","status":"not_configured","auto_sync":false,"last_synced_ms":0,"conflict_count":0,"icloud_supported":false}';
+      '{"provider":"$cloudProvider","status":"$cloudStatus","auto_sync":false,"last_synced_ms":0,"conflict_count":0,"icloud_supported":false,"folder_path":"$cloudFolderPath","account_label":"$cloudAccountLabel"}';
 
   @override
-  void cloudSaveConfigJson(BigInt sessionId, String json) {}
+  void cloudSaveConfigJson(BigInt sessionId, String json) {
+    final values = jsonDecode(json) as Map<String, dynamic>;
+    final provider = '${values['provider'] ?? ''}';
+    if (provider.isNotEmpty) {
+      cloudProvider = provider;
+      cloudStatus = 'connected';
+    }
+    final path = '${values['folder_path'] ?? ''}';
+    if (path.isNotEmpty) {
+      cloudFolderPath = path;
+    }
+    final label = '${values['account_label'] ?? ''}';
+    if (label.isNotEmpty) {
+      cloudAccountLabel = label;
+    }
+  }
 
   @override
   String cloudOauthStart(BigInt sessionId, String provider) =>
@@ -4002,7 +4025,10 @@ class _FakeCore implements VaultCore {
     BigInt sessionId,
     Uint8List remote,
     int nowMs,
-  ) => remote;
+  ) {
+    cloudStatus = 'synced';
+    return remote.isEmpty ? Uint8List.fromList(const [1, 2, 3, 4]) : remote;
+  }
 
   @override
   Uint8List cloudReadMergedBytes(BigInt sessionId) => Uint8List(0);

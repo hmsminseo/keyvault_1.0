@@ -1,21 +1,72 @@
 package app.keyvault.keyvault
 
 import android.content.ContentResolver
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import androidx.documentfile.provider.DocumentFile
 import java.io.FileNotFoundException
 
 /**
  * Reads and writes the sealed vault inside a Storage Access Framework tree.
  * Files live in a Keyvault child unless the picked tree is already Keyvault.
  */
-class FolderSyncStore(private val resolver: ContentResolver) {
+class FolderSyncStore(
+    private val resolver: ContentResolver,
+    private val context: Context? = null,
+) {
     fun persist(tree: Uri) {
         val flags =
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         resolver.takePersistableUriPermission(tree, flags)
+    }
+
+    fun localFolderName(tree: Uri): String {
+        val document = context?.let { DocumentFile.fromTreeUri(it, tree) }
+        val fromDocument = document?.name?.trim().orEmpty()
+        if (fromDocument.isNotEmpty() && !fromDocument.startsWith("content:", ignoreCase = true)) {
+            return fromDocument
+        }
+        return FolderSyncPolicy.friendlyFolderName(tree.toString())
+    }
+
+    fun checkLocalAccess(tree: Uri) {
+        val document = context?.let { DocumentFile.fromTreeUri(it, tree) }
+        if (document == null || !document.canRead() || !document.canWrite()) {
+            throw SecurityException("permission")
+        }
+        localFolderName(tree)
+    }
+
+    fun readLocalVault(tree: Uri): ByteArray {
+        checkLocalAccess(tree)
+        val file = localVaultFile(tree, create = false) ?: return ByteArray(0)
+        return resolver.openInputStream(file.uri)?.use { it.readBytes() } ?: ByteArray(0)
+    }
+
+    fun writeLocalVault(tree: Uri, bytes: ByteArray) {
+        checkLocalAccess(tree)
+        val file = localVaultFile(tree, create = true)
+            ?: throw FileNotFoundException(FolderSyncPolicy.LOCAL_VAULT_FILE)
+        resolver.openOutputStream(file.uri, "wt")?.use { stream ->
+            stream.write(bytes)
+            stream.flush()
+        } ?: throw FileNotFoundException(FolderSyncPolicy.LOCAL_VAULT_FILE)
+    }
+
+    private fun localVaultFile(tree: Uri, create: Boolean): DocumentFile? {
+        val root = context?.let { DocumentFile.fromTreeUri(it, tree) }
+            ?: throw FileNotFoundException("folder")
+        root.findFile(FolderSyncPolicy.LOCAL_VAULT_FILE)?.let {
+            return it
+        }
+        if (!create) {
+            return null
+        }
+        return root.createFile("application/octet-stream", FolderSyncPolicy.LOCAL_VAULT_FILE)
+            ?: throw FileNotFoundException(FolderSyncPolicy.LOCAL_VAULT_FILE)
     }
 
     fun persistDocument(uri: Uri) {
@@ -67,10 +118,13 @@ class FolderSyncStore(private val resolver: ContentResolver) {
             null,
         )?.use { cursor ->
             if (cursor.moveToFirst()) {
-                return cursor.getString(0) ?: FolderSyncPolicy.DIR_NAME
+                val name = cursor.getString(0)
+                if (!name.isNullOrBlank()) {
+                    return FolderSyncPolicy.friendlyFolderName(name)
+                }
             }
         }
-        return FolderSyncPolicy.DIR_NAME
+        return localFolderName(tree)
     }
 
     fun ensureSyncDir(tree: Uri): Uri {

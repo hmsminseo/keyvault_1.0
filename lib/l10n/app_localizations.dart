@@ -4577,6 +4577,12 @@ abstract class AppLocalizations {
   /// **'Sync failed'**
   String get cloudStatusFailed;
 
+  /// No description provided for @cloudFolderPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder access was revoked. Choose the folder again.'**
+  String get cloudFolderPermission;
+
   /// No description provided for @cloudAppleOnly.
   ///
   /// In en, this message translates to:
