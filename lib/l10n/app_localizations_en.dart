@@ -2457,6 +2457,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudStatusNotConfigured => 'Not configured';
 
   @override
+  String get cloudStatusFailed => 'Sync failed';
+
+  @override
   String get cloudAppleOnly => 'iOS and macOS only';
 
   @override

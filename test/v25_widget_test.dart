@@ -47,6 +47,24 @@ void main() {
     expect(find.text('Server URL'), findsNothing);
   });
 
+  testWidgets('unconfigured sync shows Not configured, not Connected', (
+    tester,
+  ) async {
+    await pumpKeyvaultForPreview(tester, screenshot: 'sync', light: false);
+    expect(find.text('Not configured'), findsWidgets);
+    expect(find.text('Connected'), findsNothing);
+  });
+
+  testWidgets('failed sync shows Sync failed, not Connected', (tester) async {
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'sync-failed',
+      light: false,
+    );
+    expect(find.text('Sync failed'), findsWidgets);
+    expect(find.text('Connected'), findsNothing);
+  });
+
   testWidgets('korean cloud sync labels are localized', (tester) async {
     await pumpKeyvaultForPreview(
       tester,

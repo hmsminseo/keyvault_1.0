@@ -1025,6 +1025,7 @@
   "cloudStatusOffline": "Offline",
   "cloudStatusConflict": "Conflict",
   "cloudStatusNotConfigured": "Not configured",
+  "cloudStatusFailed": "Sync failed",
   "cloudAppleOnly": "iOS and macOS only",
   "cloudChooseProvider": "Choose a sync target",
   "cloudSetup": "Set up",

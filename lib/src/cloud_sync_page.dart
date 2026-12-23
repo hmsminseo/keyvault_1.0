@@ -15,7 +15,7 @@ class CloudSyncPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final status = controller.cloudStatus;
+    final status = controller.cloudDisplayStatus;
     if (controller.cloudSetupPreview) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (controller.cloudSetupPreview) {
@@ -54,9 +54,13 @@ class CloudSyncPage extends StatelessWidget {
                   StatusPill(
                     label: _statusLabel(l10n, status),
                     tone: _statusTone(status),
-                    icon: status == 'conflict'
-                        ? Icons.warning_amber_rounded
-                        : Icons.cloud_done_outlined,
+                    icon: switch (status) {
+                      'conflict' => Icons.warning_amber_rounded,
+                      'failed' => Icons.error_outline,
+                      'syncing' => Icons.sync,
+                      'not_configured' => Icons.cloud_off_outlined,
+                      _ => Icons.cloud_done_outlined,
+                    },
                   ),
                 ],
               ),
@@ -70,6 +74,18 @@ class CloudSyncPage extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(controller.cloudFileName!),
               ],
+              if (status == 'failed') ...[
+                const SizedBox(height: 8),
+                KvBanner(
+                  text:
+                      controller.cloudLastError == null ||
+                          controller.cloudLastError!.isEmpty
+                      ? l10n.cloudStatusFailed
+                      : '${l10n.cloudStatusFailed}. ${controller.cloudLastError}',
+                  tone: StatusTone.err,
+                  icon: Icons.error_outline,
+                ),
+              ],
               const SizedBox(height: 12),
               KvSettingsRow(
                 icon: Icons.schedule,
@@ -82,18 +98,19 @@ class CloudSyncPage extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 title: Text(l10n.cloudAutoSyncUnlockSave),
                 value: controller.autoSync,
-                onChanged: status == 'not_configured'
+                onChanged: controller.cloudProvider.isEmpty
                     ? null
                     : (value) => controller.setCloudAutoSync(value),
               ),
               KvFilledButton(
                 label: controller.cloudBusy ? l10n.syncing : l10n.syncNow,
                 icon: Icons.sync,
-                onPressed: status == 'not_configured' || controller.cloudBusy
+                onPressed:
+                    controller.cloudProvider.isEmpty || controller.cloudBusy
                     ? null
                     : controller.syncCloudNow,
               ),
-              if (status != 'not_configured')
+              if (controller.cloudProvider.isNotEmpty)
                 TextButton(
                   onPressed: controller.disconnectCloud,
                   child: Text(l10n.cloudSignOut),
@@ -211,10 +228,10 @@ class CloudSyncPage extends StatelessWidget {
       helpBody: l10n.cloudSyncHelpOauthBody,
       trailing: StatusPill(
         label: connected
-            ? _statusLabel(l10n, controller.cloudStatus)
+            ? _statusLabel(l10n, controller.cloudDisplayStatus)
             : l10n.cloudStatusNotConfigured,
         tone: connected
-            ? _statusTone(controller.cloudStatus)
+            ? _statusTone(controller.cloudDisplayStatus)
             : StatusTone.neutral,
       ),
       onTap: () => _openSetup(context, provider),
@@ -573,7 +590,8 @@ String _statusLabel(AppLocalizations l10n, String status) {
   return switch (status) {
     'connected' => l10n.cloudStatusConnected,
     'synced' => l10n.cloudStatusSynced,
-    'offline' => l10n.cloudStatusOffline,
+    'offline' || 'failed' => l10n.cloudStatusFailed,
+    'syncing' => l10n.syncing,
     'conflict' => l10n.cloudStatusConflict,
     _ => l10n.cloudStatusNotConfigured,
   };
@@ -583,7 +601,8 @@ StatusTone _statusTone(String status) {
   return switch (status) {
     'synced' || 'connected' => StatusTone.ok,
     'conflict' => StatusTone.warn,
-    'offline' => StatusTone.err,
+    'offline' || 'failed' => StatusTone.err,
+    'syncing' => StatusTone.info,
     _ => StatusTone.neutral,
   };
 }

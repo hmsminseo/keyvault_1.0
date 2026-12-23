@@ -459,7 +459,7 @@ pub(crate) fn oauth_authorize_url(
     let (base, scope) = match provider {
         "gdrive" => (
             "https://accounts.google.com/o/oauth2/v2/auth",
-            "https://www.googleapis.com/auth/drive.file",
+            "https://www.googleapis.com/auth/drive.appdata",
         ),
         "onedrive" => (
             "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
@@ -1690,19 +1690,106 @@ mod tests {
             challenge,
             URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
         );
-        let url =
-            oauth_authorize_url("gdrive", "client", "http://127.0.0.1/oauth", &challenge).unwrap();
-        assert!(url.starts_with("https://accounts.google.com/"));
+        let google_redirect =
+            "com.googleusercontent.apps.753233265007-avjbrdepmoanrcfiv85h47naev2c2c1v:/oauth2redirect";
+        let google = oauth_authorize_url(
+            "gdrive",
+            "753233265007-avjbrdepmoanrcfiv85h47naev2c2c1v.apps.googleusercontent.com",
+            google_redirect,
+            &challenge,
+        )
+        .unwrap();
+        assert!(google.starts_with("https://accounts.google.com/o/oauth2/v2/auth?"));
+        assert!(google.contains("response_type=code"));
+        assert!(google.contains(
+            "client_id=753233265007-avjbrdepmoanrcfiv85h47naev2c2c1v.apps.googleusercontent.com"
+        ));
+        assert!(google.contains(
+            "redirect_uri=com.googleusercontent.apps.753233265007-avjbrdepmoanrcfiv85h47naev2c2c1v%3A%2Foauth2redirect"
+        ));
+        assert!(google.contains("code_challenge_method=S256"));
+        assert!(google.contains(
+            "scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.appdata"
+        ));
+        assert!(google.contains("access_type=offline"));
+        assert!(google.contains("prompt=consent"));
+        assert!(!google.contains(":/oauth2redirect") || google.contains("%3A%2Foauth2redirect"));
         assert!(
             oauth_authorize_url("onedrive", "client", "http://127.0.0.1/oauth", &challenge)
                 .unwrap()
                 .contains("login.microsoftonline.com")
         );
-        let dropbox =
-            oauth_authorize_url("dropbox", "client", "http://127.0.0.1/oauth", &challenge).unwrap();
-        assert!(dropbox.contains("dropbox.com"));
+        let dropbox = oauth_authorize_url(
+            "dropbox",
+            "l68dou7uv210geg",
+            "app.keyvault.keyvault://oauth/callback",
+            &challenge,
+        )
+        .unwrap();
+        assert!(dropbox.starts_with("https://www.dropbox.com/oauth2/authorize?"));
+        assert!(dropbox.contains("response_type=code"));
+        assert!(dropbox.contains("client_id=l68dou7uv210geg"));
+        assert!(dropbox.contains(
+            "redirect_uri=app.keyvault.keyvault%3A%2F%2Foauth%2Fcallback"
+        ));
+        assert!(!dropbox.contains("oauth%2Fcallback%2F"));
         assert!(dropbox.contains("token_access_type=offline"));
         assert!(dropbox.contains("code_challenge_method=S256"));
+    }
+
+    struct RecordingHttp {
+        body: std::cell::RefCell<Vec<u8>>,
+    }
+
+    impl HttpClient for RecordingHttp {
+        fn send(&self, request: HttpRequest) -> Result<HttpResponse, Error> {
+            *self.body.borrow_mut() = request.body;
+            Ok(HttpResponse {
+                status: 200,
+                headers: Vec::new(),
+                body: br#"{"access_token":"tok","refresh_token":"ref"}"#.to_vec(),
+            })
+        }
+    }
+
+    #[test]
+    fn oauth_token_exchange_sends_the_same_redirect_uri() {
+        let google_redirect =
+            "com.googleusercontent.apps.753233265007-avjbrdepmoanrcfiv85h47naev2c2c1v:/oauth2redirect";
+        let google_http = RecordingHttp {
+            body: std::cell::RefCell::new(Vec::new()),
+        };
+        exchange_oauth_code(
+            &google_http,
+            "gdrive",
+            "753233265007-avjbrdepmoanrcfiv85h47naev2c2c1v.apps.googleusercontent.com",
+            google_redirect,
+            "code",
+            "verifier",
+        )
+        .unwrap();
+        let google_body = String::from_utf8(google_http.body.borrow().clone()).unwrap();
+        assert!(google_body.contains(
+            "redirect_uri=com.googleusercontent.apps.753233265007-avjbrdepmoanrcfiv85h47naev2c2c1v%3A%2Foauth2redirect"
+        ));
+
+        let dropbox_http = RecordingHttp {
+            body: std::cell::RefCell::new(Vec::new()),
+        };
+        exchange_oauth_code(
+            &dropbox_http,
+            "dropbox",
+            "l68dou7uv210geg",
+            "app.keyvault.keyvault://oauth/callback",
+            "code",
+            "verifier",
+        )
+        .unwrap();
+        let dropbox_body = String::from_utf8(dropbox_http.body.borrow().clone()).unwrap();
+        assert!(dropbox_body.contains(
+            "redirect_uri=app.keyvault.keyvault%3A%2F%2Foauth%2Fcallback"
+        ));
+        assert!(!dropbox_body.contains("oauth%2Fcallback%2F"));
     }
 
     #[test]

@@ -812,6 +812,7 @@
   "cloudStatusOffline": "오프라인",
   "cloudStatusConflict": "충돌",
   "cloudStatusNotConfigured": "설정되지 않음",
+  "cloudStatusFailed": "동기화 실패",
   "cloudAppleOnly": "iOS 및 macOS 전용",
   "cloudChooseProvider": "동기화 대상 선택",
   "cloudSetup": "설정",

@@ -4571,6 +4571,12 @@ abstract class AppLocalizations {
   /// **'Not configured'**
   String get cloudStatusNotConfigured;
 
+  /// No description provided for @cloudStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed'**
+  String get cloudStatusFailed;
+
   /// No description provided for @cloudAppleOnly.
   ///
   /// In en, this message translates to:

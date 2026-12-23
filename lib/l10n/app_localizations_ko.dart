@@ -2390,6 +2390,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cloudStatusNotConfigured => '설정되지 않음';
 
   @override
+  String get cloudStatusFailed => '동기화 실패';
+
+  @override
   String get cloudAppleOnly => 'iOS 및 macOS 전용';
 
   @override

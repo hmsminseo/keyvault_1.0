@@ -18,11 +18,14 @@ String cloudClientIdFor(String provider) {
 }
 
 String cloudRedirectUriFor(String provider) {
+  return cloudRedirectUriForClient(provider, cloudClientIdFor(provider));
+}
+
+String cloudRedirectUriForClient(String provider, String clientId) {
   if (provider == 'gdrive') {
-    final id = googleClientId;
     const suffix = '.apps.googleusercontent.com';
-    if (id.endsWith(suffix) && id.length > suffix.length) {
-      final prefix = id.substring(0, id.length - suffix.length);
+    if (clientId.endsWith(suffix) && clientId.length > suffix.length) {
+      final prefix = clientId.substring(0, clientId.length - suffix.length);
       return 'com.googleusercontent.apps.$prefix:/oauth2redirect';
     }
     return 'app.keyvault.keyvault.google:/oauth2redirect';
@@ -46,7 +49,7 @@ Future<void> launchCloudOauth(String url) async {
 Future<String?> takePendingOauthCallback() async {
   try {
     return await oauthChannel.invokeMethod<String>('takePending');
-  } on MissingPluginException {
+  } catch (_) {
     return null;
   }
 }
@@ -60,8 +63,16 @@ void listenOauthCallbacks(void Function(String callback) onCallback) {
 }
 
 String? oauthCodeFromCallback(String callback) {
-  final uri = Uri.tryParse(callback);
-  return uri?.queryParameters['code'];
+  final queryAt = callback.indexOf('?');
+  if (queryAt < 0 || queryAt == callback.length - 1) {
+    return null;
+  }
+  final query = Uri.splitQueryString(callback.substring(queryAt + 1));
+  final code = query['code'];
+  if (code == null || code.isEmpty) {
+    return null;
+  }
+  return code;
 }
 
 class CloudTokenStore {

@@ -180,7 +180,30 @@ class VaultController {
   String? cloudAccountLabel;
   String? cloudFileName;
   String? cloudFileUri;
+  String? cloudLastError;
+  String? pendingOauthCallback;
   final oauth.CloudTokenStore cloudTokens = oauth.CloudTokenStore();
+
+  String get cloudDisplayStatus {
+    if (cloudBusy) {
+      return 'syncing';
+    }
+    if (cloudProvider.isEmpty) {
+      return 'not_configured';
+    }
+    if ((cloudLastError != null && cloudLastError!.isNotEmpty) ||
+        cloudStatus == 'failed' ||
+        cloudStatus == 'offline') {
+      return 'failed';
+    }
+    if (cloudStatus == 'conflict' || cloudConflictCount > 0) {
+      return 'conflict';
+    }
+    if (cloudStatus == 'synced') {
+      return 'synced';
+    }
+    return 'connected';
+  }
   bool addSheetOpen = false;
   bool pendingBiometricAfterRestore = false;
   String query = '';
@@ -374,7 +397,16 @@ class VaultController {
       folderStatus = FolderSyncStatus.connected;
       autoSync = settings.autoSync;
     }
+    oauth.listenOauthCallbacks((callback) {
+      finishCloudOauthFromCallback(callback);
+    });
     _notify();
+    unawaited(() async {
+      final pending = await oauth.takePendingOauthCallback();
+      if (pending != null && pending.isNotEmpty) {
+        await finishCloudOauthFromCallback(pending);
+      }
+    }());
   }
 
   Future<void> chooseSyncFolder() async {
@@ -500,7 +532,9 @@ class VaultController {
       icloudSupported = kIsWeb ? false : core.icloudSyncSupported();
       final raw = jsonDecode(core.cloudStatusJson(id)) as Map<String, dynamic>;
       cloudProvider = '${raw['provider'] ?? ''}';
-      cloudStatus = '${raw['status'] ?? 'not_configured'}';
+      if (cloudLastError == null || cloudLastError!.isEmpty) {
+        cloudStatus = '${raw['status'] ?? 'not_configured'}';
+      }
       cloudConflictCount = (raw['conflict_count'] as num?)?.toInt() ?? 0;
       cloudLastSyncedMs = (raw['last_synced_ms'] as num?)?.toInt() ?? 0;
       autoSync = raw['auto_sync'] == true || autoSync;
@@ -627,6 +661,10 @@ class VaultController {
   Future<void> launchOauth(String url) => oauth.launchCloudOauth(url);
 
   Future<void> finishCloudOauthFromCallback(String callback) async {
+    if (sessionId == null) {
+      pendingOauthCallback = callback;
+      return;
+    }
     final code = oauth.oauthCodeFromCallback(callback);
     if (code == null || code.isEmpty) {
       return;
@@ -662,14 +700,21 @@ class VaultController {
     if (id == null) {
       return;
     }
-    await core.cloudOauthFinish(id, code);
     try {
-      final refresh = core.cloudRefreshToken(id);
-      if (cloudProvider.isNotEmpty) {
-        await cloudTokens.saveRefreshToken(cloudProvider, refresh);
-      }
-    } catch (_) {}
-    await refreshCloudStatus();
+      await core.cloudOauthFinish(id, code);
+      try {
+        final refresh = core.cloudRefreshToken(id);
+        if (cloudProvider.isNotEmpty) {
+          await cloudTokens.saveRefreshToken(cloudProvider, refresh);
+        }
+      } catch (_) {}
+      cloudLastError = null;
+      await refreshCloudStatus();
+    } catch (error) {
+      cloudStatus = 'failed';
+      cloudLastError = errorTokenOf(error);
+      errorToken = cloudLastError;
+    }
     _notify();
   }
 
@@ -704,7 +749,8 @@ class VaultController {
       return;
     }
     cloudBusy = true;
-    cloudStatus = 'connected';
+    cloudStatus = 'syncing';
+    cloudLastError = null;
     _notify();
     try {
       if (cloudProvider == 'cloudfile') {
@@ -722,9 +768,14 @@ class VaultController {
       await _reload();
       await refreshCloudStatus();
       errorToken = null;
+      cloudLastError = null;
+      if (cloudStatus != 'conflict' && cloudConflictCount == 0) {
+        cloudStatus = 'synced';
+      }
     } catch (error) {
-      cloudStatus = 'offline';
-      errorToken = errorTokenOf(error);
+      cloudStatus = 'failed';
+      cloudLastError = errorTokenOf(error);
+      errorToken = cloudLastError;
     }
     cloudBusy = false;
     _notify();
@@ -734,7 +785,7 @@ class VaultController {
     final id = sessionId;
     final uri = cloudFileUri;
     if (id == null || uri == null || uri.isEmpty) {
-      return;
+      throw Exception('not_found');
     }
     final remote = await cloudfile.readCloudVaultFile(uri);
     final merged = core.cloudMergeRemoteBytes(id, remote, _nowMs);
@@ -767,6 +818,7 @@ class VaultController {
     cloudProvider = '';
     cloudStatus = 'not_configured';
     cloudConflictCount = 0;
+    cloudLastError = null;
     cloudAccountLabel = null;
     if (cloudFileUri != null) {
       await cloudfile.releaseCloudVaultFile(cloudFileUri!);
@@ -1145,6 +1197,11 @@ class VaultController {
     await _applyTravelMode();
     await _reload();
     await refreshCloudStatus();
+    final pendingOauth = pendingOauthCallback;
+    pendingOauthCallback = null;
+    if (pendingOauth != null && pendingOauth.isNotEmpty) {
+      await finishCloudOauthFromCallback(pendingOauth);
+    }
     if (pendingBiometricAfterRestore && !settings.biometricAsked) {
       phase = await _nextAfterSetup();
       pendingBiometricAfterRestore = false;
@@ -2921,6 +2978,7 @@ class VaultController {
       'sync-conflict' ||
       'sync-restore' ||
       'sync-setup-solid' ||
+      'sync-failed' ||
       'sharing' ||
       'autofill' ||
       'passkeys-settings' ||
@@ -2980,12 +3038,20 @@ class VaultController {
       };
       cloudProvider = screen == 'sync' || screen == 'sync-setup-solid'
           ? ''
+          : screen == 'sync-failed'
+          ? 'cloudfile'
           : 'webdav';
       cloudStatus = switch (screen) {
         'sync-conflict' => 'conflict',
-        'sync-connected' || 'sync-setup-solid' => 'connected',
+        'sync-failed' => 'failed',
+        'sync-connected' => 'connected',
+        'sync-setup-solid' => 'not_configured',
         _ => cloudProvider.isEmpty ? 'not_configured' : 'synced',
       };
+      cloudLastError = screen == 'sync-failed' ? 'sync_failed' : null;
+      if (screen == 'sync-failed') {
+        cloudFileName = 'keyvault.kvault';
+      }
       cloudConflictCount = screen == 'sync-conflict' ? 1 : 0;
       cloudSetupPreview = screen == 'sync-setup-solid';
       icloudSupported = false;
