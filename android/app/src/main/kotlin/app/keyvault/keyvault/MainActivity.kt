@@ -373,6 +373,19 @@ class MainActivity : FlutterFragmentActivity() {
                         }
                     }
                 }
+                "persist" -> {
+                    val uri = call.argument<String>("uri")
+                    if (uri.isNullOrEmpty()) {
+                        result.error("cloudfile", "missing", null)
+                    } else {
+                        try {
+                            folderStore.persistDocument(Uri.parse(uri))
+                            result.success(true)
+                        } catch (error: Exception) {
+                            result.error("cloudfile", error.message, null)
+                        }
+                    }
+                }
                 "release" -> {
                     val uri = call.argument<String>("uri")
                     if (!uri.isNullOrEmpty()) {
@@ -427,6 +440,19 @@ class MainActivity : FlutterFragmentActivity() {
                         try {
                             folderStore.writeLocalVault(Uri.parse(uri), bytes)
                             result.success(null)
+                        } catch (error: Exception) {
+                            result.error("folder", error.message, null)
+                        }
+                    }
+                }
+                "persist" -> {
+                    val uri = call.argument<String>("uri")
+                    if (uri.isNullOrEmpty()) {
+                        result.error("folder", "missing", null)
+                    } else {
+                        try {
+                            folderStore.persist(Uri.parse(uri))
+                            result.success(true)
                         } catch (error: Exception) {
                             result.error("folder", error.message, null)
                         }

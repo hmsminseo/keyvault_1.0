@@ -617,6 +617,65 @@ void main() {
     },
   );
 
+  testWidgets(
+    'biometric unlock restores a saved Cloud Sync connection',
+    (tester) async {
+      final dir = Directory.systemTemp.createTempSync('kv-sync-restore');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = '${dir.path}/vault.keyvault';
+      File(path).writeAsStringSync('present');
+      final bio = _ScriptedBiometric([BiometricOutcome.success]);
+      final settings = SettingsStore.memory()
+        ..languageCode = 'en'
+        ..biometricEnabled = true
+        ..folderUri =
+            'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FKeyVault'
+        ..folderName = 'Internal storage/Documents/KeyVault';
+      final core = _FakeCore()
+        ..cloudProvider = 'folder'
+        ..cloudStatus = 'synced'
+        ..cloudFolderPath =
+            'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FKeyVault'
+        ..cloudAccountLabel = 'Internal storage/Documents/KeyVault'
+        ..cloudLastSyncedMs = DateTime(2026, 12, 23, 12).millisecondsSinceEpoch;
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.binding.setSurfaceSize(const Size(412, 915));
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(412, 915);
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        tester.binding.setSurfaceSize(null);
+      });
+      await tester.pumpWidget(
+        KeyvaultApp(
+          key: UniqueKey(),
+          core: core,
+          settings: settings,
+          biometrics: bio,
+          vaultPath: path,
+          lightOnly: true,
+          trackIdle: false,
+          motion: Duration.zero,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(bio.reveals, 1);
+      expect(find.text('All Items'), findsWidgets);
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pump();
+      await tester.tap(find.text('Cloud Sync'));
+      await tester.pump();
+      expect(find.text('Local Folder'), findsWidgets);
+      expect(find.text('Internal storage/Documents/KeyVault'), findsWidgets);
+      expect(find.text('Synced'), findsWidgets);
+      expect(find.text('Not synced yet'), findsNothing);
+    },
+  );
+
   testWidgets('a system picker does not lock the vault when leaving', (
     tester,
   ) async {
@@ -2894,6 +2953,7 @@ class _FakeCore implements VaultCore {
   String cloudStatus = 'not_configured';
   String cloudFolderPath = '';
   String cloudAccountLabel = '';
+  int cloudLastSyncedMs = 0;
   final Map<String, Uint8List> _blobs = {};
 
   @override
@@ -3980,7 +4040,7 @@ class _FakeCore implements VaultCore {
 
   @override
   String cloudStatusJson(BigInt sessionId) =>
-      '{"provider":"$cloudProvider","status":"$cloudStatus","auto_sync":false,"last_synced_ms":0,"conflict_count":0,"icloud_supported":false,"folder_path":"$cloudFolderPath","account_label":"$cloudAccountLabel"}';
+      '{"provider":"$cloudProvider","status":"$cloudStatus","auto_sync":false,"last_synced_ms":$cloudLastSyncedMs,"conflict_count":0,"icloud_supported":false,"folder_path":"$cloudFolderPath","account_label":"$cloudAccountLabel"}';
 
   @override
   void cloudSaveConfigJson(BigInt sessionId, String json) {

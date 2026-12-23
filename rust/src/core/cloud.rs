@@ -515,6 +515,32 @@ fn form_body(pairs: &[(&str, &str)]) -> Vec<u8> {
         .into_bytes()
 }
 
+pub(crate) fn refresh_oauth_token(
+    http: &dyn HttpClient,
+    provider: &str,
+    client_id: &str,
+    refresh_token: &str,
+) -> Result<(String, String), Error> {
+    if client_id.is_empty() || refresh_token.is_empty() {
+        return Err(Error::InvalidInput);
+    }
+    let body = form_body(&[
+        ("grant_type", "refresh_token"),
+        ("refresh_token", refresh_token),
+        ("client_id", client_id),
+    ]);
+    let response = http.send(HttpRequest {
+        method: "POST".to_string(),
+        url: oauth_token_url(provider)?.to_string(),
+        headers: vec![(
+            "Content-Type".to_string(),
+            "application/x-www-form-urlencoded".to_string(),
+        )],
+        body,
+    })?;
+    parse_token_response(&response.body)
+}
+
 pub(crate) fn exchange_oauth_code(
     http: &dyn HttpClient,
     provider: &str,
@@ -1504,6 +1530,53 @@ mod tests {
         assert_eq!(opened_config.secrets.password, "dav-secret");
         let other = VaultKey::random().unwrap();
         assert!(open_config(&other, &opened.body.vault_id, &sealed).is_err());
+    }
+
+    #[test]
+    fn legacy_sync_config_keeps_provider_and_tokens() {
+        let (opened, _) = sealed_with("Bank");
+        let legacy = br#"{
+            "provider":"gdrive",
+            "access_token":"old-access",
+            "refresh_token":"old-refresh",
+            "client_id":"client.apps.googleusercontent.com",
+            "account_label":"ada@example.com"
+        }"#;
+        let key = derive_config_key(&opened.key).unwrap();
+        let mut nonce = [0u8; NONCE_LEN];
+        nonce[0] = 7;
+        let sealed_body = aead_seal(&key, &nonce, legacy, opened.body.vault_id.as_bytes()).unwrap();
+        let mut sealed = Vec::new();
+        sealed.extend_from_slice(CONFIG_MAGIC);
+        sealed.extend_from_slice(&nonce);
+        sealed.extend_from_slice(&sealed_body);
+        let config = open_config(&opened.key, &opened.body.vault_id, &sealed).unwrap();
+        assert_eq!(config.provider, "gdrive");
+        assert_eq!(config.account_label, "ada@example.com");
+        assert_eq!(config.secrets.access_token, "old-access");
+        assert_eq!(config.secrets.refresh_token, "old-refresh");
+        assert!(config.folder_path.is_empty());
+        assert_eq!(config.last_synced_ms, 0);
+
+        let folder = br#"{
+            "provider":"folder",
+            "folder_path":"content://com.android.externalstorage.documents/tree/primary%3ADocuments",
+            "auto_sync":true,
+            "last_synced_ms":1700000000000
+        }"#;
+        let sealed_folder = aead_seal(&key, &nonce, folder, opened.body.vault_id.as_bytes()).unwrap();
+        let mut sealed = Vec::new();
+        sealed.extend_from_slice(CONFIG_MAGIC);
+        sealed.extend_from_slice(&nonce);
+        sealed.extend_from_slice(&sealed_folder);
+        let config = open_config(&opened.key, &opened.body.vault_id, &sealed).unwrap();
+        assert_eq!(config.provider, "folder");
+        assert_eq!(
+            config.folder_path,
+            "content://com.android.externalstorage.documents/tree/primary%3ADocuments"
+        );
+        assert_eq!(config.last_synced_ms, 1_700_000_000_000);
+        assert!(config.account_label.is_empty());
     }
 
     #[test]

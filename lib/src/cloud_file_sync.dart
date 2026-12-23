@@ -88,6 +88,17 @@ Future<void> writeCloudVaultFile(String uri, Uint8List bytes) async {
   await File(uri).writeAsBytes(bytes, flush: true);
 }
 
+Future<void> persistCloudVaultFile(String uri) async {
+  if (kIsWeb || !folderSyncIsAndroid || uri.isEmpty) {
+    return;
+  }
+  try {
+    await cloudFileChannel.invokeMethod<void>('persist', {'uri': uri});
+  } on MissingPluginException {
+    return;
+  }
+}
+
 Future<void> releaseCloudVaultFile(String uri) async {
   if (kIsWeb || !folderSyncIsAndroid) {
     return;

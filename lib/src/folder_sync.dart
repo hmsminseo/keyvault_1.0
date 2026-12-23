@@ -147,6 +147,17 @@ Future<void> writeLocalFolderVault(String uri, Uint8List bytes) async {
   await file.writeAsBytes(bytes, flush: true);
 }
 
+Future<void> persistSyncUri(String uri) async {
+  if (kIsWeb || uri.isEmpty || !folderSyncIsAndroid || !isAndroidTreeUri(uri)) {
+    return;
+  }
+  try {
+    await folderChannel.invokeMethod<void>('persist', {'uri': uri});
+  } on MissingPluginException {
+    return;
+  }
+}
+
 Future<void> checkLocalFolderAccess(String uri) async {
   if (kIsWeb || uri.isEmpty) {
     throw Exception('not_found');

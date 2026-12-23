@@ -106,8 +106,12 @@ class CloudSyncPage extends StatelessWidget {
               KvSettingsRow(
                 icon: Icons.schedule,
                 title: l10n.lastSynced,
-                trailing: Text(
-                  controller.cloudLastSyncedLabel ?? l10n.cloudNeverSynced,
+                trailing: Flexible(
+                  child: Text(
+                    controller.cloudLastSyncedLabel ?? l10n.cloudNeverSynced,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                  ),
                 ),
               ),
               SwitchListTile(

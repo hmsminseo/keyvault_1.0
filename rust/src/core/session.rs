@@ -1469,7 +1469,7 @@ pub(crate) fn cloud_save_config_json(id: u64, json: &str) -> Result<(), Error> {
     let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
     let mut incoming: serde_json::Value =
         serde_json::from_str(json).map_err(|_| Error::InvalidInput)?;
-    let mut config = session_config(session).unwrap_or_default();
+    let mut config = session_config(session)?;
     if let Some(provider) = incoming.get("provider").and_then(|v| v.as_str()) {
         config.provider = provider.to_string();
     }
@@ -1584,13 +1584,67 @@ pub(crate) fn cloud_refresh_token(id: u64) -> Result<String, Error> {
     Ok(config.secrets.refresh_token.clone())
 }
 
+fn ensure_oauth_access(session: &SessionInner) -> Result<SyncConfig, Error> {
+    let mut config = session_config(session)?;
+    if !matches!(config.provider.as_str(), "gdrive" | "dropbox" | "onedrive") {
+        return Ok(config);
+    }
+    if config.secrets.refresh_token.is_empty() || config.secrets.client_id.is_empty() {
+        return Ok(config);
+    }
+    if !config.secrets.access_token.is_empty() {
+        return Ok(config);
+    }
+    let http = UreqClient;
+    let (access, refresh) = cloud::refresh_oauth_token(
+        &http,
+        &config.provider,
+        &config.secrets.client_id,
+        &config.secrets.refresh_token,
+    )?;
+    config.secrets.access_token = access;
+    if !refresh.is_empty() {
+        config.secrets.refresh_token = refresh;
+    }
+    save_session_config(session, &config)?;
+    Ok(config)
+}
+
+fn refresh_oauth_access(session: &SessionInner) -> Result<SyncConfig, Error> {
+    let mut config = session_config(session)?;
+    if config.secrets.refresh_token.is_empty() || config.secrets.client_id.is_empty() {
+        return Err(Error::InvalidInput);
+    }
+    let http = UreqClient;
+    let (access, refresh) = cloud::refresh_oauth_token(
+        &http,
+        &config.provider,
+        &config.secrets.client_id,
+        &config.secrets.refresh_token,
+    )?;
+    config.secrets.access_token = access;
+    if !refresh.is_empty() {
+        config.secrets.refresh_token = refresh;
+    }
+    save_session_config(session, &config)?;
+    Ok(config)
+}
+
 pub(crate) fn cloud_test_connection(id: u64) -> Result<(), Error> {
     let map = sessions();
     let session = map.get(&id).ok_or(Error::SessionExpired)?;
-    let config = session_config(session)?;
+    let config = ensure_oauth_access(session)?;
     let http = UreqClient;
     let mut backend = cloud::backend_for(&config, &http)?;
-    backend.test_connection()
+    match backend.test_connection() {
+        Ok(()) => Ok(()),
+        Err(_) if matches!(config.provider.as_str(), "gdrive" | "dropbox" | "onedrive") => {
+            let refreshed = refresh_oauth_access(session)?;
+            let mut backend = cloud::backend_for(&refreshed, &http)?;
+            backend.test_connection()
+        }
+        Err(error) => Err(error),
+    }
 }
 
 pub(crate) fn cloud_disconnect(id: u64) -> Result<(), Error> {
@@ -1628,20 +1682,35 @@ fn apply_sync_result(
 pub(crate) fn cloud_sync_now(id: u64, now_ms: i64) -> Result<String, Error> {
     let mut map = sessions();
     let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
-    let config = session_config(session)?;
+    let config = ensure_oauth_access(session)?;
     if config.provider.is_empty() {
         return Err(Error::InvalidInput);
     }
     let local = sealed_now(session)?;
     let http = UreqClient;
     let mut backend = cloud::backend_for(&config, &http)?;
-    let (merged, report) = cloud::sync_with_backend(
+    let synced = cloud::sync_with_backend(
         backend.as_mut(),
         &local,
         &session.opened.key,
         &session.path,
         &config.last_etag,
-    )?;
+    );
+    let (merged, report) = match synced {
+        Ok(value) => value,
+        Err(_) if matches!(config.provider.as_str(), "gdrive" | "dropbox" | "onedrive") => {
+            let refreshed = refresh_oauth_access(session)?;
+            let mut backend = cloud::backend_for(&refreshed, &http)?;
+            cloud::sync_with_backend(
+                backend.as_mut(),
+                &local,
+                &session.opened.key,
+                &session.path,
+                &refreshed.last_etag,
+            )?
+        }
+        Err(error) => return Err(error),
+    };
     apply_sync_result(session, merged, report.conflict_count, report.etag, now_ms)
 }
 
@@ -1860,6 +1929,35 @@ mod tests {
             1_000,
         )
         .unwrap()
+    }
+
+    #[test]
+    fn cloud_config_survives_lock_and_unlock() {
+        let scratch = Scratch::new();
+        let path = scratch.vault();
+        let id = fast_create(&path);
+        cloud_save_config_json(
+            id,
+            r#"{"provider":"folder","folder_path":"content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FKeyVault","account_label":"Internal storage/Documents/KeyVault","auto_sync":true}"#,
+        )
+        .unwrap();
+        lock_session(id);
+        let opened = unlock_session(
+            &path,
+            pw("correct horse battery staple"),
+            AttemptClock::wall(2_000),
+        )
+        .unwrap();
+        let status: serde_json::Value =
+            serde_json::from_str(&cloud_status_json(opened).unwrap()).unwrap();
+        assert_eq!(status["provider"], "folder");
+        assert_eq!(status["status"], "connected");
+        assert_eq!(
+            status["folder_path"],
+            "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FKeyVault"
+        );
+        assert_eq!(status["account_label"], "Internal storage/Documents/KeyVault");
+        lock_session(opened);
     }
 
     #[test]

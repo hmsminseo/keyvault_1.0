@@ -42,8 +42,15 @@ class FolderSyncStore(
     }
 
     fun checkLocalAccess(tree: Uri) {
+        persist(tree)
+        val granted = resolver.persistedUriPermissions.any { permission ->
+            permission.uri.toString() == tree.toString() && permission.isReadPermission
+        }
+        if (!granted) {
+            throw SecurityException("permission")
+        }
         val document = context?.let { DocumentFile.fromTreeUri(it, tree) }
-        if (document == null || !document.canRead() || !document.canWrite()) {
+        if (document == null || !document.exists() || !document.canRead()) {
             throw SecurityException("permission")
         }
         localFolderName(tree)

@@ -603,14 +603,48 @@ class VaultController {
           settings.folderUri = path;
         }
         final label = '${raw['account_label'] ?? ''}';
-        if (label.isNotEmpty) {
-          folderName = folder.readableFolderPath(path, label);
+        final source = path.isNotEmpty ? path : (settings.folderUri ?? '');
+        if (source.isNotEmpty) {
+          folderName = folder.readableFolderPath(source, label);
           settings.folderName = folderName;
           cloudAccountLabel = folderName;
         }
       }
+      await _restoreCloudSession();
     } catch (_) {
       icloudSupported = false;
+    }
+  }
+
+  Future<void> _restoreCloudSession() async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    if (cloudProvider == 'gdrive' || cloudProvider == 'dropbox') {
+      try {
+        final stored = await cloudTokens.readRefreshToken(cloudProvider);
+        if (stored != null && stored.isNotEmpty) {
+          core.cloudSaveConfigJson(
+            id,
+            jsonEncode({'refresh_token': stored}),
+          );
+        }
+      } catch (_) {}
+    }
+    final uri = cloudProvider == 'cloudfile'
+        ? cloudFileUri
+        : cloudProvider == 'folder'
+        ? settings.folderUri
+        : null;
+    if (uri != null && uri.startsWith('content:')) {
+      try {
+        if (cloudProvider == 'cloudfile') {
+          await cloudfile.persistCloudVaultFile(uri);
+        } else {
+          await folder.persistSyncUri(uri);
+        }
+      } catch (_) {}
     }
   }
 
@@ -1305,6 +1339,9 @@ class VaultController {
     });
     if (phase == VaultPhase.ready && errorToken == null) {
       _unlockFeedback(sound: true);
+      if (autoSync) {
+        await syncCloudNow();
+      }
     }
   }
 
@@ -1402,22 +1439,12 @@ class VaultController {
           try {
             await _run(() async {
               final info = await core.unlockWithKey(vaultPath, key);
-              sessionId = info.sessionId;
-              biometricNeedsPassword = false;
-              _active = _now();
-              await _applyTravelMode();
-              await _reload();
-              if (pendingBiometricAfterRestore && !settings.biometricAsked) {
-                phase = await _nextAfterSetup();
-                pendingBiometricAfterRestore = false;
-              } else {
-                phase = VaultPhase.ready;
-              }
+              await _finishUnlock(info);
             });
             if (phase == VaultPhase.ready) {
               _unlockFeedback(sound: true);
               if (autoSync) {
-                await syncConnectedFolder();
+                await syncCloudNow();
               }
             } else {
               biometricNeedsPassword = true;
