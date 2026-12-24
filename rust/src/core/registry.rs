@@ -33,6 +33,9 @@ pub(crate) struct VaultRecord {
     pub(crate) created_ms: i64,
     #[serde(default)]
     pub(crate) item_count: u32,
+    /// False until this vault has been opened and counted at least once.
+    #[serde(default)]
+    pub(crate) count_known: bool,
     #[serde(default)]
     pub(crate) default: bool,
 }
@@ -133,6 +136,7 @@ pub(crate) fn ensure_migrated(
             file: DEFAULT_FILE.to_string(),
             created_ms,
             item_count: 0,
+            count_known: false,
             default: true,
         });
         registry.active_id = DEFAULT_ID.to_string();
@@ -232,8 +236,9 @@ pub(crate) fn set_item_count(any_vault_path: &Path, id: &str, count: u32) -> Res
         None => return Ok(()),
     };
     if let Some(record) = registry.vaults.iter_mut().find(|vault| vault.id == id) {
-        if record.item_count != count {
+        if record.item_count != count || !record.count_known {
             record.item_count = count;
+            record.count_known = true;
             write_registry(&path, &registry)?;
         }
     }
@@ -282,6 +287,7 @@ pub(crate) fn register_created(
             file: DEFAULT_FILE.to_string(),
             created_ms: now_ms(),
             item_count: 0,
+            count_known: false,
             default: true,
         };
         registry.active_id = record.id.clone();
@@ -322,6 +328,7 @@ pub(crate) fn register_created(
         file: extra_vault_rel(&id),
         created_ms: now_ms(),
         item_count: 0,
+        count_known: false,
         default: false,
     };
     registry.active_id = record.id.clone();
@@ -433,6 +440,39 @@ mod tests {
 
         let again = ensure_migrated(&vault, true).unwrap();
         assert_eq!(again.vaults[0].name, "Personal");
+        assert!(!again.vaults[0].count_known || again.vaults[0].item_count == 0);
+    }
+
+    #[test]
+    fn unlock_records_the_live_item_count() {
+        let scratch = Scratch::new();
+        let vault = scratch.vault();
+        let id = session::create_session(
+            &vault,
+            SecretString::from("correct horse battery staple".to_string()),
+            1,
+        )
+        .unwrap();
+        session::save_item(
+            id,
+            crate::core::vault::login_draft("Bank", "ada", "secret-value", "", "", None),
+            2,
+        )
+        .unwrap();
+        session::lock_session(id);
+        let locked = list(&vault).unwrap();
+        assert!(locked[0].count_known);
+        assert_eq!(locked[0].item_count, 1);
+
+        session::unlock_session(
+            &vault,
+            SecretString::from("correct horse battery staple".to_string()),
+            session::AttemptClock::wall(10_000),
+        )
+        .unwrap();
+        let opened = list(&vault).unwrap();
+        assert!(opened[0].count_known);
+        assert_eq!(opened[0].item_count, 1);
     }
 
     #[test]

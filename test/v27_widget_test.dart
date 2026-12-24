@@ -65,6 +65,24 @@ void main() {
     expect(find.byKey(const Key('emergency-kit-password')), findsOneWidget);
   });
 
+  testWidgets('vault switcher count matches the active vault live item count', (
+    tester,
+  ) async {
+    debugDesktopHostOverride = true;
+    addTearDown(() => debugDesktopHostOverride = null);
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'v27-desktop',
+      light: false,
+      size: const Size(1280, 800),
+    );
+    expect(find.text('Search 11 items'), findsOneWidget);
+    expect(find.byKey(const Key('vault-switcher')), findsWidgets);
+    expect(find.text('11 items'), findsOneWidget);
+    expect(find.text('3 items'), findsNothing);
+    expect(find.text('항목 0개'), findsNothing);
+  });
+
   testWidgets('desktop vault switcher sits in the sidebar', (tester) async {
     debugDesktopHostOverride = true;
     addTearDown(() => debugDesktopHostOverride = null);

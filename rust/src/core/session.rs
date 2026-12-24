@@ -1233,6 +1233,11 @@ fn insert(path: &Path, opened: OpenedVault) -> u64 {
         },
     );
     ACTIVE_SESSION.store(id, Ordering::SeqCst);
+    if let Ok(count) = live_item_count(id) {
+        if let Ok(vault_id) = registry::id_for_path(path) {
+            let _ = registry::set_item_count(path, &vault_id, count);
+        }
+    }
     crate::desktop_bridge::on_session_opened();
     id
 }

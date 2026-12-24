@@ -2059,6 +2059,7 @@ class VaultInfo {
   final String color;
   final String path;
   final int itemCount;
+  final bool countKnown;
   final PlatformInt64 createdMs;
   final bool isDefault;
   final bool unlocked;
@@ -2071,6 +2072,7 @@ class VaultInfo {
     required this.color,
     required this.path,
     required this.itemCount,
+    required this.countKnown,
     required this.createdMs,
     required this.isDefault,
     required this.unlocked,
@@ -2085,6 +2087,7 @@ class VaultInfo {
       color.hashCode ^
       path.hashCode ^
       itemCount.hashCode ^
+      countKnown.hashCode ^
       createdMs.hashCode ^
       isDefault.hashCode ^
       unlocked.hashCode ^
@@ -2101,6 +2104,7 @@ class VaultInfo {
           color == other.color &&
           path == other.path &&
           itemCount == other.itemCount &&
+          countKnown == other.countKnown &&
           createdMs == other.createdMs &&
           isDefault == other.isDefault &&
           unlocked == other.unlocked &&

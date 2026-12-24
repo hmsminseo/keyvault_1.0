@@ -1627,6 +1627,7 @@ pub struct VaultInfo {
     pub color: String,
     pub path: String,
     pub item_count: u32,
+    pub count_known: bool,
     pub created_ms: i64,
     pub is_default: bool,
     pub unlocked: bool,
@@ -1642,10 +1643,13 @@ pub struct SshKeyView {
 fn vault_info_out(path: &std::path::Path, record: crate::core::registry::VaultRecord) -> VaultInfo {
     let file = crate::core::registry::vault_file_path(path, &record);
     let session = session::session_for_path(&file).unwrap_or(0);
-    let item_count = if session != 0 {
-        session::live_item_count(session).unwrap_or(record.item_count)
+    let (item_count, count_known) = if session != 0 {
+        (
+            session::live_item_count(session).unwrap_or(record.item_count),
+            true,
+        )
     } else {
-        record.item_count
+        (record.item_count, record.count_known)
     };
     VaultInfo {
         id: record.id,
@@ -1654,6 +1658,7 @@ fn vault_info_out(path: &std::path::Path, record: crate::core::registry::VaultRe
         color: record.color,
         path: file.to_string_lossy().into_owned(),
         item_count,
+        count_known,
         created_ms: record.created_ms,
         is_default: record.default,
         unlocked: session != 0,

@@ -4021,6 +4021,22 @@ class VaultController {
     } catch (_) {}
   }
 
+  /// Live count for the active vault. Other vaults use their own known count.
+  /// Locked vaults with an unknown count return null so the UI hides the number.
+  int? switcherItemCount(VaultInfo? vault) {
+    if (vault == null) {
+      return items.length;
+    }
+    final active = activeVault;
+    if (active != null && vault.id == active.id) {
+      return items.length;
+    }
+    if (vault.unlocked || vault.countKnown) {
+      return vault.itemCount;
+    }
+    return null;
+  }
+
   VaultInfo? get activeVault {
     if (vaults.isEmpty) {
       return null;

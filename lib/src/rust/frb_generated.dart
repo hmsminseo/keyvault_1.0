@@ -5680,8 +5680,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   VaultInfo dco_decode_vault_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 11)
+      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
     return VaultInfo(
       id: dco_decode_String(arr[0]),
       name: dco_decode_String(arr[1]),
@@ -5689,10 +5689,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       color: dco_decode_String(arr[3]),
       path: dco_decode_String(arr[4]),
       itemCount: dco_decode_u_32(arr[5]),
-      createdMs: dco_decode_i_64(arr[6]),
-      isDefault: dco_decode_bool(arr[7]),
-      unlocked: dco_decode_bool(arr[8]),
-      sessionId: dco_decode_u_64(arr[9]),
+      countKnown: dco_decode_bool(arr[6]),
+      createdMs: dco_decode_i_64(arr[7]),
+      isDefault: dco_decode_bool(arr[8]),
+      unlocked: dco_decode_bool(arr[9]),
+      sessionId: dco_decode_u_64(arr[10]),
     );
   }
 
@@ -6494,6 +6495,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_color = sse_decode_String(deserializer);
     var var_path = sse_decode_String(deserializer);
     var var_itemCount = sse_decode_u_32(deserializer);
+    var var_countKnown = sse_decode_bool(deserializer);
     var var_createdMs = sse_decode_i_64(deserializer);
     var var_isDefault = sse_decode_bool(deserializer);
     var var_unlocked = sse_decode_bool(deserializer);
@@ -6505,6 +6507,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       color: var_color,
       path: var_path,
       itemCount: var_itemCount,
+      countKnown: var_countKnown,
       createdMs: var_createdMs,
       isDefault: var_isDefault,
       unlocked: var_unlocked,
@@ -7153,6 +7156,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.color, serializer);
     sse_encode_String(self.path, serializer);
     sse_encode_u_32(self.itemCount, serializer);
+    sse_encode_bool(self.countKnown, serializer);
     sse_encode_i_64(self.createdMs, serializer);
     sse_encode_bool(self.isDefault, serializer);
     sse_encode_bool(self.unlocked, serializer);

@@ -67,7 +67,8 @@ void main() {
         light: true,
       );
       await shoot(
-        'v27_desktop_dark_multivault.png',
+        Platform.environment['KEYVAULT_V27_SHOT_NAME'] ??
+            'v27_desktop_dark_multivault.png',
         screen: 'v27-desktop',
         light: false,
         size: const Size(1280, 800),

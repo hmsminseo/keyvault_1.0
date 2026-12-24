@@ -17,7 +17,7 @@ class VaultSwitcherButton extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final vault = controller.activeVault;
     final name = vault?.name ?? l10n.vaultPersonal;
-    final count = vault?.itemCount ?? controller.items.length;
+    final count = controller.switcherItemCount(vault);
     return Semantics(
       button: true,
       label: l10n.vaultSwitcher,
@@ -43,10 +43,11 @@ class VaultSwitcherButton extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(name, overflow: TextOverflow.ellipsis),
-                      Text(
-                        l10n.vaultItemCount(count),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      if (count != null)
+                        Text(
+                          l10n.vaultItemCount(count),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                     ],
                   ),
                 ),
@@ -87,7 +88,9 @@ Future<void> showVaultSwitcher(
                     child: const Icon(Icons.lock_outline, color: Colors.white, size: 16),
                   ),
                   title: Text(vault.name),
-                  subtitle: Text(l10n.vaultItemCount(vault.itemCount)),
+                  subtitle: controller.switcherItemCount(vault) == null
+                      ? null
+                      : Text(l10n.vaultItemCount(controller.switcherItemCount(vault)!)),
                   trailing: vault.id == controller.activeVault?.id
                       ? const Icon(Icons.check)
                       : null,
@@ -188,7 +191,9 @@ Future<void> showManageVaults(
             for (final vault in controller.vaults)
               ListTile(
                 title: Text(vault.name),
-                subtitle: Text(l10n.vaultItemCount(vault.itemCount)),
+                subtitle: controller.switcherItemCount(vault) == null
+                    ? null
+                    : Text(l10n.vaultItemCount(controller.switcherItemCount(vault)!)),
                 trailing: vault.isDefault
                     ? null
                     : IconButton(

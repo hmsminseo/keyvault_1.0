@@ -4135,7 +4135,8 @@ class _FakeCore implements VaultCore {
       icon: 'person',
       color: '#1E6AFF',
       path: '/tmp/keyvault-widget-test-missing.keyvault',
-      itemCount: 3,
+      itemCount: 0,
+      countKnown: true,
       createdMs: 0,
       isDefault: true,
       unlocked: true,
@@ -4147,13 +4148,33 @@ class _FakeCore implements VaultCore {
       icon: 'work',
       color: '#14808D',
       path: '/tmp/work.kvault',
-      itemCount: 1,
+      itemCount: 0,
+      countKnown: false,
       createdMs: 0,
       isDefault: false,
       unlocked: false,
       sessionId: BigInt.zero,
     ),
   ];
+
+  VaultInfo _withLiveCount(VaultInfo vault) {
+    if (vault.isDefault || vault.unlocked) {
+      return VaultInfo(
+        id: vault.id,
+        name: vault.name,
+        icon: vault.icon,
+        color: vault.color,
+        path: vault.path,
+        itemCount: _items.length,
+        countKnown: true,
+        createdMs: vault.createdMs,
+        isDefault: vault.isDefault,
+        unlocked: vault.unlocked,
+        sessionId: vault.sessionId,
+      );
+    }
+    return vault;
+  }
 
   @override
   List<VaultInfo> migrateVaults(String path, {bool localeKo = false}) {
@@ -4165,6 +4186,7 @@ class _FakeCore implements VaultCore {
         color: '#1E6AFF',
         path: path,
         itemCount: _items.length,
+        countKnown: true,
         createdMs: 0,
         isDefault: true,
         unlocked: true,
@@ -4175,7 +4197,9 @@ class _FakeCore implements VaultCore {
   }
 
   @override
-  List<VaultInfo> listVaults(String path) => List<VaultInfo>.from(_vaults);
+  List<VaultInfo> listVaults(String path) => [
+    for (final vault in _vaults) _withLiveCount(vault),
+  ];
 
   @override
   VaultInfo activeVault(String path) => _vaults.first;
@@ -4197,6 +4221,7 @@ class _FakeCore implements VaultCore {
         color: color,
         path: '$path-$name',
         itemCount: 0,
+        countKnown: true,
         createdMs: 0,
         isDefault: false,
         unlocked: true,
@@ -4223,6 +4248,7 @@ class _FakeCore implements VaultCore {
       color: color,
       path: current.path,
       itemCount: current.itemCount,
+      countKnown: current.countKnown,
       createdMs: current.createdMs,
       isDefault: current.isDefault,
       unlocked: current.unlocked,

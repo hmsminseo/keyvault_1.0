@@ -5443,6 +5443,7 @@ impl SseDecode for crate::api::vault::VaultInfo {
         let mut var_color = <String>::sse_decode(deserializer);
         let mut var_path = <String>::sse_decode(deserializer);
         let mut var_itemCount = <u32>::sse_decode(deserializer);
+        let mut var_countKnown = <bool>::sse_decode(deserializer);
         let mut var_createdMs = <i64>::sse_decode(deserializer);
         let mut var_isDefault = <bool>::sse_decode(deserializer);
         let mut var_unlocked = <bool>::sse_decode(deserializer);
@@ -5454,6 +5455,7 @@ impl SseDecode for crate::api::vault::VaultInfo {
             color: var_color,
             path: var_path,
             item_count: var_itemCount,
+            count_known: var_countKnown,
             created_ms: var_createdMs,
             is_default: var_isDefault,
             unlocked: var_unlocked,
@@ -6381,6 +6383,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::vault::VaultInfo {
             self.color.into_into_dart().into_dart(),
             self.path.into_into_dart().into_dart(),
             self.item_count.into_into_dart().into_dart(),
+            self.count_known.into_into_dart().into_dart(),
             self.created_ms.into_into_dart().into_dart(),
             self.is_default.into_into_dart().into_dart(),
             self.unlocked.into_into_dart().into_dart(),
@@ -6979,6 +6982,7 @@ impl SseEncode for crate::api::vault::VaultInfo {
         <String>::sse_encode(self.color, serializer);
         <String>::sse_encode(self.path, serializer);
         <u32>::sse_encode(self.item_count, serializer);
+        <bool>::sse_encode(self.count_known, serializer);
         <i64>::sse_encode(self.created_ms, serializer);
         <bool>::sse_encode(self.is_default, serializer);
         <bool>::sse_encode(self.unlocked, serializer);
