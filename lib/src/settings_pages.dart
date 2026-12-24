@@ -178,10 +178,14 @@ class SettingsMenu extends StatelessWidget {
           ],
         ),
         if (isDesktopOs) ...[
-          KvSectionLabel(l10n.desktopSettingsTitle),
+          KvSectionLabel(
+            l10n.desktopSettingsTitle,
+            key: const Key('settings-desktop-section'),
+          ),
           KvGroup(
             children: [
               KvSettingsRow(
+                key: const Key('setting-desktop'),
                 icon: Icons.desktop_windows_outlined,
                 title: l10n.desktopSettingsTitle,
                 subtitle: l10n.desktopSettingsSubtitle,
@@ -190,6 +194,7 @@ class SettingsMenu extends StatelessWidget {
                 onTap: () => controller.openSettings(SettingsPage.desktop),
               ),
               KvSettingsRow(
+                key: const Key('setting-browser-extension'),
                 icon: Icons.extension_outlined,
                 title: l10n.browserExtensionTitle,
                 subtitle: l10n.browserExtensionSubtitle,

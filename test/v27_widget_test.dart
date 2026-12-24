@@ -45,6 +45,47 @@ void main() {
     expect(sheet.color!.a, 1);
   });
 
+  testWidgets('mobile Settings hides the Desktop section', (tester) async {
+    debugDesktopHostOverride = false;
+    addTearDown(() => debugDesktopHostOverride = null);
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'v27-settings-vaults',
+      light: false,
+    );
+    await tester.scrollUntilVisible(
+      find.text('About'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('settings-desktop-section')), findsNothing);
+    expect(find.byKey(const Key('setting-desktop')), findsNothing);
+    expect(find.byKey(const Key('setting-browser-extension')), findsNothing);
+    expect(find.text('Browser Extension'), findsNothing);
+    expect(find.text('Window, idle lock, clipboard, and tray'), findsNothing);
+  });
+
+  testWidgets('desktop Settings keeps the Desktop section', (tester) async {
+    debugDesktopHostOverride = true;
+    addTearDown(() => debugDesktopHostOverride = null);
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'v27-settings-vaults',
+      light: false,
+      size: const Size(1280, 800),
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('setting-browser-extension')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.byKey(const Key('settings-desktop-section')), findsOneWidget);
+    expect(find.byKey(const Key('setting-desktop')), findsOneWidget);
+    expect(find.byKey(const Key('setting-browser-extension')), findsOneWidget);
+    expect(find.text('Browser Extension'), findsOneWidget);
+  });
+
   testWidgets('desktop sidebar has no vault switcher', (tester) async {
     debugDesktopHostOverride = true;
     addTearDown(() => debugDesktopHostOverride = null);
