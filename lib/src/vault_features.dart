@@ -6,119 +6,201 @@ import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
-class VaultSwitcherButton extends StatelessWidget {
-  const VaultSwitcherButton({super.key, required this.controller, this.compact = false});
+/// Opaque popup fill. Liquid Glass sets [ColorScheme.surface] to transparent,
+/// so vault sheets and dialogs must not use that color.
+Color vaultPopupFill(BuildContext context) {
+  return Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF101012)
+      : Colors.white;
+}
+
+Color vaultPopupOnFill(BuildContext context) {
+  return Theme.of(context).brightness == Brightness.dark
+      ? Colors.white
+      : const Color(0xFF12141C);
+}
+
+class VaultsSettingsPage extends StatefulWidget {
+  const VaultsSettingsPage({super.key, required this.controller});
 
   final VaultController controller;
-  final bool compact;
+
+  @override
+  State<VaultsSettingsPage> createState() => _VaultsSettingsPageState();
+}
+
+class _VaultsSettingsPageState extends State<VaultsSettingsPage> {
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.refreshVaults();
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final vault = controller.activeVault;
-    final name = vault?.name ?? l10n.vaultPersonal;
-    final count = controller.switcherItemCount(vault);
-    return Semantics(
-      button: true,
-      label: l10n.vaultSwitcher,
-      child: InkWell(
-        key: const Key('vault-switcher'),
-        onTap: () => showVaultSwitcher(context, controller),
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircleAvatar(
-                radius: 12,
-                backgroundColor: _parseColor(vault?.color ?? '#1E6AFF'),
-                child: const Icon(Icons.lock_outline, size: 14, color: Colors.white),
-              ),
-              if (!compact) ...[
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    final onFill = vaultPopupOnFill(context);
+    final fill = vaultPopupFill(context);
+    return Material(
+      key: const Key('vault-sheet'),
+      color: fill,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        children: [
+          Text(
+            l10n.vaultScreenHelp,
+            key: const Key('vault-screen-help'),
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+              color: onFill,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 16),
+          for (final vault in widget.controller.vaults)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: fill,
+                child: ListTile(
+                  key: Key('vault-row-${vault.id}'),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  leading: CircleAvatar(
+                    backgroundColor: _parseColor(vault.color),
+                    child: const Icon(
+                      Icons.lock_outline,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                  ),
+                  title: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          vault.name,
+                          style: TextStyle(
+                            color: onFill,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      if (vault.id == widget.controller.activeVault?.id)
+                        Icon(Icons.check, color: onFill, size: 20),
+                    ],
+                  ),
+                  subtitle: widget.controller.switcherItemCount(vault) == null
+                      ? null
+                      : Text(
+                          l10n.vaultItemCount(
+                            widget.controller.switcherItemCount(vault)!,
+                          ),
+                          style: TextStyle(
+                            color: onFill.withValues(alpha: 0.78),
+                          ),
+                        ),
+                  trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(name, overflow: TextOverflow.ellipsis),
-                      if (count != null)
-                        Text(
-                          l10n.vaultItemCount(count),
-                          style: Theme.of(context).textTheme.bodySmall,
+                      IconButton(
+                        key: Key('vault-rename-${vault.id}'),
+                        tooltip: l10n.vaultRename,
+                        onPressed: () => showRenameVaultDialog(
+                          context,
+                          widget.controller,
+                          vault,
+                        ),
+                        icon: Icon(Icons.edit_outlined, color: onFill),
+                      ),
+                      if (!vault.isDefault)
+                        IconButton(
+                          key: Key('vault-delete-${vault.id}'),
+                          tooltip: l10n.vaultDelete,
+                          onPressed: () => _confirmDelete(context, vault),
+                          icon: Icon(Icons.delete_outline, color: onFill),
                         ),
                     ],
                   ),
+                  onTap: () => widget.controller.switchToVault(vault.id),
                 ),
-                const Icon(Icons.expand_more, size: 18),
-              ],
-            ],
+              ),
+            ),
+          const SizedBox(height: 12),
+          KvFilledButton(
+            key: const Key('vault-new'),
+            label: l10n.vaultAdd,
+            onPressed: () => showCreateVaultDialog(context, widget.controller),
           ),
-        ),
+        ],
       ),
     );
   }
+
+  Future<void> _confirmDelete(BuildContext context, VaultInfo vault) async {
+    final l10n = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: vaultPopupFill(context),
+        title: Text(
+          l10n.vaultDelete,
+          style: TextStyle(color: vaultPopupOnFill(context)),
+        ),
+        content: Text(
+          l10n.vaultDeleteConfirm(vault.name),
+          style: TextStyle(color: vaultPopupOnFill(context)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.vaultDelete),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      widget.controller.deleteVaultEntry(vault.id, vault.id);
+    }
+  }
 }
 
-Future<void> showVaultSwitcher(
+Future<void> showRenameVaultDialog(
   BuildContext context,
   VaultController controller,
+  VaultInfo vault,
 ) async {
-  controller.refreshVaults();
   final l10n = AppLocalizations.of(context);
-  await showModalBottomSheet<void>(
+  final name = TextEditingController(text: vault.name);
+  await showDialog<void>(
     context: context,
-    backgroundColor: Theme.of(context).colorScheme.surface,
     builder: (context) {
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(l10n.vaultSwitcher, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              for (final vault in controller.vaults)
-                ListTile(
-                  key: Key('vault-row-${vault.id}'),
-                  leading: CircleAvatar(
-                    backgroundColor: _parseColor(vault.color),
-                    child: const Icon(Icons.lock_outline, color: Colors.white, size: 16),
-                  ),
-                  title: Text(vault.name),
-                  subtitle: controller.switcherItemCount(vault) == null
-                      ? null
-                      : Text(l10n.vaultItemCount(controller.switcherItemCount(vault)!)),
-                  trailing: vault.id == controller.activeVault?.id
-                      ? const Icon(Icons.check)
-                      : null,
-                  onTap: () {
-                    Navigator.pop(context);
-                    controller.switchToVault(vault.id);
-                  },
-                ),
-              const SizedBox(height: 8),
-              KvFilledButton(
-                key: const Key('vault-new'),
-                label: l10n.vaultNew,
-                onPressed: () {
-                  Navigator.pop(context);
-                  showCreateVaultDialog(context, controller);
-                },
-              ),
-              TextButton(
-                key: const Key('vault-manage'),
-                onPressed: () {
-                  Navigator.pop(context);
-                  showManageVaults(context, controller);
-                },
-                child: Text(l10n.vaultManage),
-              ),
-            ],
-          ),
+      return AlertDialog(
+        backgroundColor: vaultPopupFill(context),
+        title: Text(
+          l10n.vaultRename,
+          style: TextStyle(color: vaultPopupOnFill(context)),
         ),
+        content: TextField(
+          key: const Key('vault-rename-name'),
+          controller: name,
+          style: TextStyle(color: vaultPopupOnFill(context)),
+          decoration: InputDecoration(labelText: l10n.vaultName),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(context);
+              controller.renameVaultEntry(vault.id, name.text);
+            },
+            child: Text(l10n.save),
+          ),
+        ],
       );
     },
   );
@@ -135,21 +217,33 @@ Future<void> showCreateVaultDialog(
     context: context,
     builder: (context) {
       return AlertDialog(
-        backgroundColor: Theme.of(context).dialogTheme.backgroundColor,
-        title: Text(l10n.vaultNew),
+        key: const Key('vault-create-dialog'),
+        backgroundColor: vaultPopupFill(context),
+        title: Text(
+          l10n.vaultNew,
+          style: TextStyle(color: vaultPopupOnFill(context)),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               key: const Key('vault-new-name'),
               controller: name,
-              decoration: InputDecoration(labelText: l10n.vaultName),
+              style: TextStyle(color: vaultPopupOnFill(context)),
+              decoration: InputDecoration(
+                labelText: l10n.vaultName,
+                labelStyle: TextStyle(color: vaultPopupOnFill(context)),
+              ),
             ),
             TextField(
               key: const Key('vault-new-password'),
               controller: password,
               obscureText: true,
-              decoration: InputDecoration(labelText: l10n.masterPassword),
+              style: TextStyle(color: vaultPopupOnFill(context)),
+              decoration: InputDecoration(
+                labelText: l10n.masterPassword,
+                labelStyle: TextStyle(color: vaultPopupOnFill(context)),
+              ),
             ),
           ],
         ),
@@ -169,64 +263,6 @@ Future<void> showCreateVaultDialog(
             child: Text(l10n.vaultCreate),
           ),
         ],
-      );
-    },
-  );
-}
-
-Future<void> showManageVaults(
-  BuildContext context,
-  VaultController controller,
-) async {
-  final l10n = AppLocalizations.of(context);
-  await showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: Theme.of(context).colorScheme.surface,
-    builder: (context) {
-      return SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(l10n.vaultManage, style: Theme.of(context).textTheme.titleMedium),
-            for (final vault in controller.vaults)
-              ListTile(
-                title: Text(vault.name),
-                subtitle: controller.switcherItemCount(vault) == null
-                    ? null
-                    : Text(l10n.vaultItemCount(controller.switcherItemCount(vault)!)),
-                trailing: vault.isDefault
-                    ? null
-                    : IconButton(
-                        tooltip: l10n.deleteLogin,
-                        onPressed: () async {
-                          final ok = await showDialog<bool>(
-                            context: context,
-                            builder: (context) => AlertDialog(
-                              backgroundColor:
-                                  Theme.of(context).dialogTheme.backgroundColor,
-                              title: Text(l10n.vaultDelete),
-                              content: Text(l10n.vaultDeleteConfirm(vault.name)),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(context, false),
-                                  child: Text(l10n.cancel),
-                                ),
-                                FilledButton(
-                                  onPressed: () => Navigator.pop(context, true),
-                                  child: Text(l10n.vaultDelete),
-                                ),
-                              ],
-                            ),
-                          );
-                          if (ok == true) {
-                            controller.deleteVaultEntry(vault.id, vault.id);
-                          }
-                        },
-                        icon: const Icon(Icons.delete_outline),
-                      ),
-              ),
-          ],
-        ),
       );
     },
   );
@@ -285,7 +321,7 @@ class BulkActionBar extends StatelessWidget {
       return const SizedBox.shrink();
     }
     return Material(
-      color: Theme.of(context).colorScheme.surface,
+      color: vaultPopupFill(context),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Wrap(
@@ -324,7 +360,7 @@ class BulkActionBar extends StatelessWidget {
     final tag = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: Theme.of(context).dialogTheme.backgroundColor,
+        backgroundColor: vaultPopupFill(context),
         title: Text(l10n.bulkAddTag),
         content: TextField(controller: field),
         actions: [
@@ -348,8 +384,12 @@ class BulkActionBar extends StatelessWidget {
     final id = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        backgroundColor: Theme.of(context).dialogTheme.backgroundColor,
-        title: Text(copy ? AppLocalizations.of(context).copyToVault : AppLocalizations.of(context).moveToVault),
+        backgroundColor: vaultPopupFill(context),
+        title: Text(
+          copy
+              ? AppLocalizations.of(context).copyToVault
+              : AppLocalizations.of(context).moveToVault,
+        ),
         children: [
           for (final vault in controller.vaults)
             SimpleDialogOption(
@@ -369,7 +409,7 @@ class BulkActionBar extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: Theme.of(context).dialogTheme.backgroundColor,
+        backgroundColor: vaultPopupFill(context),
         title: Text(l10n.deleteLogin),
         content: Text(l10n.bulkDeleteConfirm(controller.selectedIds.length)),
         actions: [
@@ -473,29 +513,49 @@ class _CustomFieldsEditorState extends State<CustomFieldsEditor> {
         return StatefulBuilder(
           builder: (context, setLocal) {
             return AlertDialog(
-              backgroundColor: Theme.of(context).dialogTheme.backgroundColor,
+              backgroundColor: vaultPopupFill(context),
               title: Text(l10n.customFieldAdd),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextField(
                     controller: label,
-                    decoration: InputDecoration(labelText: l10n.customFieldLabel),
+                    decoration: InputDecoration(
+                      labelText: l10n.customFieldLabel,
+                    ),
                   ),
                   DropdownButton<String>(
                     value: kind,
+                    dropdownColor: vaultPopupFill(context),
                     items: [
-                      DropdownMenuItem(value: 'text', child: Text(l10n.customFieldText)),
-                      DropdownMenuItem(value: 'hidden', child: Text(l10n.customFieldHidden)),
-                      DropdownMenuItem(value: 'url', child: Text(l10n.customFieldUrl)),
-                      DropdownMenuItem(value: 'date', child: Text(l10n.customFieldDate)),
-                      DropdownMenuItem(value: 'totp', child: Text(l10n.customFieldTotp)),
+                      DropdownMenuItem(
+                        value: 'text',
+                        child: Text(l10n.customFieldText),
+                      ),
+                      DropdownMenuItem(
+                        value: 'hidden',
+                        child: Text(l10n.customFieldHidden),
+                      ),
+                      DropdownMenuItem(
+                        value: 'url',
+                        child: Text(l10n.customFieldUrl),
+                      ),
+                      DropdownMenuItem(
+                        value: 'date',
+                        child: Text(l10n.customFieldDate),
+                      ),
+                      DropdownMenuItem(
+                        value: 'totp',
+                        child: Text(l10n.customFieldTotp),
+                      ),
                     ],
                     onChanged: (next) => setLocal(() => kind = next ?? 'text'),
                   ),
                   TextField(
                     controller: value,
-                    decoration: InputDecoration(labelText: l10n.customFieldValue),
+                    decoration: InputDecoration(
+                      labelText: l10n.customFieldValue,
+                    ),
                   ),
                 ],
               ),
@@ -594,7 +654,11 @@ class _CustomFieldsDetailState extends State<CustomFieldsDetail> {
     return field.value;
   }
 
-  Widget? _trailing(BuildContext context, AppLocalizations l10n, CustomFieldValue field) {
+  Widget? _trailing(
+    BuildContext context,
+    AppLocalizations l10n,
+    CustomFieldValue field,
+  ) {
     if (field.kind == 'hidden') {
       return IconButton(
         tooltip: l10n.reveal,
@@ -605,7 +669,11 @@ class _CustomFieldsDetailState extends State<CustomFieldsDetail> {
             }
           });
         },
-        icon: Icon(_revealed.contains(field.id) ? Icons.visibility_off : Icons.visibility),
+        icon: Icon(
+          _revealed.contains(field.id)
+              ? Icons.visibility_off
+              : Icons.visibility,
+        ),
       );
     }
     if (field.kind == 'totp' || field.kind == 'url' || field.value.isNotEmpty) {
@@ -732,7 +800,7 @@ Future<void> showMoveCopySheet(
   final l10n = AppLocalizations.of(context);
   final id = await showModalBottomSheet<String>(
     context: context,
-    backgroundColor: Theme.of(context).colorScheme.surface,
+    backgroundColor: vaultPopupFill(context),
     builder: (context) {
       return SafeArea(
         child: Column(

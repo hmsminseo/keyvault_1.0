@@ -168,6 +168,7 @@ String settingsLabel(AppLocalizations l10n, VaultController controller) {
     SettingsPage.sharing => l10n.sharingMineTitle,
     SettingsPage.desktop => l10n.desktopSettingsTitle,
     SettingsPage.browserExtension => l10n.browserExtensionTitle,
+    SettingsPage.vaults => l10n.vaultSwitcher,
     SettingsPage.importPasswords => switch (controller.importPane) {
       ImportPane.sources => l10n.importSourceTitle,
       ImportPane.unlock => l10n.importUnlockTitle,

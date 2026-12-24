@@ -49,6 +49,7 @@ enum SettingsPage {
   importPasswords,
   desktop,
   browserExtension,
+  vaults,
 }
 
 enum ImportPane { sources, unlock, preview, done }
@@ -3292,6 +3293,8 @@ class VaultController {
       'browse' => VaultSection.browse,
       'audit' || 'audit-expiring' => VaultSection.audit,
       'settings' ||
+      'v27-settings-vaults' ||
+      'v27-vaults-sheet' ||
       'advanced' ||
       'about' ||
       'security' ||
@@ -3512,7 +3515,15 @@ class VaultController {
         screen == 'v27-desktop' ||
         screen == 'v27-kit' ||
         screen == 'v27-kit-lock' ||
-        screen == 'v27-add') {
+        screen == 'v27-add' ||
+        screen == 'v27-settings-vaults' ||
+        screen == 'v27-vaults-sheet') {
+      if (screen == 'v27-settings-vaults' || screen == 'v27-vaults-sheet') {
+        section = VaultSection.settings;
+      }
+      if (screen == 'v27-vaults-sheet') {
+        settingsPage = SettingsPage.vaults;
+      }
       selecting = screen == 'v27-desktop';
       if (screen == 'v27-desktop' && items.isNotEmpty) {
         selectedIds.add(items.first.id);

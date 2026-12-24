@@ -4991,6 +4991,36 @@ abstract class AppLocalizations {
   /// **'Vaults'**
   String get vaultSwitcher;
 
+  /// No description provided for @vaultSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep separate vaults, like Personal and Work.'**
+  String get vaultSettingsSubtitle;
+
+  /// No description provided for @vaultScreenHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Each vault is a separate locked collection with its own password.'**
+  String get vaultScreenHelp;
+
+  /// No description provided for @vaultRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename vault'**
+  String get vaultRename;
+
+  /// No description provided for @helpVaultsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vaults'**
+  String get helpVaultsTitle;
+
+  /// No description provided for @helpVaultsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A vault is a separate locked collection, such as Personal or Work. Each vault has its own password. Open Vaults to switch or add one.'**
+  String get helpVaultsBody;
+
   /// No description provided for @vaultPersonal.
   ///
   /// In en, this message translates to:
@@ -5002,6 +5032,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New vault'**
   String get vaultNew;
+
+  /// No description provided for @vaultAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a vault'**
+  String get vaultAdd;
 
   /// No description provided for @vaultManage.
   ///

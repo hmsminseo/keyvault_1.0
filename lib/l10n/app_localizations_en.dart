@@ -2691,10 +2691,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultSwitcher => 'Vaults';
 
   @override
+  String get vaultSettingsSubtitle =>
+      'Keep separate vaults, like Personal and Work.';
+
+  @override
+  String get vaultScreenHelp =>
+      'Each vault is a separate locked collection with its own password.';
+
+  @override
+  String get vaultRename => 'Rename vault';
+
+  @override
+  String get helpVaultsTitle => 'Vaults';
+
+  @override
+  String get helpVaultsBody =>
+      'A vault is a separate locked collection, such as Personal or Work. Each vault has its own password. Open Vaults to switch or add one.';
+
+  @override
   String get vaultPersonal => 'Personal';
 
   @override
   String get vaultNew => 'New vault';
+
+  @override
+  String get vaultAdd => 'Add a vault';
 
   @override
   String get vaultManage => 'Manage vaults';

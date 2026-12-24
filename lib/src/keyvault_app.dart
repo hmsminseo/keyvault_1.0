@@ -19,7 +19,6 @@ import 'package:keyvault/src/vault_core.dart';
 import 'package:keyvault/src/copy_toast.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/list_index.dart';
-import 'package:keyvault/src/vault_features.dart';
 import 'package:keyvault/src/vault_pages.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -337,8 +336,6 @@ class _VaultShell extends StatelessWidget {
           : AppBar(
               title: Text(vaultTitle(l10n, controller)),
               actions: [
-                if (!controller.canBack)
-                  VaultSwitcherButton(controller: controller, compact: true),
                 IconButton(
                   key: const Key('select-items'),
                   tooltip: l10n.bulkSelect,
@@ -1016,18 +1013,12 @@ class _Rail extends StatelessWidget {
       indicatorShape: const StadiumBorder(),
       leading: Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Column(
-          children: [
-            VaultSwitcherButton(controller: controller),
-            const SizedBox(height: 8),
-            FloatingActionButton(
-              tooltip: l10n.addItem,
-              onPressed: () => _openAddSheet(context, controller),
-              elevation: 4,
-              shape: const CircleBorder(),
-              child: const Icon(Icons.add),
-            ),
-          ],
+        child: FloatingActionButton(
+          tooltip: l10n.addItem,
+          onPressed: () => _openAddSheet(context, controller),
+          elevation: 4,
+          shape: const CircleBorder(),
+          child: const Icon(Icons.add),
         ),
       ),
       destinations: [

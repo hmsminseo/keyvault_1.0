@@ -5,27 +5,97 @@ import 'package:material_ui/material_ui.dart';
 import 'widget_test.dart' show pumpKeyvaultForPreview;
 
 void main() {
-  testWidgets('vault switcher lists Personal and Work', (tester) async {
+  testWidgets('vault controls live in Settings, not the phone app bar', (
+    tester,
+  ) async {
     await pumpKeyvaultForPreview(
       tester,
       screenshot: 'v27-switcher',
       light: false,
     );
-    expect(find.byKey(const Key('vault-switcher')), findsWidgets);
-    await tester.tap(find.byKey(const Key('vault-switcher')).first);
+    expect(find.byKey(const Key('vault-switcher')), findsNothing);
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'v27-settings-vaults',
+      light: false,
+    );
+    expect(find.byKey(const Key('setting-vaults')), findsOneWidget);
+    expect(find.text('Vaults'), findsOneWidget);
+    expect(
+      find.text('Keep separate vaults, like Personal and Work.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('setting-vaults')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('vault-sheet')), findsOneWidget);
+    expect(
+      find.text(
+        'Each vault is a separate locked collection with its own password.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Personal'), findsWidgets);
     expect(find.text('Work'), findsOneWidget);
     expect(find.byKey(const Key('vault-new')), findsOneWidget);
-    expect(find.byKey(const Key('vault-manage')), findsOneWidget);
+    expect(find.text('Add a vault'), findsOneWidget);
+    expect(find.byKey(const Key('vault-manage')), findsNothing);
+    expect(find.text('Manage vaults'), findsNothing);
+    final sheet = tester.widget<Material>(find.byKey(const Key('vault-sheet')));
+    expect(sheet.color, const Color(0xFF101012));
+    expect(sheet.color!.a, 1);
+  });
+
+  testWidgets('desktop sidebar has no vault switcher', (tester) async {
+    debugDesktopHostOverride = true;
+    addTearDown(() => debugDesktopHostOverride = null);
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'v27-desktop',
+      light: false,
+      size: const Size(1280, 800),
+    );
+    expect(find.byKey(const Key('vault-switcher')), findsNothing);
+    expect(find.text('Deploy key'), findsWidgets);
+  });
+
+  testWidgets('vault screen is opaque in light theme', (tester) async {
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'v27-settings-vaults',
+      light: true,
+    );
+    await tester.tap(find.byKey(const Key('setting-vaults')));
+    await tester.pumpAndSettle();
+    final sheet = tester.widget<Material>(find.byKey(const Key('vault-sheet')));
+    expect(sheet.color, Colors.white);
+    expect(sheet.color!.a, 1);
+    expect(
+      find.text(
+        'Each vault is a separate locked collection with its own password.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('create vault dialog background is fully opaque', (tester) async {
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'v27-settings-vaults',
+      light: false,
+    );
+    await tester.tap(find.byKey(const Key('setting-vaults')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('vault-new')));
+    await tester.pumpAndSettle();
+    final dialog = tester.widget<AlertDialog>(
+      find.byKey(const Key('vault-create-dialog')),
+    );
+    expect(dialog.backgroundColor, const Color(0xFF101012));
+    expect(dialog.backgroundColor!.a, 1);
   });
 
   testWidgets('custom fields and SSH detail are visible', (tester) async {
-    await pumpKeyvaultForPreview(
-      tester,
-      screenshot: 'v27-custom',
-      light: true,
-    );
+    await pumpKeyvaultForPreview(tester, screenshot: 'v27-custom', light: true);
     expect(find.text('Deploy key'), findsWidgets);
     expect(find.text('Custom fields'), findsWidgets);
     expect(find.text('Host'), findsOneWidget);
@@ -65,34 +135,19 @@ void main() {
     expect(find.byKey(const Key('emergency-kit-password')), findsOneWidget);
   });
 
-  testWidgets('vault switcher count matches the active vault live item count', (
+  testWidgets('vault list count matches the active vault live item count', (
     tester,
   ) async {
-    debugDesktopHostOverride = true;
-    addTearDown(() => debugDesktopHostOverride = null);
     await pumpKeyvaultForPreview(
       tester,
-      screenshot: 'v27-desktop',
+      screenshot: 'v27-settings-vaults',
       light: false,
-      size: const Size(1280, 800),
     );
-    expect(find.text('Search 11 items'), findsOneWidget);
-    expect(find.byKey(const Key('vault-switcher')), findsWidgets);
-    expect(find.text('11 items'), findsOneWidget);
+    expect(find.text('Search 11 items'), findsNothing);
+    await tester.tap(find.byKey(const Key('setting-vaults')));
+    await tester.pumpAndSettle();
+    expect(find.text('11 items'), findsWidgets);
     expect(find.text('3 items'), findsNothing);
     expect(find.text('항목 0개'), findsNothing);
-  });
-
-  testWidgets('desktop vault switcher sits in the sidebar', (tester) async {
-    debugDesktopHostOverride = true;
-    addTearDown(() => debugDesktopHostOverride = null);
-    await pumpKeyvaultForPreview(
-      tester,
-      screenshot: 'v27-desktop',
-      light: false,
-      size: const Size(1280, 800),
-    );
-    expect(find.byKey(const Key('vault-switcher')), findsWidgets);
-    expect(find.text('Deploy key'), findsWidgets);
   });
 }

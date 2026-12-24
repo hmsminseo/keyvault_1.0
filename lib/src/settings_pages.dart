@@ -20,6 +20,7 @@ import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/sharing_pages.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
+import 'package:keyvault/src/vault_features.dart';
 import 'package:material_ui/material_ui.dart';
 
 class SettingsMenu extends StatelessWidget {
@@ -103,6 +104,15 @@ class SettingsMenu extends StatelessWidget {
         KvSectionLabel(l10n.sectionVault),
         KvGroup(
           children: [
+            KvSettingsRow(
+              key: const Key('setting-vaults'),
+              icon: Icons.lock_outline,
+              title: l10n.vaultSwitcher,
+              subtitle: l10n.vaultSettingsSubtitle,
+              helpTitle: l10n.helpVaultsTitle,
+              helpBody: l10n.helpVaultsBody,
+              onTap: () => controller.openSettings(SettingsPage.vaults),
+            ),
             KvSettingsRow(
               icon: Icons.sync,
               title: l10n.settingsSync,
@@ -265,9 +275,10 @@ class SettingsPageBody extends StatelessWidget {
       SettingsPage.general => _general(context, l10n),
       SettingsPage.security => _security(context, l10n),
       SettingsPage.autofill => _autofill(context, l10n),
-      SettingsPage.sync => controller.restoreFolderPreview
-          ? FolderSyncPage(controller: controller, restore: true)
-          : CloudSyncPage(controller: controller),
+      SettingsPage.sync =>
+        controller.restoreFolderPreview
+            ? FolderSyncPage(controller: controller, restore: true)
+            : CloudSyncPage(controller: controller),
       SettingsPage.advanced => _advanced(context, l10n),
       SettingsPage.about => _about(context, l10n),
       SettingsPage.sharing => SharingPage(controller: controller),
@@ -276,6 +287,7 @@ class SettingsPageBody extends StatelessWidget {
       SettingsPage.browserExtension => BrowserExtensionPage(
         controller: controller,
       ),
+      SettingsPage.vaults => VaultsSettingsPage(controller: controller),
       null => const SizedBox.shrink(),
     };
   }

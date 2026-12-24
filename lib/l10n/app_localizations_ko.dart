@@ -2615,10 +2615,29 @@ class AppLocalizationsKo extends AppLocalizations {
   String get vaultSwitcher => '보관함';
 
   @override
+  String get vaultSettingsSubtitle => '개인용, 업무용처럼 보관함을 따로 나눠 쓸 수 있어요.';
+
+  @override
+  String get vaultScreenHelp => '보관함마다 따로 잠기고, 비밀번호도 각각 달라요.';
+
+  @override
+  String get vaultRename => '보관함 이름 바꾸기';
+
+  @override
+  String get helpVaultsTitle => '보관함';
+
+  @override
+  String get helpVaultsBody =>
+      '보관함은 개인용, 업무용처럼 따로 잠가 두는 모음입니다. 보관함마다 비밀번호가 다릅니다. 보관함에서 바꾸거나 새로 만들 수 있습니다.';
+
+  @override
   String get vaultPersonal => '개인';
 
   @override
   String get vaultNew => '새 보관함';
+
+  @override
+  String get vaultAdd => '보관함 추가';
 
   @override
   String get vaultManage => '보관함 관리';
