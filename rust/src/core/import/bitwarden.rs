@@ -10,7 +10,8 @@ use super::kcrypto::{
     aes256_cbc_decrypt, hkdf_expand_sha256, hmac_equal, hmac_sha256, pbkdf2_sha256, pkcs7_unpad,
     sha256,
 };
-use super::{empty_parsed, json_str, push_login, ImportSource, ParsedImport};
+use super::{empty_parsed, json_str, push_extra, push_login_tagged, ImportSource, ParsedImport};
+use std::collections::HashMap;
 
 pub(crate) fn encrypted_kind(text: &str) -> Option<EncryptedKind> {
     let trimmed = text.trim_start_matches('\u{feff}').trim_start();
@@ -204,37 +205,176 @@ fn parse_items(value: &serde_json::Value) -> Result<ParsedImport, Error> {
         .get("items")
         .and_then(|items| items.as_array())
         .ok_or(Error::InvalidInput)?;
+    let folders = folder_map(value);
     let mut parsed = empty_parsed(ImportSource::Bitwarden);
     for item in items {
-        if parsed.logins.len() + parsed.skipped as usize >= csv::MAX_ROWS {
+        if parsed.logins.len() + parsed.extras.len() + parsed.skipped as usize >= csv::MAX_ROWS {
             return Err(Error::TooLarge);
         }
-        let kind = item.get("type").and_then(|kind| kind.as_u64()).unwrap_or(1);
-        if kind != 1 {
+        if item.get("deletedDate").and_then(|v| v.as_str()).is_some() {
             parsed.skipped += 1;
             continue;
         }
-        let login = item.get("login");
+        let tags = item_tags(item, &folders);
+        let kind = item.get("type").and_then(|kind| kind.as_u64()).unwrap_or(1);
         let title = json_str(item, "name");
-        let username = login
-            .map(|login| json_str(login, "username"))
-            .unwrap_or_default();
-        let password = login
-            .map(|login| json_str(login, "password"))
-            .unwrap_or_default();
-        let totp = login
-            .map(|login| json_str(login, "totp"))
-            .unwrap_or_default();
-        let url = login
-            .and_then(|login| login.get("uris"))
-            .and_then(|uris| uris.as_array())
-            .and_then(|uris| uris.first())
-            .map(|uri| json_str(uri, "uri"))
-            .unwrap_or_default();
         let notes = json_str(item, "notes");
-        push_login(&mut parsed, title, username, password, url, notes, totp);
+        match kind {
+            1 => {
+                let login = item.get("login");
+                let username = login
+                    .map(|login| json_str(login, "username"))
+                    .unwrap_or_default();
+                let password = login
+                    .map(|login| json_str(login, "password"))
+                    .unwrap_or_default();
+                let totp = login
+                    .map(|login| json_str(login, "totp"))
+                    .unwrap_or_default();
+                let url = login
+                    .and_then(|login| login.get("uris"))
+                    .and_then(|uris| uris.as_array())
+                    .and_then(|uris| uris.first())
+                    .map(|uri| json_str(uri, "uri"))
+                    .unwrap_or_default();
+                push_login_tagged(
+                    &mut parsed,
+                    title,
+                    username,
+                    password,
+                    url,
+                    notes,
+                    totp,
+                    tags,
+                );
+            }
+            2 => {
+                push_extra(
+                    &mut parsed,
+                    "note",
+                    title,
+                    vec![("body".to_string(), notes)],
+                    tags,
+                );
+            }
+            3 => {
+                let card = item.get("card");
+                let holder = card
+                    .map(|card| json_str(card, "cardholderName"))
+                    .unwrap_or_default();
+                let number = card
+                    .map(|card| json_str(card, "number"))
+                    .unwrap_or_default();
+                let month = card
+                    .map(|card| json_str(card, "expMonth"))
+                    .unwrap_or_default();
+                let year = card
+                    .map(|card| json_str(card, "expYear"))
+                    .unwrap_or_default();
+                let expiry = if month.is_empty() && year.is_empty() {
+                    String::new()
+                } else {
+                    format!("{month}/{year}")
+                };
+                let cvv = card.map(|card| json_str(card, "code")).unwrap_or_default();
+                push_extra(
+                    &mut parsed,
+                    "card",
+                    title,
+                    vec![
+                        ("holder".to_string(), holder),
+                        ("number".to_string(), number),
+                        ("expiry".to_string(), expiry),
+                        ("cvv".to_string(), cvv),
+                        ("notes".to_string(), notes),
+                    ],
+                    tags,
+                );
+            }
+            4 => {
+                let identity = item.get("identity");
+                let first = identity
+                    .map(|identity| json_str(identity, "firstName"))
+                    .unwrap_or_default();
+                let last = identity
+                    .map(|identity| json_str(identity, "lastName"))
+                    .unwrap_or_default();
+                let email = identity
+                    .map(|identity| json_str(identity, "email"))
+                    .unwrap_or_default();
+                let phone = identity
+                    .map(|identity| json_str(identity, "phone"))
+                    .unwrap_or_default();
+                let address = identity
+                    .map(|identity| {
+                        [
+                            json_str(identity, "address1"),
+                            json_str(identity, "city"),
+                            json_str(identity, "state"),
+                            json_str(identity, "postalCode"),
+                            json_str(identity, "country"),
+                        ]
+                        .into_iter()
+                        .filter(|part| !part.trim().is_empty())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                    })
+                    .unwrap_or_default();
+                let id_number = identity
+                    .map(|identity| {
+                        let ssn = json_str(identity, "ssn");
+                        if ssn.is_empty() {
+                            json_str(identity, "passportNumber")
+                        } else {
+                            ssn
+                        }
+                    })
+                    .unwrap_or_default();
+                push_extra(
+                    &mut parsed,
+                    "identity",
+                    title,
+                    vec![
+                        ("first_name".to_string(), first),
+                        ("last_name".to_string(), last),
+                        ("email".to_string(), email),
+                        ("phone".to_string(), phone),
+                        ("address".to_string(), address),
+                        ("id_number".to_string(), id_number),
+                        ("notes".to_string(), notes),
+                    ],
+                    tags,
+                );
+            }
+            _ => {
+                parsed.skipped += 1;
+            }
+        }
     }
     Ok(parsed)
+}
+
+fn folder_map(value: &serde_json::Value) -> HashMap<String, String> {
+    let mut folders = HashMap::new();
+    if let Some(list) = value.get("folders").and_then(|folders| folders.as_array()) {
+        for folder in list {
+            let id = json_str(folder, "id");
+            let name = json_str(folder, "name");
+            if !id.is_empty() && !name.is_empty() {
+                folders.insert(id, name);
+            }
+        }
+    }
+    folders
+}
+
+fn item_tags(item: &serde_json::Value, folders: &HashMap<String, String>) -> Vec<String> {
+    let mut tags = Vec::new();
+    let folder_id = json_str(item, "folderId");
+    if let Some(name) = folders.get(&folder_id) {
+        tags.push(name.clone());
+    }
+    tags
 }
 
 #[cfg(test)]

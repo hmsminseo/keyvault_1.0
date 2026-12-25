@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `attempt_clock`, `conflict_out`, `contact_out`, `field_out`, `info`, `passkey_out`, `security_out`, `summary_out`, `vault_info_out`
+// These functions are ignored because they are not marked as `pub`: `attempt_clock`, `conflict_out`, `contact_out`, `field_out`, `info`, `passkey_out`, `preview_view`, `security_out`, `summary_out`, `vault_info_out`
 
 Future<SessionInfo> createVault({
   required String path,
@@ -623,6 +623,47 @@ ImportResultView commitImport({
   updateDuplicates: updateDuplicates,
 );
 
+ImportResultView commitImportPolicy({
+  required BigInt sessionId,
+  required String policy,
+}) => RustLib.instance.api.crateApiVaultCommitImportPolicy(
+  sessionId: sessionId,
+  policy: policy,
+);
+
+String detectImportFormat({
+  required List<int> bytes,
+  required String filename,
+}) => RustLib.instance.api.crateApiVaultDetectImportFormat(
+  bytes: bytes,
+  filename: filename,
+);
+
+void exportKvbackup({
+  required BigInt sessionId,
+  required String dest,
+  required String password,
+}) => RustLib.instance.api.crateApiVaultExportKvbackup(
+  sessionId: sessionId,
+  dest: dest,
+  password: password,
+);
+
+void restoreKvbackup({
+  required String src,
+  required String dest,
+  required String backupPassword,
+  required String masterPassword,
+}) => RustLib.instance.api.crateApiVaultRestoreKvbackup(
+  src: src,
+  dest: dest,
+  backupPassword: backupPassword,
+  masterPassword: masterPassword,
+);
+
+bool looksLikeKvbackup({required List<int> bytes}) =>
+    RustLib.instance.api.crateApiVaultLooksLikeKvbackup(bytes: bytes);
+
 bool deleteExportFile({required String path}) =>
     RustLib.instance.api.crateApiVaultDeleteExportFile(path: path);
 
@@ -1028,11 +1069,63 @@ Uint8List generateEmergencyKit({
   required String vaultName,
   required String created,
   required bool localeKo,
+  required String syncProvider,
+  required String syncLocation,
 }) => RustLib.instance.api.crateApiVaultGenerateEmergencyKit(
   sessionId: sessionId,
   vaultName: vaultName,
   created: created,
   localeKo: localeKo,
+  syncProvider: syncProvider,
+  syncLocation: syncLocation,
+);
+
+FillLookup lookupAutofillCategory({
+  required BigInt sessionId,
+  required String category,
+}) => RustLib.instance.api.crateApiVaultLookupAutofillCategory(
+  sessionId: sessionId,
+  category: category,
+);
+
+AutofillFieldsView autofillItemFields({
+  required BigInt sessionId,
+  required String itemId,
+}) => RustLib.instance.api.crateApiVaultAutofillItemFields(
+  sessionId: sessionId,
+  itemId: itemId,
+);
+
+SaveResult commitAutofillCard({
+  required BigInt sessionId,
+  required String title,
+  required String holder,
+  required String number,
+  required String expiry,
+  required String cvv,
+}) => RustLib.instance.api.crateApiVaultCommitAutofillCard(
+  sessionId: sessionId,
+  title: title,
+  holder: holder,
+  number: number,
+  expiry: expiry,
+  cvv: cvv,
+);
+
+SaveResult commitAutofillIdentity({
+  required BigInt sessionId,
+  required String title,
+  required String name,
+  required String email,
+  required String phone,
+  required String address,
+}) => RustLib.instance.api.crateApiVaultCommitAutofillIdentity(
+  sessionId: sessionId,
+  title: title,
+  name: name,
+  email: email,
+  phone: phone,
+  address: address,
 );
 
 String vaultPathForId({required String path, required String id}) =>
@@ -1220,6 +1313,24 @@ class AuditCounts {
           totp == other.totp &&
           excluded == other.excluded &&
           expiring == other.expiring;
+}
+
+class AutofillFieldsView {
+  final List<String> keys;
+  final List<String> values;
+
+  const AutofillFieldsView({required this.keys, required this.values});
+
+  @override
+  int get hashCode => keys.hashCode ^ values.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AutofillFieldsView &&
+          runtimeType == other.runtimeType &&
+          keys == other.keys &&
+          values == other.values;
 }
 
 class ConflictFieldView {
@@ -1583,6 +1694,10 @@ class ImportPreviewView {
   final int duplicates;
   final int skipped;
   final List<String> warnings;
+  final int logins;
+  final int cards;
+  final int identities;
+  final int notes;
 
   const ImportPreviewView({
     required this.source,
@@ -1590,6 +1705,10 @@ class ImportPreviewView {
     required this.duplicates,
     required this.skipped,
     required this.warnings,
+    required this.logins,
+    required this.cards,
+    required this.identities,
+    required this.notes,
   });
 
   @override
@@ -1598,7 +1717,11 @@ class ImportPreviewView {
       toAdd.hashCode ^
       duplicates.hashCode ^
       skipped.hashCode ^
-      warnings.hashCode;
+      warnings.hashCode ^
+      logins.hashCode ^
+      cards.hashCode ^
+      identities.hashCode ^
+      notes.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1609,7 +1732,11 @@ class ImportPreviewView {
           toAdd == other.toAdd &&
           duplicates == other.duplicates &&
           skipped == other.skipped &&
-          warnings == other.warnings;
+          warnings == other.warnings &&
+          logins == other.logins &&
+          cards == other.cards &&
+          identities == other.identities &&
+          notes == other.notes;
 }
 
 class ImportResultView {

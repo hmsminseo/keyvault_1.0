@@ -1689,7 +1689,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importFromAppHelp =>
-      'Chrome, Bitwarden, Enpass, 1Password, or KeePass';
+      'Chrome, Samsung Pass, Bitwarden, Enpass, 1Password, or KeePass';
 
   @override
   String get importSourceTitle => 'Import passwords';
@@ -1775,7 +1775,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importUpdateDuplicates => 'Update matching passwords';
 
   @override
-  String get importSkipDuplicates => 'Skip matching logins';
+  String get importSkipDuplicates => 'Skip duplicates';
 
   @override
   String get importDoneTitle => 'Import finished';
@@ -3053,4 +3053,140 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get conflictField => 'Field';
+
+  @override
+  String get autofillInline => 'Inline keyboard suggestions';
+
+  @override
+  String get autofillInlineHelp =>
+      'Show Keyvault chips above the keyboard on Android 11 and later.';
+
+  @override
+  String get autofillInlineHelpBody =>
+      'On Android 11 and later, Keyvault can offer a chip above the keyboard. If the keyboard cannot show chips, Android falls back to the usual dropdown. Secrets still appear only after you unlock.';
+
+  @override
+  String get autofillCards => 'Fill credit cards';
+
+  @override
+  String get autofillCardsHelp => 'Offer saved cards on payment forms.';
+
+  @override
+  String get autofillCardsHelpBody =>
+      'When a form asks for a card number, expiry, or security code, Keyvault can offer cards from the unlocked vault. You unlock first. Card numbers are never placed in the first suggestion.';
+
+  @override
+  String get autofillIdentity => 'Fill identity details';
+
+  @override
+  String get autofillIdentityHelp =>
+      'Offer saved names, addresses, phones, and emails.';
+
+  @override
+  String get autofillIdentityHelpBody =>
+      'When a form asks for a name, postal address, phone, or email, Keyvault can offer identity items from the unlocked vault. You unlock first.';
+
+  @override
+  String get autofillSavePrompt => 'Ask to save new logins';
+
+  @override
+  String get autofillSavePromptHelp =>
+      'After a sign-in, offer to save or update the item.';
+
+  @override
+  String get autofillSavePromptHelpBody =>
+      'When Android sees a new password, card, or identity, Keyvault can ask to save it. If the vault is locked, you unlock first. An existing login with the same username is updated instead of duplicated.';
+
+  @override
+  String get fillTotpAutomaticallyHelpBody =>
+      'When this is on and a form has a one-time code field, Keyvault fills the current code after you unlock. The code is never placed in the first suggestion.';
+
+  @override
+  String get importSamsung => 'Samsung Pass';
+
+  @override
+  String get importSamsungHelp =>
+      'CSV, including tab-separated and Korean headers';
+
+  @override
+  String get importAutoDetect => 'Detected format';
+
+  @override
+  String get importOverrideFormat => 'Choose a different format';
+
+  @override
+  String get importLogins => 'Logins';
+
+  @override
+  String get importCards => 'Cards';
+
+  @override
+  String get importIdentities => 'Identities';
+
+  @override
+  String get importNotes => 'Notes';
+
+  @override
+  String get importKeepBoth => 'Keep both';
+
+  @override
+  String get importReplaceDuplicates => 'Replace matching items';
+
+  @override
+  String get importPickFile => 'Choose an export file';
+
+  @override
+  String get importPickFileHelp =>
+      'Keyvault detects Chrome, Samsung Pass, Bitwarden, or 1Password. You can override the format.';
+
+  @override
+  String get backupKitTitle => 'Backup and Emergency Kit';
+
+  @override
+  String get backupKitSubtitle =>
+      'Encrypted archive, restore, and printable recovery sheet';
+
+  @override
+  String get kvbackupExport => 'Export encrypted .kvbackup';
+
+  @override
+  String get kvbackupExportHelp =>
+      'Wrap the vault and attachments with a backup password. The file is never plaintext.';
+
+  @override
+  String get kvbackupPassword => 'Backup password';
+
+  @override
+  String get kvbackupConfirm => 'Confirm backup password';
+
+  @override
+  String get kvbackupRestore => 'Restore from .kvbackup';
+
+  @override
+  String get kvbackupRestoreHelp =>
+      'Choose a .kvbackup file, enter the backup password, then the vault master password.';
+
+  @override
+  String get kvbackupWarning =>
+      'A .kvbackup file is encrypted. Keep the backup password offline. Keyvault never writes a plaintext archive.';
+
+  @override
+  String get kvbackupHelpTitle => 'Encrypted backup';
+
+  @override
+  String get kvbackupHelpBody =>
+      'Export writes a password-protected .kvbackup archive using Argon2id and XChaCha20-Poly1305. Restore asks for the backup password first, then the master password of the vault inside. A wrong password leaves the current vault untouched.';
+
+  @override
+  String get emergencyKitShare => 'Share PDF';
+
+  @override
+  String get emergencyKitSync => 'Sync';
+
+  @override
+  String get helpBackupKitTitle => 'Backup and Emergency Kit';
+
+  @override
+  String get helpBackupKitBody =>
+      'Use this screen to export or restore a password-protected .kvbackup archive and to print an Emergency Kit. The kit lists the vault name, sync location, and recovery steps. It never prints the master password or recovery key.';
 }

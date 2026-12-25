@@ -1143,6 +1143,10 @@ pub struct ImportPreviewView {
     pub duplicates: u32,
     pub skipped: u32,
     pub warnings: Vec<String>,
+    pub logins: u32,
+    pub cards: u32,
+    pub identities: u32,
+    pub notes: u32,
 }
 
 pub struct ImportInspectResult {
@@ -1201,14 +1205,22 @@ pub fn preview_import(
     bytes: Vec<u8>,
 ) -> Result<ImportPreviewView, String> {
     session::preview_import(session_id, &source, &bytes)
-        .map(|preview| ImportPreviewView {
-            source: preview.source,
-            to_add: preview.to_add,
-            duplicates: preview.duplicates,
-            skipped: preview.skipped,
-            warnings: preview.warnings,
-        })
+        .map(preview_view)
         .map_err(Error::token)
+}
+
+fn preview_view(preview: crate::core::import::ImportPreview) -> ImportPreviewView {
+    ImportPreviewView {
+        source: preview.source,
+        to_add: preview.to_add,
+        duplicates: preview.duplicates,
+        skipped: preview.skipped,
+        warnings: preview.warnings,
+        logins: preview.logins,
+        cards: preview.cards,
+        identities: preview.identities,
+        notes: preview.notes,
+    }
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -1231,13 +1243,7 @@ pub fn preview_import_with_password(
         Some(password.as_str()),
         keyfile,
     )
-    .map(|preview| ImportPreviewView {
-        source: preview.source,
-        to_add: preview.to_add,
-        duplicates: preview.duplicates,
-        skipped: preview.skipped,
-        warnings: preview.warnings,
-    })
+    .map(preview_view)
     .map_err(Error::token);
     password.zeroize();
     keyfile_bytes.zeroize();
@@ -1253,6 +1259,49 @@ pub fn commit_import(session_id: u64, update_duplicates: bool) -> Result<ImportR
             skipped: result.skipped,
         })
         .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn commit_import_policy(session_id: u64, policy: String) -> Result<ImportResultView, String> {
+    session::commit_import_policy(session_id, &policy, now_ms())
+        .map(|result| ImportResultView {
+            added: result.added,
+            updated: result.updated,
+            skipped: result.skipped,
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn detect_import_format(bytes: Vec<u8>, filename: String) -> String {
+    session::detect_import(&bytes, &filename)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn export_kvbackup(session_id: u64, dest: String, mut password: String) -> Result<(), String> {
+    let secret = SecretString::from(password.clone());
+    password.zeroize();
+    session::export_kvbackup(session_id, Path::new(&dest), secret).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn restore_kvbackup(
+    src: String,
+    dest: String,
+    mut backup_password: String,
+    mut master_password: String,
+) -> Result<(), String> {
+    let backup = SecretString::from(backup_password.clone());
+    let master = SecretString::from(master_password.clone());
+    backup_password.zeroize();
+    master_password.zeroize();
+    session::restore_kvbackup(Path::new(&src), Path::new(&dest), backup, master)
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn looks_like_kvbackup(bytes: Vec<u8>) -> bool {
+    session::looks_like_kvbackup(&bytes)
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -1844,6 +1893,8 @@ pub fn generate_emergency_kit(
     vault_name: String,
     created: String,
     locale_ko: bool,
+    sync_provider: String,
+    sync_location: String,
 ) -> Result<Vec<u8>, String> {
     let vault_id = session::vault_id(session_id).map_err(Error::token)?;
     crate::core::emergency::render_pdf(&crate::core::emergency::EmergencyKit {
@@ -1851,8 +1902,76 @@ pub fn generate_emergency_kit(
         vault_id,
         created,
         locale_ko,
+        sync_provider,
+        sync_location,
     })
     .map_err(Error::token)
+}
+
+pub struct AutofillFieldsView {
+    pub keys: Vec<String>,
+    pub values: Vec<String>,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn lookup_autofill_category(session_id: u64, category: String) -> Result<FillLookup, String> {
+    session::lookup_autofill_category(session_id, &category)
+        .map(|hit| FillLookup {
+            status: hit.status.to_string(),
+            ids: hit.ids,
+            titles: hit.titles,
+            usernames: hit.usernames,
+            saved_cert: hit.saved_cert,
+            seen_cert: hit.seen_cert,
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn autofill_item_fields(
+    session_id: u64,
+    item_id: String,
+) -> Result<AutofillFieldsView, String> {
+    session::autofill_item_fields(session_id, &item_id)
+        .map(|fields| AutofillFieldsView {
+            keys: fields.keys,
+            values: fields.values,
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn commit_autofill_card(
+    session_id: u64,
+    title: String,
+    holder: String,
+    number: String,
+    expiry: String,
+    cvv: String,
+) -> Result<SaveResult, String> {
+    session::commit_autofill_card(session_id, &title, holder, number, expiry, cvv, now_ms())
+        .map(|saved| SaveResult {
+            id: saved.id,
+            updated: saved.updated,
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn commit_autofill_identity(
+    session_id: u64,
+    title: String,
+    name: String,
+    email: String,
+    phone: String,
+    address: String,
+) -> Result<SaveResult, String> {
+    session::commit_autofill_identity(session_id, &title, name, email, phone, address, now_ms())
+        .map(|saved| SaveResult {
+            id: saved.id,
+            updated: saved.updated,
+        })
+        .map_err(Error::token)
 }
 
 #[flutter_rust_bridge::frb(sync)]

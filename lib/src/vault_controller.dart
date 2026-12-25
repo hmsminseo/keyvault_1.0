@@ -47,6 +47,7 @@ enum SettingsPage {
   about,
   sharing,
   importPasswords,
+  backupKit,
   desktop,
   browserExtension,
   vaults,
@@ -124,6 +125,8 @@ class VaultController {
   ImportPreviewView? importPreview;
   ImportResultView? importResult;
   bool importUpdateDuplicates = true;
+  String importDuplicatePolicy = 'replace';
+  String importDetectedSource = '';
   bool importFileDeleted = false;
   bool importPreviewSeeded = false;
   String? importExportPath;
@@ -1066,21 +1069,41 @@ class VaultController {
 
   /// Backup chosen on the restore screen. Null until a file is picked.
   String? pendingRestorePath;
+  bool pendingRestoreKvbackup = false;
 
   void stageRestoreFile(String path) {
     pendingRestorePath = path;
+    pendingRestoreKvbackup = path.toLowerCase().endsWith('.kvbackup');
+    if (!pendingRestoreKvbackup) {
+      try {
+        final bytes = File(path).readAsBytesSync();
+        pendingRestoreKvbackup = core.looksLikeKvbackup(bytes);
+      } catch (_) {}
+    }
     errorToken = null;
     _notify();
   }
 
   Future<void> restoreFromBackup(String password) async {
+    await restoreFromBackupSecrets(password, password);
+  }
+
+  Future<void> restoreFromBackupSecrets(
+    String backupPassword,
+    String masterPassword,
+  ) async {
     final src = pendingRestorePath;
     if (src == null || src.isEmpty) {
       return;
     }
     await _run(() async {
-      core.restoreBackup(src, vaultPath, password);
+      if (pendingRestoreKvbackup) {
+        core.restoreKvbackup(src, vaultPath, backupPassword, masterPassword);
+      } else {
+        core.restoreBackup(src, vaultPath, masterPassword);
+      }
       pendingRestorePath = null;
+      pendingRestoreKvbackup = false;
       pendingBiometricAfterRestore = !settings.biometricAsked;
       phase = VaultPhase.unlock;
     });
@@ -1784,6 +1807,36 @@ class VaultController {
     _notify();
   }
 
+  Future<void> setAutofillInline(bool value) async {
+    settings.autofillInline = value;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setAutofillCards(bool value) async {
+    settings.autofillCards = value;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setAutofillIdentity(bool value) async {
+    settings.autofillIdentity = value;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setAutofillSave(bool value) async {
+    settings.autofillSave = value;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setAutofillFillTotp(bool value) async {
+    settings.autofillFillTotp = value;
+    await settings.save();
+    _notify();
+  }
+
   void openPasskey(String credentialId) {
     openPasskeyId = credentialId;
     openItemId = null;
@@ -2455,6 +2508,18 @@ class VaultController {
 
   void setImportUpdateDuplicates(bool update) {
     importUpdateDuplicates = update;
+    importDuplicatePolicy = update ? 'replace' : 'skip';
+    _notify();
+  }
+
+  void setImportDuplicatePolicy(String policy) {
+    importDuplicatePolicy = policy;
+    importUpdateDuplicates = policy == 'replace';
+    _notify();
+  }
+
+  void setImportSourceOverride(String source) {
+    importSource = source;
     _notify();
   }
 
@@ -2468,8 +2533,16 @@ class VaultController {
       return;
     }
     try {
-      final inspect = core.inspectImportFile(source, bytes);
-      importSource = source;
+      var resolved = source;
+      if (source == 'auto' || source.isEmpty) {
+        resolved = core.detectImportFormat(bytes, path);
+        if (resolved == 'unknown') {
+          resolved = 'chrome';
+        }
+      }
+      importDetectedSource = resolved;
+      final inspect = core.inspectImportFile(resolved, bytes);
+      importSource = resolved;
       importFileName = path.split(Platform.pathSeparator).last;
       if (inspect.encrypted || inspect.needsPassword) {
         importBytes = bytes;
@@ -2481,7 +2554,7 @@ class VaultController {
         errorToken = null;
         await SecureWindow.setSecure(true);
       } else {
-        importPreview = core.previewImport(id, source, bytes);
+        importPreview = core.previewImport(id, resolved, bytes);
         importExportPath = path;
         importPane = ImportPane.preview;
         errorToken = null;
@@ -2529,7 +2602,7 @@ class VaultController {
     busy = true;
     _notify();
     try {
-      importResult = core.commitImport(id, importUpdateDuplicates);
+      importResult = core.commitImportPolicy(id, importDuplicatePolicy);
       final path = importExportPath ?? '';
       var deleted = path.isNotEmpty && core.deleteExportFile(path);
       if (!deleted && path.isNotEmpty) {
@@ -3390,6 +3463,16 @@ class VaultController {
     await _run(() async => core.exportVault(id, dest));
   }
 
+  void refreshUi() => _notify();
+
+  Future<void> exportKvbackupTo(String dest, String password) async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    await _run(() async => core.exportKvbackup(id, dest, password));
+  }
+
   Future<void> importFrom(String src) async {
     await _run(() async {
       core.importVault(src, vaultPath, '');
@@ -3496,6 +3579,10 @@ class VaultController {
       'import-unlock' ||
       'import-preview' ||
       'import-done' ||
+      'backup-kit' ||
+      'v280-backup-kit' ||
+      'v280-autofill' ||
+      'v280-import' ||
       'desktop' ||
       'browser-extension' => VaultSection.settings,
       'fold-cover-2fa' || 'travel-banner' => VaultSection.items,
@@ -3526,8 +3613,31 @@ class VaultController {
     if (screen == 'appearance' || screen == 'settings-icons') {
       settingsPage = SettingsPage.general;
     }
-    if (screen == 'autofill' || screen == 'passkeys-settings') {
+    if (screen == 'autofill' ||
+        screen == 'passkeys-settings' ||
+        screen == 'v280-autofill') {
       settingsPage = SettingsPage.autofill;
+    }
+    if (screen == 'backup-kit' || screen == 'v280-backup-kit') {
+      settingsPage = SettingsPage.backupKit;
+    }
+    if (screen == 'v280-import') {
+      settingsPage = SettingsPage.importPasswords;
+      importPane = ImportPane.preview;
+      importPreviewSeeded = true;
+      importPreview = const ImportPreviewView(
+        source: 'bitwarden',
+        toAdd: 12,
+        duplicates: 3,
+        skipped: 2,
+        warnings: [],
+        logins: 8,
+        cards: 2,
+        identities: 1,
+        notes: 1,
+      );
+      importDuplicatePolicy = 'skip';
+      importDetectedSource = 'bitwarden';
     }
     if (screen == 'desktop') {
       settingsPage = SettingsPage.desktop;
@@ -3634,8 +3744,14 @@ class VaultController {
         duplicates: 3,
         skipped: 2,
         warnings: [],
+        logins: 10,
+        cards: 1,
+        identities: 1,
+        notes: 0,
       );
       importUpdateDuplicates = true;
+      importDuplicatePolicy = 'replace';
+      importDetectedSource = 'chrome';
       if (screen == 'import-preview') {
         importPane = ImportPane.preview;
       }
@@ -3725,6 +3841,8 @@ class VaultController {
             vaults.isEmpty ? 'Personal' : vaults.first.name,
             '2026-12-23',
             localeKo: settings.languageCode == 'ko',
+            syncProvider: cloudProvider,
+            syncLocation: folderName ?? '',
           );
         }
       }
@@ -4579,6 +4697,8 @@ class VaultController {
         name,
         created,
         localeKo: settings.languageCode == 'ko',
+        syncProvider: cloudProvider.isEmpty ? '' : cloudProvider,
+        syncLocation: folderName ?? settings.folderName ?? '',
       );
     });
   }

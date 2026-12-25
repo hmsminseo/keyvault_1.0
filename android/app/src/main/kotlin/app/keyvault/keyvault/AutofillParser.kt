@@ -9,6 +9,12 @@ import android.view.View
 import android.view.autofill.AutofillId
 import java.security.MessageDigest
 
+internal class ParsedField(
+    val id: AutofillId,
+    val kind: FieldKind,
+    var value: String,
+)
+
 internal class ParsedAutofill(
     val usernameId: AutofillId?,
     val passwordId: AutofillId?,
@@ -18,9 +24,39 @@ internal class ParsedAutofill(
     val title: String,
     var username: String,
     var password: String,
+    val fields: List<ParsedField>,
 ) {
     fun fieldIds(): Array<AutofillId> {
-        return listOfNotNull(usernameId, passwordId).toTypedArray()
+        return fields.map { it.id }.distinct().toTypedArray()
+    }
+
+    fun hasLogin(): Boolean = fields.any { it.kind.isLogin() && it.kind != FieldKind.Otp } ||
+        usernameId != null ||
+        passwordId != null
+
+    fun hasCard(): Boolean = fields.any { it.kind.isCard() }
+
+    fun hasIdentity(): Boolean = fields.any { it.kind.isIdentity() && it.kind != FieldKind.Email } ||
+        (fields.any { it.kind == FieldKind.Email } && passwordId == null && usernameId == null)
+
+    fun saveKind(): String {
+        return when {
+            hasCard() && !hasLogin() -> "card"
+            hasIdentity() && !hasLogin() -> "identity"
+            else -> "login"
+        }
+    }
+
+    fun valueOf(kind: FieldKind): String {
+        return fields.firstOrNull { it.kind == kind }?.value.orEmpty()
+    }
+
+    fun wipe() {
+        password = ""
+        username = ""
+        for (field in fields) {
+            field.value = ""
+        }
     }
 
     override fun toString(): String {
@@ -49,6 +85,7 @@ internal object AutofillParser {
         var username = ""
         var password = ""
         var webDomain = ""
+        val fields = mutableListOf<ParsedField>()
         for (window in 0 until structure.windowNodeCount) {
             val root = structure.getWindowNodeAt(window).rootViewNode ?: continue
             walk(root) { node ->
@@ -62,9 +99,13 @@ internal object AutofillParser {
                 }
                 val hints = node.autofillHints?.toList().orEmpty()
                 val kind = classifyField(hints, passwordInput(node.inputType))
+                if (kind == FieldKind.Ignore) {
+                    return@walk
+                }
                 val text = node.autofillValue?.textValue?.toString()
                     ?: node.text?.toString()
                     ?: ""
+                fields.add(ParsedField(id, kind, text))
                 when (kind) {
                     FieldKind.Password -> {
                         passwordId = id
@@ -72,13 +113,15 @@ internal object AutofillParser {
                             password = text
                         }
                     }
-                    FieldKind.Username -> {
-                        usernameId = id
-                        if (text.isNotEmpty()) {
+                    FieldKind.Username, FieldKind.Email -> {
+                        if (usernameId == null) {
+                            usernameId = id
+                        }
+                        if (text.isNotEmpty() && username.isEmpty()) {
                             username = text
                         }
                     }
-                    FieldKind.Ignore -> Unit
+                    else -> Unit
                 }
             }
         }
@@ -91,6 +134,7 @@ internal object AutofillParser {
             title = appLabel(packageManager, packageName),
             username = username,
             password = password,
+            fields = fields,
         )
     }
 

@@ -1635,7 +1635,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get importFromAppHelp =>
-      'Chrome, Bitwarden, Enpass, 1Password 또는 KeePass';
+      'Chrome, Samsung Pass, Bitwarden, Enpass, 1Password 또는 KeePass';
 
   @override
   String get importSourceTitle => '비밀번호 가져오기';
@@ -1718,7 +1718,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get importUpdateDuplicates => '같은 로그인의 비밀번호 바꾸기';
 
   @override
-  String get importSkipDuplicates => '같은 로그인 건너뛰기';
+  String get importSkipDuplicates => '중복 건너뛰기';
 
   @override
   String get importDoneTitle => '가져오기 완료';
@@ -2969,4 +2969,135 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get conflictField => '필드';
+
+  @override
+  String get autofillInline => '키보드 위 인라인 제안';
+
+  @override
+  String get autofillInlineHelp => 'Android 11 이상에서 키보드 위에 Keyvault 칩을 보여 줍니다.';
+
+  @override
+  String get autofillInlineHelpBody =>
+      'Android 11 이상에서는 키보드 위에 칩을 제안할 수 있습니다. 키보드가 칩을 지원하지 않으면 일반 드롭다운으로 돌아갑니다. 비밀 값은 잠금을 해제한 뒤에만 채워집니다.';
+
+  @override
+  String get autofillCards => '신용 카드 채우기';
+
+  @override
+  String get autofillCardsHelp => '결제 양식에서 저장한 카드를 제안합니다.';
+
+  @override
+  String get autofillCardsHelpBody =>
+      '카드 번호, 유효기간, 보안 코드를 묻는 양식에서 잠금 해제한 보관함의 카드를 제안합니다. 먼저 잠금을 해제해야 하며, 첫 제안에는 카드 번호가 들어가지 않습니다.';
+
+  @override
+  String get autofillIdentity => '신원 정보 채우기';
+
+  @override
+  String get autofillIdentityHelp => '저장한 이름, 주소, 전화, 이메일을 제안합니다.';
+
+  @override
+  String get autofillIdentityHelpBody =>
+      '이름, 주소, 전화, 이메일을 묻는 양식에서 잠금 해제한 보관함의 신원 항목을 제안합니다. 먼저 잠금을 해제해야 합니다.';
+
+  @override
+  String get autofillSavePrompt => '새 로그인 저장 묻기';
+
+  @override
+  String get autofillSavePromptHelp => '로그인 후 항목을 저장하거나 업데이트할지 묻습니다.';
+
+  @override
+  String get autofillSavePromptHelpBody =>
+      'Android가 새 비밀번호, 카드, 신원 정보를 보면 Keyvault가 저장을 물을 수 있습니다. 보관함이 잠겨 있으면 먼저 잠금을 해제합니다. 같은 사용자 이름의 로그인은 새로 만들지 않고 업데이트합니다.';
+
+  @override
+  String get fillTotpAutomaticallyHelpBody =>
+      '이 설정이 켜져 있고 양식에 일회용 코드 칸이 있으면, 잠금 해제 후 현재 코드를 채웁니다. 첫 제안에는 코드가 들어가지 않습니다.';
+
+  @override
+  String get importSamsung => 'Samsung Pass';
+
+  @override
+  String get importSamsungHelp => 'CSV, 탭 구분과 한국어 머리글 포함';
+
+  @override
+  String get importAutoDetect => '감지된 형식';
+
+  @override
+  String get importOverrideFormat => '다른 형식 선택';
+
+  @override
+  String get importLogins => '로그인';
+
+  @override
+  String get importCards => '카드';
+
+  @override
+  String get importIdentities => '신원';
+
+  @override
+  String get importNotes => '노트';
+
+  @override
+  String get importKeepBoth => '둘 다 유지';
+
+  @override
+  String get importReplaceDuplicates => '일치하는 항목 바꾸기';
+
+  @override
+  String get importPickFile => '내보내기 파일 선택';
+
+  @override
+  String get importPickFileHelp =>
+      'Keyvault가 Chrome, Samsung Pass, Bitwarden, 1Password를 감지합니다. 형식은 직접 바꿀 수 있습니다.';
+
+  @override
+  String get backupKitTitle => '백업 및 비상 키트';
+
+  @override
+  String get backupKitSubtitle => '암호화 보관 파일, 복원, 인쇄용 복구 용지';
+
+  @override
+  String get kvbackupExport => '암호화된 .kvbackup 내보내기';
+
+  @override
+  String get kvbackupExportHelp =>
+      '백업 비밀번호로 보관함과 첨부 파일을 감쌉니다. 파일은 평문으로 저장되지 않습니다.';
+
+  @override
+  String get kvbackupPassword => '백업 비밀번호';
+
+  @override
+  String get kvbackupConfirm => '백업 비밀번호 확인';
+
+  @override
+  String get kvbackupRestore => '.kvbackup에서 복원';
+
+  @override
+  String get kvbackupRestoreHelp =>
+      '.kvbackup 파일을 고른 뒤 백업 비밀번호와 보관함 마스터 비밀번호를 입력하세요.';
+
+  @override
+  String get kvbackupWarning =>
+      '.kvbackup 파일은 암호화됩니다. 백업 비밀번호는 오프라인에 보관하세요. Keyvault는 평문 보관 파일을 쓰지 않습니다.';
+
+  @override
+  String get kvbackupHelpTitle => '암호화된 백업';
+
+  @override
+  String get kvbackupHelpBody =>
+      '내보내기는 Argon2id와 XChaCha20-Poly1305로 비밀번호가 걸린 .kvbackup 보관 파일을 만듭니다. 복원은 먼저 백업 비밀번호를 묻고, 그다음 안의 보관함 마스터 비밀번호를 묻습니다. 비밀번호가 틀리면 현재 보관함은 바뀌지 않습니다.';
+
+  @override
+  String get emergencyKitShare => 'PDF 공유';
+
+  @override
+  String get emergencyKitSync => '동기화';
+
+  @override
+  String get helpBackupKitTitle => '백업 및 비상 키트';
+
+  @override
+  String get helpBackupKitBody =>
+      '이 화면에서 비밀번호가 걸린 .kvbackup 보관 파일을 내보내거나 복원하고, 비상 키트를 인쇄합니다. 키트에는 보관함 이름, 동기화 위치, 복구 순서가 들어갑니다. 마스터 비밀번호와 복구 키는 인쇄되지 않습니다.';
 }

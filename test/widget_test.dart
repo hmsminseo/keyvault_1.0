@@ -938,7 +938,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, screenshot: 'settings', lightOnly: false);
-    await tester.tap(find.text('Appearance'));
+    await _scrollTap(tester, 'Appearance');
     await tester.pump();
     expect(find.text('Reduce transparency'), findsOneWidget);
     expect(find.textContaining('70%'), findsNothing);
@@ -1275,8 +1275,7 @@ void main() {
         light: true,
         locale: const Locale('en'),
       );
-      await tester.tap(find.text('Appearance'));
-      await tester.pump();
+      await _scrollTap(tester, 'Appearance');
       await _savePng(tester, '$dir/general-light.png');
       _expectPngSize(File('$dir/general-light.png'), 412, 915);
 
@@ -2161,17 +2160,29 @@ void main() {
         'Autofill',
         'Cloud Sync',
         'Import from another app',
+        'Backup and Emergency Kit',
         'Advanced',
         'About',
       ];
       for (final page in pages) {
         final finder = find.text(page);
+        if (finder.evaluate().isEmpty) {
+          await tester.scrollUntilVisible(
+            finder,
+            300,
+            scrollable: find.byType(Scrollable).first,
+          );
+        }
         await _reveal(tester, finder.last);
         await tester.tap(finder.last);
         await tester.pump();
         expect(
           barTitle(
-            page == 'Import from another app' ? 'Import passwords' : page,
+            page == 'Import from another app'
+                ? 'Import passwords'
+                : page == 'Backup and Emergency Kit'
+                ? 'Backup and Emergency Kit'
+                : page,
           ),
           findsOneWidget,
         );
@@ -3556,6 +3567,10 @@ class _FakeCore implements VaultCore {
       duplicates: 3,
       skipped: 2,
       warnings: const [],
+      logins: 10,
+      cards: 1,
+      identities: 1,
+      notes: 0,
     );
   }
 
@@ -3575,12 +3590,57 @@ class _FakeCore implements VaultCore {
 
   @override
   ImportResultView commitImport(BigInt sessionId, bool updateDuplicates) {
-    return ImportResultView(
-      added: 12,
-      updated: updateDuplicates ? 3 : 0,
-      skipped: updateDuplicates ? 2 : 5,
+    return commitImportPolicy(
+      sessionId,
+      updateDuplicates ? 'replace' : 'skip',
     );
   }
+
+  @override
+  ImportResultView commitImportPolicy(BigInt sessionId, String policy) {
+    return ImportResultView(
+      added: policy == 'keep' ? 15 : 12,
+      updated: policy == 'replace' ? 3 : 0,
+      skipped: policy == 'skip' ? 5 : 2,
+    );
+  }
+
+  @override
+  String detectImportFormat(Uint8List bytes, String filename) {
+    final name = filename.toLowerCase();
+    if (name.contains('samsung')) return 'samsung';
+    if (name.contains('bitwarden')) return 'bitwarden';
+    if (name.contains('1password') || name.endsWith('.1pux')) {
+      return 'onepassword';
+    }
+    return 'chrome';
+  }
+
+  @override
+  void exportKvbackup(BigInt sessionId, String dest, String password) {
+    File(dest).writeAsBytesSync(const [0x4b, 0x56, 0x42, 0x4b]);
+  }
+
+  @override
+  void restoreKvbackup(
+    String src,
+    String dest,
+    String backupPassword,
+    String masterPassword,
+  ) {
+    if (backupPassword != 'backup-password-1' ||
+        masterPassword != 'Screenshot-demo-password-1') {
+      throw Exception('wrong_password');
+    }
+  }
+
+  @override
+  bool looksLikeKvbackup(Uint8List bytes) =>
+      bytes.length >= 4 &&
+      bytes[0] == 0x4b &&
+      bytes[1] == 0x56 &&
+      bytes[2] == 0x42 &&
+      bytes[3] == 0x4b;
 
   @override
   bool deleteExportFile(String path) => false;
@@ -4368,6 +4428,8 @@ class _FakeCore implements VaultCore {
     String vaultName,
     String created, {
     bool localeKo = false,
+    String syncProvider = '',
+    String syncLocation = '',
   }) {
     return Uint8List.fromList('%PDF-1.4 fake'.codeUnits);
   }

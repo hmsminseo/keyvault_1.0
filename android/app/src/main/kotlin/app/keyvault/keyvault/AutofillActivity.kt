@@ -39,7 +39,14 @@ class AutofillActivity : FlutterFragmentActivity() {
                         deliverFill(
                             call.argument<String>("username") ?: "",
                             call.argument<String>("password") ?: "",
+                            emptyMap(),
                         )
+                        result.success(null)
+                    }
+                    "finishFillFields" -> {
+                        @Suppress("UNCHECKED_CAST")
+                        val fields = call.argument<Map<String, String>>("fields") ?: emptyMap()
+                        deliverFill("", "", fields)
                         result.success(null)
                     }
                     "finishSave" -> {
@@ -88,17 +95,27 @@ class AutofillActivity : FlutterFragmentActivity() {
             val save = AutofillBridge.save ?: return null
             return mapOf(
                 "mode" to "save",
+                "kind" to save.kind,
                 "package" to save.packageName,
                 "cert" to save.certSha256,
                 "host" to save.webDomain,
                 "title" to save.title,
                 "username" to save.username,
                 "password" to save.password,
+                "holder" to save.holder,
+                "number" to save.number,
+                "expiry" to save.expiry,
+                "cvv" to save.cvv,
+                "name" to save.name,
+                "email" to save.email,
+                "phone" to save.phone,
+                "address" to save.address,
             )
         }
         val fill = AutofillBridge.fill ?: return null
         return mapOf(
             "mode" to "fill",
+            "kind" to fill.kind,
             "package" to fill.packageName,
             "cert" to fill.certSha256,
             "host" to fill.webDomain,
@@ -108,7 +125,11 @@ class AutofillActivity : FlutterFragmentActivity() {
         )
     }
 
-    private fun deliverFill(username: String, password: String) {
+    private fun deliverFill(
+        username: String,
+        password: String,
+        extras: Map<String, String>,
+    ) {
         val fill = AutofillBridge.fill
         if (fill == null) {
             setResult(RESULT_CANCELED)
@@ -116,16 +137,61 @@ class AutofillActivity : FlutterFragmentActivity() {
             return
         }
         val dataset = Dataset.Builder()
-        fill.usernameId?.let { id ->
-            dataset.setValue(id, AutofillValue.forText(username))
-        }
-        fill.passwordId?.let { id ->
-            dataset.setValue(id, AutofillValue.forText(password))
+        if (extras.isEmpty()) {
+            fill.usernameId?.let { id ->
+                dataset.setValue(id, AutofillValue.forText(username))
+            }
+            fill.passwordId?.let { id ->
+                dataset.setValue(id, AutofillValue.forText(password))
+            }
+        } else {
+            for (field in fill.fields) {
+                val value = valueFor(field.kind, extras, username, password)
+                if (value.isNotEmpty()) {
+                    dataset.setValue(field.id, AutofillValue.forText(value))
+                }
+            }
         }
         val response = FillResponse.Builder().addDataset(dataset.build()).build()
         val data = Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, response)
         AutofillBridge.fill = null
         setResult(RESULT_OK, data)
         finish()
+    }
+
+    private fun valueFor(
+        kind: FieldKind,
+        extras: Map<String, String>,
+        username: String,
+        password: String,
+    ): String {
+        fun pick(vararg keys: String): String {
+            for (key in keys) {
+                val value = extras[key]
+                if (!value.isNullOrEmpty()) {
+                    return value
+                }
+            }
+            return ""
+        }
+        return when (kind) {
+            FieldKind.Username -> pick("username").ifEmpty { username }
+            FieldKind.Email -> pick("email", "username").ifEmpty { username }
+            FieldKind.Password -> pick("password").ifEmpty { password }
+            FieldKind.Otp -> pick("otp", "totp")
+            FieldKind.CardNumber -> pick("number")
+            FieldKind.CardHolder -> pick("holder")
+            FieldKind.CardExpiry -> pick("expiry")
+            FieldKind.CardExpiryMonth -> pick("exp_month")
+            FieldKind.CardExpiryYear -> pick("exp_year")
+            FieldKind.CardCvv -> pick("cvv")
+            FieldKind.PersonName -> pick("name")
+            FieldKind.GivenName -> pick("first_name")
+            FieldKind.FamilyName -> pick("last_name")
+            FieldKind.Phone -> pick("phone")
+            FieldKind.PostalAddress -> pick("address")
+            FieldKind.PostalCode -> pick("postal_code", "address")
+            FieldKind.Ignore -> ""
+        }
     }
 }

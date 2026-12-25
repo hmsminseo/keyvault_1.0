@@ -10,6 +10,8 @@ pub(crate) struct EmergencyKit {
     pub(crate) vault_id: String,
     pub(crate) created: String,
     pub(crate) locale_ko: bool,
+    pub(crate) sync_provider: String,
+    pub(crate) sync_location: String,
 }
 
 pub(crate) fn render_pdf(kit: &EmergencyKit) -> Result<Vec<u8>, Error> {
@@ -21,6 +23,24 @@ pub(crate) fn render_pdf(kit: &EmergencyKit) -> Result<Vec<u8>, Error> {
 }
 
 fn kit_lines(kit: &EmergencyKit) -> Vec<String> {
+    let provider = if kit.sync_provider.trim().is_empty() {
+        if kit.locale_ko {
+            "이 기기만".to_string()
+        } else {
+            "This device only".to_string()
+        }
+    } else {
+        kit.sync_provider.clone()
+    };
+    let location = if kit.sync_location.trim().is_empty() {
+        if kit.locale_ko {
+            "동기화 폴더 없음".to_string()
+        } else {
+            "No sync folder".to_string()
+        }
+    } else {
+        kit.sync_location.clone()
+    };
     if kit.locale_ko {
         vec![
             "Keyvault 비상 키트".to_string(),
@@ -28,19 +48,23 @@ fn kit_lines(kit: &EmergencyKit) -> Vec<String> {
             format!("금고 이름: {}", kit.vault_name),
             format!("Vault ID: {}", kit.vault_id),
             format!("만든 날짜: {}", kit.created),
+            format!("동기화: {provider}"),
+            format!("위치: {location}"),
             String::new(),
             "이 종이는 오프라인 복구용입니다. 안전한 곳에 보관하세요.".to_string(),
-            "마스터 비밀번호는 인쇄되지 않습니다. 직접 적어 두세요.".to_string(),
+            "마스터 비밀번호와 복구 키는 인쇄되지 않습니다. 직접 적어 두세요.".to_string(),
             String::new(),
             "마스터 비밀번호: ______________________________".to_string(),
             String::new(),
             "복구 키 (있다면): ______________________________".to_string(),
             String::new(),
             "복구 방법:".to_string(),
-            "1. Keyvault를 열고 이 금고 파일을 복원합니다.".to_string(),
-            "2. 위에 적은 마스터 비밀번호를 입력합니다.".to_string(),
-            "3. 마스터 비밀번호를 잊었다면 복구 키를 사용합니다.".to_string(),
-            "4. 이 종이와 금고 파일을 함께 두지 마세요.".to_string(),
+            "1. Keyvault를 열고 암호화된 금고 파일 또는 .kvbackup을 고릅니다.".to_string(),
+            "2. 백업 비밀번호가 있으면 먼저 입력합니다.".to_string(),
+            "3. 위에 적은 마스터 비밀번호를 입력합니다.".to_string(),
+            "4. 마스터 비밀번호를 잊었다면 복구 키를 사용합니다.".to_string(),
+            "5. 동기화 위치가 있다면 그 폴더의 vault.keyvault도 복원할 수 있습니다.".to_string(),
+            "6. 이 종이와 금고 파일을 함께 두지 마세요.".to_string(),
         ]
     } else {
         vec![
@@ -49,19 +73,25 @@ fn kit_lines(kit: &EmergencyKit) -> Vec<String> {
             format!("Vault name: {}", kit.vault_name),
             format!("Vault ID: {}", kit.vault_id),
             format!("Created: {}", kit.created),
+            format!("Sync: {provider}"),
+            format!("Location: {location}"),
             String::new(),
             "Keep this sheet offline in a safe place.".to_string(),
-            "The master password is not printed. Write it by hand.".to_string(),
+            "The master password and recovery key are not printed. Write them by hand.".to_string(),
             String::new(),
             "Master password: ______________________________".to_string(),
             String::new(),
             "Recovery key (if you made one): ________________".to_string(),
             String::new(),
             "Recovery steps:".to_string(),
-            "1. Open Keyvault and restore this vault file.".to_string(),
-            "2. Enter the master password you wrote above.".to_string(),
-            "3. If you forget it, use the recovery key.".to_string(),
-            "4. Do not store this sheet with the vault file.".to_string(),
+            "1. Open Keyvault and choose the encrypted vault file or a .kvbackup archive."
+                .to_string(),
+            "2. If the archive asks for a backup password, enter that first.".to_string(),
+            "3. Enter the master password you wrote above.".to_string(),
+            "4. If you forget it, use the recovery key.".to_string(),
+            "5. If a sync location is listed, vault.keyvault in that folder can also restore."
+                .to_string(),
+            "6. Do not store this sheet with the vault file.".to_string(),
         ]
     }
 }
@@ -151,20 +181,34 @@ fn utf16_hex(text: &str) -> String {
 mod tests {
     use super::*;
 
+    fn sample(locale_ko: bool) -> EmergencyKit {
+        EmergencyKit {
+            vault_name: if locale_ko {
+                "개인".to_string()
+            } else {
+                "Personal".to_string()
+            },
+            vault_id: if locale_ko {
+                "vault-ko".to_string()
+            } else {
+                "abc-123".to_string()
+            },
+            created: "2026-12-23".to_string(),
+            locale_ko,
+            sync_provider: "Local folder".to_string(),
+            sync_location: "Documents/Keyvault".to_string(),
+        }
+    }
+
     #[test]
     fn pdf_contains_vault_identity_and_never_a_password() {
-        let pdf = render_pdf(&EmergencyKit {
-            vault_name: "Personal".to_string(),
-            vault_id: "abc-123".to_string(),
-            created: "2026-12-23".to_string(),
-            locale_ko: false,
-        })
-        .unwrap();
+        let pdf = render_pdf(&sample(false)).unwrap();
         assert!(pdf.starts_with(b"%PDF-1.4"));
         let text = String::from_utf8_lossy(&pdf);
         assert!(text.contains("Personal"));
         assert!(text.contains("abc-123"));
         assert!(text.contains("2026-12-23"));
+        assert!(text.contains("Documents/Keyvault"));
         assert!(text.contains("Master password:"));
         assert!(!text.contains("correct horse"));
         assert!(text.contains("%%EOF"));
@@ -172,13 +216,7 @@ mod tests {
 
     #[test]
     fn korean_kit_is_localized() {
-        let pdf = render_pdf(&EmergencyKit {
-            vault_name: "개인".to_string(),
-            vault_id: "vault-ko".to_string(),
-            created: "2026-12-23".to_string(),
-            locale_ko: true,
-        })
-        .unwrap();
+        let pdf = render_pdf(&sample(true)).unwrap();
         let text = String::from_utf8_lossy(&pdf);
         assert!(text.contains("vault-ko"));
         assert!(text.contains(&utf16_hex("Keyvault 비상 키트")[4..]));
@@ -187,12 +225,8 @@ mod tests {
 
     #[test]
     fn rejects_empty_vault_id() {
-        assert!(render_pdf(&EmergencyKit {
-            vault_name: "Personal".to_string(),
-            vault_id: String::new(),
-            created: "2026-12-23".to_string(),
-            locale_ko: false,
-        })
-        .is_err());
+        let mut kit = sample(false);
+        kit.vault_id.clear();
+        assert!(render_pdf(&kit).is_err());
     }
 }

@@ -24,6 +24,8 @@ internal object AutofillBridge {
         val packageName: String,
         val certSha256: String,
         val webDomain: String,
+        val fields: List<ParsedField>,
+        val kind: String,
     ) {
         override fun toString(): String = "Fill"
     }
@@ -35,10 +37,21 @@ internal object AutofillBridge {
         val title: String,
         val username: String,
         var password: String,
+        val kind: String,
+        val holder: String,
+        var number: String,
+        val expiry: String,
+        var cvv: String,
+        val name: String,
+        val email: String,
+        val phone: String,
+        val address: String,
         val callback: SaveCallback,
     ) {
         fun wipe() {
             password = ""
+            number = ""
+            cvv = ""
         }
 
         override fun toString(): String = "Save"
@@ -87,5 +100,14 @@ internal object AutofillStatus {
 
     fun open(activity: Activity) {
         activity.startActivity(enableIntent(activity))
+    }
+}
+
+internal object AutofillPrefs {
+    private const val PREFS = "FlutterSharedPreferences"
+
+    fun flag(context: Context, key: String, default: Boolean): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return prefs.getBoolean("flutter.$key", default)
     }
 }

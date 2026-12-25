@@ -25,12 +25,42 @@ class AutofillPolicyTest {
             classifyField(emptyList(), passwordInput = true),
         )
         assertEquals(
-            FieldKind.Username,
+            FieldKind.Email,
             classifyField(listOf("emailAddress"), passwordInput = false),
         )
         assertEquals(
-            FieldKind.Ignore,
+            FieldKind.PersonName,
             classifyField(listOf("name"), passwordInput = false),
         )
+    }
+
+    @Test
+    fun cardAndIdentityHintsAreRecognized() {
+        assertEquals(
+            FieldKind.CardNumber,
+            classifyField(listOf("creditCardNumber"), passwordInput = false),
+        )
+        assertEquals(
+            FieldKind.CardCvv,
+            classifyField(listOf("creditCardSecurityCode"), passwordInput = false),
+        )
+        assertEquals(
+            FieldKind.CardExpiryMonth,
+            classifyField(listOf("creditCardExpirationMonth"), passwordInput = false),
+        )
+        assertEquals(
+            FieldKind.PostalAddress,
+            classifyField(listOf("postalAddress"), passwordInput = false),
+        )
+        assertEquals(
+            FieldKind.Phone,
+            classifyField(listOf("phone"), passwordInput = false),
+        )
+        assertEquals(
+            FieldKind.Otp,
+            classifyField(listOf("smsOTPCode"), passwordInput = false),
+        )
+        assertTrue(FieldKind.CardNumber.isCard())
+        assertTrue(FieldKind.Phone.isIdentity())
     }
 }

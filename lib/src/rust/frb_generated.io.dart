@@ -37,6 +37,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AuditCounts dco_decode_audit_counts(dynamic raw);
 
   @protected
+  AutofillFieldsView dco_decode_autofill_fields_view(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
 
   @protected
@@ -244,6 +247,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AuditCounts sse_decode_audit_counts(SseDeserializer deserializer);
+
+  @protected
+  AutofillFieldsView sse_decode_autofill_fields_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
@@ -487,6 +495,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_audit_counts(AuditCounts self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_autofill_fields_view(
+    AutofillFieldsView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_bool(bool self, SseSerializer serializer);

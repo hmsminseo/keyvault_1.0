@@ -726,6 +726,237 @@ pub(crate) fn autofill_secret(id: u64, item_id: &str) -> Result<AutofillSecret, 
     })
 }
 
+pub(crate) fn lookup_autofill_category(id: u64, category: &str) -> Result<AutofillHit, Error> {
+    if category != "card" && category != "identity" {
+        return Err(Error::InvalidInput);
+    }
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let mut ids = Vec::new();
+    let mut titles = Vec::new();
+    let mut usernames = Vec::new();
+    for row in session.opened.body.list("") {
+        if row.category != category {
+            continue;
+        }
+        let item = session.opened.body.get(&row.id)?;
+        ids.push(row.id);
+        titles.push(item_field(&item, "title"));
+        usernames.push(if category == "card" {
+            mask_card(item_field(&item, "number"))
+        } else {
+            let email = item_field(&item, "email");
+            if email.is_empty() {
+                item_field(&item, "phone")
+            } else {
+                email
+            }
+        });
+    }
+    let status = if ids.is_empty() { "none" } else { "offers" };
+    Ok(AutofillHit {
+        status,
+        ids,
+        titles,
+        usernames,
+        saved_cert: String::new(),
+        seen_cert: String::new(),
+    })
+}
+
+fn mask_card(number: String) -> String {
+    let digits: String = number.chars().filter(|ch| ch.is_ascii_digit()).collect();
+    if digits.len() < 4 {
+        return "••••".to_string();
+    }
+    format!("•••• {}", &digits[digits.len() - 4..])
+}
+
+pub(crate) struct AutofillFields {
+    pub(crate) keys: Vec<String>,
+    pub(crate) values: Vec<String>,
+}
+
+pub(crate) fn autofill_item_fields(id: u64, item_id: &str) -> Result<AutofillFields, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let item = session.opened.body.get(item_id)?;
+    let mut keys = Vec::new();
+    let mut values = Vec::new();
+    for field in &item.fields {
+        if field.key == "title" || field.key == "notes" || field.key == "history" {
+            continue;
+        }
+        keys.push(field.key.clone());
+        values.push(field.value.clone());
+    }
+    if item.category == "login" {
+        let totp = item_field(&item, "totp");
+        if !totp.is_empty() {
+            if let Ok(code) =
+                crate::core::totp::totp_code(&totp, crate::core::format::now_ms() / 1000)
+            {
+                keys.push("otp".to_string());
+                values.push(code.code);
+            }
+        }
+    }
+    if item.category == "identity" {
+        let first = item_field(&item, "first_name");
+        let last = item_field(&item, "last_name");
+        let name = format!("{first} {last}").trim().to_string();
+        if !name.is_empty() {
+            keys.push("name".to_string());
+            values.push(name);
+        }
+    }
+    if item.category == "card" {
+        let expiry = item_field(&item, "expiry");
+        if let Some((month, year)) = split_expiry(&expiry) {
+            keys.push("exp_month".to_string());
+            values.push(month);
+            keys.push("exp_year".to_string());
+            values.push(year);
+        }
+    }
+    Ok(AutofillFields { keys, values })
+}
+
+fn split_expiry(expiry: &str) -> Option<(String, String)> {
+    let cleaned = expiry.trim();
+    let parts: Vec<&str> = cleaned.split(['/', '-', '.']).collect();
+    if parts.len() >= 2 {
+        return Some((parts[0].trim().to_string(), parts[1].trim().to_string()));
+    }
+    None
+}
+
+pub(crate) fn commit_autofill_card(
+    id: u64,
+    title: &str,
+    holder: String,
+    number: String,
+    expiry: String,
+    cvv: String,
+    now_ms: i64,
+) -> Result<AutofillSaved, Error> {
+    if number.trim().is_empty() {
+        return Err(Error::InvalidInput);
+    }
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let digits: String = number.chars().filter(|ch| ch.is_ascii_digit()).collect();
+    let existing = session.opened.body.list("").into_iter().find(|row| {
+        if row.category != "card" {
+            return false;
+        }
+        session
+            .opened
+            .body
+            .get(&row.id)
+            .ok()
+            .map(|item| {
+                item.value("number")
+                    .chars()
+                    .filter(|ch| ch.is_ascii_digit())
+                    .collect::<String>()
+                    == digits
+            })
+            .unwrap_or(false)
+    });
+    let mut fields = vault::blank_fields("card")?;
+    set_item_field(&mut fields, "title", title.to_string());
+    set_item_field(&mut fields, "holder", holder);
+    set_item_field(&mut fields, "number", number);
+    set_item_field(&mut fields, "expiry", expiry);
+    set_item_field(&mut fields, "cvv", cvv);
+    let updated = existing.is_some();
+    let draft = vault::ItemDraft {
+        id: existing.map(|row| row.id),
+        category: "card".to_string(),
+        favorite: false,
+        tags: Vec::new(),
+        audit_excluded: false,
+        fields,
+        expires_at: None,
+        travel_safe: false,
+        custom_icon: None,
+        custom_fields: Vec::new(),
+    };
+    let item_id = session.opened.body.upsert(draft, now_ms)?;
+    persist(session)?;
+    Ok(AutofillSaved {
+        id: item_id,
+        updated,
+    })
+}
+
+pub(crate) fn commit_autofill_identity(
+    id: u64,
+    title: &str,
+    name: String,
+    email: String,
+    phone: String,
+    address: String,
+    now_ms: i64,
+) -> Result<AutofillSaved, Error> {
+    if name.trim().is_empty() && email.trim().is_empty() && phone.trim().is_empty() {
+        return Err(Error::InvalidInput);
+    }
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let existing = session.opened.body.list("").into_iter().find(|row| {
+        if row.category != "identity" {
+            return false;
+        }
+        session
+            .opened
+            .body
+            .get(&row.id)
+            .ok()
+            .map(|item| {
+                (!email.is_empty() && item.value("email").eq_ignore_ascii_case(&email))
+                    || item.value("title").eq_ignore_ascii_case(title)
+            })
+            .unwrap_or(false)
+    });
+    let mut parts = name.split_whitespace();
+    let first = parts.next().unwrap_or("").to_string();
+    let last = parts.collect::<Vec<_>>().join(" ");
+    let mut fields = vault::blank_fields("identity")?;
+    set_item_field(&mut fields, "title", title.to_string());
+    set_item_field(&mut fields, "first_name", first);
+    set_item_field(&mut fields, "last_name", last);
+    set_item_field(&mut fields, "email", email);
+    set_item_field(&mut fields, "phone", phone);
+    set_item_field(&mut fields, "address", address);
+    let updated = existing.is_some();
+    let draft = vault::ItemDraft {
+        id: existing.map(|row| row.id),
+        category: "identity".to_string(),
+        favorite: false,
+        tags: Vec::new(),
+        audit_excluded: false,
+        fields,
+        expires_at: None,
+        travel_safe: false,
+        custom_icon: None,
+        custom_fields: Vec::new(),
+    };
+    let item_id = session.opened.body.upsert(draft, now_ms)?;
+    persist(session)?;
+    Ok(AutofillSaved {
+        id: item_id,
+        updated,
+    })
+}
+
+fn set_item_field(fields: &mut [vault::Field], key: &str, value: String) {
+    if let Some(field) = fields.iter_mut().find(|field| field.key == key) {
+        field.value = value;
+    }
+}
+
 pub(crate) struct AutofillSaved {
     pub(crate) id: String,
     pub(crate) updated: bool,
@@ -1244,6 +1475,44 @@ pub(crate) fn commit_import(
     let result = import::commit(&mut session.opened.body, &parsed, update_duplicates, now_ms)?;
     persist(session)?;
     Ok(result)
+}
+
+pub(crate) fn commit_import_policy(
+    id: u64,
+    policy: &str,
+    now_ms: i64,
+) -> Result<ImportResult, Error> {
+    let policy = import::DuplicatePolicy::parse(policy)?;
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let parsed = session.pending_import.take().ok_or(Error::InvalidInput)?;
+    let result = import::commit_with_policy(&mut session.opened.body, &parsed, policy, now_ms)?;
+    persist(session)?;
+    Ok(result)
+}
+
+pub(crate) fn detect_import(bytes: &[u8], filename: &str) -> String {
+    import::detect_source(bytes, filename)
+        .map(|source| source.as_str().to_string())
+        .unwrap_or_else(|| "unknown".to_string())
+}
+
+pub(crate) fn export_kvbackup(id: u64, dest: &Path, password: SecretString) -> Result<(), Error> {
+    let path = session_path(id)?;
+    crate::core::backup::export_archive(&path, dest, password)
+}
+
+pub(crate) fn restore_kvbackup(
+    src: &Path,
+    dest: &Path,
+    backup_password: SecretString,
+    master_password: SecretString,
+) -> Result<(), Error> {
+    crate::core::backup::restore_archive(src, dest, backup_password, master_password)
+}
+
+pub(crate) fn looks_like_kvbackup(bytes: &[u8]) -> bool {
+    crate::core::backup::looks_like(bytes)
 }
 
 pub(crate) fn delete_export_file(path: &str) -> bool {

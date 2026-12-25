@@ -20,6 +20,7 @@ import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/sharing_pages.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
+import 'package:keyvault/src/backup_pages.dart';
 import 'package:keyvault/src/vault_features.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:keyvault/src/kv_motion.dart';
@@ -130,6 +131,15 @@ class SettingsMenu extends StatelessWidget {
               subtitle: l10n.importFromAppHelp,
               onTap: () =>
                   controller.openSettings(SettingsPage.importPasswords),
+            ),
+            KvSettingsRow(
+              key: const Key('setting-backup-kit'),
+              icon: Icons.inventory_2_outlined,
+              title: l10n.backupKitTitle,
+              subtitle: l10n.backupKitSubtitle,
+              helpTitle: l10n.helpBackupKitTitle,
+              helpBody: l10n.helpBackupKitBody,
+              onTap: () => controller.openSettings(SettingsPage.backupKit),
             ),
             KvSettingsRow(
               icon: Icons.ios_share,
@@ -289,6 +299,7 @@ class SettingsPageBody extends StatelessWidget {
       SettingsPage.about => _about(context, l10n),
       SettingsPage.sharing => SharingPage(controller: controller),
       SettingsPage.importPasswords => const SizedBox.shrink(),
+      SettingsPage.backupKit => BackupKitPage(controller: controller),
       SettingsPage.desktop => _desktop(context, l10n),
       SettingsPage.browserExtension => BrowserExtensionPage(
         controller: controller,
@@ -643,6 +654,91 @@ class SettingsPageBody extends StatelessWidget {
           subtitle: Text(l10n.autoCopyTotpHelp),
           value: controller.settings.autoCopyTotp,
           onChanged: controller.setAutoCopyTotp,
+        ),
+        SwitchListTile(
+          key: const Key('setting-autofill-inline'),
+          contentPadding: EdgeInsets.zero,
+          title: Row(
+            children: [
+              Expanded(child: Text(l10n.autofillInline)),
+              KvHelpButton(
+                key: const Key('setting-help-autofill-inline'),
+                title: l10n.autofillInline,
+                body: l10n.autofillInlineHelpBody,
+              ),
+            ],
+          ),
+          subtitle: Text(l10n.autofillInlineHelp),
+          value: controller.settings.autofillInline,
+          onChanged: controller.setAutofillInline,
+        ),
+        SwitchListTile(
+          key: const Key('setting-autofill-cards'),
+          contentPadding: EdgeInsets.zero,
+          title: Row(
+            children: [
+              Expanded(child: Text(l10n.autofillCards)),
+              KvHelpButton(
+                key: const Key('setting-help-autofill-cards'),
+                title: l10n.autofillCards,
+                body: l10n.autofillCardsHelpBody,
+              ),
+            ],
+          ),
+          subtitle: Text(l10n.autofillCardsHelp),
+          value: controller.settings.autofillCards,
+          onChanged: controller.setAutofillCards,
+        ),
+        SwitchListTile(
+          key: const Key('setting-autofill-identity'),
+          contentPadding: EdgeInsets.zero,
+          title: Row(
+            children: [
+              Expanded(child: Text(l10n.autofillIdentity)),
+              KvHelpButton(
+                key: const Key('setting-help-autofill-identity'),
+                title: l10n.autofillIdentity,
+                body: l10n.autofillIdentityHelpBody,
+              ),
+            ],
+          ),
+          subtitle: Text(l10n.autofillIdentityHelp),
+          value: controller.settings.autofillIdentity,
+          onChanged: controller.setAutofillIdentity,
+        ),
+        SwitchListTile(
+          key: const Key('setting-autofill-save'),
+          contentPadding: EdgeInsets.zero,
+          title: Row(
+            children: [
+              Expanded(child: Text(l10n.autofillSavePrompt)),
+              KvHelpButton(
+                key: const Key('setting-help-autofill-save'),
+                title: l10n.autofillSavePrompt,
+                body: l10n.autofillSavePromptHelpBody,
+              ),
+            ],
+          ),
+          subtitle: Text(l10n.autofillSavePromptHelp),
+          value: controller.settings.autofillSave,
+          onChanged: controller.setAutofillSave,
+        ),
+        SwitchListTile(
+          key: const Key('setting-autofill-totp'),
+          contentPadding: EdgeInsets.zero,
+          title: Row(
+            children: [
+              Expanded(child: Text(l10n.fillTotpAutomatically)),
+              KvHelpButton(
+                key: const Key('setting-help-autofill-totp'),
+                title: l10n.fillTotpAutomatically,
+                body: l10n.fillTotpAutomaticallyHelpBody,
+              ),
+            ],
+          ),
+          subtitle: Text(l10n.fillTotpAutomaticallyHelp),
+          value: controller.settings.autofillFillTotp,
+          onChanged: controller.setAutofillFillTotp,
         ),
       ],
     );

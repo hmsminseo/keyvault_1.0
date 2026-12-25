@@ -6,6 +6,7 @@ import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/autofill_flow.dart';
 import 'package:keyvault/src/generator_controls.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/backup_pages.dart';
 import 'package:keyvault/src/import_pages.dart';
 import 'package:keyvault/src/item_extras.dart';
 import 'package:keyvault/src/passkey_pages.dart';
@@ -192,6 +193,7 @@ String settingsLabel(AppLocalizations l10n, VaultController controller) {
       ImportPane.preview => l10n.importPreviewTitle,
       ImportPane.done => l10n.importDoneTitle,
     },
+    SettingsPage.backupKit => l10n.backupKitTitle,
     null => l10n.settings,
   };
 }
@@ -303,6 +305,9 @@ class VaultBody extends StatelessWidget {
     if (controller.settingsPage == SettingsPage.importPasswords) {
       return ImportPage(controller: controller);
     }
+    if (controller.settingsPage == SettingsPage.backupKit) {
+      return BackupKitPage(controller: controller);
+    }
     if (controller.emergencyKitOpen) {
       return EmergencyKitPage(controller: controller);
     }
@@ -355,6 +360,9 @@ class VaultBody extends StatelessWidget {
     if (controller.settingsPage == SettingsPage.importPasswords &&
         !preferList) {
       return ImportPage(controller: controller);
+    }
+    if (controller.settingsPage == SettingsPage.backupKit && !preferList) {
+      return BackupKitPage(controller: controller);
     }
     if (controller.emergencyKitOpen && !preferList) {
       return EmergencyKitPage(controller: controller);

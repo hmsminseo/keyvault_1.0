@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/kv_motion.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,6 +47,18 @@ class _ImportSources extends StatelessWidget {
           icon: Icons.warning_amber_rounded,
         ),
         const SizedBox(height: 12),
+        KvFilledButton(
+          key: const Key('import-pick-file'),
+          label: l10n.importPickFile,
+          icon: Icons.file_open_outlined,
+          onPressed: () => _pick(context, 'auto'),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          l10n.importPickFileHelp,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 12),
         KvGroup(
           children: [
             KvSettingsRow(
@@ -53,6 +66,12 @@ class _ImportSources extends StatelessWidget {
               title: l10n.importChrome,
               subtitle: l10n.importChromeHelp,
               onTap: () => _pick(context, 'chrome'),
+            ),
+            KvSettingsRow(
+              icon: Icons.phone_android_outlined,
+              title: l10n.importSamsung,
+              subtitle: l10n.importSamsungHelp,
+              onTap: () => _pick(context, 'samsung'),
             ),
             KvSettingsRow(
               icon: Icons.shield_outlined,
@@ -151,6 +170,7 @@ class _ImportUnlockState extends State<_ImportUnlock> {
       'enpass' => l10n.importEnpass,
       'keepass' => l10n.importKeePass,
       'onepassword' => l10n.importOnePassword,
+      'samsung' => l10n.importSamsung,
       _ => l10n.importChrome,
     };
     return ListView(
@@ -265,10 +285,33 @@ class _ImportPreview extends StatelessWidget {
     return ListView(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
       children: [
+        Text(
+          '${l10n.importAutoDetect}: ${preview.source}',
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        const SizedBox(height: 8),
+        KvGroup(
+          children: [
+            KvSettingsRow(
+              title: l10n.importOverrideFormat,
+              subtitle: preview.source,
+              onTap: () => _overrideFormat(context),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
         GlassPanel(
           radius: 22,
           child: Column(
             children: [
+              _CountRow(label: l10n.importLogins, count: preview.logins),
+              const _Hairline(),
+              _CountRow(label: l10n.importCards, count: preview.cards),
+              const _Hairline(),
+              _CountRow(label: l10n.importIdentities, count: preview.identities),
+              const _Hairline(),
+              _CountRow(label: l10n.importNotes, count: preview.notes),
+              const _Hairline(),
               _CountRow(label: l10n.importToAdd, count: preview.toAdd),
               const _Hairline(),
               _CountRow(
@@ -292,14 +335,19 @@ class _ImportPreview extends StatelessWidget {
           KvGroup(
             children: [
               KvRadioRow(
-                label: l10n.importUpdateDuplicates,
-                selected: controller.importUpdateDuplicates,
-                onTap: () => controller.setImportUpdateDuplicates(true),
+                label: l10n.importSkipDuplicates,
+                selected: controller.importDuplicatePolicy == 'skip',
+                onTap: () => controller.setImportDuplicatePolicy('skip'),
               ),
               KvRadioRow(
-                label: l10n.importSkipDuplicates,
-                selected: !controller.importUpdateDuplicates,
-                onTap: () => controller.setImportUpdateDuplicates(false),
+                label: l10n.importKeepBoth,
+                selected: controller.importDuplicatePolicy == 'keep',
+                onTap: () => controller.setImportDuplicatePolicy('keep'),
+              ),
+              KvRadioRow(
+                label: l10n.importReplaceDuplicates,
+                selected: controller.importDuplicatePolicy == 'replace',
+                onTap: () => controller.setImportDuplicatePolicy('replace'),
               ),
             ],
           ),
@@ -317,6 +365,50 @@ class _ImportPreview extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  Future<void> _overrideFormat(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final chosen = await kvShowModalBottomSheet<String>(
+      context: context,
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: Text(l10n.importChrome),
+                onTap: () => Navigator.pop(context, 'chrome'),
+              ),
+              ListTile(
+                title: Text(l10n.importSamsung),
+                onTap: () => Navigator.pop(context, 'samsung'),
+              ),
+              ListTile(
+                title: Text(l10n.importBitwarden),
+                onTap: () => Navigator.pop(context, 'bitwarden'),
+              ),
+              ListTile(
+                title: Text(l10n.importOnePassword),
+                onTap: () => Navigator.pop(context, 'onepassword'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (chosen == null) {
+      return;
+    }
+    controller.setImportSourceOverride(chosen);
+    final path = controller.importExportPath;
+    if (path != null && File(path).existsSync()) {
+      await controller.previewImportFile(
+        chosen,
+        await File(path).readAsBytes(),
+        path,
+      );
+    }
   }
 }
 
