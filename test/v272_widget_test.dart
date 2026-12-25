@@ -7,6 +7,8 @@ import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/vault_v271.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'widget_test.dart' show pumpKeyvaultForPreview;
+
 Widget _app({required Widget home, bool reduceMotion = false}) {
   return MaterialApp(
     builder: (context, child) {
@@ -243,5 +245,154 @@ void main() {
     expect(find.byKey(const Key('copy-toast-check')), findsOneWidget);
     expect(find.text('Password copied'), findsOneWidget);
     expect(find.text('4'), findsOneWidget);
+  });
+
+  test('favorite and letter Hero tags stay unique', () {
+    expect(
+      kvItemHeroTag('bank', favoriteSection: true),
+      'kv-item-icon-fav-bank',
+    );
+    expect(kvItemHeroTag('bank', favoriteSection: false), 'kv-item-icon-bank');
+    expect(
+      kvItemHeroTag('bank', favoriteSection: true),
+      isNot(kvItemHeroTag('bank', favoriteSection: false)),
+    );
+  });
+
+  testWidgets('vault list Hero tags stay unique across favorites', (
+    tester,
+  ) async {
+    await pumpKeyvaultForPreview(tester, screenshot: 'list', light: false);
+    final heroes = tester.widgetList<Hero>(find.byType(Hero)).toList();
+    expect(heroes, isNotEmpty);
+    final tags = heroes.map((hero) => hero.tag).toList();
+    expect(tags.toSet().length, tags.length);
+    expect(
+      tags.whereType<String>().any(
+        (tag) => tag.startsWith('kv-item-icon-fav-'),
+      ),
+      isTrue,
+    );
+  });
+
+  testWidgets('wrong-password shake helper moves then honors Reduce Motion', (
+    tester,
+  ) async {
+    var generation = 0;
+    await tester.pumpWidget(
+      _app(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              return Column(
+                children: [
+                  KvShake(
+                    generation: generation,
+                    child: const SizedBox(
+                      key: Key('shake-target'),
+                      width: 80,
+                      height: 24,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => generation++),
+                    child: const Text('Shake'),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Shake'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final moving = tester.widget<Transform>(
+      find.descendant(
+        of: find.byKey(const Key('kv-unlock-shake')),
+        matching: find.byType(Transform),
+      ),
+    );
+    expect(moving.transform.getTranslation().x.abs(), greaterThan(0));
+
+    await tester.pumpWidget(
+      _app(
+        reduceMotion: true,
+        home: const Scaffold(
+          body: KvShake(generation: 2, child: SizedBox(width: 80, height: 24)),
+        ),
+      ),
+    );
+    await tester.pump();
+    final still = tester.widget<Transform>(
+      find.descendant(
+        of: find.byKey(const Key('kv-unlock-shake')),
+        matching: find.byType(Transform),
+      ),
+    );
+    expect(still.transform.getTranslation().x, 0);
+  });
+
+  testWidgets('favorite pop burst plays and skips motion when reduced', (
+    tester,
+  ) async {
+    var favorite = false;
+    await tester.pumpWidget(
+      _app(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              return Column(
+                children: [
+                  KvFavoriteStar(favorite: favorite),
+                  TextButton(
+                    onPressed: () => setState(() => favorite = true),
+                    child: const Text('Fav'),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Fav'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.byKey(const Key('kv-favorite-star')), findsOneWidget);
+
+    await tester.pumpWidget(
+      _app(
+        reduceMotion: true,
+        home: const Scaffold(body: KvFavoriteStar(favorite: true)),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('kv-favorite-star')), findsOneWidget);
+  });
+
+  testWidgets('audit score ring sweeps and jumps when motion is reduced', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        home: const Scaffold(body: KvAuditScoreRing(score: 80, caption: 'OK')),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('kv-audit-ring')), findsOneWidget);
+    expect(find.text('0'), findsOneWidget);
+    await tester.pump(KvMotion.auditRing);
+    expect(find.text('80'), findsOneWidget);
+
+    await tester.pumpWidget(
+      _app(
+        reduceMotion: true,
+        home: const Scaffold(body: KvAuditScoreRing(score: 80, caption: 'OK')),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('80'), findsOneWidget);
   });
 }

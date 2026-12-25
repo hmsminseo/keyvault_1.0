@@ -77,6 +77,14 @@ class KvMotion {
   static const qrLock = Duration(milliseconds: 180);
   static const totpSweep = Duration(milliseconds: 1000);
   static const checkPop = Duration(milliseconds: 220);
+  static const aura = Duration(milliseconds: 2800);
+  static const shake = Duration(milliseconds: 380);
+  static const scramble = Duration(milliseconds: 220);
+  static const strength = Duration(milliseconds: 280);
+  static const auditRing = Duration(milliseconds: 650);
+  static const favoritePop = Duration(milliseconds: 360);
+  static const emptyFloat = Duration(milliseconds: 2600);
+  static const syncSpin = Duration(milliseconds: 900);
 
   static const standard = Cubic(0.2, 0, 0, 1);
   static const emphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1);
@@ -85,9 +93,12 @@ class KvMotion {
   static const easeOutSnappy = Cubic(0.16, 1, 0.3, 1);
   static const sheetCurve = Cubic(0.32, 0.72, 0, 1);
 
-  static const pressScale = 0.97;
+  static const pressScale = 0.96;
   static const dialogScale = 0.92;
-  static const unlockScale = 0.96;
+  static const unlockScale = 0.94;
+  static const unlockLiftPx = 12.0;
+  static const shakePx = 10.0;
+  static const emptyFloatPx = 4.0;
   static const pageScaleBack = 0.96;
   static const checkboxScale = 0.92;
   static const selectEnterScale = 0.94;

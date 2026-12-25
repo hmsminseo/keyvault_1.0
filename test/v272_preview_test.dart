@@ -21,6 +21,10 @@ void main() {
           ..addFont(rootBundle.load('assets/fonts/Pretendard-SemiBold.otf'))
           ..addFont(rootBundle.load('assets/fonts/Pretendard-Bold.otf'));
         await sans.load();
+        final mono = FontLoader('KeyvaultMono')
+          ..addFont(rootBundle.load('assets/fonts/NotoSansMono-Regular.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/NotoSansMono-SemiBold.ttf'));
+        await mono.load();
         final icons = File(
           'build/unit_test_assets/fonts/MaterialIcons-Regular.otf',
         ).readAsBytesSync();
@@ -100,6 +104,46 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 240));
       await _savePng(tester, '$dir/v272-vault-motion.png');
+
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'unlock',
+        light: false,
+        size: logical,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.runAsync(() async {
+        await precacheImage(
+          const AssetImage('assets/brand/c3_key_shield.png'),
+          tester.element(find.byType(MaterialApp)),
+        );
+      });
+      await tester.pump();
+      await _savePng(tester, '$dir/v272-unlock-aura.png');
+
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'audit',
+        light: false,
+        size: logical,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+      await _savePng(tester, '$dir/v272-audit-ring.png');
+
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'generator',
+        light: false,
+        size: logical,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 280));
+      await tester.tap(find.text('Regenerate'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      await _savePng(tester, '$dir/v272-generator-motion.png');
     },
     skip: (Platform.environment['KEYVAULT_V272_SHOTS'] ?? '').isEmpty,
     timeout: const Timeout(Duration(minutes: 4)),

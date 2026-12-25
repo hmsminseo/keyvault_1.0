@@ -221,9 +221,12 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
             ),
           );
         },
-        home: DesktopShortcuts(
-          controller: _controller,
-          child: glass ? GlassBackdrop(child: home) : home,
+        home: KvAppMotion(
+          looping: widget.motion != Duration.zero,
+          child: DesktopShortcuts(
+            controller: _controller,
+            child: glass ? GlassBackdrop(child: home) : home,
+          ),
         ),
       ),
     );

@@ -38,7 +38,13 @@ class RecentlyDeletedPage extends StatelessWidget {
         if (rows.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text(l10n.recentlyDeletedEmpty),
+            child: Column(
+              children: [
+                const KvEmptyFloat(child: Icon(Icons.delete_outline, size: 40)),
+                const SizedBox(height: 12),
+                Text(l10n.recentlyDeletedEmpty),
+              ],
+            ),
           )
         else ...[
           Align(
@@ -172,7 +178,15 @@ class DuplicateFinderPage extends StatelessWidget {
         if (groups.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text(l10n.duplicatesEmpty),
+            child: Column(
+              children: [
+                const KvEmptyFloat(
+                  child: Icon(Icons.copy_all_outlined, size: 40),
+                ),
+                const SizedBox(height: 12),
+                Text(l10n.duplicatesEmpty),
+              ],
+            ),
           )
         else
           for (final group in groups) ...[
@@ -240,7 +254,15 @@ class ConflictReviewPage extends StatelessWidget {
         if (conflicts.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text(l10n.conflictReviewEmpty),
+            child: Column(
+              children: [
+                const KvEmptyFloat(
+                  child: Icon(Icons.sync_problem_outlined, size: 40),
+                ),
+                const SizedBox(height: 12),
+                Text(l10n.conflictReviewEmpty),
+              ],
+            ),
           )
         else
           for (final conflict in conflicts) ...[

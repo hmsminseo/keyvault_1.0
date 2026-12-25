@@ -271,7 +271,7 @@ List<Offset> _notchControlPoints(Rect host, Rect guest) {
   return [for (final point in points) point + guest.center];
 }
 
-/// Scales to 0.97 while pressed, unless the platform asks to reduce motion.
+/// Scales to 0.96 while pressed, unless the platform asks to reduce motion.
 class PressScale extends StatefulWidget {
   const PressScale({super.key, required this.child, this.report = false});
 

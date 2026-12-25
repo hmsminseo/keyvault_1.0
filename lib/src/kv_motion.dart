@@ -353,7 +353,7 @@ class _KvListEntranceState extends State<KvListEntrance>
   }
 }
 
-/// Unlock / cover to vault: fade plus scale from 0.96.
+/// Unlock / cover to vault: fade, scale from 0.94, and a short upward lift.
 Widget kvUnlockTransition({
   required Animation<double> animation,
   required Widget child,
@@ -370,7 +370,40 @@ Widget kvUnlockTransition({
         begin: KvMotion.unlockScale,
         end: 1,
       ).animate(animation),
-      child: child,
+      child: AnimatedBuilder(
+        animation: animation,
+        builder: (context, child) {
+          return Transform.translate(
+            offset: Offset(0, KvMotion.unlockLiftPx * (1 - animation.value)),
+            child: child,
+          );
+        },
+        child: child,
+      ),
     ),
   );
+}
+
+String kvItemHeroTag(String id, {required bool favoriteSection}) {
+  return favoriteSection ? 'kv-item-icon-fav-$id' : 'kv-item-icon-$id';
+}
+
+/// Lets looping motion pause in widget tests that set app motion to zero.
+class KvAppMotion extends InheritedWidget {
+  const KvAppMotion({super.key, required this.looping, required super.child});
+
+  final bool looping;
+
+  static bool loopingOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<KvAppMotion>()?.looping ??
+        true;
+  }
+
+  @override
+  bool updateShouldNotify(KvAppMotion oldWidget) =>
+      looping != oldWidget.looping;
+}
+
+bool kvLoopingMotion(BuildContext context) {
+  return !kvReduceMotion(context) && KvAppMotion.loopingOf(context);
 }

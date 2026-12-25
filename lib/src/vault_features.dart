@@ -291,18 +291,20 @@ class SmartFilterBar extends StatelessWidget {
         for (final chip in chips)
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 8),
-            child: KvChipAnchor(
-              id: chip.$1,
-              child: FilterChip(
-                key: Key('smart-${chip.$1}'),
-                label: Text(chip.$2),
-                selected: controller.smartFilter == chip.$1,
-                selectedColor: Colors.transparent,
-                onSelected: (_) {
-                  controller.setSmartFilter(
-                    controller.smartFilter == chip.$1 ? null : chip.$1,
-                  );
-                },
+            child: KvPressScale(
+              child: KvChipAnchor(
+                id: chip.$1,
+                child: FilterChip(
+                  key: Key('smart-${chip.$1}'),
+                  label: Text(chip.$2),
+                  selected: controller.smartFilter == chip.$1,
+                  selectedColor: Colors.transparent,
+                  onSelected: (_) {
+                    controller.setSmartFilter(
+                      controller.smartFilter == chip.$1 ? null : chip.$1,
+                    );
+                  },
+                ),
               ),
             ),
           ),

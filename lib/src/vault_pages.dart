@@ -327,7 +327,10 @@ class VaultBody extends StatelessWidget {
       return PasskeyDetailPage(controller: controller);
     }
     if (controller.openItemId != null && !preferList) {
-      return ItemDetailPage(controller: controller);
+      return ItemDetailPage(
+        controller: controller,
+        heroTag: slot == VaultSlot.compact ? controller.openItemHeroTag : null,
+      );
     }
     if (controller.showingGenerator && !preferList) {
       return GeneratorPage(controller: controller);
@@ -627,21 +630,23 @@ class ItemListPage extends StatelessWidget {
                   for (final chip in chips)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(end: 8),
-                      child: KvChipAnchor(
-                        id: chip.$1 ?? 'all',
-                        child: FilterChip(
-                          label: Text(chip.$2),
-                          selected: controller.chipCategory == chip.$1,
-                          selectedColor: Colors.transparent,
-                          onSelected: (_) {
-                            controller.chipCategory = chip.$1;
-                            if (chip.$1 == 'passkey') {
-                              controller.enforceSecureScreen();
-                            } else {
-                              controller.restoreSecureScreen();
-                            }
-                            controller.refreshVisible();
-                          },
+                      child: KvPressScale(
+                        child: KvChipAnchor(
+                          id: chip.$1 ?? 'all',
+                          child: FilterChip(
+                            label: Text(chip.$2),
+                            selected: controller.chipCategory == chip.$1,
+                            selectedColor: Colors.transparent,
+                            onSelected: (_) {
+                              controller.chipCategory = chip.$1;
+                              if (chip.$1 == 'passkey') {
+                                controller.enforceSecureScreen();
+                              } else {
+                                controller.restoreSecureScreen();
+                              }
+                              controller.refreshVisible();
+                            },
+                          ),
                         ),
                       ),
                     ),
@@ -734,6 +739,11 @@ class ItemListPage extends StatelessWidget {
                                         controller: controller,
                                         item: group.rows[i],
                                         dense: dense,
+                                        heroTag: kvItemHeroTag(
+                                          group.rows[i].id,
+                                          favoriteSection:
+                                              group.header == l10n.favorites,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -776,6 +786,8 @@ class _EmptyVault extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 88),
       children: [
+        const KvEmptyFloat(child: Icon(Icons.lock_open_rounded, size: 40)),
+        const SizedBox(height: 12),
         Text(
           l10n.emptyVaultTitle,
           style: Theme.of(context).textTheme.headlineSmall,
@@ -817,11 +829,13 @@ class _ItemRow extends StatelessWidget {
     required this.controller,
     required this.item,
     this.dense = false,
+    this.heroTag,
   });
 
   final VaultController controller;
   final ItemSummary item;
   final bool dense;
+  final String? heroTag;
 
   @override
   Widget build(BuildContext context) {
@@ -894,7 +908,7 @@ class _ItemRow extends StatelessWidget {
                 if (controller.selecting) {
                   controller.toggleSelected(item.id);
                 } else {
-                  controller.openItem(item.id);
+                  controller.openItem(item.id, heroTag: heroTag);
                 }
               },
               onLongPress: () => controller.beginSelecting(item.id),
@@ -906,14 +920,22 @@ class _ItemRow extends StatelessWidget {
                 child: Row(
                   children: [
                     _SelectCheck(controller: controller, itemId: item.id),
-                    ItemBadge(
-                      title: item.title,
-                      category: item.category,
-                      url: item.url,
-                      customIcon: item.customIcon,
-                      enabled: controller.settings.websiteIcons,
-                      epoch: controller.iconEpoch,
-                      load: controller.icons.load,
+                    HeroMode(
+                      enabled: controller.openItemId == null,
+                      child: Hero(
+                        tag:
+                            heroTag ??
+                            kvItemHeroTag(item.id, favoriteSection: false),
+                        child: ItemBadge(
+                          title: item.title,
+                          category: item.category,
+                          url: item.url,
+                          customIcon: item.customIcon,
+                          enabled: controller.settings.websiteIcons,
+                          epoch: controller.iconEpoch,
+                          load: controller.icons.load,
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -945,7 +967,10 @@ class _ItemRow extends StatelessWidget {
                       ),
                     ),
                     if (item.favorite)
-                      Icon(Icons.star, color: KvStatus.of(context).warning),
+                      KvFavoriteStar(
+                        favorite: true,
+                        color: KvStatus.of(context).warning,
+                      ),
                   ],
                 ),
               ),
@@ -1258,27 +1283,30 @@ class _AuditPageState extends State<AuditPage> {
         GlassPanel(
           radius: 22,
           padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Text(
-                l10n.auditNeedAttention(need, total == 0 ? 1 : total),
-                style: Theme.of(context).textTheme.titleMedium,
+              KvAuditScoreRing(
+                score: total == 0
+                    ? 100
+                    : (((total - need) / total) * 100).round(),
+                caption: l10n.okCount((total - need).clamp(0, total)),
               ),
-              const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  minHeight: 8,
-                  value: total == 0 ? 0 : (total - need) / total,
-                  color: KvStatus.of(context).success,
-                  backgroundColor: Theme.of(context).colorScheme.error,
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.auditNeedAttention(need, total == 0 ? 1 : total),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${l10n.weakCount(counts.weak)} · ${l10n.reusedCount(counts.reused)} · ${l10n.okCount((total - need).clamp(0, total))}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '${l10n.weakCount(counts.weak)} · ${l10n.reusedCount(counts.reused)} · ${l10n.okCount((total - need).clamp(0, total))}',
-                style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
           ),
@@ -2544,10 +2572,12 @@ class ItemDetailPage extends StatefulWidget {
     super.key,
     required this.controller,
     this.readOnly = false,
+    this.heroTag,
   });
 
   final VaultController controller;
   final bool readOnly;
+  final String? heroTag;
 
   @override
   State<ItemDetailPage> createState() => _ItemDetailPageState();
@@ -2613,15 +2643,32 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
       children: [
         Row(
           children: [
-            ItemBadge(
-              title: fieldValue(item, 'title'),
-              category: item.category,
-              url: fieldValue(item, 'url'),
-              customIcon: item.customIcon,
-              enabled: controller.settings.websiteIcons,
-              epoch: controller.iconEpoch,
-              load: controller.icons.load,
-            ),
+            if (widget.heroTag == null)
+              ItemBadge(
+                title: fieldValue(item, 'title'),
+                category: item.category,
+                url: fieldValue(item, 'url'),
+                customIcon: item.customIcon,
+                enabled: controller.settings.websiteIcons,
+                epoch: controller.iconEpoch,
+                load: controller.icons.load,
+              )
+            else
+              HeroMode(
+                enabled: controller.openItemId != null,
+                child: Hero(
+                  tag: widget.heroTag!,
+                  child: ItemBadge(
+                    title: fieldValue(item, 'title'),
+                    category: item.category,
+                    url: fieldValue(item, 'url'),
+                    customIcon: item.customIcon,
+                    enabled: controller.settings.websiteIcons,
+                    epoch: controller.iconEpoch,
+                    load: controller.icons.load,
+                  ),
+                ),
+              ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -2646,7 +2693,12 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
               IconButton(
                 tooltip: l10n.favorite,
                 onPressed: controller.toggleFavorite,
-                icon: Icon(item.favorite ? Icons.star : Icons.star_border),
+                icon: KvFavoriteStar(
+                  favorite: item.favorite,
+                  color: item.favorite
+                      ? KvStatus.of(context).warning
+                      : Theme.of(context).colorScheme.onSurface,
+                ),
               ),
           ],
         ),
@@ -2945,13 +2997,24 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                   textDirection: secret
                       ? TextDirection.ltr
                       : Directionality.of(context),
-                  child: Text(
-                    shown,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      fontSize: 16,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
+                  child: field.key == 'password'
+                      ? KvSecretText(
+                          text: shown,
+                          revealed: !hidden,
+                          style: Theme.of(context).textTheme.bodyLarge
+                              ?.copyWith(
+                                fontSize: 16,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                        )
+                      : Text(
+                          shown,
+                          style: Theme.of(context).textTheme.bodyLarge
+                              ?.copyWith(
+                                fontSize: 16,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                        ),
                 ),
               ],
             ),
@@ -2970,7 +3033,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                       : null;
                 });
               },
-              icon: Icon(_reveal ? Icons.visibility_off : Icons.visibility),
+              icon: KvRevealIcon(revealed: _reveal),
             ),
           if (!widget.readOnly &&
               (field.key == 'username' || field.key == 'password'))
@@ -3313,8 +3376,8 @@ class _GeneratorPageState extends State<GeneratorPage> {
             children: [
               Directionality(
                 textDirection: TextDirection.ltr,
-                child: SelectableText(
-                  _value,
+                child: KvScrambleText(
+                  value: _value,
                   style: kvMono(context, size: 24, weight: FontWeight.w600),
                 ),
               ),

@@ -52,12 +52,14 @@ class CoverLocked extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              Image.asset(
-                'assets/brand/c3_key_shield.png',
-                width: 96,
-                height: 96,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.high,
+              KvBreathingAura(
+                child: Image.asset(
+                  'assets/brand/c3_key_shield.png',
+                  width: 96,
+                  height: 96,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                ),
               ),
               const SizedBox(height: 12),
               Text(

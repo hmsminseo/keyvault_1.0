@@ -250,6 +250,7 @@ class VaultController {
   String? errorToken;
   bool busy = false;
   String? openItemId;
+  String? openItemHeroTag;
   String? openPasskeyId;
   List<PasskeyInfo> passkeys = [];
   bool adding = false;
@@ -1764,8 +1765,9 @@ class VaultController {
     _notify();
   }
 
-  void openItem(String id) {
+  void openItem(String id, {String? heroTag}) {
     openItemId = id;
+    openItemHeroTag = heroTag ?? 'kv-item-icon-$id';
     openPasskeyId = null;
     adding = false;
     editing = false;
@@ -2039,6 +2041,7 @@ class VaultController {
     }
     if (openItemId != null) {
       openItemId = null;
+      openItemHeroTag = null;
       editing = false;
       _notify();
       return;
