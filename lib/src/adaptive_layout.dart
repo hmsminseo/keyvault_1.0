@@ -15,8 +15,8 @@ const double kDualHingeGutter = 28;
 const double kTriHingeGutter = 24;
 const double kFlexHingeGutter = 28;
 const double kFlexPaneInset = 14;
-const Duration kFoldMotion = Duration(milliseconds: 220);
-const Duration kFlexMotion = Duration(milliseconds: 240);
+const Duration kFoldMotion = Duration(milliseconds: 300);
+const Duration kFlexMotion = Duration(milliseconds: 320);
 const Duration kReducedMotion = Duration(milliseconds: 100);
 
 class AdaptiveSpec {

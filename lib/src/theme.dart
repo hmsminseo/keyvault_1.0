@@ -292,18 +292,14 @@ class StrengthMeter extends StatelessWidget {
                   ),
                   TweenAnimationBuilder<double>(
                     tween: Tween<double>(begin: 0, end: fraction),
-                    duration: reduce
-                        ? Duration.zero
-                        : const Duration(milliseconds: 280),
-                    curve: Curves.easeOutCubic,
+                    duration: reduce ? Duration.zero : KvMotion.strength,
+                    curve: KvMotion.easeOutStrong,
                     builder: (context, value, _) {
                       return Align(
                         alignment: AlignmentDirectional.centerStart,
                         child: AnimatedContainer(
-                          duration: reduce
-                              ? Duration.zero
-                              : const Duration(milliseconds: 280),
-                          curve: Curves.easeOutCubic,
+                          duration: reduce ? Duration.zero : KvMotion.strength,
+                          curve: KvMotion.easeOutStrong,
                           width: double.infinity,
                           child: FractionallySizedBox(
                             widthFactor: value.clamp(0.0, 1.0),
@@ -311,8 +307,8 @@ class StrengthMeter extends StatelessWidget {
                             child: AnimatedContainer(
                               duration: reduce
                                   ? Duration.zero
-                                  : const Duration(milliseconds: 280),
-                              curve: Curves.easeOutCubic,
+                                  : KvMotion.strength,
+                              curve: KvMotion.easeOutStrong,
                               height: 8,
                               decoration: BoxDecoration(
                                 color: fill,

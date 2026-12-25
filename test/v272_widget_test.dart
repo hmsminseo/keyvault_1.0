@@ -23,7 +23,7 @@ Widget _app({required Widget home, bool reduceMotion = false}) {
 }
 
 void main() {
-  testWidgets('kvShowDialog uses 240ms enter and 170ms exit', (tester) async {
+  testWidgets('kvShowDialog uses 340ms enter and 240ms exit', (tester) async {
     await tester.pumpWidget(
       _app(
         home: Builder(
@@ -49,8 +49,8 @@ void main() {
     final route = ModalRoute.of(tester.element(find.text('Motion dialog')))!;
     expect(route.transitionDuration, KvMotion.dialog);
     expect(route.reverseTransitionDuration, KvMotion.dialogExit);
-    expect(KvMotion.dialog, const Duration(milliseconds: 240));
-    expect(KvMotion.dialogExit, const Duration(milliseconds: 170));
+    expect(KvMotion.dialog, const Duration(milliseconds: 340));
+    expect(KvMotion.dialogExit, const Duration(milliseconds: 240));
   });
 
   testWidgets(
@@ -193,7 +193,7 @@ void main() {
     expect(pressed.transform.storage[0], closeTo(KvMotion.pressScale, 0.01));
     await gesture.up();
     await tester.pump();
-    await tester.pump(KvMotion.pressRelease);
+    await tester.pump(const Duration(milliseconds: 500));
     final released = tester.widget<Transform>(
       find.byKey(const Key('kv-press-scale')),
     );

@@ -8,28 +8,32 @@ class KvSprings {
 
   static const spatial = SpringDescription(
     mass: 1,
-    stiffness: 380,
-    damping: 28,
+    stiffness: 240,
+    damping: 25.4,
   );
 
   static const effects = SpringDescription(
     mass: 1,
-    stiffness: 520,
-    damping: 34,
+    stiffness: 340,
+    damping: 30.2,
   );
 
   static const press = SpringDescription(
     mass: 0.7,
-    stiffness: 640,
-    damping: 28,
+    stiffness: 400,
+    damping: 26.8,
   );
 
-  static const sheet = SpringDescription(mass: 1, stiffness: 280, damping: 30);
+  static const sheet = SpringDescription(
+    mass: 1,
+    stiffness: 190,
+    damping: 23.2,
+  );
 
   static const swipe = SpringDescription(
     mass: 0.9,
-    stiffness: 420,
-    damping: 26,
+    stiffness: 270,
+    damping: 25.6,
   );
 }
 
@@ -118,12 +122,21 @@ class _KvSpringRectState extends State<KvSpringRect>
     return AnimatedBuilder(
       animation: Listenable.merge([_left, _top, _width, _height]),
       builder: (context, child) {
+        final stretch = widget.reduceMotion
+            ? 0.0
+            : (_left.velocity.abs() / 820).clamp(0.0, 0.16);
         return Positioned(
           left: _left.value,
           top: _top.value,
           width: _width.value,
           height: _height.value,
-          child: child!,
+          child: Transform(
+            alignment: _left.velocity >= 0
+                ? Alignment.centerLeft
+                : Alignment.centerRight,
+            transform: Matrix4.diagonal3Values(1 + stretch, 1, 1),
+            child: child,
+          ),
         );
       },
       child: widget.child,

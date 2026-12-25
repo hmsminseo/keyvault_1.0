@@ -896,7 +896,7 @@ class KvSecretText extends StatelessWidget {
   Widget build(BuildContext context) {
     final reduce = kvReduceMotion(context);
     return AnimatedSwitcher(
-      duration: reduce ? KvMotion.reducedFade : KvMotion.short,
+      duration: reduce ? KvMotion.reducedFade : KvMotion.reveal,
       switchInCurve: KvMotion.easeOutStrong,
       switchOutCurve: KvMotion.easeOutSnappy,
       transitionBuilder: (child, animation) {
@@ -922,7 +922,7 @@ class KvRevealIcon extends StatelessWidget {
     final reduce = kvReduceMotion(context);
     return AnimatedRotation(
       turns: revealed ? 0.5 : 0,
-      duration: reduce ? Duration.zero : KvMotion.short,
+      duration: reduce ? Duration.zero : KvMotion.reveal,
       curve: KvMotion.easeOutStrong,
       child: Icon(revealed ? Icons.visibility_off : Icons.visibility),
     );

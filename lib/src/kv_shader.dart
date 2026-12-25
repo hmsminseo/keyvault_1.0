@@ -218,7 +218,7 @@ class KvGleam extends StatefulWidget {
 class _KvGleamState extends State<KvGleam> with SingleTickerProviderStateMixin {
   late final AnimationController _play = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 240),
+    duration: KvMotion.gleam,
   );
 
   @override
@@ -269,7 +269,7 @@ class _KvGleamState extends State<KvGleam> with SingleTickerProviderStateMixin {
           autoPlay: false,
         )
         .shimmer(
-          duration: 240.ms,
+          duration: KvMotion.gleam.inMilliseconds.ms,
           color: dark ? const Color(0x66FFFFFF) : const Color(0x55FFFFFF),
           angle: 0.6,
         );
@@ -360,7 +360,7 @@ class _KvUnlockBurstState extends State<KvUnlockBurst>
       child: AnimatedBuilder(
         animation: _burst,
         builder: (context, _) {
-          final t = Curves.easeOutCubic.transform(_burst.value);
+          final t = KvMotion.easeOutStrong.transform(_burst.value);
           if (t >= 1) {
             return const SizedBox.shrink();
           }
@@ -387,18 +387,23 @@ class _UnlockBurstPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height * 0.28);
+    final fade = (1 - t).clamp(0.0, 1.0);
     final ring = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2 * (1 - t)
-      ..color = color.withValues(alpha: 0.42 * (1 - t));
-    canvas.drawCircle(center, 28 + 54 * t, ring);
+      ..strokeWidth = 3.4 * fade
+      ..color = color.withValues(alpha: 0.28 * fade);
+    canvas.drawCircle(center, 26 + 62 * t, ring);
+    final ripple = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6 * fade
+      ..color = color.withValues(alpha: 0.16 * fade);
+    canvas.drawCircle(center, 18 + 78 * t, ripple);
 
     final body = RRect.fromRectAndRadius(
       Rect.fromCenter(center: center.translate(0, 10), width: 28, height: 22),
       const Radius.circular(5),
     );
-    final fade = (1 - t).clamp(0.0, 1.0);
-    final fill = Paint()..color = color.withValues(alpha: 0.88 * fade);
+    final fill = Paint()..color = color.withValues(alpha: 0.72 * fade);
     canvas.drawRRect(body, fill);
 
     final shackle = Paint()

@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/mh2_mark.dart';
 import 'package:keyvault/src/keyvault_app.dart';
+import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:keyvault/src/vault_pages.dart';
 import 'package:keyvault/src/rust/api/vault.dart' hide PasskeyInfo;
@@ -426,10 +427,10 @@ void main() {
     await _pump(tester, core: _FakeCore(), screenshot: 'list');
     await tester.tap(find.byTooltip('Add item'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(KvMotion.pageEnter);
     await tester.tap(find.text('Login'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(KvMotion.pageEnter);
     await tester.scrollUntilVisible(
       find.text('Save'),
       300,
@@ -2354,14 +2355,15 @@ void main() {
       recordSystemPops();
       await tester.tap(find.byTooltip('Add item'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(KvMotion.pageEnter);
       expect(find.text('Login'), findsWidgets);
       await tester.tap(find.text('Login'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(KvMotion.pageEnter);
       expect(find.text('Save'), findsOneWidget);
       await systemBack(tester);
       await tester.pump();
+      await tester.pump(KvMotion.pageEnter);
       expect(find.text('Save'), findsNothing);
       expect(barTitle('All Items'), findsOneWidget);
       expect(systemPops, isEmpty);

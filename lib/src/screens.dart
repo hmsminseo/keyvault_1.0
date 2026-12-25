@@ -6,6 +6,7 @@ import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/breach_prompt.dart';
 import 'package:keyvault/src/device_status.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/mh2_mark.dart';
 import 'package:keyvault/src/security_pages.dart';
@@ -379,7 +380,7 @@ class _RiseIn extends StatefulWidget {
 class _RiseInState extends State<_RiseIn> with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 300),
+    duration: KvMotion.medium,
   );
 
   @override

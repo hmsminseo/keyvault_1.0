@@ -282,7 +282,7 @@ class _TotpCountdownRingState extends State<TotpCountdownRing>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 420),
+    duration: KvMotion.long,
   );
 
   @override

@@ -966,13 +966,9 @@ class _PhoneBarState extends State<_PhoneBar> {
         key: _trackKey,
         children: [
           if (_pill != null)
-            AnimatedPositioned(
-              duration: reduce ? Duration.zero : KvMotion.chipGlide,
-              curve: Curves.easeOutCubic,
-              left: _pill!.left,
-              top: _pill!.top,
-              width: _pill!.width,
-              height: _pill!.height,
+            KvSpringRect(
+              rect: _pill!,
+              reduceMotion: reduce,
               child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -1165,8 +1161,8 @@ class _MenuTabState extends State<_MenuTab>
     if (value) {
       _scale.animateTo(
         0.94,
-        duration: const Duration(milliseconds: 110),
-        curve: Curves.easeOutCubic,
+        duration: KvMotion.short,
+        curve: KvMotion.easeOutStrong,
       );
     } else {
       kvSpringTo(_scale, 1, spring: KvSprings.press);
@@ -1224,10 +1220,8 @@ class _MenuTabState extends State<_MenuTab>
             },
             child: AnimatedContainer(
               key: Key('vault-tab-pill-${widget.section.name}'),
-              duration: reduceMotion
-                  ? Duration.zero
-                  : const Duration(milliseconds: 110),
-              curve: Curves.easeOutCubic,
+              duration: reduceMotion ? Duration.zero : KvMotion.short,
+              curve: KvMotion.easeOutStrong,
               decoration: BoxDecoration(
                 color: fill,
                 borderRadius: BorderRadius.circular(999),
