@@ -49,6 +49,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PasswordRequest dco_decode_box_autoadd_password_request(dynamic raw);
 
   @protected
+  ConflictFieldView dco_decode_conflict_field_view(dynamic raw);
+
+  @protected
+  ConflictView dco_decode_conflict_view(dynamic raw);
+
+  @protected
   ContactSummary dco_decode_contact_summary(dynamic raw);
 
   @protected
@@ -56,6 +62,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CustomFieldValue dco_decode_custom_field_value(dynamic raw);
+
+  @protected
+  DuplicateGroupView dco_decode_duplicate_group_view(dynamic raw);
 
   @protected
   ExpiryStatus dco_decode_expiry_status(dynamic raw);
@@ -106,10 +115,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<bool> dco_decode_list_bool(dynamic raw);
 
   @protected
+  List<ConflictFieldView> dco_decode_list_conflict_field_view(dynamic raw);
+
+  @protected
+  List<ConflictView> dco_decode_list_conflict_view(dynamic raw);
+
+  @protected
   List<ContactSummary> dco_decode_list_contact_summary(dynamic raw);
 
   @protected
   List<CustomFieldValue> dco_decode_list_custom_field_value(dynamic raw);
+
+  @protected
+  List<DuplicateGroupView> dco_decode_list_duplicate_group_view(dynamic raw);
 
   @protected
   List<FieldValue> dco_decode_list_field_value(dynamic raw);
@@ -135,6 +153,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<TrashItem> dco_decode_list_trash_item(dynamic raw);
+
+  @protected
   List<VaultInfo> dco_decode_list_vault_info(dynamic raw);
 
   @protected
@@ -145,6 +166,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  OtpAuthView dco_decode_otp_auth_view(dynamic raw);
 
   @protected
   PasskeyInfo dco_decode_passkey_info(dynamic raw);
@@ -181,6 +205,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TotpView dco_decode_totp_view(dynamic raw);
+
+  @protected
+  TrashItem dco_decode_trash_item(dynamic raw);
 
   @protected
   int dco_decode_u_16(dynamic raw);
@@ -233,6 +260,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ConflictFieldView sse_decode_conflict_field_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ConflictView sse_decode_conflict_view(SseDeserializer deserializer);
+
+  @protected
   ContactSummary sse_decode_contact_summary(SseDeserializer deserializer);
 
   @protected
@@ -240,6 +275,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CustomFieldValue sse_decode_custom_field_value(SseDeserializer deserializer);
+
+  @protected
+  DuplicateGroupView sse_decode_duplicate_group_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ExpiryStatus sse_decode_expiry_status(SseDeserializer deserializer);
@@ -296,12 +336,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<bool> sse_decode_list_bool(SseDeserializer deserializer);
 
   @protected
+  List<ConflictFieldView> sse_decode_list_conflict_field_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ConflictView> sse_decode_list_conflict_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<ContactSummary> sse_decode_list_contact_summary(
     SseDeserializer deserializer,
   );
 
   @protected
   List<CustomFieldValue> sse_decode_list_custom_field_value(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<DuplicateGroupView> sse_decode_list_duplicate_group_view(
     SseDeserializer deserializer,
   );
 
@@ -331,6 +386,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<TrashItem> sse_decode_list_trash_item(SseDeserializer deserializer);
+
+  @protected
   List<VaultInfo> sse_decode_list_vault_info(SseDeserializer deserializer);
 
   @protected
@@ -341,6 +399,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  OtpAuthView sse_decode_otp_auth_view(SseDeserializer deserializer);
 
   @protected
   PasskeyInfo sse_decode_passkey_info(SseDeserializer deserializer);
@@ -379,6 +440,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TotpView sse_decode_totp_view(SseDeserializer deserializer);
+
+  @protected
+  TrashItem sse_decode_trash_item(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_16(SseDeserializer deserializer);
@@ -446,6 +510,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_conflict_field_view(
+    ConflictFieldView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_conflict_view(ConflictView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_contact_summary(
     ContactSummary self,
     SseSerializer serializer,
@@ -457,6 +530,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_custom_field_value(
     CustomFieldValue self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_duplicate_group_view(
+    DuplicateGroupView self,
     SseSerializer serializer,
   );
 
@@ -527,6 +606,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_bool(List<bool> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_conflict_field_view(
+    List<ConflictFieldView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_conflict_view(
+    List<ConflictView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_contact_summary(
     List<ContactSummary> self,
     SseSerializer serializer,
@@ -535,6 +626,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_custom_field_value(
     List<CustomFieldValue> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_duplicate_group_view(
+    List<DuplicateGroupView> self,
     SseSerializer serializer,
   );
 
@@ -578,6 +675,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_trash_item(
+    List<TrashItem> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_vault_info(
     List<VaultInfo> self,
     SseSerializer serializer,
@@ -597,6 +700,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Uint8List? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_otp_auth_view(OtpAuthView self, SseSerializer serializer);
 
   @protected
   void sse_encode_passkey_info(PasskeyInfo self, SseSerializer serializer);
@@ -645,6 +751,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_totp_view(TotpView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_trash_item(TrashItem self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_16(int self, SseSerializer serializer);

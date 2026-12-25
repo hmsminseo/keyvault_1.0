@@ -21,6 +21,7 @@ import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/tile_grid.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:keyvault/src/vault_features.dart';
+import 'package:keyvault/src/vault_v271.dart';
 import 'package:keyvault/src/website_icon.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -73,6 +74,15 @@ String vaultTitle(AppLocalizations l10n, VaultController controller) {
   if (controller.showingGenerator) {
     return l10n.passwordGenerator;
   }
+  if (controller.showingTrash) {
+    return l10n.recentlyDeleted;
+  }
+  if (controller.showingDuplicates) {
+    return l10n.duplicatesTitle;
+  }
+  if (controller.showingConflicts) {
+    return l10n.conflictReviewTitle;
+  }
   if (controller.auditKind != null) {
     return auditLabel(l10n, controller.auditKind!);
   }
@@ -109,6 +119,7 @@ String categoryLabel(AppLocalizations l10n, String category) {
     'passkey' => l10n.categoryPasskey,
     'ssh' => l10n.categorySsh,
     'api' => l10n.categoryApi,
+    'wifi' => l10n.categoryWifi,
     _ => l10n.categoryMore,
   };
 }
@@ -141,6 +152,9 @@ String fieldLabel(AppLocalizations l10n, String key) {
     'token' => l10n.apiToken,
     'scopes' => l10n.apiScopes,
     'environment' => l10n.apiEnvironment,
+    'ssid' => l10n.wifiSsid,
+    'security' => l10n.wifiSecurity,
+    'hidden' => l10n.wifiHidden,
     _ => key,
   };
 }
@@ -199,6 +213,7 @@ IconData categoryIcon(String category) {
     'passkey' => Icons.key_outlined,
     'ssh' => Icons.terminal,
     'api' => Icons.vpn_key_outlined,
+    'wifi' => Icons.wifi,
     _ => Icons.more_horiz,
   };
 }
@@ -251,6 +266,9 @@ class VaultBody extends StatelessWidget {
             controller.openPasskeyId != null ||
             controller.showingGenerator ||
             controller.auditKind != null ||
+            controller.showingTrash ||
+            controller.showingDuplicates ||
+            controller.showingConflicts ||
             controller.settingsPage != null);
     return _stack(preferList: preferList);
   }
@@ -264,6 +282,15 @@ class VaultBody extends StatelessWidget {
     }
     if (controller.showingGenerator) {
       return GeneratorPage(controller: controller);
+    }
+    if (controller.showingTrash) {
+      return RecentlyDeletedPage(controller: controller);
+    }
+    if (controller.showingDuplicates) {
+      return DuplicateFinderPage(controller: controller);
+    }
+    if (controller.showingConflicts) {
+      return ConflictReviewPage(controller: controller);
     }
     if (controller.auditKind != null) {
       if (onlineAudits.contains(controller.auditKind)) {
@@ -304,6 +331,15 @@ class VaultBody extends StatelessWidget {
     }
     if (controller.showingGenerator && !preferList) {
       return GeneratorPage(controller: controller);
+    }
+    if (controller.showingTrash && !preferList) {
+      return RecentlyDeletedPage(controller: controller);
+    }
+    if (controller.showingDuplicates && !preferList) {
+      return DuplicateFinderPage(controller: controller);
+    }
+    if (controller.showingConflicts && !preferList) {
+      return ConflictReviewPage(controller: controller);
     }
     if (controller.auditKind != null && !preferList) {
       if (onlineAudits.contains(controller.auditKind)) {
@@ -966,7 +1002,7 @@ class BrowsePage extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final needle = controller.query.trim().toLowerCase();
     final categories =
-        ['login', 'card', 'identity', 'note', 'password', 'passkey', 'more']
+        ['login', 'card', 'identity', 'note', 'password', 'wifi', 'passkey', 'more']
             .where(
               (id) => categoryLabel(l10n, id).toLowerCase().contains(needle),
             )
@@ -1017,6 +1053,15 @@ class BrowsePage extends StatelessWidget {
                         ? favoriteCount
                         : null,
                     onTap: controller.openFavorites,
+                  ),
+                  IconTile(
+                    icon: Icons.delete_outline,
+                    color: KvColors.badgeOther,
+                    label: l10n.recentlyDeleted,
+                    count: controller.settings.showItemCounts
+                        ? controller.trashItems.length
+                        : null,
+                    onTap: controller.openTrash,
                   ),
                 ],
               ),
@@ -1257,6 +1302,13 @@ class _AuditPageState extends State<AuditPage> {
                 onTap: () => controller.openAudit('excluded'),
               ),
             IconTile(
+              icon: Icons.copy_all,
+              color: KvColors.badgeNote,
+              label: l10n.auditDuplicates,
+              count: controller.duplicateGroups.length,
+              onTap: controller.openDuplicates,
+            ),
+            IconTile(
               icon: Icons.password,
               color: KvColors.badgePassword,
               label: l10n.passwordGenerator,
@@ -1408,7 +1460,16 @@ class CategoryPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    const ids = ['login', 'card', 'identity', 'note', 'password', 'ssh', 'api'];
+    const ids = [
+      'login',
+      'card',
+      'identity',
+      'note',
+      'password',
+      'ssh',
+      'api',
+      'wifi',
+    ];
     return ListView(
       children: [
         for (final id in ids)
@@ -1485,6 +1546,7 @@ class _ItemFormState extends State<ItemForm> {
       'password' => const ['title', 'password'],
       'ssh' => const ['title', 'public_key', 'fingerprint'],
       'api' => const ['title', 'provider', 'token'],
+      'wifi' => const ['title', 'ssid', 'password', 'security'],
       _ => const ['title'],
     };
   }
@@ -1576,6 +1638,35 @@ class _ItemFormState extends State<ItemForm> {
     _fields['password']?.text = value;
     widget.controller.generatedDraft = value;
     setState(() => _error = null);
+  }
+
+  String _wifiSecurityValue() {
+    final raw = _fields['security']?.text.trim() ?? '';
+    const allowed = ['WPA2/WPA3', 'WPA', 'WEP', 'Open'];
+    if (allowed.contains(raw)) {
+      return raw;
+    }
+    return 'WPA2/WPA3';
+  }
+
+  Future<void> _scanTotp(BuildContext context) async {
+    final parsed = await scanTotpQr(context, widget.controller);
+    if (parsed == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _fields['totp']?.text = parsed.secret;
+      if ((_fields['title']?.text.trim().isEmpty ?? true) &&
+          parsed.issuer.isNotEmpty) {
+        _fields['title']?.text = parsed.issuer;
+      }
+      if ((_fields['username']?.text.trim().isEmpty ?? true) &&
+          parsed.account.isNotEmpty) {
+        _fields['username']?.text = parsed.account;
+      }
+      _error = null;
+    });
+    _noteDirty();
   }
 
   Future<void> _chooseIcon() async {
@@ -1694,7 +1785,9 @@ class _ItemFormState extends State<ItemForm> {
         const SizedBox(height: 12),
         for (final entry in _fields.entries)
           if (!autofillHiddenFields.contains(entry.key) &&
-              (showAll || primary.contains(entry.key))) ...[
+              (showAll || primary.contains(entry.key)) &&
+              entry.key != 'hidden' &&
+              entry.key != 'security') ...[
             TextField(
               controller: entry.value,
               obscureText: _secret(entry.key) && !_visible(entry.key),
@@ -1710,7 +1803,36 @@ class _ItemFormState extends State<ItemForm> {
                 labelText: widget.quick && entry.key == 'url'
                     ? l10n.websiteOrApp
                     : fieldLabel(l10n, entry.key),
-                suffixIcon: entry.key == 'password' || _secret(entry.key)
+                suffixIcon: entry.key == 'totp'
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            key: const Key('scan-totp'),
+                            tooltip: l10n.scanQrCode,
+                            onPressed: () => _scanTotp(context),
+                            icon: const Icon(Icons.qr_code_scanner),
+                          ),
+                          IconButton(
+                            tooltip: _visible(entry.key)
+                                ? l10n.hideField
+                                : l10n.showField,
+                            onPressed: () => setState(() {
+                              if (_shown.contains(entry.key)) {
+                                _shown.remove(entry.key);
+                              } else {
+                                _shown.add(entry.key);
+                              }
+                            }),
+                            icon: Icon(
+                              _visible(entry.key)
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                            ),
+                          ),
+                        ],
+                      )
+                    : entry.key == 'password' || _secret(entry.key)
                     ? Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -1794,6 +1916,37 @@ class _ItemFormState extends State<ItemForm> {
             ],
             const SizedBox(height: 12),
           ],
+        if (widget.category == 'wifi' && (showAll || primary.contains('security'))) ...[
+          DropdownButtonFormField<String>(
+            initialValue: _wifiSecurityValue(),
+            decoration: InputDecoration(labelText: l10n.wifiSecurity),
+            items: [
+              DropdownMenuItem(value: 'WPA2/WPA3', child: Text(l10n.wifiSecurityWpa2)),
+              DropdownMenuItem(value: 'WPA', child: Text(l10n.wifiSecurityWpa)),
+              DropdownMenuItem(value: 'WEP', child: Text(l10n.wifiSecurityWep)),
+              DropdownMenuItem(value: 'Open', child: Text(l10n.wifiSecurityOpen)),
+            ],
+            onChanged: (value) {
+              if (value == null) {
+                return;
+              }
+              setState(() => _fields['security']?.text = value);
+              _noteDirty();
+            },
+          ),
+          const SizedBox(height: 12),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(l10n.wifiHidden),
+            subtitle: Text(l10n.wifiHiddenHelp),
+            value: (_fields['hidden']?.text ?? '') == 'true',
+            onChanged: (value) {
+              setState(() => _fields['hidden']?.text = value ? 'true' : 'false');
+              _noteDirty();
+            },
+          ),
+          const SizedBox(height: 12),
+        ],
         if (widget.quick)
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -1932,7 +2085,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
   String? _category;
   var _dirty = false;
 
-  static const _types = ['login', 'card', 'note', 'identity', 'password'];
+  static const _types = ['login', 'card', 'note', 'identity', 'password', 'wifi'];
 
   @override
   void initState() {
@@ -2580,6 +2733,15 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                   trailing: Icon(kvForward(context)),
                   onTap: controller.openSharing,
                 ),
+              if (!widget.readOnly && item.category == 'wifi') ...[
+                _DetailHairline(),
+                _DetailMetaRow(
+                  label: l10n.shareViaQr,
+                  value: l10n.wifiQrCaption(fieldValue(item, 'ssid')),
+                  trailing: Icon(Icons.qr_code_2),
+                  onTap: () => showWifiQrDialog(context, controller),
+                ),
+              ],
             ],
           ),
         ),
@@ -2609,18 +2771,20 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
           Wrap(
             spacing: 8,
             children: [
-              TextButton(
-                key: const Key('move-to-vault'),
-                onPressed: () =>
-                    showMoveCopySheet(context, controller, copy: false),
-                child: Text(l10n.moveToVault),
-              ),
-              TextButton(
-                key: const Key('copy-to-vault'),
-                onPressed: () =>
-                    showMoveCopySheet(context, controller, copy: true),
-                child: Text(l10n.copyToVault),
-              ),
+              if (controller.vaults.length >= 2)
+                TextButton(
+                  key: const Key('move-to-vault'),
+                  onPressed: () =>
+                      showMoveCopySheet(context, controller, copy: false),
+                  child: Text(l10n.moveToVault),
+                ),
+              if (controller.vaults.length >= 2)
+                TextButton(
+                  key: const Key('copy-to-vault'),
+                  onPressed: () =>
+                      showMoveCopySheet(context, controller, copy: true),
+                  child: Text(l10n.copyToVault),
+                ),
               if (item.category == 'ssh') ...[
                 TextButton(
                   onPressed: () =>
@@ -2681,6 +2845,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
       'cvv' when hidden => '•••',
       'number' when hidden => _maskCard(field.value),
       'private_key' || 'token' when hidden => '••••••••',
+      'hidden' => field.value == 'true' ? l10n.wifiHiddenYes : l10n.wifiHiddenNo,
       _ => field.value,
     };
     final secret =

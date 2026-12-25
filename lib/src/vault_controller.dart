@@ -78,6 +78,7 @@ const knownCategories = [
   'password',
   'ssh',
   'api',
+  'wifi',
 ];
 const smartFilters = ['weak', 'reused', 'expiring', 'totp', 'attachments'];
 const countedAudits = ['weak', 'identical', 'old', 'totp', 'excluded'];
@@ -239,6 +240,12 @@ class VaultController {
   bool favoritesOnlyFilter = false;
   String? auditKind;
   bool showingGenerator = false;
+  bool showingTrash = false;
+  bool showingDuplicates = false;
+  bool showingConflicts = false;
+  List<TrashItem> trashItems = [];
+  List<DuplicateGroupView> duplicateGroups = [];
+  List<ConflictView> syncConflicts = [];
   String? errorToken;
   bool busy = false;
   String? openItemId;
@@ -1581,6 +1588,12 @@ class VaultController {
     tagFilter = null;
     auditKind = null;
     showingGenerator = false;
+    showingTrash = false;
+    showingDuplicates = false;
+    showingConflicts = false;
+    trashItems = [];
+    duplicateGroups = [];
+    syncConflicts = [];
     settingsPage = null;
     settingsReturn = null;
     recoveryScreen = false;
@@ -1737,6 +1750,9 @@ class VaultController {
     favoritesOnlyFilter = false;
     auditKind = null;
     showingGenerator = false;
+    showingTrash = false;
+    showingDuplicates = false;
+    showingConflicts = false;
     settingsPage = null;
     settingsReturn = null;
     query = '';
@@ -1944,7 +1960,10 @@ class VaultController {
       tagFilter != null ||
       favoritesOnlyFilter ||
       auditKind != null ||
-      showingGenerator;
+      showingGenerator ||
+      showingTrash ||
+      showingDuplicates ||
+      showingConflicts;
 
   /// True when Back should stay in the app. False on the welcome screen, the
   /// lock screen, and All Items, where Android should move the task back.
@@ -2027,6 +2046,14 @@ class VaultController {
     if (auditKind != null) {
       auditKind = null;
       auditRows = [];
+      _notify();
+      return;
+    }
+    if (showingTrash || showingDuplicates || showingConflicts) {
+      showingTrash = false;
+      showingDuplicates = false;
+      showingConflicts = false;
+      restoreSecureScreen();
       _notify();
       return;
     }
@@ -2780,6 +2807,141 @@ class VaultController {
     _notify();
   }
 
+  Future<void> openTrash() async {
+    showingTrash = true;
+    showingDuplicates = false;
+    showingConflicts = false;
+    auditKind = null;
+    categoryFilter = null;
+    tagFilter = null;
+    openItemId = null;
+    adding = false;
+    enforceSecureScreen();
+    await _reload();
+    _notify();
+  }
+
+  Future<void> openDuplicates() async {
+    showingDuplicates = true;
+    showingTrash = false;
+    showingConflicts = false;
+    auditKind = null;
+    section = VaultSection.audit;
+    await _reload();
+    _notify();
+  }
+
+  Future<void> openConflicts() async {
+    showingConflicts = true;
+    showingTrash = false;
+    showingDuplicates = false;
+    settingsPage = SettingsPage.sync;
+    section = VaultSection.settings;
+    enforceSecureScreen();
+    await _reload();
+    _notify();
+  }
+
+  Future<void> restoreTrashItem(String id) async {
+    final session = sessionId;
+    if (session == null) {
+      return;
+    }
+    try {
+      core.restoreItem(session, id);
+      await _reload();
+      await _syncAfterWrite();
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
+  Future<void> purgeTrashItem(String id) async {
+    final session = sessionId;
+    if (session == null) {
+      return;
+    }
+    try {
+      core.purgeItem(session, id);
+      await _reload();
+      await _syncAfterWrite();
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
+  Future<void> emptyTrash() async {
+    final session = sessionId;
+    if (session == null) {
+      return;
+    }
+    try {
+      core.emptyTrash(session);
+      await _reload();
+      await _syncAfterWrite();
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
+  Future<void> mergeDuplicateGroup(DuplicateGroupView group) async {
+    final session = sessionId;
+    if (session == null) {
+      return;
+    }
+    try {
+      core.mergeDuplicates(session, [for (final item in group.items) item.id]);
+      await _reload();
+      await _syncAfterWrite();
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
+  Future<void> trashDuplicate(String id) async {
+    final session = sessionId;
+    if (session == null) {
+      return;
+    }
+    try {
+      core.deleteItem(session, id);
+      await _reload();
+      await _syncAfterWrite();
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
+  Future<void> resolveConflict(String id, String choice) async {
+    final session = sessionId;
+    if (session == null) {
+      return;
+    }
+    try {
+      core.resolveSyncConflict(session, id, choice);
+      await _reload();
+      await _syncAfterWrite();
+    } catch (error) {
+      errorToken = errorTokenOf(error);
+    }
+    _notify();
+  }
+
+  OtpAuthView parseOtpauth(String uri) => core.parseOtpauthUri(uri);
+
+  QrView wifiQr(String id) {
+    final session = sessionId;
+    if (session == null) {
+      throw StateError('locked');
+    }
+    return core.wifiItemQr(session, id);
+  }
+
   Future<void> deleteOpenItem() async {
     final id = sessionId;
     final itemId = openItemId;
@@ -3291,7 +3453,10 @@ class VaultController {
     phase = VaultPhase.ready;
     section = switch (screen) {
       'browse' => VaultSection.browse,
-      'audit' || 'audit-expiring' => VaultSection.audit,
+      'audit' ||
+      'audit-expiring' ||
+      'v271-duplicates' ||
+      'v271-desktop' => VaultSection.audit,
       'settings' ||
       'v27-settings-vaults' ||
       'v27-vaults-sheet' ||
@@ -3309,6 +3474,7 @@ class VaultController {
       'sync-syncing' ||
       'sync-error' ||
       'sync-conflict' ||
+      'v271-conflicts' ||
       'sync-restore' ||
       'sync-setup-solid' ||
       'sync-folder-setup' ||
@@ -3553,6 +3719,30 @@ class VaultController {
         }
       }
     }
+    if (screen == 'v271-trash') {
+      section = VaultSection.browse;
+      showingTrash = true;
+    }
+    if (screen == 'v271-duplicates') {
+      section = VaultSection.audit;
+      showingDuplicates = true;
+    }
+    if (screen == 'v271-conflicts') {
+      section = VaultSection.settings;
+      settingsPage = SettingsPage.sync;
+      showingConflicts = true;
+      cloudConflictCount = 1;
+      cloudStatus = 'conflict';
+    }
+    if (screen == 'v271-wifi' || screen == 'v271-wifi-qr') {
+      final wifi = items.where((row) => row.category == 'wifi');
+      if (wifi.isNotEmpty) {
+        openItemId = wifi.first.id;
+      }
+    }
+    if (screen == 'v271-desktop') {
+      section = VaultSection.audit;
+    }
     _notify();
   }
 
@@ -3594,6 +3784,7 @@ class VaultController {
             expiresAt: item.expiresAt,
             travelSafe: item.travelSafe,
             customIcon: core.normalizeCustomIcon(kTestIconPng),
+            customFields: item.customFields,
             fields: item.fields,
           ),
         );
@@ -3766,6 +3957,48 @@ class VaultController {
         },
       ),
     );
+    if (screenshotScreen == null || !screenshotScreen!.startsWith('v271')) {
+      return;
+    }
+    saved(
+      _item(
+        category: 'wifi',
+        favorite: false,
+        tags: const ['home'],
+        fields: {
+          'title': korean ? '집 Wi-Fi' : 'Home Wi-Fi',
+          'ssid': 'Keyvault-Home',
+          'password': 'correct-horse-battery',
+          'security': 'WPA2/WPA3',
+          'hidden': 'false',
+          'notes': '',
+        },
+      ),
+    );
+    saved(
+      _login(
+        title: korean ? '메일 사본' : 'Mail copy',
+        username: 'ada@example.com',
+        password: 'another-secret',
+        url: 'https://mail.example',
+      ),
+    );
+    saved(
+      _login(
+        title: korean ? '메일' : 'Mail',
+        username: 'ada@example.com',
+        password: 'mail-secret',
+        url: 'https://www.mail.example/login',
+      ),
+    );
+    if (screenshotScreen == 'v271-trash') {
+      for (final row in core.listItems(id)) {
+        if (row.title == (korean ? '체육관' : 'Gym') ||
+            row.title == (korean ? '게시판' : 'Forum')) {
+          core.deleteItem(id, row.id);
+        }
+      }
+    }
   }
 
   void _seedScreenshotHistory() {
@@ -3801,6 +4034,7 @@ class VaultController {
             expiresAt: item.expiresAt,
             travelSafe: item.travelSafe,
             customIcon: item.customIcon,
+            customFields: item.customFields,
             fields: [
               for (final value in item.fields)
                 FieldValue(
@@ -4000,6 +4234,21 @@ class VaultController {
       expiring: expiringRows.length,
     );
     attachmentUsage = core.attachmentUsage(id);
+    try {
+      trashItems = core.listTrash(id, _nowMs);
+    } catch (_) {
+      trashItems = [];
+    }
+    try {
+      duplicateGroups = core.findDuplicates(id);
+    } catch (_) {
+      duplicateGroups = [];
+    }
+    try {
+      syncConflicts = core.listSyncConflicts(id);
+    } catch (_) {
+      syncConflicts = [];
+    }
     final weak = core.auditItems(id, 'weak', _nowMs, settings.auditMaxAgeDays);
     final reused = core.auditItems(
       id,
@@ -4388,6 +4637,7 @@ ItemInput _item({
     expiresAt: expiresAt,
     travelSafe: travelSafe,
     customIcon: customIcon,
+    customFields: const [],
     fields: [
       for (final entry in fields.entries)
         FieldValue(key: entry.key, value: entry.value, sensitive: false),

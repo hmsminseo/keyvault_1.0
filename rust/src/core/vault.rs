@@ -30,9 +30,12 @@ use super::share::SharingRecord;
 pub(crate) const BODY_VERSION: u16 = 2;
 pub(crate) const BODY_VERSION_V1: u16 = 1;
 
-pub(crate) const CATEGORIES: [&str; 7] = [
-    "login", "card", "note", "identity", "password", "ssh", "api",
+pub(crate) const CATEGORIES: [&str; 8] = [
+    "login", "card", "note", "identity", "password", "ssh", "api", "wifi",
 ];
+
+/// Soft-deleted items stay recoverable for this many days.
+pub(crate) const TRASH_RETENTION_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -76,6 +79,10 @@ pub(crate) struct Item {
     pub(crate) revision: u64,
     pub(crate) modified_ms: i64,
     pub(crate) deleted: bool,
+    /// UTC milliseconds when the item entered Recently deleted. `None` on
+    /// live items and on tombstones that have already been purged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) deleted_at: Option<i64>,
     pub(crate) favorite: bool,
     pub(crate) tags: Vec<String>,
     pub(crate) audit_excluded: bool,
@@ -342,6 +349,7 @@ pub(crate) fn blank_fields(category: &str) -> Result<Vec<Field>, Error> {
             "environment",
             "notes",
         ],
+        "wifi" => &["title", "ssid", "password", "security", "hidden", "notes"],
         _ => return Err(Error::InvalidInput),
     };
     Ok(keys
@@ -381,6 +389,7 @@ pub(crate) fn migrate_v1(old: VaultBodyV1) -> Result<VaultBody, Error> {
                 revision: item.revision,
                 modified_ms: item.modified_ms,
                 deleted: item.deleted,
+                deleted_at: None,
                 favorite: false,
                 tags: Vec::new(),
                 audit_excluded: false,
@@ -427,6 +436,9 @@ impl VaultBody {
             return Err(Error::InvalidInput);
         }
         normalize_fields(&draft.category, &mut draft.fields);
+        if draft.category == "wifi" {
+            normalize_wifi_fields(&mut draft.fields)?;
+        }
         let custom_fields = normalize_custom_fields(draft.custom_fields)?;
         let expires_at = normalize_expiry(&draft.category, draft.expires_at.as_deref())?;
         let tags = normalize_tags(draft.tags);
@@ -439,6 +451,7 @@ impl VaultBody {
             existing.revision = existing.revision.saturating_add(1);
             existing.modified_ms = now_ms;
             existing.deleted = false;
+            existing.deleted_at = None;
             existing.favorite = draft.favorite;
             existing.tags = tags;
             existing.audit_excluded = draft.audit_excluded;
@@ -456,6 +469,7 @@ impl VaultBody {
             revision: 1,
             modified_ms: now_ms,
             deleted: false,
+            deleted_at: None,
             favorite: draft.favorite,
             tags,
             audit_excluded: draft.audit_excluded,
@@ -521,18 +535,158 @@ impl VaultBody {
         item.revision = item.revision.saturating_add(1);
         item.modified_ms = now_ms;
         item.deleted = true;
-        clear_fields(&mut item.fields);
-        for attachment in &mut item.attachments {
-            attachment.wipe();
+        item.deleted_at = Some(now_ms);
+        Ok(())
+    }
+
+    pub(crate) fn restore(&mut self, id: &str, now_ms: i64) -> Result<(), Error> {
+        let item = self
+            .items
+            .iter_mut()
+            .find(|item| item.id == id && item.in_trash())
+            .ok_or(Error::NotFound)?;
+        item.revision = item.revision.saturating_add(1);
+        item.modified_ms = now_ms;
+        item.deleted = false;
+        item.deleted_at = None;
+        item.conflict_copy = false;
+        Ok(())
+    }
+
+    pub(crate) fn purge(&mut self, id: &str, now_ms: i64) -> Result<(), Error> {
+        let item = self
+            .items
+            .iter_mut()
+            .find(|item| item.id == id && item.deleted)
+            .ok_or(Error::NotFound)?;
+        tombstone_item(item, now_ms);
+        Ok(())
+    }
+
+    pub(crate) fn empty_trash(&mut self, now_ms: i64) -> Result<u32, Error> {
+        let mut count = 0;
+        for item in &mut self.items {
+            if item.in_trash() {
+                tombstone_item(item, now_ms);
+                count += 1;
+            }
         }
-        item.attachments.clear();
-        item.expires_at = None;
-        item.travel_safe = false;
-        item.custom_icon = None;
-        for field in &mut item.custom_fields {
-            field.value.zeroize();
+        Ok(count)
+    }
+
+    /// Permanently tombstone trash older than 30 days. Returns how many items
+    /// were purged so the caller can persist.
+    pub(crate) fn purge_expired_trash(&mut self, now_ms: i64) -> u32 {
+        let mut count = 0;
+        for item in &mut self.items {
+            if let Some(deleted_at) = item.deleted_at {
+                if item.deleted && now_ms.saturating_sub(deleted_at) >= TRASH_RETENTION_MS {
+                    tombstone_item(item, now_ms);
+                    count += 1;
+                }
+            }
         }
-        item.custom_fields.clear();
+        count
+    }
+
+    pub(crate) fn list_trash(&self, now_ms: i64) -> Vec<TrashRow> {
+        let mut rows: Vec<TrashRow> = self
+            .items
+            .iter()
+            .filter(|item| item.in_trash())
+            .map(|item| {
+                let deleted_at = item.deleted_at.unwrap_or(item.modified_ms);
+                let elapsed = now_ms.saturating_sub(deleted_at).max(0);
+                let remaining_ms = TRASH_RETENTION_MS.saturating_sub(elapsed);
+                let days_remaining = ((remaining_ms + 86_399_999) / 86_400_000) as u32;
+                TrashRow {
+                    id: item.id.clone(),
+                    title: field_value(item, "title").to_string(),
+                    category: item.category.clone(),
+                    deleted_at,
+                    days_remaining: days_remaining.max(1),
+                }
+            })
+            .collect();
+        rows.sort_by(|a, b| b.deleted_at.cmp(&a.deleted_at).then(a.id.cmp(&b.id)));
+        rows
+    }
+
+    pub(crate) fn list_conflicts(&self) -> Vec<ConflictPair> {
+        let mut pairs = Vec::new();
+        for copy in self
+            .items
+            .iter()
+            .filter(|item| item.conflict_copy && !item.deleted)
+        {
+            let Some(original_id) = copy.conflict_of.as_deref() else {
+                continue;
+            };
+            let Some(local) = self
+                .items
+                .iter()
+                .find(|item| item.id == original_id && !item.deleted)
+            else {
+                continue;
+            };
+            pairs.push(ConflictPair {
+                id: copy.id.clone(),
+                local: item_view(local),
+                remote: item_view(copy),
+            });
+        }
+        pairs
+    }
+
+    pub(crate) fn resolve_conflict(
+        &mut self,
+        copy_id: &str,
+        choice: ConflictChoice,
+        now_ms: i64,
+    ) -> Result<(), Error> {
+        let copy = self
+            .items
+            .iter()
+            .find(|item| item.id == copy_id && item.conflict_copy && !item.deleted)
+            .ok_or(Error::NotFound)?
+            .clone();
+        let original_id = copy.conflict_of.clone().ok_or(Error::InvalidInput)?;
+        match choice {
+            ConflictChoice::Local => {
+                self.delete(copy_id, now_ms)?;
+            }
+            ConflictChoice::Remote => {
+                let local = self
+                    .items
+                    .iter_mut()
+                    .find(|item| item.id == original_id && !item.deleted)
+                    .ok_or(Error::NotFound)?;
+                local.revision = local.revision.saturating_add(1);
+                local.modified_ms = now_ms;
+                local.favorite = copy.favorite;
+                local.tags = copy.tags.clone();
+                local.audit_excluded = copy.audit_excluded;
+                local.category = copy.category.clone();
+                local.fields = copy.fields.clone();
+                local.expires_at = copy.expires_at.clone();
+                local.travel_safe = copy.travel_safe;
+                local.attachments = copy.attachments.clone();
+                local.custom_icon = copy.custom_icon.clone();
+                local.custom_fields = copy.custom_fields.clone();
+                self.delete(copy_id, now_ms)?;
+            }
+            ConflictChoice::Both => {
+                let item = self
+                    .items
+                    .iter_mut()
+                    .find(|item| item.id == copy_id && item.conflict_copy && !item.deleted)
+                    .ok_or(Error::NotFound)?;
+                item.conflict_copy = false;
+                item.conflict_of = None;
+                item.revision = item.revision.saturating_add(1);
+                item.modified_ms = now_ms;
+            }
+        }
         Ok(())
     }
 
@@ -562,7 +716,7 @@ impl VaultBody {
         let mut rows: Vec<ItemRow> = self
             .items
             .iter()
-            .filter(|item| !item.deleted)
+            .filter(|item| item.is_listed())
             .filter(|item| matched.as_ref().is_none_or(|ids| ids.contains(&item.id)))
             .filter(|item| !query.favorites_only || item.favorite)
             .filter(|item| {
@@ -596,7 +750,7 @@ impl VaultBody {
 
     pub(crate) fn tags(&self) -> Vec<String> {
         let mut tags = Vec::new();
-        for item in self.items.iter().filter(|item| !item.deleted) {
+        for item in self.items.iter().filter(|item| item.is_listed()) {
             for tag in &item.tags {
                 if !tags.contains(tag) {
                     tags.push(tag.clone());
@@ -613,31 +767,13 @@ impl VaultBody {
             .iter()
             .find(|item| item.id == id && !item.deleted)
             .ok_or(Error::NotFound)?;
-        Ok(ItemView {
-            id: item.id.clone(),
-            category: item.category.clone(),
-            favorite: item.favorite,
-            audit_excluded: item.audit_excluded,
-            tags: item.tags.clone(),
-            fields: item.fields.clone(),
-            revision: item.revision,
-            modified_ms: item.modified_ms,
-            expires_at: item.expires_at.clone(),
-            travel_safe: item.travel_safe,
-            attachments: item
-                .attachments
-                .iter()
-                .map(AttachmentRecord::view)
-                .collect(),
-            custom_icon: item.custom_icon.clone(),
-            custom_fields: item.custom_fields.clone(),
-        })
+        Ok(item_view(item))
     }
 
     pub(crate) fn linked_logins(&self) -> Vec<LinkedLogin> {
         self.items
             .iter()
-            .filter(|item| !item.deleted && item.category == "login")
+            .filter(|item| item.is_listed() && item.category == "login")
             .map(|item| LinkedLogin {
                 id: item.id.clone(),
                 username: field_value(item, "username").to_string(),
@@ -997,6 +1133,38 @@ fn normalize_tags(tags: Vec<String>) -> Vec<String> {
     clean
 }
 
+fn normalize_wifi_fields(fields: &mut [Field]) -> Result<(), Error> {
+    let ssid = field_from(fields, "ssid").trim().to_string();
+    if ssid.is_empty() {
+        return Err(Error::InvalidInput);
+    }
+    let title = field_from(fields, "title").trim().to_string();
+    if title.is_empty() {
+        set_field(fields, "title", ssid.clone());
+    }
+    set_field(fields, "ssid", ssid);
+    let security = super::wifi::normalize_security(field_from(fields, "security"))?;
+    set_field(fields, "security", security.to_string());
+    let hidden = super::wifi::hidden_flag(field_from(fields, "hidden"));
+    set_field(
+        fields,
+        "hidden",
+        if hidden { "true" } else { "false" }.to_string(),
+    );
+    if security != "Open" && field_from(fields, "password").is_empty() {
+        return Err(Error::InvalidInput);
+    }
+    Ok(())
+}
+
+fn field_from<'a>(fields: &'a [Field], key: &str) -> &'a str {
+    fields
+        .iter()
+        .find(|field| field.key == key)
+        .map(|field| field.value.as_str())
+        .unwrap_or("")
+}
+
 fn normalize_fields(category: &str, fields: &mut Vec<Field>) {
     let mut template = blank_fields(category).unwrap_or_default();
     for field in &mut template {
@@ -1006,6 +1174,91 @@ fn normalize_fields(category: &str, fields: &mut Vec<Field>) {
         field.sensitive = is_sensitive(category, &field.key);
     }
     *fields = template;
+}
+
+impl Item {
+    pub(crate) fn in_trash(&self) -> bool {
+        self.deleted && self.deleted_at.is_some()
+    }
+
+    pub(crate) fn is_listed(&self) -> bool {
+        !self.deleted && !self.conflict_copy
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct TrashRow {
+    pub(crate) id: String,
+    pub(crate) title: String,
+    pub(crate) category: String,
+    pub(crate) deleted_at: i64,
+    pub(crate) days_remaining: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ConflictPair {
+    pub(crate) id: String,
+    pub(crate) local: ItemView,
+    pub(crate) remote: ItemView,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ConflictChoice {
+    Local,
+    Remote,
+    Both,
+}
+
+impl ConflictChoice {
+    pub(crate) fn parse(raw: &str) -> Result<Self, Error> {
+        match raw {
+            "local" | "keep_local" => Ok(Self::Local),
+            "remote" | "keep_remote" | "synced" => Ok(Self::Remote),
+            "both" | "keep_both" => Ok(Self::Both),
+            _ => Err(Error::InvalidInput),
+        }
+    }
+}
+
+fn tombstone_item(item: &mut Item, now_ms: i64) {
+    item.revision = item.revision.saturating_add(1);
+    item.modified_ms = now_ms;
+    item.deleted = true;
+    item.deleted_at = None;
+    clear_fields(&mut item.fields);
+    for attachment in &mut item.attachments {
+        attachment.wipe();
+    }
+    item.attachments.clear();
+    item.expires_at = None;
+    item.travel_safe = false;
+    item.custom_icon = None;
+    for field in &mut item.custom_fields {
+        field.value.zeroize();
+    }
+    item.custom_fields.clear();
+}
+
+fn item_view(item: &Item) -> ItemView {
+    ItemView {
+        id: item.id.clone(),
+        category: item.category.clone(),
+        favorite: item.favorite,
+        audit_excluded: item.audit_excluded,
+        tags: item.tags.clone(),
+        fields: item.fields.clone(),
+        revision: item.revision,
+        modified_ms: item.modified_ms,
+        expires_at: item.expires_at.clone(),
+        travel_safe: item.travel_safe,
+        attachments: item
+            .attachments
+            .iter()
+            .map(AttachmentRecord::view)
+            .collect(),
+        custom_icon: item.custom_icon.clone(),
+        custom_fields: item.custom_fields.clone(),
+    }
 }
 
 fn field_value<'a>(item: &'a Item, key: &str) -> &'a str {
@@ -1024,6 +1277,7 @@ fn summary_of(item: &Item) -> ItemRow {
         "identity" => field_value(item, "email").to_string(),
         "ssh" => field_value(item, "fingerprint").to_string(),
         "api" => field_value(item, "provider").to_string(),
+        "wifi" => field_value(item, "ssid").to_string(),
         _ => String::new(),
     };
     summary_row(item, title, subtitle, 0)
@@ -1113,7 +1367,7 @@ impl VaultBody {
         let reused = reused_passwords(self);
         self.items
             .iter()
-            .filter(|item| !item.deleted)
+            .filter(|item| item.is_listed())
             .filter(|item| match kind {
                 "excluded" => item.audit_excluded,
                 "totp" => !field_value(item, "totp").is_empty(),
@@ -1233,7 +1487,7 @@ impl VaultBody {
     pub(crate) fn live_attachment_ids(&self) -> Vec<String> {
         self.items
             .iter()
-            .filter(|item| !item.deleted)
+            .filter(|item| !item.deleted || item.in_trash())
             .flat_map(|item| {
                 item.attachments
                     .iter()
@@ -1320,7 +1574,7 @@ fn reused_passwords(body: &VaultBody) -> std::collections::HashSet<String> {
     for item in body
         .items
         .iter()
-        .filter(|item| !item.deleted && !item.audit_excluded)
+        .filter(|item| item.is_listed() && !item.audit_excluded)
     {
         let password = field_value(item, "password");
         if password.is_empty() {
@@ -1369,7 +1623,7 @@ impl VaultBody {
             return;
         }
         let mut rows = Vec::with_capacity(self.items.len());
-        for item in self.items.iter().filter(|item| !item.deleted) {
+        for item in self.items.iter().filter(|item| item.is_listed()) {
             let mut haystack = String::new();
             push_folded(&mut haystack, &item.category);
             for tag in &item.tags {
@@ -1415,6 +1669,7 @@ fn prefer(candidate: &Item, current: &Item) -> bool {
 
 fn item_payload_eq(left: &Item, right: &Item) -> bool {
     left.deleted == right.deleted
+        && left.deleted_at == right.deleted_at
         && left.favorite == right.favorite
         && left.tags == right.tags
         && left.audit_excluded == right.audit_excluded
@@ -1531,7 +1786,9 @@ pub(crate) fn merge_bodies_with_base(
                                 && local_item.revision == remote_item.revision)
                     }
                 };
-                let (winner, loser) = if prefer(local_item, remote_item) {
+                // Concurrent edits keep this device's copy as the live item
+                // and stash the synced version for Conflict Review.
+                let (winner, loser) = if concurrent || prefer(local_item, remote_item) {
                     (local_item, remote_item)
                 } else {
                     (remote_item, local_item)
@@ -1608,7 +1865,30 @@ mod tests {
         assert!(body.list("").is_empty());
         let tomb = body.items.iter().find(|item| item.id == id).unwrap();
         assert!(tomb.deleted);
+        assert_eq!(tomb.deleted_at, Some(3_000));
         assert_eq!(tomb.revision, 3);
+        assert_eq!(field_value(tomb, "password"), "new-secret");
+        assert_eq!(body.list_trash(3_000).len(), 1);
+        body.restore(&id, 4_000).unwrap();
+        assert_eq!(body.get(&id).unwrap().value("password"), "new-secret");
+        body.delete(&id, 5_000).unwrap();
+        body.purge(&id, 6_000).unwrap();
+        let tomb = body.items.iter().find(|item| item.id == id).unwrap();
+        assert!(tomb.deleted);
+        assert!(tomb.deleted_at.is_none());
+        assert!(tomb.fields.iter().all(|field| field.value.is_empty()));
+    }
+
+    #[test]
+    fn trash_auto_purges_after_thirty_days() {
+        let mut body = VaultBody::empty("vault".to_string());
+        let id = body.upsert(draft("Bank"), 1_000).unwrap();
+        body.delete(&id, 2_000).unwrap();
+        assert_eq!(body.purge_expired_trash(2_000 + TRASH_RETENTION_MS - 1), 0);
+        assert_eq!(body.list_trash(2_000).len(), 1);
+        assert_eq!(body.purge_expired_trash(2_000 + TRASH_RETENTION_MS), 1);
+        assert!(body.list_trash(2_000 + TRASH_RETENTION_MS).is_empty());
+        let tomb = body.items.iter().find(|item| item.id == id).unwrap();
         assert!(tomb.fields.iter().all(|field| field.value.is_empty()));
     }
 
@@ -1740,7 +2020,11 @@ mod tests {
             let live = body.items.iter().find(|item| !item.conflict_copy).unwrap();
             field_value(live, "title").to_string()
         };
-        assert_eq!(live_title(&merged), live_title(&again));
+        // Concurrent edits keep this device's copy live and stash the other.
+        assert_eq!(live_title(&merged), "Local");
+        assert_eq!(live_title(&again), "Remote");
+        assert!(merged.items.iter().any(|item| item.conflict_copy));
+        assert!(again.items.iter().any(|item| item.conflict_copy));
     }
 
     #[test]
@@ -1765,10 +2049,23 @@ mod tests {
         let merged = merge_bodies(&local, &remote).unwrap();
         assert_eq!(conflict_copy_count(&merged), 1);
         let live = merged.items.iter().find(|item| item.id == id).unwrap();
-        assert_eq!(field_value(live, "password"), "remote-secret");
+        assert_eq!(field_value(live, "password"), "local-secret");
         let copy = merged.items.iter().find(|item| item.conflict_copy).unwrap();
         assert_eq!(copy.conflict_of.as_deref(), Some(id.as_str()));
-        assert_eq!(field_value(copy, "password"), "local-secret");
+        assert_eq!(field_value(copy, "password"), "remote-secret");
+        assert_eq!(merged.list("").len(), 1);
+        let mut resolved = merged.clone();
+        resolved
+            .resolve_conflict(&copy.id, ConflictChoice::Remote, 40)
+            .unwrap();
+        assert_eq!(
+            field_value(
+                resolved.items.iter().find(|item| item.id == id).unwrap(),
+                "password"
+            ),
+            "remote-secret"
+        );
+        assert_eq!(conflict_copy_count(&resolved), 0);
     }
 
     #[test]
@@ -2010,6 +2307,7 @@ mod tests {
         body.upsert(again, 5_000).unwrap();
         assert_eq!(body.password_history(&id).unwrap().len(), 1);
         body.delete(&id, 6_000).unwrap();
+        body.purge(&id, 7_000).unwrap();
         let tomb = body.items.iter().find(|item| item.id == id).unwrap();
         assert!(tomb.fields.iter().all(|field| field.value.is_empty()));
     }

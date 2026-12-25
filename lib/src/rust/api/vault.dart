@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `attempt_clock`, `contact_out`, `field_out`, `info`, `passkey_out`, `security_out`, `summary_out`, `vault_info_out`
+// These functions are ignored because they are not marked as `pub`: `attempt_clock`, `conflict_out`, `contact_out`, `field_out`, `info`, `passkey_out`, `security_out`, `summary_out`, `vault_info_out`
 
 Future<SessionInfo> createVault({
   required String path,
@@ -1038,6 +1038,65 @@ Uint8List generateEmergencyKit({
 String vaultPathForId({required String path, required String id}) =>
     RustLib.instance.api.crateApiVaultVaultPathForId(path: path, id: id);
 
+OtpAuthView parseOtpauthUri({required String uri}) =>
+    RustLib.instance.api.crateApiVaultParseOtpauthUri(uri: uri);
+
+String wifiQrPayloadFor({
+  required String ssid,
+  required String password,
+  required String security,
+  required bool hidden,
+}) => RustLib.instance.api.crateApiVaultWifiQrPayloadFor(
+  ssid: ssid,
+  password: password,
+  security: security,
+  hidden: hidden,
+);
+
+QrView wifiItemQr({required BigInt sessionId, required String id}) =>
+    RustLib.instance.api.crateApiVaultWifiItemQr(sessionId: sessionId, id: id);
+
+List<TrashItem> listTrash({
+  required BigInt sessionId,
+  required PlatformInt64 nowMs,
+}) => RustLib.instance.api.crateApiVaultListTrash(
+  sessionId: sessionId,
+  nowMs: nowMs,
+);
+
+void restoreItem({required BigInt sessionId, required String id}) =>
+    RustLib.instance.api.crateApiVaultRestoreItem(sessionId: sessionId, id: id);
+
+void purgeItem({required BigInt sessionId, required String id}) =>
+    RustLib.instance.api.crateApiVaultPurgeItem(sessionId: sessionId, id: id);
+
+int emptyTrash({required BigInt sessionId}) =>
+    RustLib.instance.api.crateApiVaultEmptyTrash(sessionId: sessionId);
+
+List<DuplicateGroupView> findDuplicates({required BigInt sessionId}) =>
+    RustLib.instance.api.crateApiVaultFindDuplicates(sessionId: sessionId);
+
+String mergeDuplicates({
+  required BigInt sessionId,
+  required List<String> ids,
+}) => RustLib.instance.api.crateApiVaultMergeDuplicates(
+  sessionId: sessionId,
+  ids: ids,
+);
+
+List<ConflictView> listSyncConflicts({required BigInt sessionId}) =>
+    RustLib.instance.api.crateApiVaultListSyncConflicts(sessionId: sessionId);
+
+void resolveSyncConflict({
+  required BigInt sessionId,
+  required String id,
+  required String choice,
+}) => RustLib.instance.api.crateApiVaultResolveSyncConflict(
+  sessionId: sessionId,
+  id: id,
+  choice: choice,
+);
+
 class AppFill {
   /// `none`, `offers`, or `signer_changed`.
   final String status;
@@ -1163,6 +1222,65 @@ class AuditCounts {
           expiring == other.expiring;
 }
 
+class ConflictFieldView {
+  final String key;
+  final String localValue;
+  final String remoteValue;
+  final bool sensitive;
+
+  const ConflictFieldView({
+    required this.key,
+    required this.localValue,
+    required this.remoteValue,
+    required this.sensitive,
+  });
+
+  @override
+  int get hashCode =>
+      key.hashCode ^
+      localValue.hashCode ^
+      remoteValue.hashCode ^
+      sensitive.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ConflictFieldView &&
+          runtimeType == other.runtimeType &&
+          key == other.key &&
+          localValue == other.localValue &&
+          remoteValue == other.remoteValue &&
+          sensitive == other.sensitive;
+}
+
+class ConflictView {
+  final String id;
+  final String title;
+  final String category;
+  final List<ConflictFieldView> fields;
+
+  const ConflictView({
+    required this.id,
+    required this.title,
+    required this.category,
+    required this.fields,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^ title.hashCode ^ category.hashCode ^ fields.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ConflictView &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          title == other.title &&
+          category == other.category &&
+          fields == other.fields;
+}
+
 class ContactSummary {
   final String id;
   final String name;
@@ -1259,6 +1377,34 @@ class CustomFieldValue {
           label == other.label &&
           kind == other.kind &&
           value == other.value;
+}
+
+class DuplicateGroupView {
+  final String key;
+  final String host;
+  final String username;
+  final List<ItemSummary> items;
+
+  const DuplicateGroupView({
+    required this.key,
+    required this.host,
+    required this.username,
+    required this.items,
+  });
+
+  @override
+  int get hashCode =>
+      key.hashCode ^ host.hashCode ^ username.hashCode ^ items.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DuplicateGroupView &&
+          runtimeType == other.runtimeType &&
+          key == other.key &&
+          host == other.host &&
+          username == other.username &&
+          items == other.items;
 }
 
 class ExpiryStatus {
@@ -1518,7 +1664,7 @@ class ItemDetail {
     required this.travelSafe,
     required this.attachments,
     this.customIcon,
-    this.customFields = const [],
+    required this.customFields,
   });
 
   @override
@@ -1579,7 +1725,7 @@ class ItemInput {
     this.expiresAt,
     required this.travelSafe,
     this.customIcon,
-    this.customFields = const [],
+    required this.customFields,
   });
 
   @override
@@ -1643,7 +1789,7 @@ class ItemSummary {
     this.expiresAt,
     required this.travelSafe,
     this.customIcon,
-    this.hasAttachments = false,
+    required this.hasAttachments,
     this.expiryBadge,
   });
 
@@ -1685,6 +1831,45 @@ class ItemSummary {
           customIcon == other.customIcon &&
           hasAttachments == other.hasAttachments &&
           expiryBadge == other.expiryBadge;
+}
+
+class OtpAuthView {
+  final String secret;
+  final String issuer;
+  final String account;
+  final int digits;
+  final int period;
+  final String algorithm;
+
+  const OtpAuthView({
+    required this.secret,
+    required this.issuer,
+    required this.account,
+    required this.digits,
+    required this.period,
+    required this.algorithm,
+  });
+
+  @override
+  int get hashCode =>
+      secret.hashCode ^
+      issuer.hashCode ^
+      account.hashCode ^
+      digits.hashCode ^
+      period.hashCode ^
+      algorithm.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OtpAuthView &&
+          runtimeType == other.runtimeType &&
+          secret == other.secret &&
+          issuer == other.issuer &&
+          account == other.account &&
+          digits == other.digits &&
+          period == other.period &&
+          algorithm == other.algorithm;
 }
 
 class PasskeyInfo {
@@ -2050,6 +2235,41 @@ class TotpView {
           code == other.code &&
           period == other.period &&
           secondsRemaining == other.secondsRemaining;
+}
+
+class TrashItem {
+  final String id;
+  final String title;
+  final String category;
+  final PlatformInt64 deletedAt;
+  final int daysRemaining;
+
+  const TrashItem({
+    required this.id,
+    required this.title,
+    required this.category,
+    required this.deletedAt,
+    required this.daysRemaining,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      title.hashCode ^
+      category.hashCode ^
+      deletedAt.hashCode ^
+      daysRemaining.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TrashItem &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          title == other.title &&
+          category == other.category &&
+          deletedAt == other.deletedAt &&
+          daysRemaining == other.daysRemaining;
 }
 
 class VaultInfo {

@@ -14,11 +14,13 @@ use crate::core::format::now_ms;
 use crate::core::generator::{self, PasswordOptions};
 use crate::core::hibp;
 use crate::core::icons;
+use crate::core::otpauth;
 use crate::core::passkey::PasskeySummary as CorePasskeySummary;
 use crate::core::session;
 use crate::core::strength;
 use crate::core::totp;
 use crate::core::vault::{self, Field, ItemDraft, ItemQuery};
+use crate::core::wifi;
 
 pub struct SessionInfo {
     pub session_id: u64,
@@ -118,6 +120,44 @@ pub struct TotpView {
     pub code: String,
     pub period: u16,
     pub seconds_remaining: u16,
+}
+
+pub struct OtpAuthView {
+    pub secret: String,
+    pub issuer: String,
+    pub account: String,
+    pub digits: u8,
+    pub period: u16,
+    pub algorithm: String,
+}
+
+pub struct TrashItem {
+    pub id: String,
+    pub title: String,
+    pub category: String,
+    pub deleted_at: i64,
+    pub days_remaining: u32,
+}
+
+pub struct DuplicateGroupView {
+    pub key: String,
+    pub host: String,
+    pub username: String,
+    pub items: Vec<ItemSummary>,
+}
+
+pub struct ConflictFieldView {
+    pub key: String,
+    pub local_value: String,
+    pub remote_value: String,
+    pub sensitive: bool,
+}
+
+pub struct ConflictView {
+    pub id: String,
+    pub title: String,
+    pub category: String,
+    pub fields: Vec<ConflictFieldView>,
 }
 
 pub struct PasswordRequest {
@@ -558,7 +598,12 @@ pub fn save_item(session_id: u64, input: ItemInput) -> Result<String, String> {
         .iter()
         .find(|field| field.key == "totp" && !field.value.trim().is_empty())
     {
-        totp::totp_code(secret.value.trim(), now_ms() / 1000).map_err(Error::token)?;
+        let raw = secret.value.trim();
+        if raw.to_ascii_lowercase().starts_with("otpauth://") {
+            otpauth::parse_otpauth(raw).map_err(Error::token)?;
+        } else {
+            totp::totp_code(raw, now_ms() / 1000).map_err(Error::token)?;
+        }
     }
     let draft = ItemDraft {
         id: input.id,
@@ -1815,4 +1860,145 @@ pub fn vault_path_for_id(path: String, id: String) -> Result<String, String> {
     crate::core::registry::path_for_id(std::path::Path::new(&path), &id)
         .map(|file| file.to_string_lossy().into_owned())
         .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn parse_otpauth_uri(uri: String) -> Result<OtpAuthView, String> {
+    otpauth::parse_otpauth(&uri)
+        .map(|parsed| OtpAuthView {
+            secret: parsed.secret,
+            issuer: parsed.issuer,
+            account: parsed.account,
+            digits: parsed.digits,
+            period: parsed.period,
+            algorithm: parsed.algorithm,
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn wifi_qr_payload_for(
+    ssid: String,
+    password: String,
+    security: String,
+    hidden: bool,
+) -> Result<String, String> {
+    wifi::wifi_qr_payload(&ssid, &password, &security, hidden).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn wifi_item_qr(session_id: u64, id: String) -> Result<QrView, String> {
+    let payload = session::wifi_qr_payload(session_id, &id).map_err(Error::token)?;
+    encode_qr_text(payload)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn list_trash(session_id: u64, now_ms: i64) -> Result<Vec<TrashItem>, String> {
+    session::list_trash(session_id, now_ms)
+        .map(|rows| {
+            rows.into_iter()
+                .map(|row| TrashItem {
+                    id: row.id,
+                    title: row.title,
+                    category: row.category,
+                    deleted_at: row.deleted_at,
+                    days_remaining: row.days_remaining,
+                })
+                .collect()
+        })
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn restore_item(session_id: u64, id: String) -> Result<(), String> {
+    session::restore_item(session_id, &id, now_ms()).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn purge_item(session_id: u64, id: String) -> Result<(), String> {
+    session::purge_item(session_id, &id, now_ms()).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn empty_trash(session_id: u64) -> Result<u32, String> {
+    session::empty_trash(session_id, now_ms()).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn find_duplicates(session_id: u64) -> Result<Vec<DuplicateGroupView>, String> {
+    let groups = session::find_duplicates(session_id).map_err(Error::token)?;
+    let listed = session::list_items(
+        session_id,
+        &ItemQuery {
+            now_ms: now_ms(),
+            ..ItemQuery::default()
+        },
+    )
+    .map_err(Error::token)?;
+    Ok(groups
+        .into_iter()
+        .map(|group| DuplicateGroupView {
+            key: group.key,
+            host: group.host,
+            username: group.username,
+            items: group
+                .ids
+                .iter()
+                .filter_map(|id| listed.iter().find(|row| row.id == *id).cloned())
+                .map(summary_out)
+                .collect(),
+        })
+        .collect())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn merge_duplicates(session_id: u64, ids: Vec<String>) -> Result<String, String> {
+    session::merge_duplicates(session_id, &ids, now_ms()).map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn list_sync_conflicts(session_id: u64) -> Result<Vec<ConflictView>, String> {
+    session::list_conflicts(session_id)
+        .map(|pairs| pairs.into_iter().map(conflict_out).collect())
+        .map_err(Error::token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn resolve_sync_conflict(session_id: u64, id: String, choice: String) -> Result<(), String> {
+    session::resolve_conflict(session_id, &id, &choice, now_ms()).map_err(Error::token)
+}
+
+fn conflict_out(pair: vault::ConflictPair) -> ConflictView {
+    let mut keys: Vec<String> = pair
+        .local
+        .fields
+        .iter()
+        .chain(pair.remote.fields.iter())
+        .map(|field| field.key.clone())
+        .collect();
+    keys.sort();
+    keys.dedup();
+    let fields = keys
+        .into_iter()
+        .filter(|key| key != "history" && key != "password_history")
+        .map(|key| {
+            let local = pair.local.fields.iter().find(|field| field.key == key);
+            let remote = pair.remote.fields.iter().find(|field| field.key == key);
+            ConflictFieldView {
+                key: key.clone(),
+                local_value: local.map(|field| field.value.clone()).unwrap_or_default(),
+                remote_value: remote.map(|field| field.value.clone()).unwrap_or_default(),
+                sensitive: local
+                    .or(remote)
+                    .map(|field| field.sensitive)
+                    .unwrap_or(false),
+            }
+        })
+        .collect();
+    ConflictView {
+        id: pair.id,
+        title: pair.local.value("title").to_string(),
+        category: pair.local.category,
+        fields,
+    }
 }

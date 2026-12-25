@@ -224,7 +224,7 @@ pub(crate) fn live_item_count(id: u64) -> Result<u32, Error> {
         .body
         .items
         .iter()
-        .filter(|item| !item.deleted)
+        .filter(|item| item.is_listed())
         .count() as u32)
 }
 
@@ -857,6 +857,86 @@ pub(crate) fn delete_item(id: u64, item_id: &str, now_ms: i64) -> Result<(), Err
     persist(session)
 }
 
+pub(crate) fn list_trash(id: u64, now_ms: i64) -> Result<Vec<vault::TrashRow>, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    Ok(session.opened.body.list_trash(now_ms))
+}
+
+pub(crate) fn restore_item(id: u64, item_id: &str, now_ms: i64) -> Result<(), Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    session.opened.body.restore(item_id, now_ms)?;
+    persist(session)
+}
+
+pub(crate) fn purge_item(id: u64, item_id: &str, now_ms: i64) -> Result<(), Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    session.opened.body.purge(item_id, now_ms)?;
+    persist(session)
+}
+
+pub(crate) fn empty_trash(id: u64, now_ms: i64) -> Result<u32, Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let count = session.opened.body.empty_trash(now_ms)?;
+    persist(session)?;
+    Ok(count)
+}
+
+pub(crate) fn find_duplicates(id: u64) -> Result<Vec<super::duplicates::DuplicateGroup>, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    Ok(super::duplicates::find_login_duplicates(
+        &session.opened.body,
+    ))
+}
+
+pub(crate) fn merge_duplicates(id: u64, ids: &[String], now_ms: i64) -> Result<String, Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    let kept = super::duplicates::merge_login_duplicates(&mut session.opened.body, ids, now_ms)?;
+    persist(session)?;
+    Ok(kept)
+}
+
+pub(crate) fn list_conflicts(id: u64) -> Result<Vec<vault::ConflictPair>, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    Ok(session.opened.body.list_conflicts())
+}
+
+pub(crate) fn resolve_conflict(
+    id: u64,
+    copy_id: &str,
+    choice: &str,
+    now_ms: i64,
+) -> Result<(), Error> {
+    let mut map = sessions();
+    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    session
+        .opened
+        .body
+        .resolve_conflict(copy_id, vault::ConflictChoice::parse(choice)?, now_ms)?;
+    persist(session)
+}
+
+pub(crate) fn wifi_qr_payload(id: u64, item_id: &str) -> Result<String, Error> {
+    let map = sessions();
+    let session = map.get(&id).ok_or(Error::SessionExpired)?;
+    let item = session.opened.body.get(item_id)?;
+    if item.category != "wifi" {
+        return Err(Error::InvalidInput);
+    }
+    super::wifi::wifi_qr_payload(
+        item.value("ssid"),
+        item.value("password"),
+        item.value("security"),
+        super::wifi::hidden_flag(item.value("hidden")),
+    )
+}
+
 pub(crate) fn export_vault(id: u64, dest: &Path) -> Result<(), Error> {
     let mut map = sessions();
     let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
@@ -1220,7 +1300,14 @@ pub(crate) fn create_with_kdf(
     Ok(insert(path, opened))
 }
 
-fn insert(path: &Path, opened: OpenedVault) -> u64 {
+fn insert(path: &Path, mut opened: OpenedVault) -> u64 {
+    let purged = opened.body.purge_expired_trash(format::now_ms());
+    if purged > 0 {
+        opened.mark_payload_dirty();
+        if let Ok(bytes) = format::seal(&mut opened) {
+            let _ = FileVaultStore::new(path).write_sealed(&bytes);
+        }
+    }
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     sessions().insert(
         id,
@@ -1251,7 +1338,7 @@ fn persist(session: &mut SessionInner) -> Result<(), Error> {
         .body
         .items
         .iter()
-        .filter(|item| !item.deleted)
+        .filter(|item| item.is_listed())
         .count() as u32;
     if let Ok(vault_id) = registry::id_for_path(&session.path) {
         let _ = registry::set_item_count(&session.path, &vault_id, count);

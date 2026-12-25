@@ -1168,7 +1168,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncUpdated => 'Updated';
 
   @override
-  String get syncConflicts => 'Conflicts';
+  String get syncConflicts => 'Sync conflicts';
 
   @override
   String get syncDifferentVaultTitle => 'This copy is a different vault';
@@ -2890,4 +2890,157 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get helpEmergencyKitBody =>
       'The Emergency Kit is a printable sheet with the vault name, vault ID, and creation date. It never prints the master password. Write the password by hand and store the sheet offline, away from the vault file. Generation stays on this device and makes no network calls.';
+
+  @override
+  String get recentlyDeleted => 'Recently deleted';
+
+  @override
+  String get recentlyDeletedEmpty => 'Nothing in Recently deleted.';
+
+  @override
+  String get recentlyDeletedHelpTitle => 'Recently deleted';
+
+  @override
+  String get recentlyDeletedHelpBody =>
+      'Deleted items stay here for 30 days. Restore brings an item back. Delete permanently or Empty trash removes it for good. After 30 days, items are removed automatically.';
+
+  @override
+  String daysRemaining(int count) {
+    return '$count days left';
+  }
+
+  @override
+  String get restoreItem => 'Restore';
+
+  @override
+  String get deletePermanently => 'Delete permanently';
+
+  @override
+  String get emptyTrash => 'Empty trash';
+
+  @override
+  String get emptyTrashConfirm =>
+      'Permanently delete everything in Recently deleted?';
+
+  @override
+  String get deletePermanentlyConfirm =>
+      'Permanently delete this item? This cannot be undone.';
+
+  @override
+  String get scanQrCode => 'Scan QR code';
+
+  @override
+  String get scanTotpHelp =>
+      'Scan a two-factor setup QR code. Keyvault fills the TOTP secret, and the title or username if they are empty.';
+
+  @override
+  String get totpQrInvalid => 'That QR code is not a valid 2FA setup code.';
+
+  @override
+  String get totpScanUnavailable =>
+      'The camera could not scan a QR code on this device.';
+
+  @override
+  String get categoryWifi => 'Wi-Fi';
+
+  @override
+  String get wifiSsid => 'Network name';
+
+  @override
+  String get wifiSecurity => 'Security';
+
+  @override
+  String get wifiSecurityWpa2 => 'WPA2/WPA3';
+
+  @override
+  String get wifiSecurityWpa => 'WPA';
+
+  @override
+  String get wifiSecurityWep => 'WEP';
+
+  @override
+  String get wifiSecurityOpen => 'Open';
+
+  @override
+  String get wifiHidden => 'Hidden network';
+
+  @override
+  String get wifiHiddenYes => 'Yes';
+
+  @override
+  String get wifiHiddenNo => 'No';
+
+  @override
+  String get wifiHiddenHelp =>
+      'Turn this on if the network does not broadcast its name.';
+
+  @override
+  String get shareViaQr => 'Share via QR';
+
+  @override
+  String wifiQrCaption(String ssid) {
+    return 'Scan this code to join $ssid.';
+  }
+
+  @override
+  String get wifiQrHelpTitle => 'Share Wi-Fi';
+
+  @override
+  String get wifiQrHelpBody =>
+      'The QR code contains the network name, password, and security type. Anyone who scans it can join the network.';
+
+  @override
+  String get auditDuplicates => 'Duplicates';
+
+  @override
+  String get duplicatesTitle => 'Duplicate finder';
+
+  @override
+  String get duplicatesEmpty => 'No duplicate logins.';
+
+  @override
+  String get duplicatesHelpTitle => 'Duplicates';
+
+  @override
+  String get duplicatesHelpBody =>
+      'Logins with the same website and username are grouped here. Merge keeps the most complete copy and moves the extra copy to Recently deleted.';
+
+  @override
+  String get mergeDuplicates => 'Merge';
+
+  @override
+  String get moveToTrash => 'Move to trash';
+
+  @override
+  String duplicateGroupSubtitle(String host, String username) {
+    return '$host · $username';
+  }
+
+  @override
+  String get syncConflictsHelpTitle => 'Sync conflicts';
+
+  @override
+  String get syncConflictsHelpBody =>
+      'When the same item changed on two devices, both versions are kept. Compare them and keep this device, the synced version, or both.';
+
+  @override
+  String get conflictReviewTitle => 'Conflict review';
+
+  @override
+  String get conflictReviewEmpty => 'No sync conflicts.';
+
+  @override
+  String get keepThisDevice => 'Keep this device';
+
+  @override
+  String get keepSyncedVersion => 'Keep synced version';
+
+  @override
+  String get keepBoth => 'Keep both';
+
+  @override
+  String get syncedVersion => 'Synced version';
+
+  @override
+  String get conflictField => 'Field';
 }

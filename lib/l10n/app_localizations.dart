@@ -2258,7 +2258,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncConflicts.
   ///
   /// In en, this message translates to:
-  /// **'Conflicts'**
+  /// **'Sync conflicts'**
   String get syncConflicts;
 
   /// No description provided for @syncDifferentVaultTitle.
@@ -5362,6 +5362,282 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The Emergency Kit is a printable sheet with the vault name, vault ID, and creation date. It never prints the master password. Write the password by hand and store the sheet offline, away from the vault file. Generation stays on this device and makes no network calls.'**
   String get helpEmergencyKitBody;
+
+  /// No description provided for @recentlyDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently deleted'**
+  String get recentlyDeleted;
+
+  /// No description provided for @recentlyDeletedEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in Recently deleted.'**
+  String get recentlyDeletedEmpty;
+
+  /// No description provided for @recentlyDeletedHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently deleted'**
+  String get recentlyDeletedHelpTitle;
+
+  /// No description provided for @recentlyDeletedHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted items stay here for 30 days. Restore brings an item back. Delete permanently or Empty trash removes it for good. After 30 days, items are removed automatically.'**
+  String get recentlyDeletedHelpBody;
+
+  /// No description provided for @daysRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} days left'**
+  String daysRemaining(int count);
+
+  /// No description provided for @restoreItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get restoreItem;
+
+  /// No description provided for @deletePermanently.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete permanently'**
+  String get deletePermanently;
+
+  /// No description provided for @emptyTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty trash'**
+  String get emptyTrash;
+
+  /// No description provided for @emptyTrashConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete everything in Recently deleted?'**
+  String get emptyTrashConfirm;
+
+  /// No description provided for @deletePermanentlyConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete this item? This cannot be undone.'**
+  String get deletePermanentlyConfirm;
+
+  /// No description provided for @scanQrCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR code'**
+  String get scanQrCode;
+
+  /// No description provided for @scanTotpHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan a two-factor setup QR code. Keyvault fills the TOTP secret, and the title or username if they are empty.'**
+  String get scanTotpHelp;
+
+  /// No description provided for @totpQrInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'That QR code is not a valid 2FA setup code.'**
+  String get totpQrInvalid;
+
+  /// No description provided for @totpScanUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The camera could not scan a QR code on this device.'**
+  String get totpScanUnavailable;
+
+  /// No description provided for @categoryWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi'**
+  String get categoryWifi;
+
+  /// No description provided for @wifiSsid.
+  ///
+  /// In en, this message translates to:
+  /// **'Network name'**
+  String get wifiSsid;
+
+  /// No description provided for @wifiSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Security'**
+  String get wifiSecurity;
+
+  /// No description provided for @wifiSecurityWpa2.
+  ///
+  /// In en, this message translates to:
+  /// **'WPA2/WPA3'**
+  String get wifiSecurityWpa2;
+
+  /// No description provided for @wifiSecurityWpa.
+  ///
+  /// In en, this message translates to:
+  /// **'WPA'**
+  String get wifiSecurityWpa;
+
+  /// No description provided for @wifiSecurityWep.
+  ///
+  /// In en, this message translates to:
+  /// **'WEP'**
+  String get wifiSecurityWep;
+
+  /// No description provided for @wifiSecurityOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get wifiSecurityOpen;
+
+  /// No description provided for @wifiHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden network'**
+  String get wifiHidden;
+
+  /// No description provided for @wifiHiddenYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get wifiHiddenYes;
+
+  /// No description provided for @wifiHiddenNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get wifiHiddenNo;
+
+  /// No description provided for @wifiHiddenHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn this on if the network does not broadcast its name.'**
+  String get wifiHiddenHelp;
+
+  /// No description provided for @shareViaQr.
+  ///
+  /// In en, this message translates to:
+  /// **'Share via QR'**
+  String get shareViaQr;
+
+  /// No description provided for @wifiQrCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan this code to join {ssid}.'**
+  String wifiQrCaption(String ssid);
+
+  /// No description provided for @wifiQrHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Wi-Fi'**
+  String get wifiQrHelpTitle;
+
+  /// No description provided for @wifiQrHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The QR code contains the network name, password, and security type. Anyone who scans it can join the network.'**
+  String get wifiQrHelpBody;
+
+  /// No description provided for @auditDuplicates.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicates'**
+  String get auditDuplicates;
+
+  /// No description provided for @duplicatesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate finder'**
+  String get duplicatesTitle;
+
+  /// No description provided for @duplicatesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No duplicate logins.'**
+  String get duplicatesEmpty;
+
+  /// No description provided for @duplicatesHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicates'**
+  String get duplicatesHelpTitle;
+
+  /// No description provided for @duplicatesHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Logins with the same website and username are grouped here. Merge keeps the most complete copy and moves the extra copy to Recently deleted.'**
+  String get duplicatesHelpBody;
+
+  /// No description provided for @mergeDuplicates.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge'**
+  String get mergeDuplicates;
+
+  /// No description provided for @moveToTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to trash'**
+  String get moveToTrash;
+
+  /// No description provided for @duplicateGroupSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} · {username}'**
+  String duplicateGroupSubtitle(String host, String username);
+
+  /// No description provided for @syncConflictsHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync conflicts'**
+  String get syncConflictsHelpTitle;
+
+  /// No description provided for @syncConflictsHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'When the same item changed on two devices, both versions are kept. Compare them and keep this device, the synced version, or both.'**
+  String get syncConflictsHelpBody;
+
+  /// No description provided for @conflictReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflict review'**
+  String get conflictReviewTitle;
+
+  /// No description provided for @conflictReviewEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No sync conflicts.'**
+  String get conflictReviewEmpty;
+
+  /// No description provided for @keepThisDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this device'**
+  String get keepThisDevice;
+
+  /// No description provided for @keepSyncedVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep synced version'**
+  String get keepSyncedVersion;
+
+  /// No description provided for @keepBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep both'**
+  String get keepBoth;
+
+  /// No description provided for @syncedVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced version'**
+  String get syncedVersion;
+
+  /// No description provided for @conflictField.
+  ///
+  /// In en, this message translates to:
+  /// **'Field'**
+  String get conflictField;
 }
 
 class _AppLocalizationsDelegate

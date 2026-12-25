@@ -5,7 +5,7 @@ use super::strength;
 use super::vault::{Item, VaultBody};
 
 pub(crate) fn matches(body: &VaultBody, item: &Item, filter: &str, now_ms: i64) -> bool {
-    if item.deleted {
+    if item.deleted || item.conflict_copy {
         return false;
     }
     match filter {

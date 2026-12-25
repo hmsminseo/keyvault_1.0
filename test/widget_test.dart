@@ -2806,6 +2806,9 @@ Future<void> _pump(
     settings.clipboardClearSeconds = clipboardClearSeconds;
   }
   final fake = core ?? _FakeCore();
+  if (screenshot == 'v271-conflicts') {
+    fake.seedPreviewConflict();
+  }
   if (screenshot == 'hardware-keys' || screenshot == 'hardware-tap') {
     fake.hardwareRequired = true;
     fake.hardwareKeys = [
@@ -2951,6 +2954,9 @@ class _RestoreCore extends _FakeCore {
 
 class _FakeCore implements VaultCore {
   final Map<String, _Stored> _items = {};
+  final Map<String, _Stored> _trash = {};
+  final Map<String, int> _trashAt = {};
+  final List<ConflictView> _conflicts = [];
   final Map<String, List<PasswordHistoryEntry>> _history = {};
   var _seq = 0;
   var seals = 0;
@@ -3113,6 +3119,7 @@ class _FakeCore implements VaultCore {
         'environment',
         'notes',
       ],
+      'wifi' => ['title', 'ssid', 'password', 'security', 'hidden', 'notes'],
       _ => <String>[],
     };
     return [
@@ -3213,7 +3220,11 @@ class _FakeCore implements VaultCore {
 
   @override
   void deleteItem(BigInt sessionId, String id) {
-    _items.remove(id);
+    final item = _items.remove(id);
+    if (item != null) {
+      _trash[id] = item;
+      _trashAt[id] = DateTime.now().toUtc().millisecondsSinceEpoch;
+    }
   }
 
   @override
@@ -3298,6 +3309,7 @@ class _FakeCore implements VaultCore {
     final subtitle = switch (item.category) {
       'login' => value('username'),
       'identity' => value('email'),
+      'wifi' => value('ssid'),
       _ => '',
     };
     return ItemSummary(
@@ -4363,6 +4375,204 @@ class _FakeCore implements VaultCore {
   @override
   String vaultPathForId(String path, String id) {
     return _vaults.firstWhere((vault) => vault.id == id).path;
+  }
+
+  @override
+  OtpAuthView parseOtpauthUri(String uri) {
+    final trimmed = uri.trim();
+    if (!trimmed.toLowerCase().startsWith('otpauth://totp/')) {
+      throw Exception('invalid_input');
+    }
+    final rest = trimmed.substring('otpauth://totp/'.length);
+    final parts = rest.split('?');
+    final label = Uri.decodeComponent(parts.first);
+    final query = parts.length > 1 ? Uri.splitQueryString(parts[1]) : <String, String>{};
+    final secret = (query['secret'] ?? '').replaceAll(RegExp(r'[\s-]'), '');
+    if (secret.isEmpty) {
+      throw Exception('invalid_input');
+    }
+    final split = label.split(':');
+    return OtpAuthView(
+      secret: secret.toUpperCase(),
+      issuer: query['issuer'] ?? (split.length > 1 ? split.first : ''),
+      account: split.length > 1 ? split.sublist(1).join(':') : label,
+      digits: int.tryParse(query['digits'] ?? '') ?? 6,
+      period: int.tryParse(query['period'] ?? '') ?? 30,
+      algorithm: (query['algorithm'] ?? 'SHA1').toUpperCase(),
+    );
+  }
+
+  @override
+  QrView wifiItemQr(BigInt sessionId, String id) {
+    const size = 25;
+    bool finder(int x, int y, int ox, int oy) {
+      final dx = x - ox;
+      final dy = y - oy;
+      if (dx < 0 || dy < 0 || dx > 6 || dy > 6) {
+        return false;
+      }
+      return dx == 0 ||
+          dy == 0 ||
+          dx == 6 ||
+          dy == 6 ||
+          (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4);
+    }
+
+    return QrView(
+      size: size,
+      dark: [
+        for (var y = 0; y < size; y++)
+          for (var x = 0; x < size; x++)
+            finder(x, y, 0, 0) ||
+                finder(x, y, size - 7, 0) ||
+                finder(x, y, 0, size - 7) ||
+                ((x * 3 + y * 5 + id.length) % 4 == 0 &&
+                    x > 8 &&
+                    y > 8 &&
+                    x < size - 8 &&
+                    y < size - 8),
+      ],
+    );
+  }
+
+  @override
+  List<TrashItem> listTrash(BigInt sessionId, int nowMs) {
+    return [
+      for (final item in _trash.values)
+        TrashItem(
+          id: item.id,
+          title: _titleOf(item),
+          category: item.category,
+          deletedAt: _trashAt[item.id] ?? nowMs,
+          daysRemaining: 30,
+        ),
+    ];
+  }
+
+  String _titleOf(_Stored item) {
+    for (final field in item.fields) {
+      if (field.key == 'title') {
+        return field.value;
+      }
+    }
+    return '';
+  }
+
+  @override
+  void restoreItem(BigInt sessionId, String id) {
+    final item = _trash.remove(id);
+    _trashAt.remove(id);
+    if (item != null) {
+      _items[id] = item;
+    }
+  }
+
+  @override
+  void purgeItem(BigInt sessionId, String id) {
+    _trash.remove(id);
+    _trashAt.remove(id);
+  }
+
+  @override
+  int emptyTrash(BigInt sessionId) {
+    final count = _trash.length;
+    _trash.clear();
+    _trashAt.clear();
+    return count;
+  }
+
+  @override
+  List<DuplicateGroupView> findDuplicates(BigInt sessionId) {
+    final buckets = <String, List<_Stored>>{};
+    for (final item in _items.values) {
+      if (item.category != 'login') {
+        continue;
+      }
+      String value(String key) {
+        for (final field in item.fields) {
+          if (field.key == key) {
+            return field.value;
+          }
+        }
+        return '';
+      }
+      final user = value('username').trim().toLowerCase();
+      var host = value('url').trim().toLowerCase();
+      host = host.replaceFirst(RegExp(r'^https?://'), '');
+      host = host.split('/').first.replaceFirst(RegExp(r'^www\.'), '');
+      if (user.isEmpty || host.isEmpty) {
+        continue;
+      }
+      buckets.putIfAbsent('$host\n$user', () => []).add(item);
+    }
+    return [
+      for (final entry in buckets.entries)
+        if (entry.value.length > 1)
+          DuplicateGroupView(
+            key: entry.key,
+            host: entry.key.split('\n').first,
+            username: entry.key.split('\n').last,
+            items: [for (final item in entry.value) _summary(item)],
+          ),
+    ];
+  }
+
+  @override
+  String mergeDuplicates(BigInt sessionId, List<String> ids) {
+    if (ids.isEmpty) {
+      throw Exception('invalid_input');
+    }
+    final keep = ids.first;
+    for (final id in ids.skip(1)) {
+      deleteItem(sessionId, id);
+    }
+    return keep;
+  }
+
+  @override
+  List<ConflictView> listSyncConflicts(BigInt sessionId) => List.of(_conflicts);
+
+  @override
+  void resolveSyncConflict(BigInt sessionId, String id, String choice) {
+    _conflicts.removeWhere((conflict) => conflict.id == id);
+  }
+
+  void seedPreviewConflict() {
+    _conflicts
+      ..clear()
+      ..add(
+        const ConflictView(
+          id: 'conflict-1',
+          title: 'Example Bank',
+          category: 'login',
+          fields: [
+            ConflictFieldView(
+              key: 'title',
+              localValue: 'Example Bank',
+              remoteValue: 'Example Bank',
+              sensitive: false,
+            ),
+            ConflictFieldView(
+              key: 'username',
+              localValue: 'ada',
+              remoteValue: 'ada@example.com',
+              sensitive: false,
+            ),
+            ConflictFieldView(
+              key: 'password',
+              localValue: 'local-secret',
+              remoteValue: 'synced-secret',
+              sensitive: true,
+            ),
+            ConflictFieldView(
+              key: 'url',
+              localValue: 'https://bank.example',
+              remoteValue: 'https://bank.example/login',
+              sensitive: false,
+            ),
+          ],
+        ),
+      );
   }
 }
 

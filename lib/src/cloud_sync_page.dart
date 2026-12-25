@@ -139,11 +139,25 @@ class CloudSyncPage extends StatelessWidget {
             ],
           ),
         ),
-        if (controller.cloudConflictCount > 0) ...[
+        if (controller.cloudConflictCount > 0 ||
+            controller.syncConflicts.isNotEmpty) ...[
           const SizedBox(height: 12),
           KvBanner(
-            text: l10n.cloudConflictBanner(controller.cloudConflictCount),
+            text: l10n.cloudConflictBanner(
+              controller.syncConflicts.isNotEmpty
+                  ? controller.syncConflicts.length
+                  : controller.cloudConflictCount,
+            ),
             tone: StatusTone.warn,
+          ),
+          KvSettingsRow(
+            key: const Key('sync-conflicts'),
+            icon: Icons.warning_amber_rounded,
+            title: l10n.syncConflicts,
+            subtitle: l10n.syncConflictsHelpBody,
+            helpTitle: l10n.syncConflictsHelpTitle,
+            helpBody: l10n.syncConflictsHelpBody,
+            onTap: controller.openConflicts,
           ),
         ],
         KvSectionLabel(l10n.cloudChooseProvider),

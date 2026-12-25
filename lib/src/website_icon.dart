@@ -15,6 +15,7 @@ Color badgeColor(String category) {
     'passkey' => KvColors.badgeLogin,
     'ssh' => KvColors.badgePassword,
     'api' => KvColors.badgeIdentity,
+    'wifi' => KvColors.badgeLogin,
     _ => KvColors.badgeOther,
   };
 }

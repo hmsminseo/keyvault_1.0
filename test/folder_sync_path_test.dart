@@ -70,6 +70,7 @@ void main() {
         auditExcluded: false,
         tags: const [],
         travelSafe: false,
+        customFields: const [],
         fields: const [
           FieldValue(key: 'title', value: 'Visa note', sensitive: false),
           FieldValue(key: 'body', value: 'sample', sensitive: true),

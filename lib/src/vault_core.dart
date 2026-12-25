@@ -353,6 +353,26 @@ abstract class VaultCore {
   });
 
   String vaultPathForId(String path, String id);
+
+  rust.OtpAuthView parseOtpauthUri(String uri);
+
+  rust.QrView wifiItemQr(BigInt sessionId, String id);
+
+  List<rust.TrashItem> listTrash(BigInt sessionId, int nowMs);
+
+  void restoreItem(BigInt sessionId, String id);
+
+  void purgeItem(BigInt sessionId, String id);
+
+  int emptyTrash(BigInt sessionId);
+
+  List<rust.DuplicateGroupView> findDuplicates(BigInt sessionId);
+
+  String mergeDuplicates(BigInt sessionId, List<String> ids);
+
+  List<rust.ConflictView> listSyncConflicts(BigInt sessionId);
+
+  void resolveSyncConflict(BigInt sessionId, String id, String choice);
 }
 
 class PasskeyInfo {
@@ -1377,6 +1397,44 @@ class RustVaultCore implements VaultCore {
   String vaultPathForId(String path, String id) {
     return rust.vaultPathForId(path: path, id: id);
   }
+
+  @override
+  rust.OtpAuthView parseOtpauthUri(String uri) => rust.parseOtpauthUri(uri: uri);
+
+  @override
+  rust.QrView wifiItemQr(BigInt sessionId, String id) =>
+      rust.wifiItemQr(sessionId: sessionId, id: id);
+
+  @override
+  List<rust.TrashItem> listTrash(BigInt sessionId, int nowMs) =>
+      rust.listTrash(sessionId: sessionId, nowMs: nowMs);
+
+  @override
+  void restoreItem(BigInt sessionId, String id) =>
+      rust.restoreItem(sessionId: sessionId, id: id);
+
+  @override
+  void purgeItem(BigInt sessionId, String id) =>
+      rust.purgeItem(sessionId: sessionId, id: id);
+
+  @override
+  int emptyTrash(BigInt sessionId) => rust.emptyTrash(sessionId: sessionId);
+
+  @override
+  List<rust.DuplicateGroupView> findDuplicates(BigInt sessionId) =>
+      rust.findDuplicates(sessionId: sessionId);
+
+  @override
+  String mergeDuplicates(BigInt sessionId, List<String> ids) =>
+      rust.mergeDuplicates(sessionId: sessionId, ids: ids);
+
+  @override
+  List<rust.ConflictView> listSyncConflicts(BigInt sessionId) =>
+      rust.listSyncConflicts(sessionId: sessionId);
+
+  @override
+  void resolveSyncConflict(BigInt sessionId, String id, String choice) =>
+      rust.resolveSyncConflict(sessionId: sessionId, id: id, choice: choice);
 }
 
 String errorToken(Object error) {

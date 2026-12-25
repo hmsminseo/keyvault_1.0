@@ -1128,7 +1128,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get syncUpdated => '업데이트';
 
   @override
-  String get syncConflicts => '충돌';
+  String get syncConflicts => '동기화 충돌';
 
   @override
   String get syncDifferentVaultTitle => '이 사본은 다른 보관함입니다';
@@ -2810,4 +2810,153 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get helpEmergencyKitBody =>
       '비상 키트는 보관함 이름, 보관함 ID, 만든 날짜가 있는 인쇄용 용지입니다. 마스터 비밀번호는 인쇄되지 않습니다. 비밀번호는 직접 적고, 보관함 파일과 떨어진 오프라인 장소에 보관하세요. 생성은 이 기기에서만 이루어지며 네트워크를 쓰지 않습니다.';
+
+  @override
+  String get recentlyDeleted => '최근 삭제된 항목';
+
+  @override
+  String get recentlyDeletedEmpty => '최근 삭제된 항목이 없습니다.';
+
+  @override
+  String get recentlyDeletedHelpTitle => '최근 삭제된 항목';
+
+  @override
+  String get recentlyDeletedHelpBody =>
+      '삭제한 항목은 30일 동안 여기에 남습니다. 복원하면 다시 사용할 수 있습니다. 영구 삭제 또는 휴지통 비우기는 항목을 완전히 지웁니다. 30일이 지나면 자동으로 삭제됩니다.';
+
+  @override
+  String daysRemaining(int count) {
+    return '$count일 남음';
+  }
+
+  @override
+  String get restoreItem => '복원';
+
+  @override
+  String get deletePermanently => '영구 삭제';
+
+  @override
+  String get emptyTrash => '휴지통 비우기';
+
+  @override
+  String get emptyTrashConfirm => '최근 삭제된 항목을 모두 영구 삭제할까요?';
+
+  @override
+  String get deletePermanentlyConfirm => '이 항목을 영구 삭제할까요? 되돌릴 수 없습니다.';
+
+  @override
+  String get scanQrCode => 'QR 코드 스캔';
+
+  @override
+  String get scanTotpHelp =>
+      '2단계 인증 설정 QR 코드를 스캔합니다. TOTP 비밀 키가 채워지고, 제목이나 사용자 이름이 비어 있으면 함께 채워집니다.';
+
+  @override
+  String get totpQrInvalid => '유효한 2단계 인증 설정 코드가 아닙니다.';
+
+  @override
+  String get totpScanUnavailable => '이 기기에서는 카메라로 QR 코드를 스캔할 수 없습니다.';
+
+  @override
+  String get categoryWifi => 'Wi-Fi';
+
+  @override
+  String get wifiSsid => '네트워크 이름';
+
+  @override
+  String get wifiSecurity => '보안 유형';
+
+  @override
+  String get wifiSecurityWpa2 => 'WPA2/WPA3';
+
+  @override
+  String get wifiSecurityWpa => 'WPA';
+
+  @override
+  String get wifiSecurityWep => 'WEP';
+
+  @override
+  String get wifiSecurityOpen => '개방형';
+
+  @override
+  String get wifiHidden => '숨겨진 네트워크';
+
+  @override
+  String get wifiHiddenYes => '예';
+
+  @override
+  String get wifiHiddenNo => '아니요';
+
+  @override
+  String get wifiHiddenHelp => '네트워크가 이름을 알리지 않으면 켜세요.';
+
+  @override
+  String get shareViaQr => 'QR로 공유';
+
+  @override
+  String wifiQrCaption(String ssid) {
+    return '이 코드를 스캔하면 $ssid에 연결됩니다.';
+  }
+
+  @override
+  String get wifiQrHelpTitle => 'Wi-Fi 공유';
+
+  @override
+  String get wifiQrHelpBody =>
+      'QR 코드에 네트워크 이름, 비밀번호, 보안 유형이 들어 있습니다. 코드를 스캔한 사람은 네트워크에 연결할 수 있습니다.';
+
+  @override
+  String get auditDuplicates => '중복 항목';
+
+  @override
+  String get duplicatesTitle => '중복 항목 찾기';
+
+  @override
+  String get duplicatesEmpty => '중복된 로그인 항목이 없습니다.';
+
+  @override
+  String get duplicatesHelpTitle => '중복 항목';
+
+  @override
+  String get duplicatesHelpBody =>
+      '같은 웹사이트와 사용자 이름을 가진 로그인 항목이 여기에 모입니다. 병합하면 더 완전한 항목을 남기고 나머지 항목은 최근 삭제된 항목으로 옮깁니다.';
+
+  @override
+  String get mergeDuplicates => '병합';
+
+  @override
+  String get moveToTrash => '휴지통으로 이동';
+
+  @override
+  String duplicateGroupSubtitle(String host, String username) {
+    return '$host · $username';
+  }
+
+  @override
+  String get syncConflictsHelpTitle => '동기화 충돌';
+
+  @override
+  String get syncConflictsHelpBody =>
+      '같은 항목이 두 기기에서 바뀌면 두 버전을 모두 보관합니다. 비교한 뒤 이 기기, 동기화된 버전, 또는 둘 다를 남길 수 있습니다.';
+
+  @override
+  String get conflictReviewTitle => '충돌 검토';
+
+  @override
+  String get conflictReviewEmpty => '동기화 충돌이 없습니다.';
+
+  @override
+  String get keepThisDevice => '이 기기 유지';
+
+  @override
+  String get keepSyncedVersion => '동기화된 버전 유지';
+
+  @override
+  String get keepBoth => '둘 다 유지';
+
+  @override
+  String get syncedVersion => '동기화된 버전';
+
+  @override
+  String get conflictField => '필드';
 }
