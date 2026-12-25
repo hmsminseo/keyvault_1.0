@@ -6,6 +6,8 @@ import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:keyvault/src/kv_motion.dart';
+import 'package:keyvault/src/kv_spring.dart';
+import 'package:keyvault/src/kv_tokens.dart';
 
 /// Opaque popup fill. Liquid Glass sets [ColorScheme.surface] to transparent,
 /// so vault sheets and dialogs must not use that color.
@@ -282,36 +284,74 @@ class SmartFilterBar extends StatelessWidget {
       ('totp', l10n.filterHas2fa),
       ('attachments', l10n.filterAttachments),
     ];
-    return SizedBox(
+    return KvGlidingChipRow(
       height: 44,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 4),
-        children: [
-          for (final chip in chips)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: FilterChip(
-                key: Key('smart-${chip.$1}'),
-                label: Text(chip.$2),
-                selected: controller.smartFilter == chip.$1,
-                onSelected: (_) {
-                  controller.setSmartFilter(
-                    controller.smartFilter == chip.$1 ? null : chip.$1,
-                  );
-                },
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 4),
+      selectedId: controller.smartFilter ?? 'none',
+      children: [
+        for (final chip in chips)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: KvPressScale(
+              child: KvChipAnchor(
+                id: chip.$1,
+                child: FilterChip(
+                  key: Key('smart-${chip.$1}'),
+                  label: Text(chip.$2),
+                  selected: controller.smartFilter == chip.$1,
+                  selectedColor: Colors.transparent,
+                  onSelected: (_) {
+                    controller.setSmartFilter(
+                      controller.smartFilter == chip.$1 ? null : chip.$1,
+                    );
+                  },
+                ),
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
 
-class BulkActionBar extends StatelessWidget {
+class BulkActionBar extends StatefulWidget {
   const BulkActionBar({super.key, required this.controller});
 
   final VaultController controller;
+
+  @override
+  State<BulkActionBar> createState() => _BulkActionBarState();
+}
+
+class _BulkActionBarState extends State<BulkActionBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _enter = AnimationController.unbounded(
+    vsync: this,
+    value: 0,
+  );
+
+  VaultController get controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      if (kvReduceMotion(context)) {
+        _enter.value = 1;
+      } else {
+        kvSpringTo(_enter, 1, spring: KvSprings.spatial);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _enter.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -319,11 +359,12 @@ class BulkActionBar extends StatelessWidget {
     if (!controller.selecting) {
       return const SizedBox.shrink();
     }
+    final reduce = kvReduceMotion(context);
     final onFill = vaultPopupOnFill(context);
     final fill = vaultPopupFill(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
-    return Padding(
+    final bar = Padding(
       padding: EdgeInsets.fromLTRB(16, 8, 16, 12 + safeBottom),
       child: Material(
         key: const Key('bulk-bar'),
@@ -418,6 +459,28 @@ class BulkActionBar extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (reduce) {
+      return bar;
+    }
+    return AnimatedBuilder(
+      animation: _enter,
+      builder: (context, child) {
+        final t = _enter.value.clamp(0.0, 1.0);
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, 16 * (1 - t)),
+            child: Transform.scale(
+              scale:
+                  KvMotion.selectEnterScale +
+                  (1 - KvMotion.selectEnterScale) * t,
+              child: child,
+            ),
+          ),
+        );
+      },
+      child: bar,
     );
   }
 

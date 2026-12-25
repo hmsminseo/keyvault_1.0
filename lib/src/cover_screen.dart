@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:keyvault/app_name.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/kv_motion.dart';
+import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/list_index.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
@@ -50,12 +52,14 @@ class CoverLocked extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              Image.asset(
-                'assets/brand/c3_key_shield.png',
-                width: 96,
-                height: 96,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.high,
+              KvBreathingAura(
+                child: Image.asset(
+                  'assets/brand/c3_key_shield.png',
+                  width: 96,
+                  height: 96,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                ),
               ),
               const SizedBox(height: 12),
               Text(
@@ -260,7 +264,7 @@ class CoverTotpRow {
   final int secondsRemaining;
 }
 
-class TotpCountdownRing extends StatelessWidget {
+class TotpCountdownRing extends StatefulWidget {
   const TotpCountdownRing({
     super.key,
     required this.remaining,
@@ -271,17 +275,79 @@ class TotpCountdownRing extends StatelessWidget {
   final int period;
 
   @override
+  State<TotpCountdownRing> createState() => _TotpCountdownRingState();
+}
+
+class _TotpCountdownRingState extends State<TotpCountdownRing>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: KvMotion.long,
+  );
+
+  @override
+  void didUpdateWidget(covariant TotpCountdownRing oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.remaining != oldWidget.remaining &&
+        widget.remaining <= 5 &&
+        !kvReduceMotion(context)) {
+      _pulse.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final total = period <= 0 ? 30 : period;
+    final total = widget.period <= 0 ? 30 : widget.period;
+    final remaining = widget.remaining.clamp(0, total);
+    final reduce = kvReduceMotion(context);
+    final urgent = remaining <= 5;
+    final scheme = Theme.of(context).colorScheme;
+    final status = KvStatus.of(context);
+    final color = urgent ? scheme.error : status.success;
+    final end = remaining / total;
+    final begin = ((remaining + 1).clamp(0, total)) / total;
     return SizedBox(
       width: 36,
       height: 36,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          CircularProgressIndicator(value: remaining / total, strokeWidth: 3),
-          Text('$remaining', style: Theme.of(context).textTheme.labelSmall),
-        ],
+      child: TweenAnimationBuilder<double>(
+        key: ValueKey('totp-ring-$remaining-$total'),
+        tween: Tween<double>(begin: reduce ? end : begin, end: end),
+        duration: reduce ? Duration.zero : KvMotion.totpSweep,
+        curve: Curves.linear,
+        builder: (context, value, _) {
+          return AnimatedBuilder(
+            animation: _pulse,
+            builder: (context, child) {
+              final pulse = reduce || !urgent
+                  ? 1.0
+                  : 1 + 0.06 * (1 - (_pulse.value - 0.5).abs() * 2);
+              return Transform.scale(
+                scale: pulse,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    CircularProgressIndicator(
+                      value: value,
+                      strokeWidth: 3,
+                      color: color,
+                    ),
+                    Text(
+                      '$remaining',
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: urgent ? color : null),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }

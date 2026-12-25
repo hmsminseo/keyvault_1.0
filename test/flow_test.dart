@@ -63,10 +63,10 @@ void main() {
 
     await tester.tap(find.byTooltip('Add item'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 560));
     await tester.tap(find.text('Login'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 560));
     await tester.enterText(
       find
           .descendant(
@@ -103,6 +103,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first, master);
     await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
     await _until(tester, find.text('All Items'));
+    await tester.pump(const Duration(milliseconds: 520));
     expect(find.text('All Items'), findsWidgets);
 
     await tester.tap(find.text('All Items'));

@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/mh2_mark.dart';
 import 'package:keyvault/src/keyvault_app.dart';
+import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:keyvault/src/vault_pages.dart';
 import 'package:keyvault/src/rust/api/vault.dart' hide PasskeyInfo;
@@ -426,10 +427,10 @@ void main() {
     await _pump(tester, core: _FakeCore(), screenshot: 'list');
     await tester.tap(find.byTooltip('Add item'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(KvMotion.pageEnter);
     await tester.tap(find.text('Login'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(KvMotion.pageEnter);
     await tester.scrollUntilVisible(
       find.text('Save'),
       300,
@@ -618,64 +619,61 @@ void main() {
     },
   );
 
-  testWidgets(
-    'biometric unlock restores a saved Cloud Sync connection',
-    (tester) async {
-      final dir = Directory.systemTemp.createTempSync('kv-sync-restore');
-      addTearDown(() => dir.deleteSync(recursive: true));
-      final path = '${dir.path}/vault.keyvault';
-      File(path).writeAsStringSync('present');
-      final bio = _ScriptedBiometric([BiometricOutcome.success]);
-      final settings = SettingsStore.memory()
-        ..languageCode = 'en'
-        ..biometricEnabled = true
-        ..folderUri =
-            'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FKeyVault'
-        ..folderName = 'Internal storage/Documents/KeyVault';
-      final core = _FakeCore()
-        ..cloudProvider = 'folder'
-        ..cloudStatus = 'synced'
-        ..cloudFolderPath =
-            'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FKeyVault'
-        ..cloudAccountLabel = 'Internal storage/Documents/KeyVault'
-        ..cloudLastSyncedMs = DateTime(2026, 12, 23, 12).millisecondsSinceEpoch;
+  testWidgets('biometric unlock restores a saved Cloud Sync connection', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('kv-sync-restore');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/vault.keyvault';
+    File(path).writeAsStringSync('present');
+    final bio = _ScriptedBiometric([BiometricOutcome.success]);
+    final settings = SettingsStore.memory()
+      ..languageCode = 'en'
+      ..biometricEnabled = true
+      ..folderUri = 'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FKeyVault'
+      ..folderName = 'Internal storage/Documents/KeyVault';
+    final core = _FakeCore()
+      ..cloudProvider = 'folder'
+      ..cloudStatus = 'synced'
+      ..cloudFolderPath = 'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FKeyVault'
+      ..cloudAccountLabel = 'Internal storage/Documents/KeyVault'
+      ..cloudLastSyncedMs = DateTime(2026, 12, 23, 12).millisecondsSinceEpoch;
 
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.binding.setSurfaceSize(const Size(412, 915));
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(412, 915);
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-        tester.binding.setSurfaceSize(null);
-      });
-      await tester.pumpWidget(
-        KeyvaultApp(
-          key: UniqueKey(),
-          core: core,
-          settings: settings,
-          biometrics: bio,
-          vaultPath: path,
-          lightOnly: true,
-          trackIdle: false,
-          motion: Duration.zero,
-        ),
-      );
-      await tester.pump();
-      await tester.pump();
-      await tester.pump();
-      expect(bio.reveals, 1);
-      expect(find.text('All Items'), findsWidgets);
-      await tester.tap(find.byTooltip('Settings'));
-      await tester.pump();
-      await tester.tap(find.text('Cloud Sync'));
-      await tester.pump();
-      expect(find.text('Local Folder'), findsWidgets);
-      expect(find.text('Internal storage/Documents/KeyVault'), findsWidgets);
-      expect(find.text('Synced'), findsWidgets);
-      expect(find.text('Not synced yet'), findsNothing);
-    },
-  );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.binding.setSurfaceSize(const Size(412, 915));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.binding.setSurfaceSize(null);
+    });
+    await tester.pumpWidget(
+      KeyvaultApp(
+        key: UniqueKey(),
+        core: core,
+        settings: settings,
+        biometrics: bio,
+        vaultPath: path,
+        lightOnly: true,
+        trackIdle: false,
+        motion: Duration.zero,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(bio.reveals, 1);
+    expect(find.text('All Items'), findsWidgets);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pump();
+    await tester.tap(find.text('Cloud Sync'));
+    await tester.pump();
+    expect(find.text('Local Folder'), findsWidgets);
+    expect(find.text('Internal storage/Documents/KeyVault'), findsWidgets);
+    expect(find.text('Synced'), findsWidgets);
+    expect(find.text('Not synced yet'), findsNothing);
+  });
 
   testWidgets('a system picker does not lock the vault when leaving', (
     tester,
@@ -2285,7 +2283,10 @@ void main() {
       expect(find.text('Local Folder'), findsOneWidget);
       expect(find.text('Sign in with Google'), findsOneWidget);
       await _pump(tester, screenshot: 'sync-connected');
-      expect(find.text('Cloud File Sync (Google Drive or Device)'), findsOneWidget);
+      expect(
+        find.text('Cloud File Sync (Google Drive or Device)'),
+        findsOneWidget,
+      );
       expect(find.text('Sync now'), findsOneWidget);
     });
 
@@ -2354,14 +2355,15 @@ void main() {
       recordSystemPops();
       await tester.tap(find.byTooltip('Add item'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(KvMotion.pageEnter);
       expect(find.text('Login'), findsWidgets);
       await tester.tap(find.text('Login'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(KvMotion.pageEnter);
       expect(find.text('Save'), findsOneWidget);
       await systemBack(tester);
       await tester.pump();
+      await tester.pump(KvMotion.pageEnter);
       expect(find.text('Save'), findsNothing);
       expect(barTitle('All Items'), findsOneWidget);
       expect(systemPops, isEmpty);
@@ -2742,6 +2744,7 @@ Future<void> pumpKeyvaultForPreview(
   Size size = const Size(412, 915),
   List<ui.DisplayFeature> displayFeatures = const [],
   bool liquidGlass = true,
+  Duration motion = Duration.zero,
 }) {
   final vaultFile = File('/tmp/keyvault-widget-test-missing.keyvault');
   if (screenshot == 'unlock' ||
@@ -2761,6 +2764,7 @@ Future<void> pumpKeyvaultForPreview(
     locale: locale,
     size: size,
     displayFeatures: displayFeatures,
+    motion: motion,
   );
 }
 
@@ -2781,6 +2785,7 @@ Future<void> _pump(
   int? clipboardClearSeconds,
   BiometricStore? biometrics,
   bool biometric = false,
+  Duration motion = Duration.zero,
 }) async {
   await tester.binding.setSurfaceSize(size);
   tester.view.devicePixelRatio = 1;
@@ -2840,7 +2845,7 @@ Future<void> _pump(
       screenshot: screenshot,
       lightOnly: lightOnly,
       trackIdle: false,
-      motion: Duration.zero,
+      motion: motion,
       textScale: textScale,
       forcedDirection: direction,
       stagedRestore: stagedRestore,
@@ -3111,14 +3116,7 @@ class _FakeCore implements VaultCore {
         'fingerprint',
         'notes',
       ],
-      'api' => [
-        'title',
-        'provider',
-        'token',
-        'scopes',
-        'environment',
-        'notes',
-      ],
+      'api' => ['title', 'provider', 'token', 'scopes', 'environment', 'notes'],
       'wifi' => ['title', 'ssid', 'password', 'security', 'hidden', 'notes'],
       _ => <String>[],
     };
@@ -3967,7 +3965,8 @@ class _FakeCore implements VaultCore {
   void _autoLinkPasskeys() {
     for (var i = 0; i < _passkeys.length; i++) {
       final row = _passkeys[i];
-      if (row.linkedItemId != null || _unlinkedPasskeys.contains(row.credentialId)) {
+      if (row.linkedItemId != null ||
+          _unlinkedPasskeys.contains(row.credentialId)) {
         continue;
       }
       for (final item in _items.values) {
@@ -4069,7 +4068,9 @@ class _FakeCore implements VaultCore {
     String credentialId,
     String? itemId,
   ) {
-    final index = _passkeys.indexWhere((row) => row.credentialId == credentialId);
+    final index = _passkeys.indexWhere(
+      (row) => row.credentialId == credentialId,
+    );
     if (index < 0) {
       throw Exception('not_found');
     }
@@ -4356,8 +4357,7 @@ class _FakeCore implements VaultCore {
     return SshKeyView(
       publicOpenssh:
           'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakePublicKeyForPreviewOnly0001 $comment',
-      privateOpenssh:
-          '-----BEGIN OPENSSH PRIVATE KEY-----\nZmFrZQ==\n-----END OPENSSH PRIVATE KEY-----\n',
+      privateOpenssh: '-----BEGIN OPENSSH PRIVATE KEY-----\nZmFrZQ==\n-----END OPENSSH PRIVATE KEY-----\n',
       fingerprint: 'SHA256:FakeFingerprintForPreviewOnly000000000000',
     );
   }
@@ -4386,7 +4386,9 @@ class _FakeCore implements VaultCore {
     final rest = trimmed.substring('otpauth://totp/'.length);
     final parts = rest.split('?');
     final label = Uri.decodeComponent(parts.first);
-    final query = parts.length > 1 ? Uri.splitQueryString(parts[1]) : <String, String>{};
+    final query = parts.length > 1
+        ? Uri.splitQueryString(parts[1])
+        : <String, String>{};
     final secret = (query['secret'] ?? '').replaceAll(RegExp(r'[\s-]'), '');
     if (secret.isEmpty) {
       throw Exception('invalid_input');
@@ -4496,6 +4498,7 @@ class _FakeCore implements VaultCore {
         }
         return '';
       }
+
       final user = value('username').trim().toLowerCase();
       var host = value('url').trim().toLowerCase();
       host = host.replaceFirst(RegExp(r'^https?://'), '');

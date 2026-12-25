@@ -6,6 +6,7 @@ import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/breach_prompt.dart';
 import 'package:keyvault/src/device_status.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/mh2_mark.dart';
 import 'package:keyvault/src/security_pages.dart';
@@ -379,7 +380,7 @@ class _RiseIn extends StatefulWidget {
 class _RiseInState extends State<_RiseIn> with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 300),
+    duration: KvMotion.medium,
   );
 
   @override
@@ -462,11 +463,11 @@ class _GlassPill extends StatelessWidget {
       ),
     );
     if (vaultGlass(context)) {
-      return PressScale(
+      return KvPressScale(
         child: GlassPanel(blur: true, radius: 28, child: child),
       );
     }
-    return PressScale(
+    return KvPressScale(
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),
@@ -804,6 +805,8 @@ class _UnlockScreenState extends State<UnlockScreen> {
   final _focus = FocusNode();
   bool _obscure = true;
   bool _focusedFallback = false;
+  int _shakeGen = 0;
+  String? _lastError;
 
   @override
   void initState() {
@@ -826,6 +829,11 @@ class _UnlockScreenState extends State<UnlockScreen> {
     if (!mounted) {
       return;
     }
+    final token = widget.controller.errorToken;
+    if (token == 'wrong_password' && _lastError != token) {
+      _shakeGen++;
+    }
+    _lastError = token;
     setState(() {});
     _focusFallback();
     _autoPrompt();
@@ -881,7 +889,9 @@ class _UnlockScreenState extends State<UnlockScreen> {
                 child: ListView(
                   padding: const EdgeInsetsDirectional.fromSTEB(24, 48, 24, 24),
                   children: [
-                    const Center(child: _AppMark(compact: true)),
+                    const Center(
+                      child: KvBreathingAura(child: _AppMark(compact: true)),
+                    ),
                     const SizedBox(height: 16),
                     Text(
                       kAppName,
@@ -912,54 +922,57 @@ class _UnlockScreenState extends State<UnlockScreen> {
                     else if (controller.hardwarePane)
                       _HardwareUnlockPane(controller: controller)
                     else ...[
-                      TextField(
-                        controller: _password,
-                        focusNode: _focus,
-                        obscureText: _obscure,
-                        enabled: !lockedOut,
-                        enableIMEPersonalizedLearning: false,
-                        enableSuggestions: false,
-                        autocorrect: false,
-                        keyboardType: TextInputType.visiblePassword,
-                        autofocus: !promptFirst,
-                        decoration: InputDecoration(
-                          labelText: l10n.masterPassword,
-                          errorText: controller.errorToken == 'wrong_password'
-                              ? l10n.wrongPasswordHint
-                              : null,
-                          suffixIcon: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (biometricOn && fallback)
-                                IconButton(
-                                  tooltip: l10n.retryBiometric,
-                                  onPressed: controller.busy
-                                      ? null
-                                      : () => controller.unlockWithBiometrics(
-                                          title: kAppName,
-                                          reason: l10n.biometricReason(
-                                            kAppName,
+                      KvShake(
+                        generation: _shakeGen,
+                        child: TextField(
+                          controller: _password,
+                          focusNode: _focus,
+                          obscureText: _obscure,
+                          enabled: !lockedOut,
+                          enableIMEPersonalizedLearning: false,
+                          enableSuggestions: false,
+                          autocorrect: false,
+                          keyboardType: TextInputType.visiblePassword,
+                          autofocus: !promptFirst,
+                          decoration: InputDecoration(
+                            labelText: l10n.masterPassword,
+                            errorText: controller.errorToken == 'wrong_password'
+                                ? l10n.wrongPasswordHint
+                                : null,
+                            suffixIcon: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (biometricOn && fallback)
+                                  IconButton(
+                                    tooltip: l10n.retryBiometric,
+                                    onPressed: controller.busy
+                                        ? null
+                                        : () => controller.unlockWithBiometrics(
+                                            title: kAppName,
+                                            reason: l10n.biometricReason(
+                                              kAppName,
+                                            ),
+                                            cancel: l10n.cancel,
                                           ),
-                                          cancel: l10n.cancel,
-                                        ),
-                                  icon: const Icon(Icons.fingerprint),
+                                    icon: const Icon(Icons.fingerprint),
+                                  ),
+                                IconButton(
+                                  tooltip: _obscure
+                                      ? l10n.showPassword
+                                      : l10n.hidePassword,
+                                  onPressed: () =>
+                                      setState(() => _obscure = !_obscure),
+                                  icon: Icon(
+                                    _obscure
+                                        ? Icons.visibility
+                                        : Icons.visibility_off,
+                                  ),
                                 ),
-                              IconButton(
-                                tooltip: _obscure
-                                    ? l10n.showPassword
-                                    : l10n.hidePassword,
-                                onPressed: () =>
-                                    setState(() => _obscure = !_obscure),
-                                icon: Icon(
-                                  _obscure
-                                      ? Icons.visibility
-                                      : Icons.visibility_off,
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
+                          onSubmitted: (_) => controller.unlock(_password.text),
                         ),
-                        onSubmitted: (_) => controller.unlock(_password.text),
                       ),
                       if (controller.errorToken != null &&
                           controller.errorToken != 'wrong_password')

@@ -273,25 +273,56 @@ class StrengthMeter extends StatelessWidget {
       2 => status.warning,
       _ => status.success,
     };
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final fraction = (score.clamp(0, 4)) / 4;
     return Semantics(
       label: label,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              for (var i = 0; i < 4; i++)
-                Expanded(
-                  child: Container(
-                    height: 8,
-                    margin: EdgeInsetsDirectional.only(end: i == 3 ? 0 : 6),
-                    decoration: BoxDecoration(
-                      color: i < score ? fill : status.track,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: SizedBox(
+              height: 8,
+              child: Stack(
+                children: [
+                  ColoredBox(
+                    color: status.track,
+                    child: const SizedBox.expand(),
                   ),
-                ),
-            ],
+                  TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: 0, end: fraction),
+                    duration: reduce ? Duration.zero : KvMotion.strength,
+                    curve: KvMotion.easeOutStrong,
+                    builder: (context, value, _) {
+                      return Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: AnimatedContainer(
+                          duration: reduce ? Duration.zero : KvMotion.strength,
+                          curve: KvMotion.easeOutStrong,
+                          width: double.infinity,
+                          child: FractionallySizedBox(
+                            widthFactor: value.clamp(0.0, 1.0),
+                            alignment: AlignmentDirectional.centerStart,
+                            child: AnimatedContainer(
+                              duration: reduce
+                                  ? Duration.zero
+                                  : KvMotion.strength,
+                              curve: KvMotion.easeOutStrong,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: fill,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
           ),
           const SizedBox(height: 8),
           Text(

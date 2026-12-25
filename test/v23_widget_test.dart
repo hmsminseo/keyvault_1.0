@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -360,7 +361,7 @@ void main() {
       );
       await tester.tap(find.byTooltip('Add item'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 560));
       final overlay = tester.widget<Material>(
         find.byKey(const Key('solid-overlay')),
       );
@@ -396,7 +397,7 @@ void main() {
       expect(find.textContaining('authenticated header'), findsOneWidget);
       await tester.tap(find.text('Got it'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(KvMotion.dialogExit);
       expect(find.text('Got it'), findsNothing);
     },
   );

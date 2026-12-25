@@ -45,7 +45,11 @@ class CloudSyncPage extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.cloud_outlined),
+                  KvSyncStatusIcon(
+                    syncing: status == 'syncing' || controller.cloudBusy,
+                    success: status == 'synced' || status == 'connected',
+                    icon: Icons.cloud_outlined,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -491,10 +495,7 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
           ),
           const SizedBox(height: 12),
           KvFilledButton(label: l10n.cloudSetup, onPressed: _saveAdvanced),
-          TextButton(
-            onPressed: _test,
-            child: Text(l10n.cloudTestConnection),
-          ),
+          TextButton(onPressed: _test, child: Text(l10n.cloudTestConnection)),
         ];
       case 's3':
         return [
@@ -532,10 +533,7 @@ class _CloudSetupSheetState extends State<CloudSetupSheet> {
           ),
           const SizedBox(height: 12),
           KvFilledButton(label: l10n.cloudSetup, onPressed: _saveAdvanced),
-          TextButton(
-            onPressed: _test,
-            child: Text(l10n.cloudTestConnection),
-          ),
+          TextButton(onPressed: _test, child: Text(l10n.cloudTestConnection)),
         ];
       case 'folder':
         return [

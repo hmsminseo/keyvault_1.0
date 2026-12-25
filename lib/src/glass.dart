@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:keyvault/src/kv_motion.dart';
+import 'package:keyvault/src/kv_spring.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -270,7 +272,7 @@ List<Offset> _notchControlPoints(Rect host, Rect guest) {
   return [for (final point in points) point + guest.center];
 }
 
-/// Scales to 0.97 while pressed, unless the platform asks to reduce motion.
+/// Scales to 0.96 while pressed, unless the platform asks to reduce motion.
 class PressScale extends StatefulWidget {
   const PressScale({super.key, required this.child, this.report = false});
 
@@ -283,25 +285,55 @@ class PressScale extends StatefulWidget {
   State<PressScale> createState() => _PressScaleState();
 }
 
-class _PressScaleState extends State<PressScale> {
+class _PressScaleState extends State<PressScale>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _scale = AnimationController.unbounded(
+    vsync: this,
+    value: 1,
+  );
   bool _down = false;
 
   void _set(bool value) {
-    if (_down == value) {
+    if (!mounted || _down == value) {
       return;
     }
-    setState(() => _down = value);
+    _down = value;
+    if (widget.report) {
+      setState(() {});
+    }
+    final reduce = kvReduceMotion(context);
+    if (reduce) {
+      _scale.value = 1;
+      return;
+    }
+    if (value) {
+      _scale.animateTo(
+        KvMotion.pressScale,
+        duration: KvMotion.press,
+        curve: KvMotion.easeOutStrong,
+      );
+    } else {
+      kvSpringTo(_scale, 1, spring: KvSprings.press);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scale.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final scale = _down && !reduceMotion ? 0.97 : 1.0;
-    Widget child = AnimatedScale(
-      scale: scale,
-      alignment: Alignment.center,
-      duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 90),
-      curve: Curves.easeOut,
+    Widget child = AnimatedBuilder(
+      animation: _scale,
+      builder: (context, child) {
+        return Transform.scale(
+          key: const Key('kv-press-scale'),
+          scale: kvReduceMotion(context) ? 1 : _scale.value,
+          child: child,
+        );
+      },
       child: widget.child,
     );
     if (widget.report) {
@@ -400,6 +432,53 @@ class GlassPanel extends StatelessWidget {
       return surface;
     }
     return PressScale(report: true, child: surface);
+  }
+}
+
+/// Grouped vault card. Liquid Glass keeps the frost fill; Solid paints an
+/// opaque `#101012` dark card or a white light card.
+class VaultCard extends StatelessWidget {
+  const VaultCard({
+    super.key,
+    required this.child,
+    this.radius = 18,
+    this.pressable = false,
+  });
+
+  final Widget child;
+  final double radius;
+  final bool pressable;
+
+  @override
+  Widget build(BuildContext context) {
+    if (vaultGlass(context)) {
+      return GlassPanel(
+        blur: false,
+        radius: radius,
+        pressable: pressable,
+        child: child,
+      );
+    }
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final fill = dark ? KvColors.darkSurfaceHigh : KvColors.lightSurfaceHigh;
+    final card = Material(
+      key: const Key('vault-solid-card'),
+      color: fill,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+        side: BorderSide(
+          color: dark
+              ? const Color(0x33FFFFFF)
+              : Theme.of(context).colorScheme.outlineVariant,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+    return pressable ? PressScale(child: card) : card;
   }
 }
 
