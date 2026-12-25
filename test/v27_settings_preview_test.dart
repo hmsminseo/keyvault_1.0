@@ -126,4 +126,69 @@ void main() {
     skip: (Platform.environment['KEYVAULT_V27_NO_DESKTOP_SHOT'] ?? '').isEmpty,
     timeout: const Timeout(Duration(minutes: 4)),
   );
+
+  testWidgets(
+    'writes r4 settings and long-press selection screenshots',
+    (tester) async {
+      final dir = Platform.environment['KEYVAULT_V27_R4_SHOTS']!;
+      Directory(dir).createSync(recursive: true);
+      await tester.runAsync(() async {
+        final sans = FontLoader('KeyvaultSans')
+          ..addFont(rootBundle.load('assets/fonts/Pretendard-Regular.otf'))
+          ..addFont(rootBundle.load('assets/fonts/Pretendard-SemiBold.otf'))
+          ..addFont(rootBundle.load('assets/fonts/Pretendard-Bold.otf'));
+        await sans.load();
+        final icons = File(
+          'build/unit_test_assets/fonts/MaterialIcons-Regular.otf',
+        ).readAsBytesSync();
+        final material = FontLoader('MaterialIcons')
+          ..addFont(Future.value(ByteData.sublistView(icons)));
+        await material.load();
+      });
+
+      Future<void> save(String name) async {
+        final view = tester.binding.renderViews.single;
+        final layer = view.debugLayer! as OffsetLayer;
+        final image = await tester.runAsync(
+          () => layer.toImage(Offset.zero & view.size, pixelRatio: 1),
+        );
+        final data = await tester.runAsync(
+          () => image!.toByteData(format: ui.ImageByteFormat.png),
+        );
+        File('$dir/$name').writeAsBytesSync(data!.buffer.asUint8List());
+        image!.dispose();
+      }
+
+      debugDesktopHostOverride = false;
+      addTearDown(() => debugDesktopHostOverride = null);
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'v27-settings-vaults',
+        light: false,
+      );
+      await tester.scrollUntilVisible(
+        find.text('About'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+      expect(find.byKey(const Key('select-items')), findsNothing);
+      expect(find.byKey(const Key('settings-desktop-section')), findsNothing);
+      await save('v27_phone_settings_clean.png');
+
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'v27-switcher',
+        light: false,
+      );
+      await tester.longPress(find.text('Example Bank'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Checkbox), findsWidgets);
+      expect(find.byKey(const Key('bulk-bar')), findsOneWidget);
+      expect(find.byKey(const Key('vault-bar')), findsNothing);
+      await save('v27_phone_longpress_select.png');
+    },
+    skip: (Platform.environment['KEYVAULT_V27_R4_SHOTS'] ?? '').isEmpty,
+    timeout: const Timeout(Duration(minutes: 4)),
+  );
 }

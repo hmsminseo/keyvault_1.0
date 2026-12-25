@@ -1951,7 +1951,7 @@ class VaultController {
   bool get backStaysInApp => switch (phase) {
     VaultPhase.loading || VaultPhase.welcome || VaultPhase.unlock => false,
     VaultPhase.create || VaultPhase.restore || VaultPhase.biometric => true,
-    VaultPhase.ready => canBack || section != VaultSection.items,
+    VaultPhase.ready => canBack || selecting || section != VaultSection.items,
   };
 
   /// Handles one Back. Returns false when the app should leave for the system.
@@ -4167,11 +4167,24 @@ class VaultController {
     _notify();
   }
 
+  /// Long-press starts selection with [id] already selected.
+  void beginSelecting(String id) {
+    selecting = true;
+    selectedIds.add(id);
+    _notify();
+  }
+
   void toggleSelected(String id) {
+    if (!selecting) {
+      beginSelecting(id);
+      return;
+    }
     if (!selectedIds.add(id)) {
       selectedIds.remove(id);
     }
-    selecting = true;
+    if (selectedIds.isEmpty) {
+      selecting = false;
+    }
     _notify();
   }
 
@@ -4199,6 +4212,21 @@ class VaultController {
             customFields: item.customFields,
           ),
         );
+      }
+      selectedIds.clear();
+      selecting = false;
+      await _reload();
+    });
+  }
+
+  Future<void> bulkFavorite() async {
+    final id = sessionId;
+    if (id == null) {
+      return;
+    }
+    await _run(() async {
+      for (final itemId in selectedIds.toList()) {
+        core.setFavorite(id, itemId, true);
       }
       selectedIds.clear();
       selecting = false;

@@ -601,7 +601,6 @@ class ItemListPage extends StatelessWidget {
             ),
           ),
         if (!audit) SmartFilterBar(controller: controller),
-        if (!audit) BulkActionBar(controller: controller),
         Expanded(
           child: NotificationListener<ScrollNotification>(
             onNotification: (notification) {
@@ -626,7 +625,7 @@ class ItemListPage extends StatelessWidget {
                       16,
                       8,
                       16,
-                      (hideSearch ? 24 : 88) +
+                      (hideSearch || controller.selecting ? 16 : 88) +
                           MediaQuery.paddingOf(context).bottom,
                     ),
                     itemCount: groups.length,
@@ -658,6 +657,7 @@ class ItemListPage extends StatelessWidget {
                   ),
           ),
         ),
+        if (!audit) BulkActionBar(controller: controller),
       ],
     );
   }
@@ -740,6 +740,9 @@ class _ItemRow extends StatelessWidget {
         : null;
     return Dismissible(
       key: ValueKey('swipe-${item.id}'),
+      direction: controller.selecting
+          ? DismissDirection.none
+          : DismissDirection.horizontal,
       confirmDismiss: (direction) async {
         if (direction == DismissDirection.startToEnd) {
           final secret = controller.readSecret(item.id, 'password');
@@ -789,7 +792,7 @@ class _ItemRow extends StatelessWidget {
                 controller.openItem(item.id);
               }
             },
-            onLongPress: () => controller.toggleSelected(item.id),
+            onLongPress: () => controller.beginSelecting(item.id),
             child: Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: 16,
@@ -797,6 +800,12 @@ class _ItemRow extends StatelessWidget {
               ),
               child: Row(
                 children: [
+                  if (controller.selecting)
+                    Checkbox(
+                      key: Key('item-checkbox-${item.id}'),
+                      value: controller.selectedIds.contains(item.id),
+                      onChanged: (_) => controller.toggleSelected(item.id),
+                    ),
                   ItemBadge(
                     title: item.title,
                     category: item.category,

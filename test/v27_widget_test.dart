@@ -154,16 +154,116 @@ void main() {
     expect(find.text('API Token'), findsOneWidget);
   });
 
-  testWidgets('bulk select bar appears after Select', (tester) async {
+  testWidgets('no AppBar checkbox on All Items, Settings, Browse, or Audit', (
+    tester,
+  ) async {
+    debugDesktopHostOverride = false;
+    addTearDown(() => debugDesktopHostOverride = null);
     await pumpKeyvaultForPreview(
       tester,
       screenshot: 'v27-switcher',
       light: false,
     );
-    await tester.tap(find.byKey(const Key('select-items')));
-    await tester.pump();
+    expect(find.byKey(const Key('select-items')), findsNothing);
+    expect(find.byIcon(Icons.check_box_outline_blank), findsNothing);
+    expect(find.byType(Checkbox), findsNothing);
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('select-items')), findsNothing);
+    expect(find.byIcon(Icons.check_box_outline_blank), findsNothing);
+
+    await tester.tap(find.text('Browse'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('select-items')), findsNothing);
+    expect(find.byIcon(Icons.check_box_outline_blank), findsNothing);
+
+    await tester.tap(find.text('Audit'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('select-items')), findsNothing);
+    expect(find.byIcon(Icons.check_box_outline_blank), findsNothing);
+  });
+
+  testWidgets('long-press selects an item and shows per-item checkboxes', (
+    tester,
+  ) async {
+    debugDesktopHostOverride = false;
+    addTearDown(() => debugDesktopHostOverride = null);
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'v27-switcher',
+      light: false,
+    );
+    expect(find.byKey(const Key('select-items')), findsNothing);
+    await tester.longPress(find.text('Example Bank'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('selected'), findsOneWidget);
     expect(find.byKey(const Key('bulk-tag')), findsOneWidget);
+    expect(find.byKey(const Key('bulk-cancel')), findsOneWidget);
+    expect(find.byKey(const Key('bulk-bar')), findsOneWidget);
+    expect(find.byKey(const Key('vault-bar')), findsNothing);
+    expect(find.byType(Checkbox), findsWidgets);
+    final searchBottom = tester.getBottomLeft(find.byType(TextField).first).dy;
+    final firstItemTop = tester.getTopLeft(find.text('Example Bank')).dy;
+    final bulkTop = tester.getTopLeft(find.byKey(const Key('bulk-bar'))).dy;
+    expect(firstItemTop, greaterThan(searchBottom));
+    expect(bulkTop, greaterThan(firstItemTop));
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('bulk-bar')),
+        matching: find.byKey(const Key('bulk-move')),
+      ),
+      findsOneWidget,
+    );
+    final bankBox = tester.widget<Checkbox>(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('Example Bank'),
+          matching: find.byType(InkWell),
+        ),
+        matching: find.byType(Checkbox),
+      ),
+    );
+    expect(bankBox.value, isTrue);
+
+    await tester.tap(find.text('Mail'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 selected'), findsOneWidget);
+    final mailBox = tester.widget<Checkbox>(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('Mail'),
+          matching: find.byType(InkWell),
+        ),
+        matching: find.byType(Checkbox),
+      ),
+    );
+    expect(mailBox.value, isTrue);
+
+    await tester.tap(find.byKey(const Key('bulk-cancel')));
+    await tester.pumpAndSettle();
+    expect(find.byType(Checkbox), findsNothing);
+    expect(find.byKey(const Key('bulk-tag')), findsNothing);
+    expect(find.byKey(const Key('bulk-bar')), findsNothing);
+    expect(find.byKey(const Key('vault-bar')), findsOneWidget);
+    expect(find.byKey(const Key('select-items')), findsNothing);
+  });
+
+  testWidgets('deselecting the last item exits selection mode', (tester) async {
+    debugDesktopHostOverride = false;
+    addTearDown(() => debugDesktopHostOverride = null);
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'v27-switcher',
+      light: false,
+    );
+    await tester.longPress(find.text('Example Bank'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Checkbox), findsWidgets);
+    await tester.tap(find.text('Example Bank'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Checkbox), findsNothing);
+    expect(find.byKey(const Key('bulk-cancel')), findsNothing);
   });
 
   testWidgets('emergency kit asks for the master password', (tester) async {

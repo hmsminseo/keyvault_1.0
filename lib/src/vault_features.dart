@@ -320,35 +320,66 @@ class BulkActionBar extends StatelessWidget {
     if (!controller.selecting) {
       return const SizedBox.shrink();
     }
-    return Material(
-      color: vaultPopupFill(context),
+    final onFill = vaultPopupOnFill(context);
+    final fill = vaultPopupFill(context);
+    return SafeArea(
+      top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: Wrap(
-          spacing: 8,
-          children: [
-            Text(l10n.bulkSelected(controller.selectedIds.length)),
-            TextButton(
-              key: const Key('bulk-tag'),
-              onPressed: () => _promptTag(context),
-              child: Text(l10n.bulkAddTag),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+        child: Material(
+          key: const Key('bulk-bar'),
+          color: fill,
+          elevation: 8,
+          shadowColor: Colors.black.withValues(alpha: 0.28),
+          borderRadius: BorderRadius.circular(28),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l10n.bulkSelected(controller.selectedIds.length),
+                  style: TextStyle(
+                    color: onFill,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 0,
+                  children: [
+                    TextButton(
+                      key: const Key('bulk-move'),
+                      onPressed: () => _pickVault(context, copy: false),
+                      child: Text(l10n.moveToVault),
+                    ),
+                    TextButton(
+                      key: const Key('bulk-tag'),
+                      onPressed: () => _promptTag(context),
+                      child: Text(l10n.bulkAddTag),
+                    ),
+                    TextButton(
+                      key: const Key('bulk-favorite'),
+                      onPressed: controller.bulkFavorite,
+                      child: Text(l10n.favorite),
+                    ),
+                    TextButton(
+                      key: const Key('bulk-delete'),
+                      onPressed: () => _confirmDelete(context),
+                      child: Text(l10n.deleteLogin),
+                    ),
+                    TextButton(
+                      key: const Key('bulk-cancel'),
+                      onPressed: () => controller.toggleSelecting(false),
+                      child: Text(l10n.done),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            TextButton(
-              key: const Key('bulk-move'),
-              onPressed: () => _pickVault(context, copy: false),
-              child: Text(l10n.moveToVault),
-            ),
-            TextButton(
-              key: const Key('bulk-travel'),
-              onPressed: controller.bulkTravelSafe,
-              child: Text(l10n.travelSafe),
-            ),
-            TextButton(
-              key: const Key('bulk-delete'),
-              onPressed: () => _confirmDelete(context),
-              child: Text(l10n.deleteLogin),
-            ),
-          ],
+          ),
         ),
       ),
     );

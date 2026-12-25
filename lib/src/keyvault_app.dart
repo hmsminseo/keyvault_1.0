@@ -320,7 +320,7 @@ class _VaultShell extends StatelessWidget {
     final desktopShell = isDesktopOs && spec.size.width >= kDesktopMinWidth;
     final phone = spec.usesPhoneBar && !desktopShell;
     final split = spec.isDualPane || spec.isTriPane || desktopShell;
-    final showPhoneBar = phone && !controller.canBack;
+    final showPhoneBar = phone && !controller.canBack && !controller.selecting;
     final duration = MediaQuery.disableAnimationsOf(context)
         ? kReducedMotion
         : motion;
@@ -335,18 +335,6 @@ class _VaultShell extends StatelessWidget {
           ? null
           : AppBar(
               title: Text(vaultTitle(l10n, controller)),
-              actions: [
-                IconButton(
-                  key: const Key('select-items'),
-                  tooltip: l10n.bulkSelect,
-                  onPressed: controller.toggleSelecting,
-                  icon: Icon(
-                    controller.selecting
-                        ? Icons.check_box
-                        : Icons.check_box_outline_blank,
-                  ),
-                ),
-              ],
               leading: controller.backStaysInApp
                   ? IconButton(
                       tooltip: l10n.back,
