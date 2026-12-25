@@ -2769,6 +2769,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get bulkAddTag => '태그 추가';
 
   @override
+  String get bulkMoveShort => '이동';
+
+  @override
+  String get bulkTagShort => '태그';
+
+  @override
   String bulkDeleteConfirm(int count) {
     return '항목 $count개를 삭제할까요?';
   }

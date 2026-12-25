@@ -9,6 +9,7 @@ import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/import_pages.dart';
 import 'package:keyvault/src/item_extras.dart';
 import 'package:keyvault/src/passkey_pages.dart';
+import 'package:keyvault/src/kv_motion.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/cover_screen.dart';
 import 'package:keyvault/src/kv_widgets.dart';
@@ -211,12 +212,14 @@ class VaultBody extends StatelessWidget {
     required this.slot,
     required this.desktop,
     this.hideSearch = false,
+    this.hostBulkBar = false,
   });
 
   final VaultController controller;
   final VaultSlot slot;
   final bool desktop;
   final bool hideSearch;
+  final bool hostBulkBar;
 
   @override
   Widget build(BuildContext context) {
@@ -330,6 +333,7 @@ class VaultBody extends StatelessWidget {
         audit: false,
         showSort: true,
         hideSearch: hideSearch,
+        hostBulkBar: hostBulkBar,
       );
     }
     if (preferList) {
@@ -347,6 +351,7 @@ class VaultBody extends StatelessWidget {
           audit: false,
           showSort: true,
           hideSearch: hideSearch,
+          hostBulkBar: hostBulkBar,
         ),
         VaultSection.browse => BrowsePage(controller: controller),
         VaultSection.audit => AuditPage(controller: controller),
@@ -359,6 +364,7 @@ class VaultBody extends StatelessWidget {
         audit: false,
         showSort: true,
         hideSearch: hideSearch,
+        hostBulkBar: hostBulkBar,
       ),
       VaultSection.browse => BrowsePage(controller: controller),
       VaultSection.audit => AuditPage(controller: controller),
@@ -519,12 +525,14 @@ class ItemListPage extends StatelessWidget {
     required this.audit,
     required this.showSort,
     this.hideSearch = false,
+    this.hostBulkBar = false,
   });
 
   final VaultController controller;
   final bool audit;
   final bool showSort;
   final bool hideSearch;
+  final bool hostBulkBar;
 
   @override
   Widget build(BuildContext context) {
@@ -548,116 +556,131 @@ class ItemListPage extends StatelessWidget {
       ('ssh', '${l10n.categorySsh} ${controller.countCategory('ssh')}'),
       ('api', '${l10n.categoryApi} ${controller.countCategory('api')}'),
     ];
-    return Column(
+    return Stack(
       children: [
-        if (!audit && controller.settings.travelMode) const TravelModeBanner(),
-        if (!hideSearch && !audit)
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: ItemSearchField(
-                    controller: controller,
-                    showSort: showSort,
-                    hint: l10n.searchItems(controller.items.length),
-                  ),
-                ),
-                IconButton(
-                  tooltip: l10n.lockAction,
-                  onPressed: controller.lock,
-                  icon: const Icon(Icons.lock_outline),
-                ),
-              ],
-            ),
-          )
-        else if (!hideSearch)
-          ItemSearchField(controller: controller, showSort: showSort),
-        if (!audit)
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4),
-              children: [
-                for (final chip in chips)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: FilterChip(
-                      label: Text(chip.$2),
-                      selected: controller.chipCategory == chip.$1,
-                      onSelected: (_) {
-                        controller.chipCategory = chip.$1;
-                        if (chip.$1 == 'passkey') {
-                          controller.enforceSecureScreen();
-                        } else {
-                          controller.restoreSecureScreen();
-                        }
-                        controller.refreshVisible();
-                      },
+        Column(
+          children: [
+            if (!audit && controller.settings.travelMode)
+              const TravelModeBanner(),
+            if (!hideSearch && !audit)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: ItemSearchField(
+                        controller: controller,
+                        showSort: showSort,
+                        hint: l10n.searchItems(controller.items.length),
+                      ),
                     ),
-                  ),
-              ],
-            ),
-          ),
-        if (!audit) SmartFilterBar(controller: controller),
-        Expanded(
-          child: NotificationListener<ScrollNotification>(
-            onNotification: (notification) {
-              if (notification is OverscrollNotification &&
-                  notification.overscroll < 0 &&
-                  notification.metrics.pixels <= 0) {
-                FocusManager.instance.primaryFocus?.unfocus();
-                final field = FocusScope.of(context).focusedChild;
-                if (field == null) {
-                  FocusScope.of(context).nextFocus();
-                }
-              }
-              return false;
-            },
-            child: !audit && controller.showingPasskeys
-                ? PasskeyListPage(controller: controller)
-                : rows.isEmpty
-                ? _EmptyVault(controller: controller, audit: audit)
-                : ListView.builder(
-                    controller: audit ? null : controller.listScroll,
-                    padding: EdgeInsetsDirectional.fromSTEB(
-                      16,
-                      8,
-                      16,
-                      (hideSearch || controller.selecting ? 16 : 88) +
-                          MediaQuery.paddingOf(context).bottom,
+                    IconButton(
+                      tooltip: l10n.lockAction,
+                      onPressed: controller.lock,
+                      icon: const Icon(Icons.lock_outline),
                     ),
-                    itemCount: groups.length,
-                    itemBuilder: (context, index) {
-                      final group = groups[index];
-                      return _SectionCard(
-                        header: group.header,
-                        dense: dense,
-                        children: [
-                          for (var i = 0; i < group.rows.length; i++) ...[
-                            if (i > 0)
-                              Divider(
-                                height: 1,
-                                thickness: 1,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .outlineVariant,
-                              ),
-                            _ItemRow(
-                              key: ValueKey(group.rows[i].id),
-                              controller: controller,
-                              item: group.rows[i],
-                              dense: dense,
-                            ),
-                          ],
-                        ],
-                      );
-                    },
-                  ),
-          ),
+                  ],
+                ),
+              )
+            else if (!hideSearch)
+              ItemSearchField(controller: controller, showSort: showSort),
+            if (!audit)
+              SizedBox(
+                height: 48,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4),
+                  children: [
+                    for (final chip in chips)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: FilterChip(
+                          label: Text(chip.$2),
+                          selected: controller.chipCategory == chip.$1,
+                          onSelected: (_) {
+                            controller.chipCategory = chip.$1;
+                            if (chip.$1 == 'passkey') {
+                              controller.enforceSecureScreen();
+                            } else {
+                              controller.restoreSecureScreen();
+                            }
+                            controller.refreshVisible();
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            if (!audit) SmartFilterBar(controller: controller),
+            Expanded(
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (notification) {
+                  if (notification is OverscrollNotification &&
+                      notification.overscroll < 0 &&
+                      notification.metrics.pixels <= 0) {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    final field = FocusScope.of(context).focusedChild;
+                    if (field == null) {
+                      FocusScope.of(context).nextFocus();
+                    }
+                  }
+                  return false;
+                },
+                child: !audit && controller.showingPasskeys
+                    ? PasskeyListPage(controller: controller)
+                    : rows.isEmpty
+                    ? _EmptyVault(controller: controller, audit: audit)
+                    : ListView.builder(
+                        controller: audit ? null : controller.listScroll,
+                        padding: EdgeInsetsDirectional.fromSTEB(
+                          16,
+                          8,
+                          16,
+                          (hideSearch
+                                  ? 24
+                                  : controller.selecting
+                                  ? 96
+                                  : 88) +
+                              MediaQuery.paddingOf(context).bottom,
+                        ),
+                        itemCount: groups.length,
+                        itemBuilder: (context, index) {
+                          final group = groups[index];
+                          return _SectionCard(
+                            header: group.header,
+                            dense: dense,
+                            children: [
+                              for (var i = 0; i < group.rows.length; i++) ...[
+                                if (i > 0)
+                                  Divider(
+                                    height: 1,
+                                    thickness: 1,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .outlineVariant,
+                                  ),
+                                _ItemRow(
+                                  key: ValueKey(group.rows[i].id),
+                                  controller: controller,
+                                  item: group.rows[i],
+                                  dense: dense,
+                                ),
+                              ],
+                            ],
+                          );
+                        },
+                      ),
+              ),
+            ),
+          ],
         ),
-        if (!audit) BulkActionBar(controller: controller),
+        if (!audit && !hostBulkBar)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: BulkActionBar(controller: controller),
+          ),
       ],
     );
   }
@@ -694,7 +717,7 @@ class _EmptyVault extends StatelessWidget {
               title: l10n.addItem,
               subtitle: l10n.addItemHelp,
               onTap: () {
-                showModalBottomSheet<void>(
+                kvShowModalBottomSheet<void>(
                   context: context,
                   isScrollControlled: true,
                   backgroundColor: Colors.transparent,
@@ -800,12 +823,10 @@ class _ItemRow extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  if (controller.selecting)
-                    Checkbox(
-                      key: Key('item-checkbox-${item.id}'),
-                      value: controller.selectedIds.contains(item.id),
-                      onChanged: (_) => controller.toggleSelected(item.id),
-                    ),
+                  _SelectCheck(
+                    controller: controller,
+                    itemId: item.id,
+                  ),
                   ItemBadge(
                     title: item.title,
                     category: item.category,
@@ -852,6 +873,46 @@ class _ItemRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _SelectCheck extends StatelessWidget {
+  const _SelectCheck({required this.controller, required this.itemId});
+
+  final VaultController controller;
+  final String itemId;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = kvReduceMotion(context);
+    return AnimatedSwitcher(
+      duration: reduce ? KvMotion.reducedFade : KvMotion.checkbox,
+      switchInCurve: KvMotion.easeOutStrong,
+      switchOutCurve: KvMotion.easeOutStrong,
+      transitionBuilder: (child, animation) {
+        final fade = FadeTransition(opacity: animation, child: child);
+        if (reduce) {
+          return fade;
+        }
+        return FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween<double>(
+              begin: KvMotion.checkboxScale,
+              end: 1,
+            ).animate(animation),
+            child: child,
+          ),
+        );
+      },
+      child: controller.selecting
+          ? Checkbox(
+              key: Key('item-checkbox-$itemId'),
+              value: controller.selectedIds.contains(itemId),
+              onChanged: (_) => controller.toggleSelected(itemId),
+            )
+          : const SizedBox.shrink(key: ValueKey('item-checkbox-off')),
     );
   }
 }
@@ -904,17 +965,12 @@ class BrowsePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final needle = controller.query.trim().toLowerCase();
-    final categories = [
-      'login',
-      'card',
-      'identity',
-      'note',
-      'password',
-      'passkey',
-      'more',
-    ]
-        .where((id) => categoryLabel(l10n, id).toLowerCase().contains(needle))
-        .toList();
+    final categories =
+        ['login', 'card', 'identity', 'note', 'password', 'passkey', 'more']
+            .where(
+              (id) => categoryLabel(l10n, id).toLowerCase().contains(needle),
+            )
+            .toList();
     final tags = controller.tagCounts().where((row) {
       return needle.isEmpty || row.tag.toLowerCase().contains(needle);
     }).toList();
@@ -1231,9 +1287,8 @@ class _FixNextCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final warning = KvStatus.of(context).warning;
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : KvMotion.medium;
+    final reduce = kvReduceMotion(context);
+    final duration = reduce ? KvMotion.reducedFade : KvMotion.medium;
     return GlassPanel(
       radius: 22,
       child: Column(
@@ -1288,10 +1343,18 @@ class _FixNextCard extends StatelessWidget {
               ),
             ),
           ),
-          AnimatedSize(
+          AnimatedSwitcher(
             duration: duration,
-            curve: KvMotion.standard,
-            alignment: Alignment.topCenter,
+            switchInCurve: KvMotion.easeOutStrong,
+            switchOutCurve: KvMotion.easeOutStrong,
+            transitionBuilder: (child, animation) {
+              return kvFadeSlide(
+                animation: animation,
+                begin: const Offset(0, KvMotion.tabSlide),
+                reduceMotion: reduce,
+                child: child,
+              );
+            },
             child: expanded
                 ? Column(
                     key: const Key('fix-next-items'),
@@ -1326,7 +1389,10 @@ class _FixNextCard extends StatelessWidget {
                       ],
                     ],
                   )
-                : const SizedBox(width: double.infinity),
+                : const SizedBox(
+                    key: ValueKey('fix-next-collapsed'),
+                    width: double.infinity,
+                  ),
           ),
         ],
       ),
@@ -1883,7 +1949,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
       _close();
       return;
     }
-    showDialog<void>(
+    kvShowDialog<void>(
       context: context,
       builder: (context) => _DiscardDialog(onDiscard: _close),
     );
@@ -2545,26 +2611,31 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             children: [
               TextButton(
                 key: const Key('move-to-vault'),
-                onPressed: () => showMoveCopySheet(context, controller, copy: false),
+                onPressed: () =>
+                    showMoveCopySheet(context, controller, copy: false),
                 child: Text(l10n.moveToVault),
               ),
               TextButton(
                 key: const Key('copy-to-vault'),
-                onPressed: () => showMoveCopySheet(context, controller, copy: true),
+                onPressed: () =>
+                    showMoveCopySheet(context, controller, copy: true),
                 child: Text(l10n.copyToVault),
               ),
               if (item.category == 'ssh') ...[
                 TextButton(
-                  onPressed: () => controller.copy(fieldValue(item, 'public_key')),
+                  onPressed: () =>
+                      controller.copy(fieldValue(item, 'public_key')),
                   child: Text(l10n.sshCopyPublic),
                 ),
                 TextButton(
-                  onPressed: () => controller.copy(fieldValue(item, 'fingerprint')),
+                  onPressed: () =>
+                      controller.copy(fieldValue(item, 'fingerprint')),
                   child: Text(l10n.sshCopyFingerprint),
                 ),
                 TextButton(
                   onPressed: () {
-                    final secret = controller.readSecret(item.id, 'private_key') ?? '';
+                    final secret =
+                        controller.readSecret(item.id, 'private_key') ?? '';
                     controller.copy(secret);
                   },
                   child: Text(l10n.sshCopyPrivate),
@@ -2697,7 +2768,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   }
 
   Future<void> _openHistory(BuildContext context) async {
-    await showModalBottomSheet<void>(
+    await kvShowModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -2710,7 +2781,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
 
   Future<void> _confirmDelete(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
+    final ok = await kvShowDialog<bool>(
       context: context,
       builder: (context) => GlassDialog(
         title: Text(l10n.deleteTitle),
@@ -2910,7 +2981,7 @@ class _PasswordHistorySheetState extends State<PasswordHistorySheet> {
 
   Future<void> _confirmClear(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
+    final ok = await kvShowDialog<bool>(
       context: context,
       builder: (context) => GlassDialog(
         title: Text(l10n.clearHistoryTitle),
@@ -3183,7 +3254,7 @@ class _CustomIconPicker extends StatelessWidget {
 
   Future<void> _openMenu(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
-    await showDialog<void>(
+    await kvShowDialog<void>(
       context: context,
       builder: (context) => GlassDialog(
         content: Column(

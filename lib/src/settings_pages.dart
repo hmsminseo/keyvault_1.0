@@ -22,6 +22,7 @@ import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:keyvault/src/vault_features.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:keyvault/src/kv_motion.dart';
 
 class SettingsMenu extends StatelessWidget {
   const SettingsMenu({super.key, required this.controller});
@@ -216,7 +217,7 @@ Future<void> _languageSheet(
   VaultController controller,
 ) async {
   final l10n = AppLocalizations.of(context);
-  await showModalBottomSheet<void>(
+  await kvShowModalBottomSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
     builder: (context) {
@@ -851,7 +852,7 @@ class SettingsPageBody extends StatelessWidget {
   Future<String?> _askMasterPassword(BuildContext context, String? errorToken) {
     final l10n = AppLocalizations.of(context);
     final password = TextEditingController();
-    return showDialog<String>(
+    return kvShowDialog<String>(
       context: context,
       builder: (context) {
         return AlertDialog(
@@ -890,7 +891,7 @@ class SettingsPageBody extends StatelessWidget {
   }
 
   Future<void> _changePassword(BuildContext context) {
-    return showDialog<void>(
+    return kvShowDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (context) => _ChangePasswordDialog(controller: controller),
@@ -913,7 +914,7 @@ class SettingsPageBody extends StatelessWidget {
     if (!context.mounted) {
       return;
     }
-    await showDialog<void>(
+    await kvShowDialog<void>(
       context: context,
       builder: (context) => GlassDialog(
         title: Text(l10n.breachResultsTitle),
@@ -943,7 +944,7 @@ class SettingsPageBody extends StatelessWidget {
   }
 
   Future<void> _erase(BuildContext context) {
-    return showDialog<void>(
+    return kvShowDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (context) => _EraseVaultDialog(controller: controller),
@@ -952,7 +953,7 @@ class SettingsPageBody extends StatelessWidget {
 
   Future<void> _note(BuildContext context, String title, String body) async {
     final l10n = AppLocalizations.of(context);
-    await showDialog<void>(
+    await kvShowDialog<void>(
       context: context,
       builder: (context) => GlassDialog(
         title: Text(title),

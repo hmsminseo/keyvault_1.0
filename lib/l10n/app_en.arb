@@ -1158,6 +1158,8 @@
     "placeholders": { "count": { "type": "int" } }
   },
   "bulkAddTag": "Add tag",
+  "bulkMoveShort": "Move",
+  "bulkTagShort": "Tag",
   "bulkDeleteConfirm": "Delete {count} items?",
   "@bulkDeleteConfirm": {
     "placeholders": { "count": { "type": "int" } }

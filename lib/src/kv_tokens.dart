@@ -56,12 +56,28 @@ class KvMotion {
   static const copyFeedback = Duration(milliseconds: 1400);
   static const meterFill = Duration(milliseconds: 300);
   static const reducedCrossfade = Duration(milliseconds: 100);
+  static const reducedFade = Duration(milliseconds: 150);
+  static const pageEnter = Duration(milliseconds: 240);
+  static const pageExit = Duration(milliseconds: 170);
+  static const tabSwitch = Duration(milliseconds: 200);
+  static const barEnter = Duration(milliseconds: 220);
+  static const barExit = Duration(milliseconds: 160);
+  static const checkbox = Duration(milliseconds: 180);
+  static const dialog = Duration(milliseconds: 200);
+  static const sheet = Duration(milliseconds: 280);
 
   static const standard = Cubic(0.2, 0, 0, 1);
   static const emphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1);
   static const emphasizedAccelerate = Cubic(0.3, 0, 0.8, 0.15);
+  static const easeOutStrong = Cubic(0.23, 1, 0.32, 1);
+  static const sheetCurve = Cubic(0.32, 0.72, 0, 1);
 
   static const pressScale = 0.97;
+  static const dialogScale = 0.95;
+  static const checkboxScale = 0.92;
+  static const pageSlide = 0.05;
+  static const tabSlide = 0.02;
+  static const barSlide = 0.18;
 }
 
 /// Status colours that sit beside [ColorScheme].

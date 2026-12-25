@@ -936,6 +936,8 @@
   "bulkSelect": "선택",
   "bulkSelected": "{count}개 선택됨",
   "bulkAddTag": "태그 추가",
+  "bulkMoveShort": "이동",
+  "bulkTagShort": "태그",
   "bulkDeleteConfirm": "항목 {count}개를 삭제할까요?",
   "moveToVault": "보관함으로 이동",
   "copyToVault": "보관함으로 복사",

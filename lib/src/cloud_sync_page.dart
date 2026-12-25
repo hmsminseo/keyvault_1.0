@@ -6,6 +6,7 @@ import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/secure_screen.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:keyvault/src/kv_motion.dart';
 
 /// Settings → Cloud Sync. Direction C layout, current theme only.
 class CloudSyncPage extends StatelessWidget {
@@ -263,7 +264,7 @@ class CloudSyncPage extends StatelessWidget {
 
   Future<void> _openSetup(BuildContext context, String provider) async {
     controller.enforceSecureScreen();
-    await showModalBottomSheet<void>(
+    await kvShowModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

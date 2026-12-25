@@ -191,4 +191,50 @@ void main() {
     skip: (Platform.environment['KEYVAULT_V27_R4_SHOTS'] ?? '').isEmpty,
     timeout: const Timeout(Duration(minutes: 4)),
   );
+
+  testWidgets(
+    'writes r5 floating selection screenshot',
+    (tester) async {
+      final path = Platform.environment['KEYVAULT_V27_R5_SHOT']!;
+      File(path).parent.createSync(recursive: true);
+      await tester.runAsync(() async {
+        final sans = FontLoader('KeyvaultSans')
+          ..addFont(rootBundle.load('assets/fonts/Pretendard-Regular.otf'))
+          ..addFont(rootBundle.load('assets/fonts/Pretendard-SemiBold.otf'))
+          ..addFont(rootBundle.load('assets/fonts/Pretendard-Bold.otf'));
+        await sans.load();
+        final icons = File(
+          'build/unit_test_assets/fonts/MaterialIcons-Regular.otf',
+        ).readAsBytesSync();
+        final material = FontLoader('MaterialIcons')
+          ..addFont(Future.value(ByteData.sublistView(icons)));
+        await material.load();
+      });
+
+      debugDesktopHostOverride = false;
+      addTearDown(() => debugDesktopHostOverride = null);
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'v27-switcher',
+        light: false,
+      );
+      await tester.longPress(find.text('Example Bank'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('bulk-bar')), findsOneWidget);
+      expect(find.byType(Checkbox), findsWidgets);
+
+      final view = tester.binding.renderViews.single;
+      final layer = view.debugLayer! as OffsetLayer;
+      final image = await tester.runAsync(
+        () => layer.toImage(Offset.zero & view.size, pixelRatio: 1),
+      );
+      final data = await tester.runAsync(
+        () => image!.toByteData(format: ui.ImageByteFormat.png),
+      );
+      File(path).writeAsBytesSync(data!.buffer.asUint8List());
+      image!.dispose();
+    },
+    skip: (Platform.environment['KEYVAULT_V27_R5_SHOT'] ?? '').isEmpty,
+    timeout: const Timeout(Duration(minutes: 4)),
+  );
 }

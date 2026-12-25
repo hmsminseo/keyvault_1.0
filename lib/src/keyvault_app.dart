@@ -20,7 +20,9 @@ import 'package:keyvault/src/copy_toast.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/list_index.dart';
 import 'package:keyvault/src/vault_pages.dart';
+import 'package:keyvault/src/kv_motion.dart';
 import 'package:keyvault/src/kv_tokens.dart';
+import 'package:keyvault/src/vault_features.dart';
 import 'package:material_ui/material_ui.dart';
 
 class KeyvaultApp extends StatefulWidget {
@@ -303,7 +305,7 @@ class _Home extends StatelessWidget {
   }
 }
 
-class _VaultShell extends StatelessWidget {
+class _VaultShell extends StatefulWidget {
   const _VaultShell({
     required this.controller,
     required this.motion,
@@ -315,22 +317,60 @@ class _VaultShell extends StatelessWidget {
   final AdaptiveSpec spec;
 
   @override
+  State<_VaultShell> createState() => _VaultShellState();
+}
+
+class _VaultShellState extends State<_VaultShell> {
+  VaultSection? _lastSection;
+  bool _lastCanBack = false;
+  bool _tabSwitch = true;
+  bool _goingBack = false;
+
+  VaultController get controller => widget.controller;
+  AdaptiveSpec get spec => widget.spec;
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final desktopShell = isDesktopOs && spec.size.width >= kDesktopMinWidth;
     final phone = spec.usesPhoneBar && !desktopShell;
     final split = spec.isDualPane || spec.isTriPane || desktopShell;
-    final showPhoneBar = phone && !controller.canBack && !controller.selecting;
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? kReducedMotion
-        : motion;
+    final phoneChrome = phone && !controller.canBack;
+    final reduce = kvReduceMotion(context);
+    final sectionChanged =
+        _lastSection != null && _lastSection != controller.section;
+    final depthChanged = _lastCanBack != controller.canBack;
+    if (sectionChanged && !controller.canBack && !_lastCanBack) {
+      _tabSwitch = true;
+      _goingBack = false;
+    } else if (depthChanged || controller.canBack || _lastCanBack) {
+      _tabSwitch = false;
+      _goingBack = _lastCanBack && !controller.canBack;
+    }
+    _lastSection = controller.section;
+    _lastCanBack = controller.canBack;
+    final instant = widget.motion == Duration.zero;
+    final duration = instant
+        ? Duration.zero
+        : reduce
+        ? KvMotion.reducedFade
+        : _tabSwitch
+        ? KvMotion.tabSwitch
+        : KvMotion.pageEnter;
+    final reverseDuration = instant
+        ? Duration.zero
+        : reduce
+        ? KvMotion.reducedFade
+        : _tabSwitch
+        ? KvMotion.tabSwitch
+        : KvMotion.pageExit;
     if (spec.flexMode &&
         (controller.openItemId != null || controller.showingGenerator)) {
       return _FlexShell(controller: controller, spec: spec);
     }
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      extendBody: showPhoneBar && !spec.isLargeSlab,
+      extendBody: phoneChrome && !spec.isLargeSlab,
       appBar: split
           ? null
           : AppBar(
@@ -351,10 +391,22 @@ class _VaultShell extends StatelessWidget {
         bottom: false,
         child: AnimatedSwitcher(
           duration: duration,
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
+          reverseDuration: reverseDuration,
+          switchInCurve: KvMotion.easeOutStrong,
+          switchOutCurve: KvMotion.easeOutStrong,
           transitionBuilder: (child, animation) {
-            return FadeTransition(opacity: animation, child: child);
+            final begin = _tabSwitch
+                ? const Offset(0, KvMotion.tabSlide)
+                : Offset(
+                    _goingBack ? -KvMotion.pageSlide : KvMotion.pageSlide,
+                    0,
+                  );
+            return kvFadeSlide(
+              animation: animation,
+              begin: begin,
+              reduceMotion: reduce,
+              child: child,
+            );
           },
           child: KeyedSubtree(
             key: ValueKey(
@@ -370,6 +422,7 @@ class _VaultShell extends StatelessWidget {
                     slot: VaultSlot.compact,
                     desktop: false,
                     hideSearch: spec.isLargeSlab,
+                    hostBulkBar: true,
                   )
                 : _PaneRow(
                     controller: controller,
@@ -379,23 +432,53 @@ class _VaultShell extends StatelessWidget {
           ),
         ),
       ),
-      bottomNavigationBar: showPhoneBar
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (spec.isLargeSlab &&
-                    controller.section == VaultSection.items &&
-                    !controller.canBack)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: ItemSearchField(
-                      controller: controller,
-                      showSort: true,
-                      hint: l10n.searchItems(controller.items.length),
+      bottomNavigationBar: phoneChrome
+          ? AnimatedSwitcher(
+              duration: instant
+                  ? Duration.zero
+                  : reduce
+                  ? KvMotion.reducedFade
+                  : KvMotion.barEnter,
+              reverseDuration: instant
+                  ? Duration.zero
+                  : reduce
+                  ? KvMotion.reducedFade
+                  : KvMotion.barExit,
+              switchInCurve: KvMotion.easeOutStrong,
+              switchOutCurve: KvMotion.easeOutStrong,
+              transitionBuilder: (child, animation) {
+                return kvFadeSlide(
+                  animation: animation,
+                  begin: const Offset(0, KvMotion.barSlide),
+                  reduceMotion: reduce,
+                  child: child,
+                );
+              },
+              child: controller.selecting
+                  ? KeyedSubtree(
+                      key: const ValueKey('bulk-host'),
+                      child: BulkActionBar(controller: controller),
+                    )
+                  : KeyedSubtree(
+                      key: const ValueKey('phone-bar-host'),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (spec.isLargeSlab &&
+                              controller.section == VaultSection.items &&
+                              !controller.canBack)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                              child: ItemSearchField(
+                                controller: controller,
+                                showSort: true,
+                                hint: l10n.searchItems(controller.items.length),
+                              ),
+                            ),
+                          _PhoneBar(controller: controller),
+                        ],
+                      ),
                     ),
-                  ),
-                _PhoneBar(controller: controller),
-              ],
             )
           : null,
     );
@@ -1067,7 +1150,7 @@ Future<void> _openAddSheet(
             ? spec.size.width / 2
             : spec.verticalFolds.first.bounds.left)
       : spec.size.width;
-  await showModalBottomSheet<void>(
+  await kvShowModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
@@ -1103,7 +1186,8 @@ class _CopyToastState extends State<_CopyToast>
     _seen = widget.controller.copyNotice;
     _motion = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 220),
+      duration: KvMotion.barEnter,
+      reverseDuration: KvMotion.barExit,
     );
     if (_seen > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1198,8 +1282,10 @@ class _CopyToastState extends State<_CopyToast>
     final token = ++_token;
     final reduce = MediaQuery.disableAnimationsOf(context);
     setState(() => _message = _label(AppLocalizations.of(context)));
+    _motion.duration = reduce ? KvMotion.reducedFade : KvMotion.barEnter;
+    _motion.reverseDuration = reduce ? KvMotion.reducedFade : KvMotion.barExit;
     if (reduce) {
-      _motion.value = 1;
+      await _motion.forward(from: 0);
     } else {
       await _motion.forward(from: 0);
     }
@@ -1209,7 +1295,7 @@ class _CopyToastState extends State<_CopyToast>
         return;
       }
       if (reduce) {
-        _motion.value = 0;
+        await _motion.reverse();
       } else {
         await _motion.reverse();
       }
@@ -1233,19 +1319,34 @@ class _CopyToastState extends State<_CopyToast>
             child: IgnorePointer(
               child: FadeTransition(
                 opacity: _motion,
-                child: SlideTransition(
-                  position:
-                      Tween<Offset>(
-                        begin: const Offset(0, -0.35),
-                        end: Offset.zero,
-                      ).animate(
-                        CurvedAnimation(
-                          parent: _motion,
-                          curve: Curves.easeOutCubic,
+                child: kvReduceMotion(context)
+                    ? Center(child: CopyToastBanner(message: message))
+                    : SlideTransition(
+                        position:
+                            Tween<Offset>(
+                              begin: const Offset(0, -0.18),
+                              end: Offset.zero,
+                            ).animate(
+                              CurvedAnimation(
+                                parent: _motion,
+                                curve: KvMotion.easeOutStrong,
+                              ),
+                            ),
+                        child: ScaleTransition(
+                          scale: Tween<double>(
+                            begin: KvMotion.dialogScale,
+                            end: 1,
+                          ).animate(
+                            CurvedAnimation(
+                              parent: _motion,
+                              curve: KvMotion.easeOutStrong,
+                            ),
+                          ),
+                          child: Center(
+                            child: CopyToastBanner(message: message),
+                          ),
                         ),
                       ),
-                  child: Center(child: CopyToastBanner(message: message)),
-                ),
               ),
             ),
           ),

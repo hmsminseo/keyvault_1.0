@@ -197,7 +197,18 @@ void main() {
     expect(find.byKey(const Key('select-items')), findsNothing);
     await tester.longPress(find.text('Example Bank'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('selected'), findsOneWidget);
+    expect(find.byKey(const Key('bulk-count')), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byKey(const Key('bulk-count')),
+              matching: find.byType(Text),
+            ),
+          )
+          .data,
+      '1',
+    );
     expect(find.byKey(const Key('bulk-tag')), findsOneWidget);
     expect(find.byKey(const Key('bulk-cancel')), findsOneWidget);
     expect(find.byKey(const Key('bulk-bar')), findsOneWidget);
@@ -208,6 +219,20 @@ void main() {
     final bulkTop = tester.getTopLeft(find.byKey(const Key('bulk-bar'))).dy;
     expect(firstItemTop, greaterThan(searchBottom));
     expect(bulkTop, greaterThan(firstItemTop));
+    final bulkRect = tester.getRect(find.byKey(const Key('bulk-bar')));
+    expect(bulkRect.left, greaterThanOrEqualTo(16));
+    expect(bulkRect.right, lessThanOrEqualTo(412 - 16));
+    expect(bulkRect.height, lessThanOrEqualTo(56));
+    final moveCenter = tester.getCenter(find.byKey(const Key('bulk-move'))).dy;
+    final doneCenter = tester
+        .getCenter(find.byKey(const Key('bulk-cancel')))
+        .dy;
+    expect((moveCenter - doneCenter).abs(), lessThan(2));
+    final barMaterial = tester.widget<Material>(
+      find.byKey(const Key('bulk-bar')),
+    );
+    expect(barMaterial.color, const Color(0xFF101012));
+    expect(barMaterial.color!.a, 1);
     expect(
       find.descendant(
         of: find.byKey(const Key('bulk-bar')),
@@ -228,7 +253,17 @@ void main() {
 
     await tester.tap(find.text('Mail'));
     await tester.pumpAndSettle();
-    expect(find.text('2 selected'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byKey(const Key('bulk-count')),
+              matching: find.byType(Text),
+            ),
+          )
+          .data,
+      '2',
+    );
     final mailBox = tester.widget<Checkbox>(
       find.descendant(
         of: find.ancestor(

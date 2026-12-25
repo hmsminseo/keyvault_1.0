@@ -5,6 +5,7 @@ import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:keyvault/src/kv_motion.dart';
 
 /// Opaque popup fill. Liquid Glass sets [ColorScheme.surface] to transparent,
 /// so vault sheets and dialogs must not use that color.
@@ -50,10 +51,8 @@ class _VaultsSettingsPageState extends State<VaultsSettingsPage> {
           Text(
             l10n.vaultScreenHelp,
             key: const Key('vault-screen-help'),
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-              color: onFill,
-              height: 1.35,
-            ),
+            style: Theme.of(context).textTheme.bodyLarge
+                ?.copyWith(color: onFill, height: 1.35),
           ),
           const SizedBox(height: 16),
           for (final vault in widget.controller.vaults)
@@ -136,7 +135,7 @@ class _VaultsSettingsPageState extends State<VaultsSettingsPage> {
 
   Future<void> _confirmDelete(BuildContext context, VaultInfo vault) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
+    final ok = await kvShowDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: vaultPopupFill(context),
@@ -173,7 +172,7 @@ Future<void> showRenameVaultDialog(
 ) async {
   final l10n = AppLocalizations.of(context);
   final name = TextEditingController(text: vault.name);
-  await showDialog<void>(
+  await kvShowDialog<void>(
     context: context,
     builder: (context) {
       return AlertDialog(
@@ -213,7 +212,7 @@ Future<void> showCreateVaultDialog(
   final l10n = AppLocalizations.of(context);
   final name = TextEditingController();
   final password = TextEditingController();
-  await showDialog<void>(
+  await kvShowDialog<void>(
     context: context,
     builder: (context) {
       return AlertDialog(
@@ -322,62 +321,143 @@ class BulkActionBar extends StatelessWidget {
     }
     final onFill = vaultPopupOnFill(context);
     final fill = vaultPopupFill(context);
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-        child: Material(
-          key: const Key('bulk-bar'),
-          color: fill,
-          elevation: 8,
-          shadowColor: Colors.black.withValues(alpha: 0.28),
-          borderRadius: BorderRadius.circular(28),
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 8, 16, 12 + safeBottom),
+      child: Material(
+        key: const Key('bulk-bar'),
+        color: fill,
+        elevation: 8,
+        shadowColor: Colors.black.withValues(alpha: dark ? 0.45 : 0.18),
+        surfaceTintColor: Colors.transparent,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: dark ? const Color(0x33FFFFFF) : const Color(0x1F12141C),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          height: 56,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
               children: [
-                Text(
-                  l10n.bulkSelected(controller.selectedIds.length),
-                  style: TextStyle(
-                    color: onFill,
-                    fontWeight: FontWeight.w600,
+                Semantics(
+                  label: l10n.bulkSelected(controller.selectedIds.length),
+                  child: Container(
+                    key: const Key('bulk-count'),
+                    constraints: const BoxConstraints(minWidth: 28),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: onFill.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '${controller.selectedIds.length}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: onFill,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 4),
-                Wrap(
-                  spacing: 4,
-                  runSpacing: 0,
-                  children: [
-                    TextButton(
-                      key: const Key('bulk-move'),
-                      onPressed: () => _pickVault(context, copy: false),
-                      child: Text(l10n.moveToVault),
-                    ),
-                    TextButton(
-                      key: const Key('bulk-tag'),
-                      onPressed: () => _promptTag(context),
-                      child: Text(l10n.bulkAddTag),
-                    ),
-                    TextButton(
-                      key: const Key('bulk-favorite'),
-                      onPressed: controller.bulkFavorite,
-                      child: Text(l10n.favorite),
-                    ),
-                    TextButton(
-                      key: const Key('bulk-delete'),
-                      onPressed: () => _confirmDelete(context),
-                      child: Text(l10n.deleteLogin),
-                    ),
-                    TextButton(
-                      key: const Key('bulk-cancel'),
-                      onPressed: () => controller.toggleSelecting(false),
-                      child: Text(l10n.done),
-                    ),
-                  ],
+                Expanded(
+                  child: Row(
+                    children: [
+                      _bulkAction(
+                        key: const Key('bulk-move'),
+                        icon: Icons.drive_file_move_outline,
+                        label: l10n.bulkMoveShort,
+                        tooltip: l10n.moveToVault,
+                        color: onFill,
+                        onPressed: () => _pickVault(context, copy: false),
+                      ),
+                      _bulkAction(
+                        key: const Key('bulk-tag'),
+                        icon: Icons.sell_outlined,
+                        label: l10n.bulkTagShort,
+                        tooltip: l10n.bulkAddTag,
+                        color: onFill,
+                        onPressed: () => _promptTag(context),
+                      ),
+                      _bulkAction(
+                        key: const Key('bulk-favorite'),
+                        icon: Icons.star_outline,
+                        label: l10n.favorite,
+                        tooltip: l10n.favorite,
+                        color: onFill,
+                        onPressed: controller.bulkFavorite,
+                      ),
+                      _bulkAction(
+                        key: const Key('bulk-delete'),
+                        icon: Icons.delete_outline,
+                        label: l10n.deleteLogin,
+                        tooltip: l10n.deleteLogin,
+                        color: onFill,
+                        onPressed: () => _confirmDelete(context),
+                      ),
+                      _bulkAction(
+                        key: const Key('bulk-cancel'),
+                        icon: Icons.close,
+                        label: l10n.done,
+                        tooltip: l10n.done,
+                        color: onFill,
+                        onPressed: () => controller.toggleSelecting(false),
+                      ),
+                    ],
+                  ),
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bulkAction({
+    required Key key,
+    required IconData icon,
+    required String label,
+    required String tooltip,
+    required Color color,
+    required VoidCallback onPressed,
+  }) {
+    return Expanded(
+      child: Tooltip(
+        message: tooltip,
+        child: InkWell(
+          key: key,
+          onTap: onPressed,
+          customBorder: const StadiumBorder(),
+          child: Semantics(
+            button: true,
+            label: tooltip,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 20, color: color),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -388,7 +468,7 @@ class BulkActionBar extends StatelessWidget {
   Future<void> _promptTag(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
     final field = TextEditingController();
-    final tag = await showDialog<String>(
+    final tag = await kvShowDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: vaultPopupFill(context),
@@ -412,7 +492,7 @@ class BulkActionBar extends StatelessWidget {
   }
 
   Future<void> _pickVault(BuildContext context, {required bool copy}) async {
-    final id = await showDialog<String>(
+    final id = await kvShowDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
         backgroundColor: vaultPopupFill(context),
@@ -437,7 +517,7 @@ class BulkActionBar extends StatelessWidget {
 
   Future<void> _confirmDelete(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
+    final ok = await kvShowDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: vaultPopupFill(context),
@@ -538,7 +618,7 @@ class _CustomFieldsEditorState extends State<CustomFieldsEditor> {
     final label = TextEditingController();
     final value = TextEditingController();
     var kind = 'text';
-    final added = await showDialog<CustomFieldValue>(
+    final added = await kvShowDialog<CustomFieldValue>(
       context: context,
       builder: (context) {
         return StatefulBuilder(
@@ -829,7 +909,7 @@ Future<void> showMoveCopySheet(
   required bool copy,
 }) async {
   final l10n = AppLocalizations.of(context);
-  final id = await showModalBottomSheet<String>(
+  final id = await kvShowModalBottomSheet<String>(
     context: context,
     backgroundColor: vaultPopupFill(context),
     builder: (context) {

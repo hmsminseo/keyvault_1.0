@@ -8,6 +8,7 @@ import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:keyvault/src/vault_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:keyvault/src/kv_motion.dart';
 
 class EncryptionRecoverySection extends StatelessWidget {
   const EncryptionRecoverySection({super.key, required this.controller});
@@ -141,7 +142,7 @@ class _RecoveryKeyScreenState extends State<RecoveryKeyScreen> {
     final password = TextEditingController();
     String? dialogError;
     var dialogBusy = false;
-    await showDialog<String>(
+    await kvShowDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (context) {
@@ -438,7 +439,7 @@ Future<void> showKdfUpgradeSheet(
   BuildContext context,
   VaultController controller,
 ) {
-  return showModalBottomSheet<void>(
+  return kvShowModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     builder: (context) => _KdfSheet(controller: controller),
@@ -664,7 +665,7 @@ class HardwareKeysSection extends StatelessWidget {
     var transport = 'nfc';
     String? error;
     var busy = false;
-    await showDialog<void>(
+    await kvShowDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (context) {
@@ -794,7 +795,7 @@ class HardwareKeysSection extends StatelessWidget {
     final password = TextEditingController();
     String? error;
     var busy = false;
-    await showDialog<void>(
+    await kvShowDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (context) {

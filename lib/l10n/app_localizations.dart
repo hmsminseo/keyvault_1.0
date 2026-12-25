@@ -5285,6 +5285,18 @@ abstract class AppLocalizations {
   /// **'Add tag'**
   String get bulkAddTag;
 
+  /// No description provided for @bulkMoveShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get bulkMoveShort;
+
+  /// No description provided for @bulkTagShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag'**
+  String get bulkTagShort;
+
   /// No description provided for @bulkDeleteConfirm.
   ///
   /// In en, this message translates to:

@@ -2,6 +2,7 @@ import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:keyvault/src/kv_motion.dart';
 
 enum StatusTone { ok, warn, err, info, neutral }
 
@@ -134,7 +135,7 @@ Future<void> showSettingHelp(
   required String body,
 }) {
   final l10n = AppLocalizations.of(context);
-  return showDialog<void>(
+  return kvShowDialog<void>(
     context: context,
     builder: (context) {
       return GlassDialog(

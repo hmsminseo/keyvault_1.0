@@ -7,6 +7,7 @@ import 'package:keyvault/src/vault_controller.dart';
 import 'package:keyvault/src/vault_core.dart';
 import 'package:keyvault/src/website_icon.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:keyvault/src/kv_motion.dart';
 
 String passkeyAlgorithmLabel(AppLocalizations l10n, String algorithm) {
   return switch (algorithm) {
@@ -272,7 +273,7 @@ class PasskeyDetailPage extends StatelessWidget {
 
   Future<void> _confirmDelete(BuildContext context, PasskeyInfo passkey) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
+    final ok = await kvShowDialog<bool>(
       context: context,
       builder: (context) => GlassDialog(
         title: Text(l10n.passkeyDeleteTitle),
@@ -398,7 +399,7 @@ Future<void> showPasskeyLoginPicker(
 }) {
   final l10n = AppLocalizations.of(context);
   final logins = controller.loginChoices();
-  return showModalBottomSheet<void>(
+  return kvShowModalBottomSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
     builder: (context) {
@@ -445,7 +446,7 @@ Future<void> showLoginPasskeyPicker(
 }) {
   final l10n = AppLocalizations.of(context);
   final rows = controller.unlinkedPasskeys();
-  return showModalBottomSheet<void>(
+  return kvShowModalBottomSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
     builder: (context) {

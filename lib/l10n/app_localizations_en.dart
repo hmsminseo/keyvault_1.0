@@ -2847,6 +2847,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bulkAddTag => 'Add tag';
 
   @override
+  String get bulkMoveShort => 'Move';
+
+  @override
+  String get bulkTagShort => 'Tag';
+
+  @override
   String bulkDeleteConfirm(int count) {
     return 'Delete $count items?';
   }
