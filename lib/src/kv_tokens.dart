@@ -69,6 +69,7 @@ class KvMotion {
   static const sheet = Duration(milliseconds: 360);
   static const sheetExit = Duration(milliseconds: 240);
   static const unlock = Duration(milliseconds: 320);
+  static const unlockBurst = Duration(milliseconds: 450);
   static const listEnter = Duration(milliseconds: 180);
   static const listStagger = Duration(milliseconds: 35);
   static const chipGlide = Duration(milliseconds: 220);

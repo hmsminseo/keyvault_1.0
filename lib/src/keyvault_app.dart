@@ -281,19 +281,28 @@ class _HomeState extends State<_Home> {
         !kvReduceMotion(context)) {
       _burstHide?.cancel();
       setState(() => _unlockBurst = true);
-      _burstHide = Timer(KvMotion.unlock, () {
-        if (mounted) {
-          setState(() => _unlockBurst = false);
-        }
-      });
+      _burstHide = Timer(KvMotion.unlockBurst, _hideUnlockBurst);
+    } else if (phase != VaultPhase.ready && _unlockBurst) {
+      _hideUnlockBurst();
     }
     _lastPhase = phase;
+  }
+
+  void _hideUnlockBurst() {
+    _burstHide?.cancel();
+    _burstHide = null;
+    if (mounted && _unlockBurst) {
+      setState(() => _unlockBurst = false);
+    } else {
+      _unlockBurst = false;
+    }
   }
 
   @override
   void dispose() {
     controller.removeListener(_onPhase);
     _burstHide?.cancel();
+    _unlockBurst = false;
     super.dispose();
   }
 
@@ -387,7 +396,13 @@ class _HomeState extends State<_Home> {
                   right: 0,
                   child: TamperBanner(),
                 ),
-                Positioned.fill(child: KvUnlockBurst(play: _unlockBurst)),
+                if (_unlockBurst)
+                  Positioned.fill(
+                    child: KvUnlockBurst(
+                      play: true,
+                      onCompleted: _hideUnlockBurst,
+                    ),
+                  ),
               ],
             ),
           );

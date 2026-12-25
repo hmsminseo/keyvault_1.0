@@ -3,6 +3,7 @@ import 'package:keyvault/src/copy_toast.dart';
 import 'package:keyvault/src/cover_screen.dart';
 import 'package:keyvault/src/kv_motion.dart';
 import 'package:keyvault/src/kv_tokens.dart';
+import 'package:keyvault/src/kv_shader.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/vault_v271.dart';
 import 'package:material_ui/material_ui.dart';
@@ -434,5 +435,104 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('kv-unlock-aura')), findsOneWidget);
     expect(find.byKey(const Key('kv-unlock-shader')), findsNothing);
+  });
+
+  testWidgets('unlock padlock burst removes itself after completion', (
+    tester,
+  ) async {
+    var completed = false;
+    await tester.pumpWidget(
+      _app(
+        home: Scaffold(
+          body: KvUnlockBurst(play: true, onCompleted: () => completed = true),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('kv-unlock-burst')), findsOneWidget);
+    await tester.pump(KvMotion.unlockBurst + const Duration(milliseconds: 16));
+    await tester.pump();
+    expect(completed, isTrue);
+    expect(find.byKey(const Key('kv-unlock-burst')), findsNothing);
+  });
+
+  testWidgets('All Items cards have no blue swipe background when idle', (
+    tester,
+  ) async {
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'list',
+      light: false,
+      liquidGlass: true,
+    );
+    expect(find.text('Example Bank'), findsWidgets);
+    expect(find.byKey(const Key('kv-swipe-backdrop')), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is ColoredBox &&
+            (widget.color == const Color(0xFF1D5BDB) ||
+                widget.color == const Color(0xFF2F6FED)),
+      ),
+      findsNothing,
+    );
+    final darkCards = tester.widgetList<Material>(
+      find.byKey(const Key('vault-solid-card')),
+    );
+    expect(darkCards, isEmpty);
+    final darkGlass = tester.widgetList<Material>(find.byType(Material));
+    expect(
+      darkGlass.any((card) => card.color == const Color(0xFF101012)),
+      isTrue,
+    );
+
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'list',
+      light: true,
+      liquidGlass: true,
+    );
+    expect(find.text('Example Bank'), findsWidgets);
+    expect(find.byKey(const Key('kv-swipe-backdrop')), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is ColoredBox &&
+            (widget.color == const Color(0xFF1D5BDB) ||
+                widget.color == const Color(0xFF2F6FED)),
+      ),
+      findsNothing,
+    );
+    final lightGlass = tester.widgetList<Material>(find.byType(Material));
+    expect(lightGlass.any((card) => card.color == Colors.white), isTrue);
+
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'list',
+      light: false,
+      liquidGlass: false,
+    );
+    expect(find.byKey(const Key('kv-swipe-backdrop')), findsNothing);
+    final darkSolid = tester.widgetList<Material>(
+      find.byKey(const Key('vault-solid-card')),
+    );
+    expect(darkSolid, isNotEmpty);
+    expect(
+      darkSolid.every((card) => card.color == const Color(0xFF101012)),
+      isTrue,
+    );
+
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'list',
+      light: true,
+      liquidGlass: false,
+    );
+    expect(find.byKey(const Key('kv-swipe-backdrop')), findsNothing);
+    final lightSolid = tester.widgetList<Material>(
+      find.byKey(const Key('vault-solid-card')),
+    );
+    expect(lightSolid, isNotEmpty);
+    expect(lightSolid.every((card) => card.color == Colors.white), isTrue);
   });
 }

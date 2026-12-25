@@ -95,6 +95,7 @@ class _KvRubberSwipeState extends State<KvRubberSwipe>
       return widget.child;
     }
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
     return GestureDetector(
       onHorizontalDragUpdate: _onUpdate,
       onHorizontalDragEnd: _onEnd,
@@ -110,46 +111,54 @@ class _KvRubberSwipeState extends State<KvRubberSwipe>
         animation: _drag,
         builder: (context, child) {
           final dx = kvReduceMotion(context) ? 0.0 : _drag.value;
-          return Stack(
-            children: [
-              Positioned.fill(
-                child: ColoredBox(
-                  color: dx >= 0
-                      ? const Color(0xFF1D5BDB)
-                      : const Color(0xFF2F6FED),
-                  child: Align(
-                    alignment: dx >= 0
-                        ? AlignmentDirectional.centerStart
-                        : AlignmentDirectional.centerEnd,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Opacity(
-                        opacity: (dx.abs() / _threshold).clamp(0, 1),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: dark
-                                ? const Color(0x33101012)
-                                : const Color(0x33FFFFFF),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            child: Text(
-                              dx >= 0 ? widget.copyLabel : widget.favoriteLabel,
-                              style: const TextStyle(color: Colors.white),
+          final revealing = dx.abs() > 2;
+          return ClipRect(
+            child: Stack(
+              children: [
+                if (revealing)
+                  Positioned.fill(
+                    child: ColoredBox(
+                      key: const Key('kv-swipe-backdrop'),
+                      color: dark
+                          ? const Color(0xFF101012)
+                          : const Color(0xFFF4F6FA),
+                      child: Align(
+                        alignment: dx >= 0
+                            ? AlignmentDirectional.centerStart
+                            : AlignmentDirectional.centerEnd,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Opacity(
+                            opacity: (dx.abs() / _threshold).clamp(0, 1),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: scheme.primary.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: scheme.outlineVariant,
+                                ),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                child: Text(
+                                  dx >= 0
+                                      ? widget.copyLabel
+                                      : widget.favoriteLabel,
+                                  style: TextStyle(color: scheme.onSurface),
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-              Transform.translate(offset: Offset(dx, 0), child: child),
-            ],
+                Transform.translate(offset: Offset(dx, 0), child: child),
+              ],
+            ),
           );
         },
         child: widget.child,

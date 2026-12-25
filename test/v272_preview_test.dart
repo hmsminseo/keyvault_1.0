@@ -185,6 +185,52 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 240));
       await _savePng(tester, '$dir/v272-wave3-vault-motion.png');
+
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'unlock',
+        light: false,
+        size: logical,
+        motion: const Duration(milliseconds: 180),
+      );
+      await tester.pump();
+      await tester.enterText(
+        find.byType(TextField).first,
+        'Screenshot-demo-password-1',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.byKey(const Key('kv-unlock-burst')), findsNothing);
+      expect(find.text('Example Bank'), findsWidgets);
+      await tester.pump(const Duration(milliseconds: 400));
+      await _savePng(tester, '$dir/v272-r2-all-items-dark.png');
+
+      await tester.tap(find.text('Browse').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const Key('kv-unlock-burst')), findsNothing);
+      await _savePng(tester, '$dir/v272-r2-browse-dark.png');
+
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'unlock',
+        light: true,
+        size: logical,
+        motion: const Duration(milliseconds: 180),
+      );
+      await tester.pump();
+      await tester.enterText(
+        find.byType(TextField).first,
+        'Screenshot-demo-password-1',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.byKey(const Key('kv-unlock-burst')), findsNothing);
+      expect(find.text('Example Bank'), findsWidgets);
+      await tester.pump(const Duration(milliseconds: 400));
+      await _savePng(tester, '$dir/v272-r2-all-items-light.png');
     },
     skip: (Platform.environment['KEYVAULT_V272_SHOTS'] ?? '').isEmpty,
     timeout: const Timeout(Duration(minutes: 4)),

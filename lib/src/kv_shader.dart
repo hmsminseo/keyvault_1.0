@@ -278,9 +278,10 @@ class _KvGleamState extends State<KvGleam> with SingleTickerProviderStateMixin {
 
 /// Unlock burst: padlock shackle opens and a ring wave pulses outward.
 class KvUnlockBurst extends StatefulWidget {
-  const KvUnlockBurst({super.key, required this.play});
+  const KvUnlockBurst({super.key, required this.play, this.onCompleted});
 
   final bool play;
+  final VoidCallback? onCompleted;
 
   @override
   State<KvUnlockBurst> createState() => _KvUnlockBurstState();
@@ -290,27 +291,52 @@ class _KvUnlockBurstState extends State<KvUnlockBurst>
     with SingleTickerProviderStateMixin {
   late final AnimationController _burst = AnimationController(
     vsync: this,
-    duration: KvMotion.unlock,
+    duration: KvMotion.unlockBurst,
   );
+  bool _finished = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _burst.addStatusListener(_onStatus);
+  }
+
+  void _onStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed || _finished) {
+      return;
+    }
+    _finished = true;
+    if (mounted) {
+      setState(() {});
+    }
+    widget.onCompleted?.call();
+  }
 
   @override
   void didUpdateWidget(covariant KvUnlockBurst oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.play && !oldWidget.play) {
+      _finished = false;
       if (kvReduceMotion(context)) {
         _burst.value = 1;
+        _onStatus(AnimationStatus.completed);
       } else {
         _burst.forward(from: 0);
       }
+    } else if (!widget.play && oldWidget.play) {
+      _burst.stop();
+      _burst.value = 0;
+      _finished = true;
     }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (widget.play && _burst.value == 0 && !_burst.isAnimating) {
+    if (widget.play && _burst.value == 0 && !_burst.isAnimating && !_finished) {
       if (kvReduceMotion(context)) {
         _burst.value = 1;
+        _onStatus(AnimationStatus.completed);
       } else {
         _burst.forward();
       }
@@ -319,23 +345,29 @@ class _KvUnlockBurstState extends State<KvUnlockBurst>
 
   @override
   void dispose() {
-    _burst.dispose();
+    _burst
+      ..removeStatusListener(_onStatus)
+      ..dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.play && _burst.value == 0) {
+    if (!widget.play || _finished) {
       return const SizedBox.shrink();
     }
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _burst,
         builder: (context, _) {
+          final t = Curves.easeOutCubic.transform(_burst.value);
+          if (t >= 1) {
+            return const SizedBox.shrink();
+          }
           return CustomPaint(
             key: const Key('kv-unlock-burst'),
             painter: _UnlockBurstPainter(
-              t: Curves.easeOutCubic.transform(_burst.value),
+              t: t,
               color: Theme.of(context).colorScheme.onSurface,
             ),
             child: const SizedBox.expand(),
@@ -365,15 +397,15 @@ class _UnlockBurstPainter extends CustomPainter {
       Rect.fromCenter(center: center.translate(0, 10), width: 28, height: 22),
       const Radius.circular(5),
     );
-    final fill = Paint()
-      ..color = color.withValues(alpha: 0.88 * (1 - t * 0.35));
+    final fade = (1 - t).clamp(0.0, 1.0);
+    final fill = Paint()..color = color.withValues(alpha: 0.88 * fade);
     canvas.drawRRect(body, fill);
 
     final shackle = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round
-      ..color = color.withValues(alpha: 0.9 * (1 - t * 0.2));
+      ..color = color.withValues(alpha: 0.9 * fade);
     final open = 10.0 * t;
     final path = Path()
       ..moveTo(center.dx - 8, center.dy + 2)

@@ -320,8 +320,7 @@ class KvGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassPanel(
-      blur: false,
+    return VaultCard(
       radius: 22,
       child: Column(
         children: [

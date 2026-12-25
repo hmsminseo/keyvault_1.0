@@ -19,8 +19,7 @@ class IconTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassPanel(
-      blur: false,
+    return VaultCard(
       radius: 18,
       pressable: true,
       child: InkWell(

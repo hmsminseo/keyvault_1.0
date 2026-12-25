@@ -3441,9 +3441,7 @@ class VaultController {
         localeKo: settings.languageCode == 'ko',
       );
     } catch (_) {}
-    if (screen != 'unlock') {
-      _seedScreenshotItems();
-    }
+    _seedScreenshotItems();
     if (screen == 'unlock' ||
         screen == 'unlock-recovery' ||
         screen == 'hardware-tap') {

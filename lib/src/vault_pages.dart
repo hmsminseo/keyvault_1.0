@@ -1030,11 +1030,7 @@ class _SectionCard extends StatelessWidget {
                 ),
               ),
             ),
-          GlassPanel(
-            blur: false,
-            radius: 18,
-            child: Column(children: children),
-          ),
+          VaultCard(child: Column(children: children)),
         ],
       ),
     );

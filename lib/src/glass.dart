@@ -435,6 +435,53 @@ class GlassPanel extends StatelessWidget {
   }
 }
 
+/// Grouped vault card. Liquid Glass keeps the frost fill; Solid paints an
+/// opaque `#101012` dark card or a white light card.
+class VaultCard extends StatelessWidget {
+  const VaultCard({
+    super.key,
+    required this.child,
+    this.radius = 18,
+    this.pressable = false,
+  });
+
+  final Widget child;
+  final double radius;
+  final bool pressable;
+
+  @override
+  Widget build(BuildContext context) {
+    if (vaultGlass(context)) {
+      return GlassPanel(
+        blur: false,
+        radius: radius,
+        pressable: pressable,
+        child: child,
+      );
+    }
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final fill = dark ? KvColors.darkSurfaceHigh : KvColors.lightSurfaceHigh;
+    final card = Material(
+      key: const Key('vault-solid-card'),
+      color: fill,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+        side: BorderSide(
+          color: dark
+              ? const Color(0x33FFFFFF)
+              : Theme.of(context).colorScheme.outlineVariant,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+    return pressable ? PressScale(child: card) : card;
+  }
+}
+
 /// Opaque overlay card used when Liquid Glass is off.
 class _SolidOverlay extends StatelessWidget {
   const _SolidOverlay({
