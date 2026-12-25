@@ -11,6 +11,7 @@ export type NativeRequest = {
 export type NativeResponse = {
   status: string;
   error?: string;
+  vault_name?: string;
   logins?: Array<{
     id: string;
     title: string;

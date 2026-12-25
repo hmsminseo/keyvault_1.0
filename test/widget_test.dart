@@ -2899,7 +2899,9 @@ class _Stored {
     this.travelSafe = false,
     this.customIcon,
     List<AttachmentInfo>? attachments,
-  }) : attachments = attachments ?? [];
+    List<CustomFieldValue>? customFields,
+  }) : attachments = attachments ?? [],
+       customFields = customFields ?? [];
 
   final String id;
   String category;
@@ -2911,6 +2913,7 @@ class _Stored {
   bool travelSafe;
   Uint8List? customIcon;
   List<AttachmentInfo> attachments;
+  List<CustomFieldValue> customFields;
 }
 
 class _CheckingCore extends _FakeCore {
@@ -3094,6 +3097,22 @@ class _FakeCore implements VaultCore {
         'id_number',
         'notes',
       ],
+      'ssh' => [
+        'title',
+        'comment',
+        'public_key',
+        'private_key',
+        'fingerprint',
+        'notes',
+      ],
+      'api' => [
+        'title',
+        'provider',
+        'token',
+        'scopes',
+        'environment',
+        'notes',
+      ],
       _ => <String>[],
     };
     return [
@@ -3131,6 +3150,7 @@ class _FakeCore implements VaultCore {
       travelSafe: item.travelSafe,
       customIcon: item.customIcon,
       attachments: item.attachments,
+      customFields: item.customFields,
     );
   }
 
@@ -3176,6 +3196,7 @@ class _FakeCore implements VaultCore {
       travelSafe: input.travelSafe,
       customIcon: input.customIcon,
       attachments: previous?.attachments,
+      customFields: input.customFields,
     );
     return id;
   }
@@ -3293,6 +3314,10 @@ class _FakeCore implements VaultCore {
       expiresAt: item.expiresAt,
       travelSafe: item.travelSafe,
       customIcon: item.customIcon,
+      hasAttachments: item.attachments.isNotEmpty,
+      expiryBadge: item.expiresAt == null
+          ? null
+          : (item.category == 'api' || item.category == 'card' ? 'soon' : null),
     );
   }
 
@@ -4102,6 +4127,243 @@ class _FakeCore implements VaultCore {
 
   @override
   bool icloudSyncSupported() => false;
+
+  final List<VaultInfo> _vaults = [
+    VaultInfo(
+      id: 'personal',
+      name: 'Personal',
+      icon: 'person',
+      color: '#1E6AFF',
+      path: '/tmp/keyvault-widget-test-missing.keyvault',
+      itemCount: 0,
+      countKnown: true,
+      createdMs: 0,
+      isDefault: true,
+      unlocked: true,
+      sessionId: BigInt.one,
+    ),
+    VaultInfo(
+      id: 'work',
+      name: 'Work',
+      icon: 'work',
+      color: '#14808D',
+      path: '/tmp/work.kvault',
+      itemCount: 0,
+      countKnown: false,
+      createdMs: 0,
+      isDefault: false,
+      unlocked: false,
+      sessionId: BigInt.zero,
+    ),
+  ];
+
+  VaultInfo _withLiveCount(VaultInfo vault) {
+    if (vault.isDefault || vault.unlocked) {
+      return VaultInfo(
+        id: vault.id,
+        name: vault.name,
+        icon: vault.icon,
+        color: vault.color,
+        path: vault.path,
+        itemCount: _items.length,
+        countKnown: true,
+        createdMs: vault.createdMs,
+        isDefault: vault.isDefault,
+        unlocked: vault.unlocked,
+        sessionId: vault.sessionId,
+      );
+    }
+    return vault;
+  }
+
+  @override
+  List<VaultInfo> migrateVaults(String path, {bool localeKo = false}) {
+    if (localeKo) {
+      _vaults[0] = VaultInfo(
+        id: 'personal',
+        name: '개인',
+        icon: 'person',
+        color: '#1E6AFF',
+        path: path,
+        itemCount: _items.length,
+        countKnown: true,
+        createdMs: 0,
+        isDefault: true,
+        unlocked: true,
+        sessionId: BigInt.one,
+      );
+    }
+    return listVaults(path);
+  }
+
+  @override
+  List<VaultInfo> listVaults(String path) => [
+    for (final vault in _vaults) _withLiveCount(vault),
+  ];
+
+  @override
+  VaultInfo activeVault(String path) => _vaults.first;
+
+  @override
+  Future<SessionInfo> createExtraVault(
+    String path,
+    String name,
+    String password,
+    String icon,
+    String color, {
+    bool localeKo = false,
+  }) async {
+    _vaults.add(
+      VaultInfo(
+        id: 'vault-${_vaults.length}',
+        name: name,
+        icon: icon,
+        color: color,
+        path: '$path-$name',
+        itemCount: 0,
+        countKnown: true,
+        createdMs: 0,
+        isDefault: false,
+        unlocked: true,
+        sessionId: BigInt.from(2),
+      ),
+    );
+    return SessionInfo(sessionId: _session, vaultId: 'vault');
+  }
+
+  @override
+  VaultInfo renameVault(
+    String path,
+    String id,
+    String name,
+    String icon,
+    String color,
+  ) {
+    final index = _vaults.indexWhere((vault) => vault.id == id);
+    final current = _vaults[index];
+    final next = VaultInfo(
+      id: current.id,
+      name: name,
+      icon: icon,
+      color: color,
+      path: current.path,
+      itemCount: current.itemCount,
+      countKnown: current.countKnown,
+      createdMs: current.createdMs,
+      isDefault: current.isDefault,
+      unlocked: current.unlocked,
+      sessionId: current.sessionId,
+    );
+    _vaults[index] = next;
+    return next;
+  }
+
+  @override
+  void deleteVault(String path, String id, String confirm) {
+    if (confirm != id) {
+      throw Exception('invalid_input');
+    }
+    _vaults.removeWhere((vault) => vault.id == id && !vault.isDefault);
+  }
+
+  @override
+  VaultInfo switchActiveVault(String path, String id) {
+    return _vaults.firstWhere((vault) => vault.id == id);
+  }
+
+  @override
+  void setActiveSession(BigInt sessionId) {}
+
+  @override
+  String transferItem(
+    BigInt fromSession,
+    BigInt toSession,
+    String itemId, {
+    required bool copy,
+  }) {
+    if (!copy) {
+      _items.remove(itemId);
+    }
+    return itemId;
+  }
+
+  @override
+  List<ItemSummary> listItemsSmart(
+    BigInt sessionId, {
+    String query = '',
+    bool favoritesOnly = false,
+    String? category,
+    String? tag,
+    String? smart,
+    int nowMs = 0,
+  }) {
+    final rows = listItems(
+      sessionId,
+      query: query,
+      favoritesOnly: favoritesOnly,
+      category: category,
+      tag: tag,
+    );
+    if (smart == null || smart.isEmpty) {
+      return rows;
+    }
+    return [
+      for (final row in rows)
+        if (_matchesSmart(row, smart)) row,
+    ];
+  }
+
+  bool _matchesSmart(ItemSummary row, String smart) {
+    final item = _items[row.id];
+    if (item == null) {
+      return false;
+    }
+    return switch (smart) {
+      'weak' => item.fields.any(
+        (field) =>
+            (field.key == 'password' || field.key == 'token') &&
+            field.value.isNotEmpty &&
+            passwordStrength(field.value) <= 1,
+      ),
+      'reused' => false,
+      'expiring' =>
+        item.expiresAt != null &&
+            (item.category == 'card' || item.category == 'api'),
+      'totp' =>
+        item.fields.any(
+              (field) => field.key == 'totp' && field.value.isNotEmpty,
+            ) ||
+            item.customFields.any((field) => field.kind == 'totp'),
+      'attachments' => item.attachments.isNotEmpty,
+      _ => true,
+    };
+  }
+
+  @override
+  SshKeyView generateSshEd25519(String comment) {
+    return SshKeyView(
+      publicOpenssh:
+          'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakePublicKeyForPreviewOnly0001 $comment',
+      privateOpenssh:
+          '-----BEGIN OPENSSH PRIVATE KEY-----\nZmFrZQ==\n-----END OPENSSH PRIVATE KEY-----\n',
+      fingerprint: 'SHA256:FakeFingerprintForPreviewOnly000000000000',
+    );
+  }
+
+  @override
+  Uint8List generateEmergencyKit(
+    BigInt sessionId,
+    String vaultName,
+    String created, {
+    bool localeKo = false,
+  }) {
+    return Uint8List.fromList('%PDF-1.4 fake'.codeUnits);
+  }
+
+  @override
+  String vaultPathForId(String path, String id) {
+    return _vaults.firstWhere((vault) => vault.id == id).path;
+  }
 }
 
 class _SavePicker extends FilePickerPlatform {

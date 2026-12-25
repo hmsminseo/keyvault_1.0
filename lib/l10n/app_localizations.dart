@@ -4984,6 +4984,384 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The keyvault-nmh helper was not found next to the app.'**
   String get browserExtensionInstallMissingHost;
+
+  /// No description provided for @vaultSwitcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Vaults'**
+  String get vaultSwitcher;
+
+  /// No description provided for @vaultSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep separate vaults, like Personal and Work.'**
+  String get vaultSettingsSubtitle;
+
+  /// No description provided for @vaultScreenHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Each vault is a separate locked collection with its own password.'**
+  String get vaultScreenHelp;
+
+  /// No description provided for @vaultRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename vault'**
+  String get vaultRename;
+
+  /// No description provided for @helpVaultsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vaults'**
+  String get helpVaultsTitle;
+
+  /// No description provided for @helpVaultsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A vault is a separate locked collection, such as Personal or Work. Each vault has its own password. Open Vaults to switch or add one.'**
+  String get helpVaultsBody;
+
+  /// No description provided for @vaultPersonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal'**
+  String get vaultPersonal;
+
+  /// No description provided for @vaultNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New vault'**
+  String get vaultNew;
+
+  /// No description provided for @vaultAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a vault'**
+  String get vaultAdd;
+
+  /// No description provided for @vaultManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage vaults'**
+  String get vaultManage;
+
+  /// No description provided for @vaultName.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault name'**
+  String get vaultName;
+
+  /// No description provided for @vaultCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create vault'**
+  String get vaultCreate;
+
+  /// No description provided for @vaultDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete vault'**
+  String get vaultDelete;
+
+  /// No description provided for @vaultDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}? This cannot be undone.'**
+  String vaultDeleteConfirm(String name);
+
+  /// No description provided for @vaultItemCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items'**
+  String vaultItemCount(int count);
+
+  /// No description provided for @vaultIdLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault ID'**
+  String get vaultIdLabel;
+
+  /// No description provided for @categorySsh.
+  ///
+  /// In en, this message translates to:
+  /// **'SSH Key'**
+  String get categorySsh;
+
+  /// No description provided for @categoryApi.
+  ///
+  /// In en, this message translates to:
+  /// **'API Token'**
+  String get categoryApi;
+
+  /// No description provided for @sshComment.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment'**
+  String get sshComment;
+
+  /// No description provided for @sshPublicKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Public key'**
+  String get sshPublicKey;
+
+  /// No description provided for @sshPrivateKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Private key'**
+  String get sshPrivateKey;
+
+  /// No description provided for @sshFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Fingerprint'**
+  String get sshFingerprint;
+
+  /// No description provided for @sshGenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate Ed25519 key'**
+  String get sshGenerate;
+
+  /// No description provided for @sshCopyPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy public key'**
+  String get sshCopyPublic;
+
+  /// No description provided for @sshCopyFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy fingerprint'**
+  String get sshCopyFingerprint;
+
+  /// No description provided for @sshCopyPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy private key'**
+  String get sshCopyPrivate;
+
+  /// No description provided for @apiProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Service'**
+  String get apiProvider;
+
+  /// No description provided for @apiToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Token'**
+  String get apiToken;
+
+  /// No description provided for @apiScopes.
+  ///
+  /// In en, this message translates to:
+  /// **'Scopes'**
+  String get apiScopes;
+
+  /// No description provided for @apiEnvironment.
+  ///
+  /// In en, this message translates to:
+  /// **'Environment'**
+  String get apiEnvironment;
+
+  /// No description provided for @customFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom fields'**
+  String get customFields;
+
+  /// No description provided for @customFieldAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add custom field'**
+  String get customFieldAdd;
+
+  /// No description provided for @customFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Label'**
+  String get customFieldLabel;
+
+  /// No description provided for @customFieldValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get customFieldValue;
+
+  /// No description provided for @customFieldText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get customFieldText;
+
+  /// No description provided for @customFieldHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get customFieldHidden;
+
+  /// No description provided for @customFieldUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'URL'**
+  String get customFieldUrl;
+
+  /// No description provided for @customFieldDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get customFieldDate;
+
+  /// No description provided for @customFieldTotp.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time code'**
+  String get customFieldTotp;
+
+  /// No description provided for @moveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get moveUp;
+
+  /// No description provided for @reveal.
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal'**
+  String get reveal;
+
+  /// No description provided for @copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get copy;
+
+  /// No description provided for @filterWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak'**
+  String get filterWeak;
+
+  /// No description provided for @filterReused.
+  ///
+  /// In en, this message translates to:
+  /// **'Reused'**
+  String get filterReused;
+
+  /// No description provided for @filterExpiring.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiring'**
+  String get filterExpiring;
+
+  /// No description provided for @filterHas2fa.
+  ///
+  /// In en, this message translates to:
+  /// **'Has 2FA'**
+  String get filterHas2fa;
+
+  /// No description provided for @filterAttachments.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments'**
+  String get filterAttachments;
+
+  /// No description provided for @bulkSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get bulkSelect;
+
+  /// No description provided for @bulkSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String bulkSelected(int count);
+
+  /// No description provided for @bulkAddTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Add tag'**
+  String get bulkAddTag;
+
+  /// No description provided for @bulkMoveShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get bulkMoveShort;
+
+  /// No description provided for @bulkTagShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag'**
+  String get bulkTagShort;
+
+  /// No description provided for @bulkDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count} items?'**
+  String bulkDeleteConfirm(int count);
+
+  /// No description provided for @moveToVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to vault'**
+  String get moveToVault;
+
+  /// No description provided for @copyToVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy to vault'**
+  String get copyToVault;
+
+  /// No description provided for @emergencyKitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency Kit'**
+  String get emergencyKitTitle;
+
+  /// No description provided for @emergencyKitSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Printable offline recovery sheet'**
+  String get emergencyKitSubtitle;
+
+  /// No description provided for @emergencyKitUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the master password to preview the Emergency Kit.'**
+  String get emergencyKitUnlock;
+
+  /// No description provided for @emergencyKitPasswordBlank.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password: write it here by hand. It is never printed.'**
+  String get emergencyKitPasswordBlank;
+
+  /// No description provided for @emergencyKitInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this sheet offline. Restore the vault file, then enter the master password you wrote down. If you forget it, use the recovery key.'**
+  String get emergencyKitInstructions;
+
+  /// No description provided for @emergencyKitSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save PDF'**
+  String get emergencyKitSave;
+
+  /// No description provided for @helpEmergencyKitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency Kit'**
+  String get helpEmergencyKitTitle;
+
+  /// No description provided for @helpEmergencyKitBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The Emergency Kit is a printable sheet with the vault name, vault ID, and creation date. It never prints the master password. Write the password by hand and store the sheet offline, away from the vault file. Generation stays on this device and makes no network calls.'**
+  String get helpEmergencyKitBody;
 }
 
 class _AppLocalizationsDelegate

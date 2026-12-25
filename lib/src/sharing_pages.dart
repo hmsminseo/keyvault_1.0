@@ -10,6 +10,7 @@ import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:keyvault/src/kv_motion.dart';
 
 class SharingPage extends StatelessWidget {
   const SharingPage({super.key, required this.controller});
@@ -945,7 +946,7 @@ bool _maskedByUs(String key) {
 
 Future<bool?> _confirmUnverified(BuildContext context, List<String> words) {
   final l10n = AppLocalizations.of(context);
-  return showDialog<bool>(
+  return kvShowDialog<bool>(
     context: context,
     builder: (context) => GlassDialog(
       title: Text(l10n.sharingNotVerified),
@@ -1158,7 +1159,7 @@ Future<String?> _askPassword(
   final message = token == null
       ? null
       : explainToken(l10n, token, controller.core.minMasterLength);
-  return showDialog<String>(
+  return kvShowDialog<String>(
     context: context,
     builder: (context) => _PasswordPrompt(
       title: l10n.unlockTitle,

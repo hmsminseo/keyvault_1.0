@@ -55,6 +55,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CtapStepView dco_decode_ctap_step_view(dynamic raw);
 
   @protected
+  CustomFieldValue dco_decode_custom_field_value(dynamic raw);
+
+  @protected
   ExpiryStatus dco_decode_expiry_status(dynamic raw);
 
   @protected
@@ -106,6 +109,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ContactSummary> dco_decode_list_contact_summary(dynamic raw);
 
   @protected
+  List<CustomFieldValue> dco_decode_list_custom_field_value(dynamic raw);
+
+  @protected
   List<FieldValue> dco_decode_list_field_value(dynamic raw);
 
   @protected
@@ -127,6 +133,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  List<VaultInfo> dco_decode_list_vault_info(dynamic raw);
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
@@ -168,6 +177,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SharingKeyView dco_decode_sharing_key_view(dynamic raw);
 
   @protected
+  SshKeyView dco_decode_ssh_key_view(dynamic raw);
+
+  @protected
   TotpView dco_decode_totp_view(dynamic raw);
 
   @protected
@@ -184,6 +196,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void dco_decode_unit(dynamic raw);
+
+  @protected
+  VaultInfo dco_decode_vault_info(dynamic raw);
 
   @protected
   VaultSecurityView dco_decode_vault_security_view(dynamic raw);
@@ -222,6 +237,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CtapStepView sse_decode_ctap_step_view(SseDeserializer deserializer);
+
+  @protected
+  CustomFieldValue sse_decode_custom_field_value(SseDeserializer deserializer);
 
   @protected
   ExpiryStatus sse_decode_expiry_status(SseDeserializer deserializer);
@@ -283,6 +301,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<CustomFieldValue> sse_decode_list_custom_field_value(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<FieldValue> sse_decode_list_field_value(SseDeserializer deserializer);
 
   @protected
@@ -306,6 +329,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  List<VaultInfo> sse_decode_list_vault_info(SseDeserializer deserializer);
 
   @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
@@ -349,6 +375,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SharingKeyView sse_decode_sharing_key_view(SseDeserializer deserializer);
 
   @protected
+  SshKeyView sse_decode_ssh_key_view(SseDeserializer deserializer);
+
+  @protected
   TotpView sse_decode_totp_view(SseDeserializer deserializer);
 
   @protected
@@ -365,6 +394,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
+
+  @protected
+  VaultInfo sse_decode_vault_info(SseDeserializer deserializer);
 
   @protected
   VaultSecurityView sse_decode_vault_security_view(
@@ -421,6 +453,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ctap_step_view(CtapStepView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_custom_field_value(
+    CustomFieldValue self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_expiry_status(ExpiryStatus self, SseSerializer serializer);
@@ -495,6 +533,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_custom_field_value(
+    List<CustomFieldValue> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_field_value(
     List<FieldValue> self,
     SseSerializer serializer,
@@ -530,6 +574,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_vault_info(
+    List<VaultInfo> self,
     SseSerializer serializer,
   );
 
@@ -591,6 +641,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_ssh_key_view(SshKeyView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_totp_view(TotpView self, SseSerializer serializer);
 
   @protected
@@ -607,6 +660,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_vault_info(VaultInfo self, SseSerializer serializer);
 
   @protected
   void sse_encode_vault_security_view(

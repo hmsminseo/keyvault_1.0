@@ -107,6 +107,10 @@ async function boot(): Promise<void> {
   }
   lockedEl.hidden = true;
   appEl.hidden = false;
+  const vaultName = document.getElementById("vault-name");
+  if (vaultName) {
+    vaultName.textContent = status.vault_name ?? "";
+  }
   const origin = await activeOrigin();
   const matched = await send({ action: "match_origin", origin });
   await render(matched.logins ?? [], origin);

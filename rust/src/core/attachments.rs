@@ -68,11 +68,23 @@ impl AttachmentRecord {
 }
 
 pub(crate) fn vault_dir(vault_path: &Path) -> PathBuf {
-    vault_path
+    let parent = vault_path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."))
-        .join(DIR_NAME)
+        .unwrap_or_else(|| Path::new("."));
+    let name = vault_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("");
+    if name == "vault.keyvault" || name.is_empty() {
+        parent.join(DIR_NAME)
+    } else {
+        let stem = vault_path
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .unwrap_or("vault");
+        parent.join(format!("{stem}.{DIR_NAME}"))
+    }
 }
 
 pub(crate) fn blob_path(vault_path: &Path, id: &str) -> PathBuf {

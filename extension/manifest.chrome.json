@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Keyvault",
-  "version": "26.0.0",
+  "version": "27.0.0",
   "description": "Fill logins from the unlocked Keyvault desktop app.",
   "action": { "default_popup": "popup.html", "default_title": "Keyvault" },
   "background": { "service_worker": "background.js", "type": "module" },

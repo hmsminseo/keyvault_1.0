@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -30,7 +30,9 @@ function pack(name, manifestName) {
     "origin.js",
     "popup.js",
   ]) {
-    cpSync(join(root, "dist/tmp/src", name), join(out, name));
+    const compiled = join(root, "dist/tmp/src", name);
+    const flat = join(root, "dist/tmp", name);
+    cpSync(existsSync(compiled) ? compiled : flat, join(out, name));
   }
   cpSync(join(root, "popup.html"), join(out, "popup.html"));
   cpSync(join(root, "popup.css"), join(out, "popup.css"));

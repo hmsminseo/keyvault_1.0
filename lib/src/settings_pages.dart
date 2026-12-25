@@ -20,7 +20,9 @@ import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/sharing_pages.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
+import 'package:keyvault/src/vault_features.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:keyvault/src/kv_motion.dart';
 
 class SettingsMenu extends StatelessWidget {
   const SettingsMenu({super.key, required this.controller});
@@ -104,6 +106,15 @@ class SettingsMenu extends StatelessWidget {
         KvGroup(
           children: [
             KvSettingsRow(
+              key: const Key('setting-vaults'),
+              icon: Icons.lock_outline,
+              title: l10n.vaultSwitcher,
+              subtitle: l10n.vaultSettingsSubtitle,
+              helpTitle: l10n.helpVaultsTitle,
+              helpBody: l10n.helpVaultsBody,
+              onTap: () => controller.openSettings(SettingsPage.vaults),
+            ),
+            KvSettingsRow(
               icon: Icons.sync,
               title: l10n.settingsSync,
               subtitle: controller.cloudProvider.isEmpty
@@ -168,10 +179,14 @@ class SettingsMenu extends StatelessWidget {
           ],
         ),
         if (isDesktopOs) ...[
-          KvSectionLabel(l10n.desktopSettingsTitle),
+          KvSectionLabel(
+            l10n.desktopSettingsTitle,
+            key: const Key('settings-desktop-section'),
+          ),
           KvGroup(
             children: [
               KvSettingsRow(
+                key: const Key('setting-desktop'),
                 icon: Icons.desktop_windows_outlined,
                 title: l10n.desktopSettingsTitle,
                 subtitle: l10n.desktopSettingsSubtitle,
@@ -180,6 +195,7 @@ class SettingsMenu extends StatelessWidget {
                 onTap: () => controller.openSettings(SettingsPage.desktop),
               ),
               KvSettingsRow(
+                key: const Key('setting-browser-extension'),
                 icon: Icons.extension_outlined,
                 title: l10n.browserExtensionTitle,
                 subtitle: l10n.browserExtensionSubtitle,
@@ -201,7 +217,7 @@ Future<void> _languageSheet(
   VaultController controller,
 ) async {
   final l10n = AppLocalizations.of(context);
-  await showModalBottomSheet<void>(
+  await kvShowModalBottomSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
     builder: (context) {
@@ -265,9 +281,10 @@ class SettingsPageBody extends StatelessWidget {
       SettingsPage.general => _general(context, l10n),
       SettingsPage.security => _security(context, l10n),
       SettingsPage.autofill => _autofill(context, l10n),
-      SettingsPage.sync => controller.restoreFolderPreview
-          ? FolderSyncPage(controller: controller, restore: true)
-          : CloudSyncPage(controller: controller),
+      SettingsPage.sync =>
+        controller.restoreFolderPreview
+            ? FolderSyncPage(controller: controller, restore: true)
+            : CloudSyncPage(controller: controller),
       SettingsPage.advanced => _advanced(context, l10n),
       SettingsPage.about => _about(context, l10n),
       SettingsPage.sharing => SharingPage(controller: controller),
@@ -276,6 +293,7 @@ class SettingsPageBody extends StatelessWidget {
       SettingsPage.browserExtension => BrowserExtensionPage(
         controller: controller,
       ),
+      SettingsPage.vaults => VaultsSettingsPage(controller: controller),
       null => const SizedBox.shrink(),
     };
   }
@@ -834,7 +852,7 @@ class SettingsPageBody extends StatelessWidget {
   Future<String?> _askMasterPassword(BuildContext context, String? errorToken) {
     final l10n = AppLocalizations.of(context);
     final password = TextEditingController();
-    return showDialog<String>(
+    return kvShowDialog<String>(
       context: context,
       builder: (context) {
         return AlertDialog(
@@ -873,7 +891,7 @@ class SettingsPageBody extends StatelessWidget {
   }
 
   Future<void> _changePassword(BuildContext context) {
-    return showDialog<void>(
+    return kvShowDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (context) => _ChangePasswordDialog(controller: controller),
@@ -896,7 +914,7 @@ class SettingsPageBody extends StatelessWidget {
     if (!context.mounted) {
       return;
     }
-    await showDialog<void>(
+    await kvShowDialog<void>(
       context: context,
       builder: (context) => GlassDialog(
         title: Text(l10n.breachResultsTitle),
@@ -926,7 +944,7 @@ class SettingsPageBody extends StatelessWidget {
   }
 
   Future<void> _erase(BuildContext context) {
-    return showDialog<void>(
+    return kvShowDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (context) => _EraseVaultDialog(controller: controller),
@@ -935,7 +953,7 @@ class SettingsPageBody extends StatelessWidget {
 
   Future<void> _note(BuildContext context, String title, String body) async {
     final l10n = AppLocalizations.of(context);
-    await showDialog<void>(
+    await kvShowDialog<void>(
       context: context,
       builder: (context) => GlassDialog(
         title: Text(title),

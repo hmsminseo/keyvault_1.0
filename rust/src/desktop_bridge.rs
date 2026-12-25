@@ -373,10 +373,18 @@ fn dispatch(request: &BridgeRequest) -> Value {
     let session_id = session::active_session();
     match request.action.as_str() {
         "status" => match session_id {
-            Some(_) => json!({
-                "status": "unlocked",
-                "auto_copy_totp": auto_copy_totp(),
-            }),
+            Some(id) => {
+                let vault_name = session::session_path(id)
+                    .ok()
+                    .and_then(|path| crate::core::registry::active(&path).ok())
+                    .map(|record| record.name)
+                    .unwrap_or_else(|| "Personal".to_string());
+                json!({
+                    "status": "unlocked",
+                    "auto_copy_totp": auto_copy_totp(),
+                    "vault_name": vault_name,
+                })
+            }
             None => locked_response(),
         },
         "lock" => {
@@ -434,6 +442,8 @@ fn search_logins(session_id: u64, query: &str) -> Value {
             favorites_only: false,
             category: Some("login".to_string()),
             tag: None,
+            smart: None,
+            now_ms: 0,
         },
     );
     match rows {
@@ -729,7 +739,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kv-ipc-{}", std::process::id()));
         let _ = fs::create_dir_all(&dir);
         std::env::set_var("KEYVAULT_IPC_DIR", &dir);
-        if let Some(id) = session::active_session() {
+        while let Some(id) = session::active_session() {
             session::lock_session(id);
         }
         let token = "session-token-for-locked-vault-test";
@@ -779,6 +789,7 @@ mod tests {
                 expires_at: None,
                 travel_safe: false,
                 custom_icon: None,
+                custom_fields: Vec::new(),
                 fields: vec![
                     Field {
                         key: "title".into(),

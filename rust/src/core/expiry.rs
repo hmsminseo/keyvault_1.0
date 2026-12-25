@@ -7,7 +7,7 @@
 use super::error::Error;
 
 pub(crate) fn supports_expiry(category: &str) -> bool {
-    matches!(category, "card" | "identity" | "note")
+    matches!(category, "card" | "identity" | "note" | "api")
 }
 
 /// Empty means no date. Anything else must be a real calendar day.

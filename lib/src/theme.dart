@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/kv_motion.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -52,6 +53,7 @@ ThemeData keyvaultTheme(Brightness brightness) {
     fontFamily: 'KeyvaultSans',
     textTheme: kvTextTheme(scheme.onSurface, scheme.onSurfaceVariant),
     visualDensity: VisualDensity.standard,
+    pageTransitionsTheme: kvPageTransitionsTheme,
     extensions: [dark ? KvStatus.dark : KvStatus.light],
     appBarTheme: AppBarTheme(
       backgroundColor: surface,
@@ -171,6 +173,7 @@ ThemeData liquidGlassTheme({
     cardColor: menuFill,
     fontFamily: 'KeyvaultSans',
     textTheme: kvTextTheme(scheme.onSurface, scheme.onSurfaceVariant),
+    pageTransitionsTheme: kvPageTransitionsTheme,
     appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent,
       foregroundColor: palette.onSurface,

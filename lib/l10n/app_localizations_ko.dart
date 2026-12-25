@@ -2610,4 +2610,204 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get browserExtensionInstallMissingHost =>
       '앱 옆에서 keyvault-nmh 도우미를 찾지 못했습니다.';
+
+  @override
+  String get vaultSwitcher => '보관함';
+
+  @override
+  String get vaultSettingsSubtitle => '개인용, 업무용처럼 보관함을 따로 나눠 쓸 수 있어요.';
+
+  @override
+  String get vaultScreenHelp => '보관함마다 따로 잠기고, 비밀번호도 각각 달라요.';
+
+  @override
+  String get vaultRename => '보관함 이름 바꾸기';
+
+  @override
+  String get helpVaultsTitle => '보관함';
+
+  @override
+  String get helpVaultsBody =>
+      '보관함은 개인용, 업무용처럼 따로 잠가 두는 모음입니다. 보관함마다 비밀번호가 다릅니다. 보관함에서 바꾸거나 새로 만들 수 있습니다.';
+
+  @override
+  String get vaultPersonal => '개인';
+
+  @override
+  String get vaultNew => '새 보관함';
+
+  @override
+  String get vaultAdd => '보관함 추가';
+
+  @override
+  String get vaultManage => '보관함 관리';
+
+  @override
+  String get vaultName => '보관함 이름';
+
+  @override
+  String get vaultCreate => '보관함 만들기';
+
+  @override
+  String get vaultDelete => '보관함 삭제';
+
+  @override
+  String vaultDeleteConfirm(String name) {
+    return '$name을(를) 삭제할까요? 되돌릴 수 없습니다.';
+  }
+
+  @override
+  String vaultItemCount(int count) {
+    return '항목 $count개';
+  }
+
+  @override
+  String get vaultIdLabel => '보관함 ID';
+
+  @override
+  String get categorySsh => 'SSH 키';
+
+  @override
+  String get categoryApi => 'API 토큰';
+
+  @override
+  String get sshComment => '설명';
+
+  @override
+  String get sshPublicKey => '공개 키';
+
+  @override
+  String get sshPrivateKey => '개인 키';
+
+  @override
+  String get sshFingerprint => '지문';
+
+  @override
+  String get sshGenerate => 'Ed25519 키 만들기';
+
+  @override
+  String get sshCopyPublic => '공개 키 복사';
+
+  @override
+  String get sshCopyFingerprint => '지문 복사';
+
+  @override
+  String get sshCopyPrivate => '개인 키 복사';
+
+  @override
+  String get apiProvider => '서비스';
+
+  @override
+  String get apiToken => '토큰';
+
+  @override
+  String get apiScopes => '범위';
+
+  @override
+  String get apiEnvironment => '환경';
+
+  @override
+  String get customFields => '사용자 지정 필드';
+
+  @override
+  String get customFieldAdd => '사용자 지정 필드 추가';
+
+  @override
+  String get customFieldLabel => '이름';
+
+  @override
+  String get customFieldValue => '값';
+
+  @override
+  String get customFieldText => '텍스트';
+
+  @override
+  String get customFieldHidden => '숨김';
+
+  @override
+  String get customFieldUrl => 'URL';
+
+  @override
+  String get customFieldDate => '날짜';
+
+  @override
+  String get customFieldTotp => '일회용 코드';
+
+  @override
+  String get moveUp => '위로';
+
+  @override
+  String get reveal => '표시';
+
+  @override
+  String get copy => '복사';
+
+  @override
+  String get filterWeak => '약함';
+
+  @override
+  String get filterReused => '재사용';
+
+  @override
+  String get filterExpiring => '만료 예정';
+
+  @override
+  String get filterHas2fa => '2FA 있음';
+
+  @override
+  String get filterAttachments => '첨부 파일';
+
+  @override
+  String get bulkSelect => '선택';
+
+  @override
+  String bulkSelected(int count) {
+    return '$count개 선택됨';
+  }
+
+  @override
+  String get bulkAddTag => '태그 추가';
+
+  @override
+  String get bulkMoveShort => '이동';
+
+  @override
+  String get bulkTagShort => '태그';
+
+  @override
+  String bulkDeleteConfirm(int count) {
+    return '항목 $count개를 삭제할까요?';
+  }
+
+  @override
+  String get moveToVault => '보관함으로 이동';
+
+  @override
+  String get copyToVault => '보관함으로 복사';
+
+  @override
+  String get emergencyKitTitle => '비상 키트';
+
+  @override
+  String get emergencyKitSubtitle => '인쇄용 오프라인 복구 용지';
+
+  @override
+  String get emergencyKitUnlock => '비상 키트를 미리 보려면 마스터 비밀번호를 입력하세요.';
+
+  @override
+  String get emergencyKitPasswordBlank => '마스터 비밀번호: 직접 적으세요. 인쇄되지 않습니다.';
+
+  @override
+  String get emergencyKitInstructions =>
+      '이 용지는 오프라인에 보관하세요. 보관함 파일을 복원한 뒤 적어 둔 마스터 비밀번호를 입력합니다. 잊었다면 복구 키를 사용하세요.';
+
+  @override
+  String get emergencyKitSave => 'PDF 저장';
+
+  @override
+  String get helpEmergencyKitTitle => '비상 키트';
+
+  @override
+  String get helpEmergencyKitBody =>
+      '비상 키트는 보관함 이름, 보관함 ID, 만든 날짜가 있는 인쇄용 용지입니다. 마스터 비밀번호는 인쇄되지 않습니다. 비밀번호는 직접 적고, 보관함 파일과 떨어진 오프라인 장소에 보관하세요. 생성은 이 기기에서만 이루어지며 네트워크를 쓰지 않습니다.';
 }

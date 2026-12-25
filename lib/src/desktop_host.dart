@@ -18,6 +18,9 @@ bool get isDesktopOs {
   if (override != null) {
     return override;
   }
+  if (Platform.isAndroid || Platform.isIOS) {
+    return false;
+  }
   return Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 }
 
