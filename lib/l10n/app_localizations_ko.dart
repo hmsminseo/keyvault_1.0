@@ -2862,6 +2862,12 @@ class AppLocalizationsKo extends AppLocalizations {
       '2단계 인증 설정 코드를 스캔하려면 카메라 권한이 필요합니다. 카메라 접근을 허용한 뒤 다시 시도하세요.';
 
   @override
+  String get totpScanHint => '프레임 안에 2FA QR 코드를 맞춰 주세요';
+
+  @override
+  String get toggleFlashlight => '손전등 켜기/끄기';
+
+  @override
   String get categoryWifi => 'Wi-Fi';
 
   @override

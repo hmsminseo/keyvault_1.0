@@ -1192,6 +1192,8 @@
   "totpQrInvalid": "That QR code is not a valid 2FA setup code.",
   "totpScanUnavailable": "The camera could not scan a QR code on this device.",
   "totpScanPermissionDenied": "Camera permission is needed to scan a 2FA setup code. Allow camera access, then try again.",
+  "totpScanHint": "Align the 2FA QR code inside the frame",
+  "toggleFlashlight": "Toggle flashlight",
   "categoryWifi": "Wi-Fi",
   "wifiSsid": "Network name",
   "wifiSecurity": "Security",

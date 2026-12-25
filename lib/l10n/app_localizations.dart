@@ -5453,6 +5453,18 @@ abstract class AppLocalizations {
   /// **'Camera permission is needed to scan a 2FA setup code. Allow camera access, then try again.'**
   String get totpScanPermissionDenied;
 
+  /// No description provided for @totpScanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Align the 2FA QR code inside the frame'**
+  String get totpScanHint;
+
+  /// No description provided for @toggleFlashlight.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle flashlight'**
+  String get toggleFlashlight;
+
   /// No description provided for @categoryWifi.
   ///
   /// In en, this message translates to:

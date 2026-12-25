@@ -56,7 +56,9 @@ class RecentlyDeletedPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    row.title.isEmpty ? categoryLabel(l10n, row.category) : row.title,
+                    row.title.isEmpty
+                        ? categoryLabel(l10n, row.category)
+                        : row.title,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 4),
@@ -281,11 +283,15 @@ class ConflictReviewPage extends StatelessWidget {
                           TableRow(
                             children: [
                               Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 6,
+                                ),
                                 child: Text(fieldLabel(l10n, field.key)),
                               ),
                               Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 6,
+                                ),
                                 child: Text(
                                   field.sensitive && field.localValue.isNotEmpty
                                       ? '••••••••'
@@ -293,7 +299,9 @@ class ConflictReviewPage extends StatelessWidget {
                                 ),
                               ),
                               Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 6,
+                                ),
                                 child: Text(
                                   field.sensitive &&
                                           field.remoteValue.isNotEmpty
@@ -423,20 +431,21 @@ Future<void> showWifiQrDialog(
   controller.restoreSecureScreen();
 }
 
-Future<OtpAuthView?> scanTotpQr(BuildContext context, VaultController controller) async {
+Future<OtpAuthView?> scanTotpQr(
+  BuildContext context,
+  VaultController controller,
+) async {
   final l10n = AppLocalizations.of(context);
   controller.enforceSecureScreen();
   String? raw;
   try {
-    raw = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const TotpScanPage()),
-    );
+    raw = await Navigator.of(context)
+        .push<String>(MaterialPageRoute(builder: (_) => const TotpScanPage()));
   } catch (_) {
     raw = null;
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.totpScanUnavailable)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.totpScanUnavailable)));
     }
   }
   controller.restoreSecureScreen();
@@ -447,9 +456,8 @@ Future<OtpAuthView?> scanTotpQr(BuildContext context, VaultController controller
     return controller.parseOtpauth(raw);
   } catch (_) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.totpQrInvalid)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.totpQrInvalid)));
     }
     return null;
   }
@@ -511,32 +519,269 @@ class _TotpScanPageState extends State<TotpScanPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.scanQrCode)),
-      body: MobileScanner(
-        controller: _controller,
-        onDetect: _onDetect,
-        errorBuilder: (context, error) {
-          final denied =
-              error.errorCode == MobileScannerErrorCode.permissionDenied;
-          final message = denied
-              ? l10n.totpScanPermissionDenied
-              : '${l10n.totpScanUnavailable} (${error.errorCode.name})';
-          return ColoredBox(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 12),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(message, textAlign: TextAlign.center),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    child: Text(l10n.back),
+      backgroundColor: Colors.black,
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.black.withValues(alpha: 0.32),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(l10n.scanQrCode),
+        iconTheme: const IconThemeData(color: Colors.white),
+        actionsIconTheme: const IconThemeData(color: Colors.white),
+        actions: [
+          ValueListenableBuilder<MobileScannerState>(
+            valueListenable: _controller,
+            builder: (context, state, _) {
+              final torchOn = state.torchState == TorchState.on;
+              return IconButton(
+                key: const Key('qr-scan-torch'),
+                tooltip: l10n.toggleFlashlight,
+                onPressed: state.torchState == TorchState.unavailable
+                    ? null
+                    : () => _controller.toggleTorch(),
+                icon: Icon(torchOn ? Icons.flash_on : Icons.flash_off),
+              );
+            },
+          ),
+        ],
+      ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final layout = constraints.biggest;
+          final scanWindow = qrScanWindowFor(layout);
+          return MobileScanner(
+            controller: _controller,
+            onDetect: _onDetect,
+            scanWindow: scanWindow,
+            overlayBuilder: (context, _) {
+              return QrScanOverlay(
+                scanWindow: scanWindow,
+                hint: l10n.totpScanHint,
+              );
+            },
+            errorBuilder: (context, error) {
+              final denied =
+                  error.errorCode == MobileScannerErrorCode.permissionDenied;
+              final message = denied
+                  ? l10n.totpScanPermissionDenied
+                  : '${l10n.totpScanUnavailable} (${error.errorCode.name})';
+              return ColoredBox(
+                color: Colors.black,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 12),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        message,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        child: Text(l10n.back),
+                      ),
+                    ],
                   ),
-                ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Centered square scan window, slightly above vertical center so the hint
+/// can sit underneath the cutout.
+Rect qrScanWindowFor(Size size) {
+  final side = (size.shortestSide * 0.68).clamp(220.0, 290.0);
+  final center = Offset(size.width / 2, size.height * 0.44);
+  return Rect.fromCenter(center: center, width: side, height: side);
+}
+
+/// Dark scrim with a rounded cutout, corner brackets, and a hint under the frame.
+class QrScanOverlay extends StatelessWidget {
+  const QrScanOverlay({
+    super.key,
+    required this.scanWindow,
+    required this.hint,
+  });
+
+  final Rect scanWindow;
+  final String hint;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Stack(
+        key: const Key('qr-scan-overlay'),
+        fit: StackFit.expand,
+        children: [
+          CustomPaint(
+            painter: QrScanOverlayPainter(scanWindow: scanWindow),
+            child: const SizedBox.expand(),
+          ),
+          Positioned(
+            left: 16,
+            right: 16,
+            top: scanWindow.bottom + 16,
+            child: Center(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  child: Text(
+                    hint,
+                    key: const Key('qr-scan-hint'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class QrScanOverlayPainter extends CustomPainter {
+  const QrScanOverlayPainter({required this.scanWindow});
+
+  final Rect scanWindow;
+
+  static const double radius = 24;
+  static const double arm = 28;
+  static const double stroke = 3.5;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cutout = RRect.fromRectAndRadius(
+      scanWindow,
+      const Radius.circular(radius),
+    );
+    final scrim = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(Offset.zero & size)
+      ..addRRect(cutout);
+    canvas.drawPath(
+      scrim,
+      Paint()..color = Colors.black.withValues(alpha: 0.62),
+    );
+    canvas.drawRRect(
+      cutout,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.18)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+
+    final bracket = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    _drawCorner(canvas, bracket, scanWindow.topLeft, 1, 1);
+    _drawCorner(canvas, bracket, scanWindow.topRight, -1, 1);
+    _drawCorner(canvas, bracket, scanWindow.bottomLeft, 1, -1);
+    _drawCorner(canvas, bracket, scanWindow.bottomRight, -1, -1);
+  }
+
+  void _drawCorner(
+    Canvas canvas,
+    Paint paint,
+    Offset corner,
+    double dx,
+    double dy,
+  ) {
+    final path = Path()
+      ..moveTo(corner.dx, corner.dy + dy * arm)
+      ..lineTo(corner.dx, corner.dy + dy * radius)
+      ..quadraticBezierTo(
+        corner.dx,
+        corner.dy,
+        corner.dx + dx * radius,
+        corner.dy,
+      )
+      ..lineTo(corner.dx + dx * arm, corner.dy);
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(QrScanOverlayPainter oldDelegate) {
+    return oldDelegate.scanWindow != scanWindow;
+  }
+}
+
+/// Camera-free preview of the scan overlay, used by widget tests and screenshots.
+class QrScanPreview extends StatelessWidget {
+  const QrScanPreview({
+    super.key,
+    required this.title,
+    required this.hint,
+    required this.torchTooltip,
+  });
+
+  final String title;
+  final String hint;
+  final String torchTooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.black.withValues(alpha: 0.32),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        title: Text(title),
+        actions: [
+          IconButton(
+            key: const Key('qr-scan-torch'),
+            tooltip: torchTooltip,
+            onPressed: () {},
+            icon: const Icon(Icons.flash_off),
+          ),
+        ],
+      ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final window = qrScanWindowFor(constraints.biggest);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFF3A404C),
+                      Color(0xFF232833),
+                      Color(0xFF2C313C),
+                    ],
+                  ),
+                ),
+              ),
+              QrScanOverlay(scanWindow: window, hint: hint),
+            ],
           );
         },
       ),

@@ -2945,6 +2945,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Camera permission is needed to scan a 2FA setup code. Allow camera access, then try again.';
 
   @override
+  String get totpScanHint => 'Align the 2FA QR code inside the frame';
+
+  @override
+  String get toggleFlashlight => 'Toggle flashlight';
+
+  @override
   String get categoryWifi => 'Wi-Fi';
 
   @override
