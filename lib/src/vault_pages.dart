@@ -621,18 +621,18 @@ class ItemListPage extends StatelessWidget {
             else if (!hideSearch)
               ItemSearchField(controller: controller, showSort: showSort),
             if (!audit)
-              SizedBox(
-                height: 48,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4),
-                  children: [
-                    for (final chip in chips)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 8),
+              KvGlidingChipRow(
+                selectedId: controller.chipCategory ?? 'all',
+                children: [
+                  for (final chip in chips)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: KvChipAnchor(
+                        id: chip.$1 ?? 'all',
                         child: FilterChip(
                           label: Text(chip.$2),
                           selected: controller.chipCategory == chip.$1,
+                          selectedColor: Colors.transparent,
                           onSelected: (_) {
                             controller.chipCategory = chip.$1;
                             if (chip.$1 == 'passkey') {
@@ -644,8 +644,8 @@ class ItemListPage extends StatelessWidget {
                           },
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             if (!audit) SmartFilterBar(controller: controller),
             Expanded(
@@ -662,50 +662,87 @@ class ItemListPage extends StatelessWidget {
                   }
                   return false;
                 },
-                child: !audit && controller.showingPasskeys
-                    ? PasskeyListPage(controller: controller)
-                    : rows.isEmpty
-                    ? _EmptyVault(controller: controller, audit: audit)
-                    : ListView.builder(
-                        controller: audit ? null : controller.listScroll,
-                        padding: EdgeInsetsDirectional.fromSTEB(
-                          16,
-                          8,
-                          16,
-                          (hideSearch
-                                  ? 24
-                                  : controller.selecting
-                                  ? 96
-                                  : 88) +
-                              MediaQuery.paddingOf(context).bottom,
-                        ),
-                        itemCount: groups.length,
-                        itemBuilder: (context, index) {
-                          final group = groups[index];
-                          return _SectionCard(
-                            header: group.header,
-                            dense: dense,
-                            children: [
-                              for (var i = 0; i < group.rows.length; i++) ...[
-                                if (i > 0)
-                                  Divider(
-                                    height: 1,
-                                    thickness: 1,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .outlineVariant,
-                                  ),
-                                _ItemRow(
-                                  key: ValueKey(group.rows[i].id),
-                                  controller: controller,
-                                  item: group.rows[i],
-                                  dense: dense,
-                                ),
-                              ],
-                            ],
-                          );
-                        },
-                      ),
+                child: AnimatedSwitcher(
+                  duration: kvReduceMotion(context)
+                      ? KvMotion.reducedFade
+                      : KvMotion.tabSwitch,
+                  switchInCurve: KvMotion.easeOutStrong,
+                  switchOutCurve: KvMotion.easeOutSnappy,
+                  transitionBuilder: (child, animation) {
+                    return kvFadeSlidePx(
+                      animation: animation,
+                      begin: const Offset(0, KvMotion.tabSlidePx),
+                      reduceMotion: kvReduceMotion(context),
+                      child: child,
+                    );
+                  },
+                  child: KeyedSubtree(
+                    key: ValueKey(
+                      '${controller.chipCategory}-${controller.smartFilter}-'
+                      '${controller.showingPasskeys}-$audit',
+                    ),
+                    child: !audit && controller.showingPasskeys
+                        ? PasskeyListPage(controller: controller)
+                        : rows.isEmpty
+                        ? _EmptyVault(controller: controller, audit: audit)
+                        : ListView.builder(
+                            controller: audit ? null : controller.listScroll,
+                            padding: EdgeInsetsDirectional.fromSTEB(
+                              16,
+                              8,
+                              16,
+                              (hideSearch
+                                      ? 24
+                                      : controller.selecting
+                                      ? 96
+                                      : 88) +
+                                  MediaQuery.paddingOf(context).bottom,
+                            ),
+                            itemCount: groups.length,
+                            itemBuilder: (context, index) {
+                              final group = groups[index];
+                              var start = 0;
+                              for (var g = 0; g < index; g++) {
+                                start += groups[g].rows.length;
+                              }
+                              return _SectionCard(
+                                header: group.header,
+                                dense: dense,
+                                children: [
+                                  for (
+                                    var i = 0;
+                                    i < group.rows.length;
+                                    i++
+                                  ) ...[
+                                    if (i > 0)
+                                      Divider(
+                                        height: 1,
+                                        thickness: 1,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .outlineVariant,
+                                      ),
+                                    KvListEntrance(
+                                      key: ValueKey(
+                                        'enter-${controller.listEntranceEpoch}-'
+                                        '${group.rows[i].id}',
+                                      ),
+                                      index: start + i,
+                                      epoch: controller.listEntranceEpoch,
+                                      child: _ItemRow(
+                                        key: ValueKey(group.rows[i].id),
+                                        controller: controller,
+                                        item: group.rows[i],
+                                        dense: dense,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              );
+                            },
+                          ),
+                  ),
+                ),
               ),
             ),
           ],
@@ -838,72 +875,79 @@ class _ItemRow extends StatelessWidget {
           ),
         ),
       ),
-      child: PressScale(
-        child: Material(
-          color: selected
-              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.16)
-              : Colors.transparent,
-          child: InkWell(
-            onTap: () {
-              if (controller.selecting) {
-                controller.toggleSelected(item.id);
-              } else {
-                controller.openItem(item.id);
-              }
-            },
-            onLongPress: () => controller.beginSelecting(item.id),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: dense ? 8 : 12,
-              ),
-              child: Row(
-                children: [
-                  _SelectCheck(
-                    controller: controller,
-                    itemId: item.id,
-                  ),
-                  ItemBadge(
-                    title: item.title,
-                    category: item.category,
-                    url: item.url,
-                    customIcon: item.customIcon,
-                    enabled: controller.settings.websiteIcons,
-                    epoch: controller.iconEpoch,
-                    load: controller.icons.load,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.title,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        if (health != null)
-                          Text(
-                            item.subtitle.isEmpty
-                                ? health
-                                : '$health · ${item.subtitle}',
-                            style: TextStyle(
-                              color: weak
-                                  ? Theme.of(context).colorScheme.error
-                                  : KvStatus.of(context).warning,
-                            ),
-                          )
-                        else if (controller.settings.showSubtitles &&
-                            item.subtitle.isNotEmpty)
-                          Text(
-                            item.subtitle,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                      ],
+      child: KvPressScale(
+        child: AnimatedScale(
+          scale:
+              controller.selecting &&
+                  controller.selectedIds.contains(item.id) &&
+                  !kvReduceMotion(context)
+              ? 0.985
+              : 1,
+          duration: kvReduceMotion(context) ? Duration.zero : KvMotion.checkbox,
+          curve: KvMotion.easeOutStrong,
+          child: Material(
+            color: selected
+                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.16)
+                : Colors.transparent,
+            child: InkWell(
+              onTap: () {
+                if (controller.selecting) {
+                  controller.toggleSelected(item.id);
+                } else {
+                  controller.openItem(item.id);
+                }
+              },
+              onLongPress: () => controller.beginSelecting(item.id),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: dense ? 8 : 12,
+                ),
+                child: Row(
+                  children: [
+                    _SelectCheck(controller: controller, itemId: item.id),
+                    ItemBadge(
+                      title: item.title,
+                      category: item.category,
+                      url: item.url,
+                      customIcon: item.customIcon,
+                      enabled: controller.settings.websiteIcons,
+                      epoch: controller.iconEpoch,
+                      load: controller.icons.load,
                     ),
-                  ),
-                  if (item.favorite)
-                    Icon(Icons.star, color: KvStatus.of(context).warning),
-                ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.title,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          if (health != null)
+                            Text(
+                              item.subtitle.isEmpty
+                                  ? health
+                                  : '$health · ${item.subtitle}',
+                              style: TextStyle(
+                                color: weak
+                                    ? Theme.of(context).colorScheme.error
+                                    : KvStatus.of(context).warning,
+                              ),
+                            )
+                          else if (controller.settings.showSubtitles &&
+                              item.subtitle.isNotEmpty)
+                            Text(
+                              item.subtitle,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (item.favorite)
+                      Icon(Icons.star, color: KvStatus.of(context).warning),
+                  ],
+                ),
               ),
             ),
           ),
@@ -935,7 +979,7 @@ class _SelectCheck extends StatelessWidget {
           opacity: animation,
           child: ScaleTransition(
             scale: Tween<double>(
-              begin: KvMotion.checkboxScale,
+              begin: KvMotion.selectEnterScale,
               end: 1,
             ).animate(animation),
             child: child,
@@ -1002,7 +1046,16 @@ class BrowsePage extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final needle = controller.query.trim().toLowerCase();
     final categories =
-        ['login', 'card', 'identity', 'note', 'password', 'wifi', 'passkey', 'more']
+        [
+              'login',
+              'card',
+              'identity',
+              'note',
+              'password',
+              'wifi',
+              'passkey',
+              'more',
+            ]
             .where(
               (id) => categoryLabel(l10n, id).toLowerCase().contains(needle),
             )
@@ -1917,15 +1970,22 @@ class _ItemFormState extends State<ItemForm> {
             ],
             const SizedBox(height: 12),
           ],
-        if (widget.category == 'wifi' && (showAll || primary.contains('security'))) ...[
+        if (widget.category == 'wifi' &&
+            (showAll || primary.contains('security'))) ...[
           DropdownButtonFormField<String>(
             initialValue: _wifiSecurityValue(),
             decoration: InputDecoration(labelText: l10n.wifiSecurity),
             items: [
-              DropdownMenuItem(value: 'WPA2/WPA3', child: Text(l10n.wifiSecurityWpa2)),
+              DropdownMenuItem(
+                value: 'WPA2/WPA3',
+                child: Text(l10n.wifiSecurityWpa2),
+              ),
               DropdownMenuItem(value: 'WPA', child: Text(l10n.wifiSecurityWpa)),
               DropdownMenuItem(value: 'WEP', child: Text(l10n.wifiSecurityWep)),
-              DropdownMenuItem(value: 'Open', child: Text(l10n.wifiSecurityOpen)),
+              DropdownMenuItem(
+                value: 'Open',
+                child: Text(l10n.wifiSecurityOpen),
+              ),
             ],
             onChanged: (value) {
               if (value == null) {
@@ -1942,7 +2002,9 @@ class _ItemFormState extends State<ItemForm> {
             subtitle: Text(l10n.wifiHiddenHelp),
             value: (_fields['hidden']?.text ?? '') == 'true',
             onChanged: (value) {
-              setState(() => _fields['hidden']?.text = value ? 'true' : 'false');
+              setState(
+                () => _fields['hidden']?.text = value ? 'true' : 'false',
+              );
               _noteDirty();
             },
           ),
@@ -2086,7 +2148,14 @@ class _AddItemSheetState extends State<AddItemSheet> {
   String? _category;
   var _dirty = false;
 
-  static const _types = ['login', 'card', 'note', 'identity', 'password', 'wifi'];
+  static const _types = [
+    'login',
+    'card',
+    'note',
+    'identity',
+    'password',
+    'wifi',
+  ];
 
   @override
   void initState() {
@@ -2429,7 +2498,7 @@ class _CopyTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PressScale(
+    return KvPressScale(
       child: GlassPanel(
         radius: 16,
         pressable: true,
@@ -2846,7 +2915,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
       'cvv' when hidden => '•••',
       'number' when hidden => _maskCard(field.value),
       'private_key' || 'token' when hidden => '••••••••',
-      'hidden' => field.value == 'true' ? l10n.wifiHiddenYes : l10n.wifiHiddenNo,
+      'hidden' =>
+        field.value == 'true' ? l10n.wifiHiddenYes : l10n.wifiHiddenNo,
       _ => field.value,
     };
     final secret =

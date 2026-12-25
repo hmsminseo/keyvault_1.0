@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:keyvault/src/kv_motion.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -283,25 +284,63 @@ class PressScale extends StatefulWidget {
   State<PressScale> createState() => _PressScaleState();
 }
 
-class _PressScaleState extends State<PressScale> {
+class _PressScaleState extends State<PressScale>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _scale = AnimationController(
+    vsync: this,
+    duration: KvMotion.press,
+    reverseDuration: KvMotion.pressRelease,
+    value: 1,
+    lowerBound: KvMotion.pressScale,
+    upperBound: 1,
+  );
   bool _down = false;
 
   void _set(bool value) {
     if (_down == value) {
       return;
     }
-    setState(() => _down = value);
+    _down = value;
+    if (widget.report) {
+      setState(() {});
+    }
+    final reduce = kvReduceMotion(context);
+    if (reduce) {
+      _scale.value = 1;
+      return;
+    }
+    if (value) {
+      _scale.animateTo(
+        KvMotion.pressScale,
+        duration: KvMotion.press,
+        curve: KvMotion.easeOutStrong,
+      );
+    } else {
+      _scale.animateTo(
+        1,
+        duration: KvMotion.pressRelease,
+        curve: KvMotion.easeOutSnappy,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _scale.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final scale = _down && !reduceMotion ? 0.97 : 1.0;
-    Widget child = AnimatedScale(
-      scale: scale,
-      alignment: Alignment.center,
-      duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 90),
-      curve: Curves.easeOut,
+    Widget child = AnimatedBuilder(
+      animation: _scale,
+      builder: (context, child) {
+        return Transform.scale(
+          key: const Key('kv-press-scale'),
+          scale: kvReduceMotion(context) ? 1 : _scale.value,
+          child: child,
+        );
+      },
       child: widget.child,
     );
     if (widget.report) {

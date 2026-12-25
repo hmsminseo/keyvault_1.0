@@ -48,7 +48,8 @@ class KvColors {
 class KvMotion {
   const KvMotion._();
 
-  static const press = Duration(milliseconds: 90);
+  static const press = Duration(milliseconds: 100);
+  static const pressRelease = Duration(milliseconds: 180);
   static const short = Duration(milliseconds: 150);
   static const shortLong = Duration(milliseconds: 200);
   static const medium = Duration(milliseconds: 300);
@@ -57,27 +58,46 @@ class KvMotion {
   static const meterFill = Duration(milliseconds: 300);
   static const reducedCrossfade = Duration(milliseconds: 100);
   static const reducedFade = Duration(milliseconds: 150);
-  static const pageEnter = Duration(milliseconds: 240);
-  static const pageExit = Duration(milliseconds: 170);
-  static const tabSwitch = Duration(milliseconds: 200);
-  static const barEnter = Duration(milliseconds: 220);
-  static const barExit = Duration(milliseconds: 160);
+  static const pageEnter = Duration(milliseconds: 320);
+  static const pageExit = Duration(milliseconds: 240);
+  static const tabSwitch = Duration(milliseconds: 220);
+  static const barEnter = Duration(milliseconds: 240);
+  static const barExit = Duration(milliseconds: 170);
   static const checkbox = Duration(milliseconds: 180);
-  static const dialog = Duration(milliseconds: 200);
-  static const sheet = Duration(milliseconds: 280);
+  static const dialog = Duration(milliseconds: 240);
+  static const dialogExit = Duration(milliseconds: 170);
+  static const sheet = Duration(milliseconds: 360);
+  static const sheetExit = Duration(milliseconds: 240);
+  static const unlock = Duration(milliseconds: 320);
+  static const listEnter = Duration(milliseconds: 180);
+  static const listStagger = Duration(milliseconds: 35);
+  static const chipGlide = Duration(milliseconds: 220);
+  static const qrSweep = Duration(milliseconds: 1600);
+  static const qrBreath = Duration(milliseconds: 1400);
+  static const qrLock = Duration(milliseconds: 180);
+  static const totpSweep = Duration(milliseconds: 1000);
+  static const checkPop = Duration(milliseconds: 220);
 
   static const standard = Cubic(0.2, 0, 0, 1);
   static const emphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1);
   static const emphasizedAccelerate = Cubic(0.3, 0, 0.8, 0.15);
-  static const easeOutStrong = Cubic(0.23, 1, 0.32, 1);
+  static const easeOutStrong = Cubic(0.22, 1, 0.36, 1);
+  static const easeOutSnappy = Cubic(0.16, 1, 0.3, 1);
   static const sheetCurve = Cubic(0.32, 0.72, 0, 1);
 
   static const pressScale = 0.97;
-  static const dialogScale = 0.95;
+  static const dialogScale = 0.92;
+  static const unlockScale = 0.96;
+  static const pageScaleBack = 0.96;
   static const checkboxScale = 0.92;
-  static const pageSlide = 0.05;
+  static const selectEnterScale = 0.94;
+  static const pageSlide = 0.14;
+  static const pageParallax = 0.06;
   static const tabSlide = 0.02;
+  static const tabSlidePx = 8.0;
+  static const listSlidePx = 14.0;
   static const barSlide = 0.18;
+  static const listStaggerCount = 8;
 }
 
 /// Status colours that sit beside [ColorScheme].

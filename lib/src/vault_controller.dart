@@ -221,6 +221,7 @@ class VaultController {
     }
     return 'connected';
   }
+
   List<VaultInfo> vaults = [];
   String? smartFilter;
   bool selecting = false;
@@ -620,9 +621,9 @@ class VaultController {
       autoSync = raw['auto_sync'] == true || autoSync;
       cloudLastSyncedLabel = cloudLastSyncedMs <= 0
           ? null
-          : DateTime.fromMillisecondsSinceEpoch(
-              cloudLastSyncedMs,
-            ).toLocal().toString();
+          : DateTime.fromMillisecondsSinceEpoch(cloudLastSyncedMs)
+                .toLocal()
+                .toString();
       final account = '${raw['account_label'] ?? ''}';
       cloudAccountLabel = account.isEmpty ? cloudAccountLabel : account;
       if (cloudProvider == 'cloudfile') {
@@ -663,10 +664,7 @@ class VaultController {
       try {
         final stored = await cloudTokens.readRefreshToken(cloudProvider);
         if (stored != null && stored.isNotEmpty) {
-          core.cloudSaveConfigJson(
-            id,
-            jsonEncode({'refresh_token': stored}),
-          );
+          core.cloudSaveConfigJson(id, jsonEncode({'refresh_token': stored}));
         }
       } catch (_) {}
     }
@@ -718,7 +716,9 @@ class VaultController {
       _notify();
       return;
     }
-    final picked = await runWithAutoLockSuppressed(cloudfile.createCloudVaultFile);
+    final picked = await runWithAutoLockSuppressed(
+      cloudfile.createCloudVaultFile,
+    );
     if (picked == null) {
       return;
     }
@@ -742,7 +742,9 @@ class VaultController {
       _notify();
       return;
     }
-    final picked = await runWithAutoLockSuppressed(cloudfile.openCloudVaultFile);
+    final picked = await runWithAutoLockSuppressed(
+      cloudfile.openCloudVaultFile,
+    );
     if (picked == null) {
       return;
     }
@@ -1186,6 +1188,7 @@ class VaultController {
     }
     pendingBiometricAfterRestore = false;
     phase = VaultPhase.ready;
+    listEntranceEpoch++;
     _notify();
   }
 
@@ -1262,6 +1265,7 @@ class VaultController {
     recoveryPane = false;
     recoveryUnlocked = false;
     phase = VaultPhase.ready;
+    listEntranceEpoch++;
     restoreSecureScreen();
     _unlockFeedback(sound: true);
     _notify();
@@ -1383,6 +1387,7 @@ class VaultController {
     } else {
       phase = VaultPhase.ready;
     }
+    listEntranceEpoch++;
   }
 
   Future<void> unlockWithHardware({
@@ -3391,6 +3396,9 @@ class VaultController {
 
   String? screenshotScreen;
 
+  /// Bumped on unlock and vault switch so the list can replay its entrance.
+  int listEntranceEpoch = 0;
+
   Future<void> _prepareScreenshot(String screen) async {
     screenshotScreen = screen;
     seedSharingPreview = true;
@@ -3451,6 +3459,7 @@ class VaultController {
       return;
     }
     phase = VaultPhase.ready;
+    listEntranceEpoch++;
     section = switch (screen) {
       'browse' => VaultSection.browse,
       'audit' ||
@@ -3891,8 +3900,7 @@ class VaultController {
       ),
     );
     core.setAuditExcluded(id, locker, true);
-    if (screenshotScreen == null ||
-        !(screenshotScreen!.startsWith('v27'))) {
+    if (screenshotScreen == null || !(screenshotScreen!.startsWith('v27'))) {
       return;
     }
     final ssh = saved(
@@ -3903,10 +3911,8 @@ class VaultController {
         fields: {
           'title': korean ? '배포 키' : 'Deploy key',
           'comment': 'ada@keyvault',
-          'public_key':
-              'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakePublicKeyForPreviewOnly0001 ada@keyvault',
-          'private_key':
-              '-----BEGIN OPENSSH PRIVATE KEY-----\nZmFrZQ==\n-----END OPENSSH PRIVATE KEY-----',
+          'public_key': 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakePublicKeyForPreviewOnly0001 ada@keyvault',
+          'private_key': '-----BEGIN OPENSSH PRIVATE KEY-----\nZmFrZQ==\n-----END OPENSSH PRIVATE KEY-----',
           'fingerprint': 'SHA256:FakeFingerprintForPreviewOnly000000000000',
         },
       ),
@@ -4210,11 +4216,7 @@ class VaultController {
       items = [];
       return;
     }
-    items = core.listItemsSmart(
-      id,
-      smart: smartFilter,
-      nowMs: _nowMs,
-    );
+    items = core.listItemsSmart(id, smart: smartFilter, nowMs: _nowMs);
     refreshVaults();
     try {
       passkeys = core.listAllPasskeys(id);
@@ -4302,7 +4304,9 @@ class VaultController {
       return null;
     }
     return vaults.cast<VaultInfo?>().firstWhere(
-      (vault) => vault!.path == vaultPath || vault.unlocked && vault.sessionId == sessionId,
+      (vault) =>
+          vault!.path == vaultPath ||
+          vault.unlocked && vault.sessionId == sessionId,
       orElse: () => vaults.first,
     );
   }
@@ -4323,7 +4327,10 @@ class VaultController {
         localeKo: settings.languageCode == 'ko',
       );
       sessionId = info.sessionId;
-      vaultPath = core.vaultPathForId(vaultPath, core.activeVault(vaultPath).id);
+      vaultPath = core.vaultPathForId(
+        vaultPath,
+        core.activeVault(vaultPath).id,
+      );
       refreshVaults();
       await _reload();
     });
@@ -4341,6 +4348,7 @@ class VaultController {
       core.setActiveSession(vault.sessionId);
       core.switchActiveVault(vaultPath, id);
       await _reload();
+      listEntranceEpoch++;
       _notify();
       return;
     }
@@ -4358,6 +4366,7 @@ class VaultController {
       pendingUnlockVaultId = null;
       phase = VaultPhase.ready;
       await _reload();
+      listEntranceEpoch++;
     });
   }
 
@@ -4384,7 +4393,10 @@ class VaultController {
     }
   }
 
-  Future<void> transferOpenItem(String targetVaultId, {required bool copy}) async {
+  Future<void> transferOpenItem(
+    String targetVaultId, {
+    required bool copy,
+  }) async {
     final from = sessionId;
     final itemId = openItemId;
     if (from == null || itemId == null) {

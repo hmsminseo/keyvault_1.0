@@ -462,11 +462,11 @@ class _GlassPill extends StatelessWidget {
       ),
     );
     if (vaultGlass(context)) {
-      return PressScale(
+      return KvPressScale(
         child: GlassPanel(blur: true, radius: 28, child: child),
       );
     }
-    return PressScale(
+    return KvPressScale(
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),

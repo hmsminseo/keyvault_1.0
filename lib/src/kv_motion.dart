@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,7 +29,37 @@ Widget kvFadeSlide({
   return FadeTransition(
     opacity: animation,
     child: SlideTransition(
-      position: Tween<Offset>(begin: begin, end: Offset.zero).animate(animation),
+      position: Tween<Offset>(
+        begin: begin,
+        end: Offset.zero,
+      ).animate(animation),
+      child: child,
+    ),
+  );
+}
+
+/// Fade plus a pixel slide. Used for tab and filter switches.
+Widget kvFadeSlidePx({
+  required Animation<double> animation,
+  required Widget child,
+  required Offset begin,
+  required bool reduceMotion,
+}) {
+  final fade = FadeTransition(opacity: animation, child: child);
+  if (reduceMotion) {
+    return fade;
+  }
+  return FadeTransition(
+    opacity: animation,
+    child: AnimatedBuilder(
+      animation: animation,
+      builder: (context, child) {
+        final t = 1 - animation.value;
+        return Transform.translate(
+          offset: Offset(begin.dx * t, begin.dy * t),
+          child: child,
+        );
+      },
       child: child,
     ),
   );
@@ -35,6 +67,12 @@ Widget kvFadeSlide({
 
 class KvPageTransitionsBuilder extends PageTransitionsBuilder {
   const KvPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => KvMotion.pageEnter;
+
+  @override
+  Duration get reverseTransitionDuration => KvMotion.pageExit;
 
   @override
   Widget buildTransitions<T>(
@@ -45,16 +83,38 @@ class KvPageTransitionsBuilder extends PageTransitionsBuilder {
     Widget child,
   ) {
     final reduce = kvReduceMotion(context);
-    final curved = CurvedAnimation(
+    if (reduce) {
+      return FadeTransition(opacity: animation, child: child);
+    }
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final sign = rtl ? -1.0 : 1.0;
+    final incoming = CurvedAnimation(
       parent: animation,
       curve: KvMotion.easeOutStrong,
-      reverseCurve: KvMotion.easeOutStrong,
+      reverseCurve: KvMotion.easeOutSnappy,
     );
-    return kvFadeSlide(
-      animation: curved,
-      begin: const Offset(KvMotion.pageSlide, 0),
-      reduceMotion: reduce,
-      child: child,
+    final outgoing = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: KvMotion.easeOutStrong,
+      reverseCurve: KvMotion.easeOutSnappy,
+    );
+    return SlideTransition(
+      position: Tween<Offset>(
+        begin: Offset.zero,
+        end: Offset(-KvMotion.pageParallax * sign, 0),
+      ).animate(outgoing),
+      child: ScaleTransition(
+        scale: Tween<double>(
+          begin: 1,
+          end: KvMotion.pageScaleBack,
+        ).animate(outgoing),
+        child: kvFadeSlide(
+          animation: incoming,
+          begin: Offset(KvMotion.pageSlide * sign, 0),
+          reduceMotion: false,
+          child: child,
+        ),
+      ),
     );
   }
 }
@@ -70,6 +130,26 @@ const PageTransitionsTheme kvPageTransitionsTheme = PageTransitionsTheme(
   },
 );
 
+class KvDialogRoute<T> extends RawDialogRoute<T> {
+  KvDialogRoute({
+    required super.pageBuilder,
+    super.barrierDismissible,
+    super.barrierLabel,
+    super.barrierColor,
+    required super.transitionDuration,
+    required this.reverseDuration,
+    required super.transitionBuilder,
+    super.settings,
+    super.anchorPoint,
+    super.traversalEdgeBehavior,
+  });
+
+  final Duration reverseDuration;
+
+  @override
+  Duration get reverseTransitionDuration => reverseDuration;
+}
+
 Future<T?> kvShowDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -84,37 +164,43 @@ Future<T?> kvShowDialog<T>({
 }) {
   final reduce = kvReduceMotion(context);
   final label =
-      barrierLabel ?? MaterialLocalizations.of(context).modalBarrierDismissLabel;
-  return showGeneralDialog<T>(
-    context: context,
-    barrierDismissible: barrierDismissible,
-    barrierLabel: label,
-    barrierColor: barrierColor ?? Colors.black54,
-    useRootNavigator: useRootNavigator,
-    routeSettings: routeSettings,
-    anchorPoint: anchorPoint,
-    transitionDuration: KvMotion.reducedFade,
-    pageBuilder: (context, animation, secondaryAnimation) {
-      final child = builder(context);
-      return useSafeArea ? SafeArea(child: child) : child;
-    },
-    transitionBuilder: (context, animation, secondaryAnimation, child) {
-      if (reduce) {
-        return FadeTransition(opacity: animation, child: child);
-      }
-      return FadeTransition(
-        opacity: animation,
-        child: ScaleTransition(
-          scale: Tween<double>(
-            begin: KvMotion.dialogScale,
-            end: 1,
-          ).animate(
-            CurvedAnimation(parent: animation, curve: KvMotion.easeOutStrong),
+      barrierLabel ??
+      MaterialLocalizations.of(context).modalBarrierDismissLabel;
+  return Navigator.of(context, rootNavigator: useRootNavigator).push<T>(
+    KvDialogRoute<T>(
+      barrierDismissible: barrierDismissible,
+      barrierLabel: label,
+      barrierColor: barrierColor ?? Colors.black54,
+      settings: routeSettings,
+      anchorPoint: anchorPoint,
+      traversalEdgeBehavior: traversalEdgeBehavior,
+      transitionDuration: reduce ? KvMotion.reducedFade : KvMotion.dialog,
+      reverseDuration: reduce ? KvMotion.reducedFade : KvMotion.dialogExit,
+      pageBuilder: (context, animation, secondaryAnimation) {
+        final child = builder(context);
+        return useSafeArea ? SafeArea(child: child) : child;
+      },
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        if (reduce) {
+          return FadeTransition(opacity: animation, child: child);
+        }
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: KvMotion.easeOutStrong,
+          reverseCurve: KvMotion.easeOutSnappy,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(
+              begin: KvMotion.dialogScale,
+              end: 1,
+            ).animate(curved),
+            child: child,
           ),
-          child: child,
-        ),
-      );
-    },
+        );
+      },
+    ),
   );
 }
 
@@ -164,7 +250,127 @@ Future<T?> kvShowModalBottomSheet<T>({
       curve: reduce ? Curves.linear : KvMotion.sheetCurve,
       duration: reduce ? KvMotion.reducedFade : KvMotion.sheet,
       reverseCurve: reduce ? Curves.linear : KvMotion.sheetCurve,
-      reverseDuration: reduce ? KvMotion.reducedFade : KvMotion.pageExit,
+      reverseDuration: reduce ? KvMotion.reducedFade : KvMotion.sheetExit,
+    ),
+  );
+}
+
+/// Staggered fade and 14px rise for the first vault rows after unlock.
+class KvListEntrance extends StatefulWidget {
+  const KvListEntrance({
+    super.key,
+    required this.index,
+    required this.epoch,
+    required this.child,
+  });
+
+  final int index;
+  final int epoch;
+  final Widget child;
+
+  @override
+  State<KvListEntrance> createState() => _KvListEntranceState();
+}
+
+class _KvListEntranceState extends State<KvListEntrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: KvMotion.listEnter,
+  );
+  Timer? _delay;
+  int _playedEpoch = -1;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _play();
+  }
+
+  @override
+  void didUpdateWidget(covariant KvListEntrance oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.epoch != widget.epoch) {
+      _play();
+    }
+  }
+
+  void _play() {
+    final reduce = kvReduceMotion(context);
+    final stagger =
+        widget.index >= 0 && widget.index < KvMotion.listStaggerCount;
+    if (reduce || !stagger) {
+      _controller.value = 1;
+      _playedEpoch = widget.epoch;
+      return;
+    }
+    if (_playedEpoch == widget.epoch && _controller.value == 1) {
+      return;
+    }
+    _playedEpoch = widget.epoch;
+    _controller.value = 0;
+    _delay?.cancel();
+    final delay = KvMotion.listStagger * widget.index;
+    _delay = Timer(delay, () {
+      if (!mounted || _playedEpoch != widget.epoch) {
+        return;
+      }
+      _controller.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _delay?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (kvReduceMotion(context) ||
+        widget.index < 0 ||
+        widget.index >= KvMotion.listStaggerCount) {
+      return widget.child;
+    }
+    final curved = CurvedAnimation(
+      parent: _controller,
+      curve: KvMotion.easeOutStrong,
+    );
+    return FadeTransition(
+      opacity: curved,
+      child: AnimatedBuilder(
+        animation: curved,
+        builder: (context, child) {
+          return Transform.translate(
+            offset: Offset(0, KvMotion.listSlidePx * (1 - curved.value)),
+            child: child,
+          );
+        },
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Unlock / cover to vault: fade plus scale from 0.96.
+Widget kvUnlockTransition({
+  required Animation<double> animation,
+  required Widget child,
+  required bool reduceMotion,
+}) {
+  final fade = FadeTransition(opacity: animation, child: child);
+  if (reduceMotion) {
+    return fade;
+  }
+  return FadeTransition(
+    opacity: animation,
+    child: ScaleTransition(
+      scale: Tween<double>(
+        begin: KvMotion.unlockScale,
+        end: 1,
+      ).animate(animation),
+      child: child,
     ),
   );
 }

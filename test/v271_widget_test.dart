@@ -69,6 +69,8 @@ void main() {
           title: 'Scan QR code',
           hint: 'Align the 2FA QR code inside the frame',
           torchTooltip: 'Toggle flashlight',
+          animate: false,
+          beamProgress: 0.42,
         ),
       ),
     );

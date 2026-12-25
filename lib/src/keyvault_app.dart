@@ -264,32 +264,62 @@ class _Home extends StatelessWidget {
               spec.isMiniCover &&
               (controller.phase == VaultPhase.unlock ||
                   controller.phase == VaultPhase.ready);
+          final reduce = kvReduceMotion(context);
+          final instant = motion == Duration.zero;
+          final phaseChild = cover
+              ? CoverScreen(controller: controller)
+              : switch (controller.phase) {
+                  VaultPhase.loading => Scaffold(
+                    body: Center(child: Text(l10n.working)),
+                  ),
+                  VaultPhase.welcome => WelcomeScreen(controller: controller),
+                  VaultPhase.create => CreateVaultScreen(
+                    controller: controller,
+                  ),
+                  VaultPhase.restore => RestoreScreen(controller: controller),
+                  VaultPhase.unlock => UnlockScreen(controller: controller),
+                  VaultPhase.biometric => BiometricOptInScreen(
+                    controller: controller,
+                  ),
+                  VaultPhase.ready => _VaultShell(
+                    controller: controller,
+                    motion: motion,
+                    spec: spec,
+                  ),
+                };
           return _CopyToast(
             controller: controller,
             child: Stack(
               children: [
-                if (cover)
-                  CoverScreen(controller: controller)
-                else
-                  switch (controller.phase) {
-                    VaultPhase.loading => Scaffold(
-                      body: Center(child: Text(l10n.working)),
-                    ),
-                    VaultPhase.welcome => WelcomeScreen(controller: controller),
-                    VaultPhase.create => CreateVaultScreen(
-                      controller: controller,
-                    ),
-                    VaultPhase.restore => RestoreScreen(controller: controller),
-                    VaultPhase.unlock => UnlockScreen(controller: controller),
-                    VaultPhase.biometric => BiometricOptInScreen(
-                      controller: controller,
-                    ),
-                    VaultPhase.ready => _VaultShell(
-                      controller: controller,
-                      motion: motion,
-                      spec: spec,
-                    ),
+                AnimatedSwitcher(
+                  duration: instant
+                      ? Duration.zero
+                      : reduce
+                      ? KvMotion.reducedFade
+                      : KvMotion.unlock,
+                  reverseDuration: instant
+                      ? Duration.zero
+                      : reduce
+                      ? KvMotion.reducedFade
+                      : KvMotion.pageExit,
+                  switchInCurve: KvMotion.easeOutStrong,
+                  switchOutCurve: KvMotion.easeOutSnappy,
+                  transitionBuilder: (child, animation) {
+                    return kvUnlockTransition(
+                      animation: animation,
+                      reduceMotion: reduce || instant,
+                      child: child,
+                    );
                   },
+                  child: KeyedSubtree(
+                    key: ValueKey(
+                      cover
+                          ? 'cover-${controller.phase.name}'
+                          : controller.phase.name,
+                    ),
+                    child: phaseChild,
+                  ),
+                ),
                 const Positioned(
                   top: 0,
                   left: 0,
@@ -395,12 +425,18 @@ class _VaultShellState extends State<_VaultShell> {
           switchInCurve: KvMotion.easeOutStrong,
           switchOutCurve: KvMotion.easeOutStrong,
           transitionBuilder: (child, animation) {
-            final begin = _tabSwitch
-                ? const Offset(0, KvMotion.tabSlide)
-                : Offset(
-                    _goingBack ? -KvMotion.pageSlide : KvMotion.pageSlide,
-                    0,
-                  );
+            if (_tabSwitch) {
+              return kvFadeSlidePx(
+                animation: animation,
+                begin: const Offset(0, KvMotion.tabSlidePx),
+                reduceMotion: reduce,
+                child: child,
+              );
+            }
+            final begin = Offset(
+              _goingBack ? -KvMotion.pageSlide : KvMotion.pageSlide,
+              0,
+            );
             return kvFadeSlide(
               animation: animation,
               begin: begin,
@@ -447,11 +483,20 @@ class _VaultShellState extends State<_VaultShell> {
               switchInCurve: KvMotion.easeOutStrong,
               switchOutCurve: KvMotion.easeOutStrong,
               transitionBuilder: (child, animation) {
+                if (reduce) {
+                  return FadeTransition(opacity: animation, child: child);
+                }
                 return kvFadeSlide(
                   animation: animation,
                   begin: const Offset(0, KvMotion.barSlide),
-                  reduceMotion: reduce,
-                  child: child,
+                  reduceMotion: false,
+                  child: ScaleTransition(
+                    scale: Tween<double>(
+                      begin: KvMotion.selectEnterScale,
+                      end: 1,
+                    ).animate(animation),
+                    child: child,
+                  ),
                 );
               },
               child: controller.selecting
@@ -782,10 +827,56 @@ class _FlexShell extends StatelessWidget {
   }
 }
 
-class _PhoneBar extends StatelessWidget {
+class _PhoneBar extends StatefulWidget {
   const _PhoneBar({required this.controller});
 
   final VaultController controller;
+
+  @override
+  State<_PhoneBar> createState() => _PhoneBarState();
+}
+
+class _PhoneBarState extends State<_PhoneBar> {
+  final _trackKey = GlobalKey();
+  final _tabKeys = <VaultSection, GlobalKey>{
+    for (final section in VaultSection.values) section: GlobalKey(),
+  };
+  Rect? _pill;
+
+  VaultController get controller => widget.controller;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+  }
+
+  @override
+  void didUpdateWidget(covariant _PhoneBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+  }
+
+  void _measure() {
+    if (!mounted) {
+      return;
+    }
+    final selected =
+        _tabKeys[controller.section]?.currentContext?.findRenderObject()
+            as RenderBox?;
+    final track = _trackKey.currentContext?.findRenderObject() as RenderBox?;
+    if (selected == null ||
+        track == null ||
+        !selected.hasSize ||
+        !track.hasSize) {
+      return;
+    }
+    final offset = selected.localToGlobal(Offset.zero, ancestor: track);
+    final next = offset & selected.size;
+    if (_pill != next) {
+      setState(() => _pill = next);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -795,40 +886,64 @@ class _PhoneBar extends StatelessWidget {
     final showLabels = MediaQuery.textScalerOf(context).scale(1) < 1.7;
     final barColor = dark ? const Color(0xFF1A1A1A) : Colors.white;
     final glass = vaultGlass(context);
+    final reduce = kvReduceMotion(context);
     // The circle stays 56dp, centred, and 10dp above the 64dp bar.
     // One pill has a circular notch so the circle does not sit on the fill.
     final row = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
+      child: Stack(
+        key: _trackKey,
         children: [
-          _item(
-            context,
-            VaultSection.items,
-            Icons.list_alt,
-            l10n.allItems,
-            showLabels,
-          ),
-          _item(
-            context,
-            VaultSection.browse,
-            Icons.grid_view,
-            l10n.browse,
-            showLabels,
-          ),
-          const SizedBox(width: kNotchShoulder * 2),
-          _item(
-            context,
-            VaultSection.audit,
-            Icons.health_and_safety_outlined,
-            l10n.audit,
-            showLabels,
-          ),
-          _item(
-            context,
-            VaultSection.settings,
-            Icons.settings,
-            l10n.settings,
-            showLabels,
+          if (_pill != null)
+            AnimatedPositioned(
+              duration: reduce ? Duration.zero : KvMotion.chipGlide,
+              curve: Curves.easeOutCubic,
+              left: _pill!.left,
+              top: _pill!.top,
+              width: _pill!.width,
+              height: _pill!.height,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary
+                        .withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+            ),
+          Row(
+            children: [
+              _item(
+                context,
+                VaultSection.items,
+                Icons.list_alt,
+                l10n.allItems,
+                showLabels,
+              ),
+              _item(
+                context,
+                VaultSection.browse,
+                Icons.grid_view,
+                l10n.browse,
+                showLabels,
+              ),
+              const SizedBox(width: kNotchShoulder * 2),
+              _item(
+                context,
+                VaultSection.audit,
+                Icons.health_and_safety_outlined,
+                l10n.audit,
+                showLabels,
+              ),
+              _item(
+                context,
+                VaultSection.settings,
+                Icons.settings,
+                l10n.settings,
+                showLabels,
+              ),
+            ],
           ),
         ],
       ),
@@ -915,11 +1030,14 @@ class _PhoneBar extends StatelessWidget {
     bool showLabel,
   ) {
     return Expanded(
-      child: _MenuTab(
-        controller: controller,
-        section: section,
-        label: label,
-        showLabel: showLabel,
+      child: KeyedSubtree(
+        key: _tabKeys[section],
+        child: _MenuTab(
+          controller: controller,
+          section: section,
+          label: label,
+          showLabel: showLabel,
+        ),
       ),
     );
   }
@@ -984,11 +1102,7 @@ class _MenuTabState extends State<_MenuTab> {
     final pressFill = dark
         ? Colors.white.withValues(alpha: 0.14)
         : Colors.black.withValues(alpha: 0.08);
-    final fill = _pressed
-        ? pressFill
-        : selected
-        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.16)
-        : Colors.transparent;
+    final fill = _pressed ? pressFill : Colors.transparent;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Tooltip(
       message: widget.label,
@@ -1186,8 +1300,8 @@ class _CopyToastState extends State<_CopyToast>
     _seen = widget.controller.copyNotice;
     _motion = AnimationController(
       vsync: this,
-      duration: KvMotion.barEnter,
-      reverseDuration: KvMotion.barExit,
+      duration: KvMotion.dialog,
+      reverseDuration: KvMotion.dialogExit,
     );
     if (_seen > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1282,8 +1396,10 @@ class _CopyToastState extends State<_CopyToast>
     final token = ++_token;
     final reduce = MediaQuery.disableAnimationsOf(context);
     setState(() => _message = _label(AppLocalizations.of(context)));
-    _motion.duration = reduce ? KvMotion.reducedFade : KvMotion.barEnter;
-    _motion.reverseDuration = reduce ? KvMotion.reducedFade : KvMotion.barExit;
+    _motion.duration = reduce ? KvMotion.reducedFade : KvMotion.dialog;
+    _motion.reverseDuration = reduce
+        ? KvMotion.reducedFade
+        : KvMotion.dialogExit;
     if (reduce) {
       await _motion.forward(from: 0);
     } else {
@@ -1333,15 +1449,16 @@ class _CopyToastState extends State<_CopyToast>
                               ),
                             ),
                         child: ScaleTransition(
-                          scale: Tween<double>(
-                            begin: KvMotion.dialogScale,
-                            end: 1,
-                          ).animate(
-                            CurvedAnimation(
-                              parent: _motion,
-                              curve: KvMotion.easeOutStrong,
-                            ),
-                          ),
+                          scale:
+                              Tween<double>(
+                                begin: KvMotion.selectEnterScale,
+                                end: 1,
+                              ).animate(
+                                CurvedAnimation(
+                                  parent: _motion,
+                                  curve: KvMotion.easeOutStrong,
+                                ),
+                              ),
                           child: Center(
                             child: CopyToastBanner(message: message),
                           ),

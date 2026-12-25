@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/kv_motion.dart';
+import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/sharing_pages.dart';
@@ -473,6 +474,7 @@ class TotpScanPage extends StatefulWidget {
 class _TotpScanPageState extends State<TotpScanPage> {
   late final MobileScannerController _controller;
   var _handled = false;
+  var _detected = false;
 
   @override
   void initState() {
@@ -509,6 +511,14 @@ class _TotpScanPageState extends State<TotpScanPage> {
     try {
       await _controller.stop();
     } catch (_) {}
+    if (!mounted) {
+      return;
+    }
+    setState(() => _detected = true);
+    final reduce = kvReduceMotion(context);
+    if (!reduce) {
+      await Future<void>.delayed(KvMotion.qrLock);
+    }
     if (!mounted) {
       return;
     }
@@ -558,6 +568,7 @@ class _TotpScanPageState extends State<TotpScanPage> {
               return QrScanOverlay(
                 scanWindow: scanWindow,
                 hint: l10n.totpScanHint,
+                detected: _detected,
               );
             },
             errorBuilder: (context, error) {
@@ -604,15 +615,113 @@ Rect qrScanWindowFor(Size size) {
 }
 
 /// Dark scrim with a rounded cutout, corner brackets, and a hint under the frame.
-class QrScanOverlay extends StatelessWidget {
+class QrScanOverlay extends StatefulWidget {
   const QrScanOverlay({
     super.key,
     required this.scanWindow,
     required this.hint,
+    this.animate = true,
+    this.detected = false,
+    this.beamProgress,
   });
 
   final Rect scanWindow;
   final String hint;
+
+  /// When false, the beam and brackets stay still for widget tests.
+  final bool animate;
+  final bool detected;
+
+  /// Optional frozen beam position in 0–1, used by preview captures.
+  final double? beamProgress;
+
+  @override
+  State<QrScanOverlay> createState() => _QrScanOverlayState();
+}
+
+class _QrScanOverlayState extends State<QrScanOverlay>
+    with TickerProviderStateMixin {
+  late final AnimationController _sweep = AnimationController(
+    vsync: this,
+    duration: KvMotion.qrSweep,
+  );
+  late final AnimationController _breath = AnimationController(
+    vsync: this,
+    duration: KvMotion.qrBreath,
+  );
+  late final AnimationController _lock = AnimationController(
+    vsync: this,
+    duration: KvMotion.qrLock,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.detected) {
+      _lock.value = 1;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncMotion();
+  }
+
+  @override
+  void didUpdateWidget(covariant QrScanOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.detected && !oldWidget.detected) {
+      _sweep.stop();
+      _breath.stop();
+      if (kvReduceMotion(context) || !widget.animate) {
+        _lock.value = 1;
+      } else {
+        _lock.forward(from: 0);
+      }
+    } else if (!widget.detected && oldWidget.detected) {
+      _lock.value = 0;
+      _syncMotion();
+    } else {
+      _syncMotion();
+    }
+  }
+
+  void _syncMotion() {
+    final reduce = kvReduceMotion(context);
+    final live = widget.animate && !reduce && !widget.detected;
+    if (live) {
+      if (!_sweep.isAnimating) {
+        _sweep.repeat(reverse: true);
+      }
+      if (!_breath.isAnimating) {
+        _breath.repeat(reverse: true);
+      }
+    } else {
+      _sweep.stop();
+      _breath.stop();
+      if (widget.beamProgress != null) {
+        _sweep.value = widget.beamProgress!.clamp(0.0, 1.0);
+      } else if (!widget.animate) {
+        _sweep.value = 0.42;
+        _breath.value = 0.55;
+      }
+      if (reduce) {
+        _breath.value = 0;
+      }
+    }
+    if (widget.detected && (reduce || !widget.animate)) {
+      _lock.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _sweep.dispose();
+    _breath.dispose();
+    _lock.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -621,14 +730,26 @@ class QrScanOverlay extends StatelessWidget {
         key: const Key('qr-scan-overlay'),
         fit: StackFit.expand,
         children: [
-          CustomPaint(
-            painter: QrScanOverlayPainter(scanWindow: scanWindow),
-            child: const SizedBox.expand(),
+          AnimatedBuilder(
+            animation: Listenable.merge([_sweep, _breath, _lock]),
+            builder: (context, _) {
+              return CustomPaint(
+                painter: QrScanOverlayPainter(
+                  scanWindow: widget.scanWindow,
+                  beam: widget.beamProgress ?? _sweep.value,
+                  breath: _breath.value,
+                  lock: widget.detected ? _lock.value : 0,
+                  detected: widget.detected,
+                  showBeam: !widget.detected,
+                ),
+                child: const SizedBox.expand(),
+              );
+            },
           ),
           Positioned(
             left: 16,
             right: 16,
-            top: scanWindow.bottom + 16,
+            top: widget.scanWindow.bottom + 16,
             child: Center(
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -641,7 +762,7 @@ class QrScanOverlay extends StatelessWidget {
                     vertical: 8,
                   ),
                   child: Text(
-                    hint,
+                    widget.hint,
                     key: const Key('qr-scan-hint'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
@@ -661,9 +782,21 @@ class QrScanOverlay extends StatelessWidget {
 }
 
 class QrScanOverlayPainter extends CustomPainter {
-  const QrScanOverlayPainter({required this.scanWindow});
+  const QrScanOverlayPainter({
+    required this.scanWindow,
+    this.beam = 0.42,
+    this.breath = 0,
+    this.lock = 0,
+    this.detected = false,
+    this.showBeam = true,
+  });
 
   final Rect scanWindow;
+  final double beam;
+  final double breath;
+  final double lock;
+  final bool detected;
+  final bool showBeam;
 
   static const double radius = 24;
   static const double arm = 28;
@@ -691,16 +824,94 @@ class QrScanOverlayPainter extends CustomPainter {
         ..strokeWidth = 1,
     );
 
+    if (showBeam) {
+      canvas.save();
+      canvas.clipRRect(cutout);
+      final y = scanWindow.top + 10 + (scanWindow.height - 20) * beam;
+      final trail = Rect.fromLTRB(
+        scanWindow.left + 8,
+        y - 28,
+        scanWindow.right - 8,
+        y + 6,
+      );
+      canvas.drawRect(
+        trail,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              const Color(0x007CFFB2),
+              const Color(0x557CFFB2),
+              const Color(0xCCE8FFF2),
+            ],
+          ).createShader(trail),
+      );
+      canvas.drawLine(
+        Offset(scanWindow.left + 10, y),
+        Offset(scanWindow.right - 10, y),
+        Paint()
+          ..color = const Color(0xF2FFFFFF)
+          ..strokeWidth = 2.2
+          ..strokeCap = StrokeCap.round
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2),
+      );
+      canvas.drawLine(
+        Offset(scanWindow.left + 10, y),
+        Offset(scanWindow.right - 10, y),
+        Paint()
+          ..color = Colors.white
+          ..strokeWidth = 1.4
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.restore();
+    }
+
+    final lockT = detected ? lock.clamp(0.0, 1.0) : 0.0;
+    final glow = detected ? 0.0 : (0.25 + 0.55 * breath);
+    final color = Color.lerp(Colors.white, const Color(0xFF3DDC84), lockT)!;
+    final scale = detected
+        ? (0.96 + 0.04 * (1 - (lockT - 0.55).abs() * 1.4).clamp(0.0, 1.0))
+        : 1.0;
+    canvas.save();
+    canvas.translate(scanWindow.center.dx, scanWindow.center.dy);
+    canvas.scale(scale);
+    canvas.translate(-scanWindow.center.dx, -scanWindow.center.dy);
+
+    if (glow > 0) {
+      final glowPaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.18 + 0.22 * glow)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke + 5
+        ..strokeCap = StrokeCap.round
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
+      _drawCorners(canvas, glowPaint);
+    }
+    if (lockT > 0) {
+      final flash = Paint()
+        ..color = const Color(0xFF3DDC84).withValues(alpha: 0.28 + 0.4 * lockT)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke + 6
+        ..strokeCap = StrokeCap.round
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
+      _drawCorners(canvas, flash);
+    }
+
     final bracket = Paint()
-      ..color = Colors.white
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    _drawCorner(canvas, bracket, scanWindow.topLeft, 1, 1);
-    _drawCorner(canvas, bracket, scanWindow.topRight, -1, 1);
-    _drawCorner(canvas, bracket, scanWindow.bottomLeft, 1, -1);
-    _drawCorner(canvas, bracket, scanWindow.bottomRight, -1, -1);
+    _drawCorners(canvas, bracket);
+    canvas.restore();
+  }
+
+  void _drawCorners(Canvas canvas, Paint paint) {
+    _drawCorner(canvas, paint, scanWindow.topLeft, 1, 1);
+    _drawCorner(canvas, paint, scanWindow.topRight, -1, 1);
+    _drawCorner(canvas, paint, scanWindow.bottomLeft, 1, -1);
+    _drawCorner(canvas, paint, scanWindow.bottomRight, -1, -1);
   }
 
   void _drawCorner(
@@ -725,7 +936,12 @@ class QrScanOverlayPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(QrScanOverlayPainter oldDelegate) {
-    return oldDelegate.scanWindow != scanWindow;
+    return oldDelegate.scanWindow != scanWindow ||
+        oldDelegate.beam != beam ||
+        oldDelegate.breath != breath ||
+        oldDelegate.lock != lock ||
+        oldDelegate.detected != detected ||
+        oldDelegate.showBeam != showBeam;
   }
 }
 
@@ -736,11 +952,17 @@ class QrScanPreview extends StatelessWidget {
     required this.title,
     required this.hint,
     required this.torchTooltip,
+    this.animate = true,
+    this.detected = false,
+    this.beamProgress,
   });
 
   final String title;
   final String hint;
   final String torchTooltip;
+  final bool animate;
+  final bool detected;
+  final double? beamProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -780,7 +1002,13 @@ class QrScanPreview extends StatelessWidget {
                   ),
                 ),
               ),
-              QrScanOverlay(scanWindow: window, hint: hint),
+              QrScanOverlay(
+                scanWindow: window,
+                hint: hint,
+                animate: animate,
+                detected: detected,
+                beamProgress: beamProgress,
+              ),
             ],
           );
         },

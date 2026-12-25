@@ -4,6 +4,143 @@ import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:keyvault/src/kv_motion.dart';
 
+/// Tactile press wrapper used on vault cards and primary actions.
+class KvPressScale extends StatelessWidget {
+  const KvPressScale({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return PressScale(child: child);
+  }
+}
+
+/// Horizontal chip row with a gliding selected pill.
+class KvGlidingChipRow extends StatefulWidget {
+  const KvGlidingChipRow({
+    super.key,
+    required this.selectedId,
+    required this.children,
+    this.height = 48,
+    this.padding = const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4),
+  });
+
+  final String selectedId;
+  final List<Widget> children;
+  final double height;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  State<KvGlidingChipRow> createState() => _KvGlidingChipRowState();
+}
+
+class _KvGlidingChipRowState extends State<KvGlidingChipRow> {
+  final _stackKey = GlobalKey();
+  Rect? _pill;
+
+  @override
+  void didUpdateWidget(covariant KvGlidingChipRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+  }
+
+  void _measure() {
+    if (!mounted) {
+      return;
+    }
+    final selected = _findSelected(context);
+    final stack = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    if (selected == null ||
+        stack == null ||
+        !selected.hasSize ||
+        !stack.hasSize) {
+      return;
+    }
+    final offset = selected.localToGlobal(Offset.zero, ancestor: stack);
+    final next = offset & selected.size;
+    if (_pill != next) {
+      setState(() => _pill = next);
+    }
+  }
+
+  RenderBox? _findSelected(BuildContext context) {
+    RenderBox? found;
+    void visit(Element element) {
+      if (found != null) {
+        return;
+      }
+      final widget = element.widget;
+      if (widget is KeyedSubtree &&
+          widget.key == ValueKey('kv-chip-${this.widget.selectedId}')) {
+        found = element.renderObject as RenderBox?;
+        return;
+      }
+      element.visitChildren(visit);
+    }
+
+    context.visitChildElements(visit);
+    return found;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = kvReduceMotion(context);
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: widget.height,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: widget.padding,
+        children: [
+          Stack(
+            key: _stackKey,
+            children: [
+              if (_pill != null)
+                AnimatedPositioned(
+                  duration: reduce ? Duration.zero : KvMotion.chipGlide,
+                  curve: Curves.easeOutCubic,
+                  left: _pill!.left,
+                  top: _pill!.top,
+                  width: _pill!.width,
+                  height: _pill!.height,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                ),
+              Row(children: widget.children),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Marks a chip so [KvGlidingChipRow] can follow the selected item.
+class KvChipAnchor extends StatelessWidget {
+  const KvChipAnchor({super.key, required this.id, required this.child});
+
+  final String id;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return KeyedSubtree(key: ValueKey('kv-chip-$id'), child: child);
+  }
+}
+
 enum StatusTone { ok, warn, err, info, neutral }
 
 /// Status pill used by sync, autofill, and sharing.
@@ -425,7 +562,7 @@ class KvFilledButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PressScale(
+    return KvPressScale(
       child: SizedBox(
         height: 52,
         width: double.infinity,
