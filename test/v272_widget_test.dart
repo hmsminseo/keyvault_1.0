@@ -535,4 +535,16 @@ void main() {
     expect(lightSolid, isNotEmpty);
     expect(lightSolid.every((card) => card.color == Colors.white), isTrue);
   });
+
+  testWidgets('bottom nav highlight stays a horizontal pill at rest', (
+    tester,
+  ) async {
+    await pumpKeyvaultForPreview(tester, screenshot: 'list', light: false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final pill = tester.getSize(find.byKey(const Key('vault-nav-pill')));
+    expect(pill.height, 46);
+    expect(pill.width, greaterThan(pill.height + 12));
+    expect(pill.width / pill.height, greaterThan(1.25));
+  });
 }

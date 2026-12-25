@@ -943,7 +943,11 @@ class _PhoneBarState extends State<_PhoneBar> {
       return;
     }
     final offset = selected.localToGlobal(Offset.zero, ancestor: track);
-    final next = offset & selected.size;
+    const pillHeight = 46.0;
+    final width = selected.size.width < 72 ? 72.0 : selected.size.width - 8;
+    final left = offset.dx + (selected.size.width - width) / 2;
+    final top = (track.size.height - pillHeight) / 2;
+    final next = Rect.fromLTWH(left, top, width, pillHeight);
     if (_pill != next) {
       setState(() => _pill = next);
     }
@@ -971,6 +975,7 @@ class _PhoneBarState extends State<_PhoneBar> {
               reduceMotion: reduce,
               child: IgnorePointer(
                 child: DecoratedBox(
+                  key: const Key('vault-nav-pill'),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.primary
                         .withValues(alpha: 0.16),

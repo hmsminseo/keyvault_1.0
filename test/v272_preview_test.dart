@@ -231,6 +231,26 @@ void main() {
       expect(find.text('Example Bank'), findsWidgets);
       await tester.pump(const Duration(milliseconds: 400));
       await _savePng(tester, '$dir/v272-r2-all-items-light.png');
+
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'list',
+        light: false,
+        size: logical,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await _savePng(tester, '$dir/v272-r3-nav-pill-dark.png');
+
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'list',
+        light: true,
+        size: logical,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await _savePng(tester, '$dir/v272-r3-nav-pill-light.png');
     },
     skip: (Platform.environment['KEYVAULT_V272_SHOTS'] ?? '').isEmpty,
     timeout: const Timeout(Duration(minutes: 4)),

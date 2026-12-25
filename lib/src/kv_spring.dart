@@ -74,6 +74,21 @@ class KvSpringRect extends StatefulWidget {
 
 class _KvSpringRectState extends State<KvSpringRect>
     with TickerProviderStateMixin {
+  @override
+  void initState() {
+    super.initState();
+    _left.addListener(_tick);
+    _top.addListener(_tick);
+    _width.addListener(_tick);
+    _height.addListener(_tick);
+  }
+
+  void _tick() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   late final AnimationController _left = AnimationController.unbounded(
     vsync: this,
     value: widget.rect.left,
@@ -110,36 +125,38 @@ class _KvSpringRectState extends State<KvSpringRect>
 
   @override
   void dispose() {
-    _left.dispose();
-    _top.dispose();
-    _width.dispose();
-    _height.dispose();
+    _left
+      ..removeListener(_tick)
+      ..dispose();
+    _top
+      ..removeListener(_tick)
+      ..dispose();
+    _width
+      ..removeListener(_tick)
+      ..dispose();
+    _height
+      ..removeListener(_tick)
+      ..dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([_left, _top, _width, _height]),
-      builder: (context, child) {
-        final stretch = widget.reduceMotion
-            ? 0.0
-            : (_left.velocity.abs() / 820).clamp(0.0, 0.16);
-        return Positioned(
-          left: _left.value,
-          top: _top.value,
-          width: _width.value,
-          height: _height.value,
-          child: Transform(
-            alignment: _left.velocity >= 0
-                ? Alignment.centerLeft
-                : Alignment.centerRight,
-            transform: Matrix4.diagonal3Values(1 + stretch, 1, 1),
-            child: child,
-          ),
-        );
-      },
-      child: widget.child,
+    final stretch = widget.reduceMotion
+        ? 0.0
+        : (_left.velocity.abs() / 820).clamp(0.0, 0.12);
+    return Positioned(
+      left: _left.value,
+      top: _top.value,
+      width: _width.value,
+      height: _height.value,
+      child: Transform(
+        alignment: _left.velocity >= 0
+            ? Alignment.centerLeft
+            : Alignment.centerRight,
+        transform: Matrix4.diagonal3Values(1 + stretch, 1, 1),
+        child: widget.child,
+      ),
     );
   }
 }
