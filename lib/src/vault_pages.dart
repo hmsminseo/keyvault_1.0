@@ -1807,12 +1807,13 @@ class _ItemFormState extends State<ItemForm> {
                     ? Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          IconButton(
-                            key: const Key('scan-totp'),
-                            tooltip: l10n.scanQrCode,
-                            onPressed: () => _scanTotp(context),
-                            icon: const Icon(Icons.qr_code_scanner),
-                          ),
+                          if (totpScanSupported)
+                            IconButton(
+                              key: const Key('scan-totp'),
+                              tooltip: l10n.scanQrCode,
+                              onPressed: () => _scanTotp(context),
+                              icon: const Icon(Icons.qr_code_scanner),
+                            ),
                           IconButton(
                             tooltip: _visible(entry.key)
                                 ? l10n.hideField

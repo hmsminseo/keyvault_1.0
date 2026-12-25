@@ -37,3 +37,14 @@
 -keepclassmembers class * {
     @androidx.annotation.Keep *;
 }
+
+# mobile_scanner / CameraX / ML Kit barcode scanning. Release builds minify
+# with R8, which otherwise strips the classes the camera pipeline loads by name.
+-keep class dev.steenbakker.mobile_scanner.** { *; }
+-keep class androidx.camera.** { *; }
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_vision_barcode.** { *; }
+-keep class com.google.android.libraries.barhopper.** { *; }
+-dontwarn com.google.mlkit.**
+-dontwarn com.google.android.gms.internal.mlkit_vision_barcode.**
+-dontwarn com.google.android.libraries.barhopper.**

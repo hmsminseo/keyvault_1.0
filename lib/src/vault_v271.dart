@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/glass.dart';
@@ -461,7 +463,49 @@ class TotpScanPage extends StatefulWidget {
 }
 
 class _TotpScanPageState extends State<TotpScanPage> {
+  late final MobileScannerController _controller;
   var _handled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = MobileScannerController(
+      formats: const [BarcodeFormat.qrCode],
+      detectionSpeed: DetectionSpeed.noDuplicates,
+      autoStart: true,
+    );
+  }
+
+  @override
+  void dispose() {
+    unawaited(_controller.dispose());
+    super.dispose();
+  }
+
+  Future<void> _onDetect(BarcodeCapture capture) async {
+    if (_handled) {
+      return;
+    }
+    String? text;
+    for (final barcode in capture.barcodes) {
+      final value = barcode.rawValue?.trim();
+      if (value != null && value.isNotEmpty) {
+        text = value;
+        break;
+      }
+    }
+    if (text == null) {
+      return;
+    }
+    _handled = true;
+    try {
+      await _controller.stop();
+    } catch (_) {}
+    if (!mounted) {
+      return;
+    }
+    Navigator.of(context).pop(text);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -469,17 +513,31 @@ class _TotpScanPageState extends State<TotpScanPage> {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.scanQrCode)),
       body: MobileScanner(
-        onDetect: (capture) {
-          if (_handled) {
-            return;
-          }
-          final code = capture.barcodes.isEmpty ? null : capture.barcodes.first;
-          final text = code?.rawValue;
-          if (text == null || text.isEmpty) {
-            return;
-          }
-          _handled = true;
-          Navigator.of(context).pop(text);
+        controller: _controller,
+        onDetect: _onDetect,
+        errorBuilder: (context, error) {
+          final denied =
+              error.errorCode == MobileScannerErrorCode.permissionDenied;
+          final message = denied
+              ? l10n.totpScanPermissionDenied
+              : '${l10n.totpScanUnavailable} (${error.errorCode.name})';
+          return ColoredBox(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 12),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(message, textAlign: TextAlign.center),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    child: Text(l10n.back),
+                  ),
+                ],
+              ),
+            ),
+          );
         },
       ),
     );

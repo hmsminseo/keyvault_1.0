@@ -2858,6 +2858,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get totpScanUnavailable => '이 기기에서는 카메라로 QR 코드를 스캔할 수 없습니다.';
 
   @override
+  String get totpScanPermissionDenied =>
+      '2단계 인증 설정 코드를 스캔하려면 카메라 권한이 필요합니다. 카메라 접근을 허용한 뒤 다시 시도하세요.';
+
+  @override
   String get categoryWifi => 'Wi-Fi';
 
   @override

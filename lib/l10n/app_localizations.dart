@@ -5447,6 +5447,12 @@ abstract class AppLocalizations {
   /// **'The camera could not scan a QR code on this device.'**
   String get totpScanUnavailable;
 
+  /// No description provided for @totpScanPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera permission is needed to scan a 2FA setup code. Allow camera access, then try again.'**
+  String get totpScanPermissionDenied;
+
   /// No description provided for @categoryWifi.
   ///
   /// In en, this message translates to:

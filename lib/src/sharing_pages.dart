@@ -615,7 +615,13 @@ class _QrScanPage extends StatelessWidget {
       body: MobileScanner(
         onDetect: (capture) {
           final code = capture.barcodes.isEmpty ? null : capture.barcodes.first;
-          final bytes = code?.rawBytes;
+          final decoded = code?.rawDecodedBytes;
+          final bytes = switch (decoded) {
+            DecodedBarcodeBytes(:final bytes) => bytes,
+            DecodedVisionBarcodeBytes(:final bytes, :final rawBytes) =>
+              bytes ?? rawBytes,
+            _ => null,
+          };
           if (bytes == null || bytes.isEmpty) {
             return;
           }

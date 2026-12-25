@@ -963,6 +963,7 @@
   "scanTotpHelp": "2단계 인증 설정 QR 코드를 스캔합니다. TOTP 비밀 키가 채워지고, 제목이나 사용자 이름이 비어 있으면 함께 채워집니다.",
   "totpQrInvalid": "유효한 2단계 인증 설정 코드가 아닙니다.",
   "totpScanUnavailable": "이 기기에서는 카메라로 QR 코드를 스캔할 수 없습니다.",
+  "totpScanPermissionDenied": "2단계 인증 설정 코드를 스캔하려면 카메라 권한이 필요합니다. 카메라 접근을 허용한 뒤 다시 시도하세요.",
   "categoryWifi": "Wi-Fi",
   "wifiSsid": "네트워크 이름",
   "wifiSecurity": "보안 유형",

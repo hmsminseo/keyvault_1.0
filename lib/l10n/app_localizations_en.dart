@@ -2941,6 +2941,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The camera could not scan a QR code on this device.';
 
   @override
+  String get totpScanPermissionDenied =>
+      'Camera permission is needed to scan a 2FA setup code. Allow camera access, then try again.';
+
+  @override
   String get categoryWifi => 'Wi-Fi';
 
   @override

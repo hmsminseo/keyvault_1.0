@@ -1191,6 +1191,7 @@
   "scanTotpHelp": "Scan a two-factor setup QR code. Keyvault fills the TOTP secret, and the title or username if they are empty.",
   "totpQrInvalid": "That QR code is not a valid 2FA setup code.",
   "totpScanUnavailable": "The camera could not scan a QR code on this device.",
+  "totpScanPermissionDenied": "Camera permission is needed to scan a 2FA setup code. Allow camera access, then try again.",
   "categoryWifi": "Wi-Fi",
   "wifiSsid": "Network name",
   "wifiSecurity": "Security",
