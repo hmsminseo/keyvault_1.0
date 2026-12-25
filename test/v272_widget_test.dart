@@ -409,9 +409,16 @@ void main() {
     await tester.pump();
     await tester.pump(KvMotion.auditRing);
     final ring = tester.getSize(find.byKey(const Key('kv-audit-ring')));
-    expect(ring.width, 116);
-    expect(ring.height, 116);
+    expect(ring.width, 100);
+    expect(ring.height, 100);
     expect(find.text('3 OK'), findsOneWidget);
+    final painted = tester.getSize(find.byType(CircularProgressIndicator));
+    expect(painted.width, 96);
+    expect(painted.height, 96);
+    final caption = tester.getRect(find.text('3 OK'));
+    final ringRect = tester.getRect(find.byType(CircularProgressIndicator));
+    expect(caption.bottom, lessThan(ringRect.bottom - 10));
+    expect(caption.top, greaterThan(ringRect.top + 10));
   });
 
   testWidgets('unlock shader layer stays off when Liquid Glass is off', (

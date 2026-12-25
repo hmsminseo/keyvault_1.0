@@ -171,6 +171,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 700));
       await _savePng(tester, '$dir/v272-wave3-audit-ring-fixed.png');
+      await _savePng(tester, '$dir/v272-audit-ring-verified.png');
 
       await pumpKeyvaultForPreview(
         tester,

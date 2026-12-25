@@ -1089,19 +1089,23 @@ class KvAuditScoreRing extends StatelessWidget {
       curve: Curves.easeOutCubic,
       builder: (context, value, _) {
         return SizedBox(
-          width: 116,
-          height: 116,
+          width: 100,
+          height: 100,
           child: Stack(
             alignment: Alignment.center,
             children: [
-              CircularProgressIndicator(
-                value: value / 100,
-                strokeWidth: 7,
-                color: status.success,
-                backgroundColor: Theme.of(context).colorScheme.outlineVariant,
+              SizedBox(
+                width: 96,
+                height: 96,
+                child: CircularProgressIndicator(
+                  value: value / 100,
+                  strokeWidth: 8,
+                  color: status.success,
+                  backgroundColor: Theme.of(context).colorScheme.outlineVariant,
+                ),
               ),
               Padding(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1109,7 +1113,6 @@ class KvAuditScoreRing extends StatelessWidget {
                       '${value.round()}',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
-                    const SizedBox(height: 2),
                     Text(
                       caption,
                       textAlign: TextAlign.center,
