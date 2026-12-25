@@ -81,6 +81,12 @@ void main() {
       );
       await shot('v280-import', false, 'v280-import-dark.png');
       await shot('v280-backup-kit', false, 'v280-backup-kit-dark.png');
+      await shot(
+        'v280-swipe-settings',
+        false,
+        'v280-swipe-settings-dark.png',
+        reveal: 'Swipe right',
+      );
     },
     skip: (Platform.environment['KEYVAULT_V280_SHOTS'] ?? '').isEmpty,
     timeout: const Timeout(Duration(minutes: 4)),

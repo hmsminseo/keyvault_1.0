@@ -3024,15 +3024,27 @@ class VaultController {
   }
 
   Future<void> deleteOpenItem() async {
-    final id = sessionId;
     final itemId = openItemId;
-    if (id == null || itemId == null) {
+    if (itemId == null) {
+      return;
+    }
+    await deleteItemById(itemId);
+    openItemId = null;
+    editing = false;
+    _notify();
+  }
+
+  Future<void> deleteItemById(String itemId) async {
+    final id = sessionId;
+    if (id == null) {
       return;
     }
     try {
       core.deleteItem(id, itemId);
-      openItemId = null;
-      editing = false;
+      if (openItemId == itemId) {
+        openItemId = null;
+        editing = false;
+      }
       await _reload();
       await _syncAfterWrite();
     } catch (error) {
@@ -3225,6 +3237,24 @@ class VaultController {
 
   Future<void> setShowSubtitles(bool value) async {
     settings.showSubtitles = value;
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setSwipeRightAction(String value) async {
+    settings.swipeRightAction = SettingsStore.normalizeSwipeAction(
+      value,
+      'copyPassword',
+    );
+    await settings.save();
+    _notify();
+  }
+
+  Future<void> setSwipeLeftAction(String value) async {
+    settings.swipeLeftAction = SettingsStore.normalizeSwipeAction(
+      value,
+      'favorite',
+    );
     await settings.save();
     _notify();
   }
@@ -3583,6 +3613,7 @@ class VaultController {
       'v280-backup-kit' ||
       'v280-autofill' ||
       'v280-import' ||
+      'v280-swipe-settings' ||
       'desktop' ||
       'browser-extension' => VaultSection.settings,
       'fold-cover-2fa' || 'travel-banner' => VaultSection.items,
@@ -3610,7 +3641,9 @@ class VaultController {
         await generateRecoveryKey('preview');
       }
     }
-    if (screen == 'appearance' || screen == 'settings-icons') {
+    if (screen == 'appearance' ||
+        screen == 'settings-icons' ||
+        screen == 'v280-swipe-settings') {
       settingsPage = SettingsPage.general;
     }
     if (screen == 'autofill' ||

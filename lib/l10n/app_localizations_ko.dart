@@ -3100,4 +3100,23 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get helpBackupKitBody =>
       '이 화면에서 비밀번호가 걸린 .kvbackup 보관 파일을 내보내거나 복원하고, 비상 키트를 인쇄합니다. 키트에는 보관함 이름, 동기화 위치, 복구 순서가 들어갑니다. 마스터 비밀번호와 복구 키는 인쇄되지 않습니다.';
+
+  @override
+  String get swipeActionsTitle => '밀기 동작';
+
+  @override
+  String get swipeRightAction => '오른쪽으로 밀기';
+
+  @override
+  String get swipeLeftAction => '왼쪽으로 밀기';
+
+  @override
+  String get swipeActionOff => '끄기';
+
+  @override
+  String get helpSwipeActionsTitle => '밀기 동작';
+
+  @override
+  String get helpSwipeActionsBody =>
+      '보관함 항목을 오른쪽이나 왼쪽으로 밀 때 할 일을 고릅니다. 표시를 지나 손을 떼면 동작이 실행됩니다. 끄기는 그 방향을 사용하지 않습니다. 항목에 비밀번호, 사용자 이름, 일회용 코드가 없으면 해당 복사 동작은 그 줄에서 쓸 수 없습니다.';
 }

@@ -5896,6 +5896,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use this screen to export or restore a password-protected .kvbackup archive and to print an Emergency Kit. The kit lists the vault name, sync location, and recovery steps. It never prints the master password or recovery key.'**
   String get helpBackupKitBody;
+
+  /// No description provided for @swipeActionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe actions'**
+  String get swipeActionsTitle;
+
+  /// No description provided for @swipeRightAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe right'**
+  String get swipeRightAction;
+
+  /// No description provided for @swipeLeftAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe left'**
+  String get swipeLeftAction;
+
+  /// No description provided for @swipeActionOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get swipeActionOff;
+
+  /// No description provided for @helpSwipeActionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe actions'**
+  String get helpSwipeActionsTitle;
+
+  /// No description provided for @helpSwipeActionsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what a vault row does when you slide it right or left. Slide past the mark and release to run the action. Off turns that direction off. If an item has no password, username, or one-time code, that copy action stays unavailable for the row.'**
+  String get helpSwipeActionsBody;
 }
 
 class _AppLocalizationsDelegate

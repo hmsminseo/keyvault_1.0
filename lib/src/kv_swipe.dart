@@ -5,24 +5,40 @@ import 'package:keyvault/src/kv_motion.dart';
 import 'package:keyvault/src/kv_spring.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Rubber-band swipe on a vault row. Right copies, left favorites.
-/// Long-press and tap stay on the child.
+/// One revealed swipe action. A null [onTrigger] disables that direction.
+class KvSwipeAction {
+  const KvSwipeAction({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTrigger,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final Future<void> Function()? onTrigger;
+
+  bool get enabled => onTrigger != null;
+}
+
+/// Rubber-band swipe on a vault row. Long-press and tap stay on the child.
 class KvRubberSwipe extends StatefulWidget {
   const KvRubberSwipe({
     super.key,
     required this.child,
-    required this.copyLabel,
-    required this.favoriteLabel,
-    required this.onCopy,
-    required this.onFavorite,
+    required this.startAction,
+    required this.endAction,
     this.enabled = true,
   });
 
   final Widget child;
-  final String copyLabel;
-  final String favoriteLabel;
-  final Future<void> Function() onCopy;
-  final VoidCallback onFavorite;
+
+  /// Revealed by swiping toward the end (right in LTR).
+  final KvSwipeAction startAction;
+
+  /// Revealed by swiping toward the start (left in LTR).
+  final KvSwipeAction endAction;
   final bool enabled;
 
   @override
@@ -37,7 +53,9 @@ class _KvRubberSwipeState extends State<KvRubberSwipe>
   late final AnimationController _drag = AnimationController.unbounded(
     vsync: this,
   );
+  double _raw = 0;
   bool _armed = false;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -51,12 +69,21 @@ class _KvRubberSwipeState extends State<KvRubberSwipe>
     return sign * _limit * (1 - math.exp(-mag / _limit));
   }
 
+  bool get _swipeRightEnabled => widget.startAction.enabled;
+  bool get _swipeLeftEnabled => widget.endAction.enabled;
+
   void _onUpdate(DragUpdateDetails details) {
-    if (!widget.enabled) {
+    if (!widget.enabled || _busy) {
       return;
     }
-    final next = _rubber(_drag.value + details.delta.dx * 1.15);
-    _drag.value = next.clamp(-_limit, _limit);
+    _raw += details.delta.dx * 1.15;
+    if (_raw > 0 && !_swipeRightEnabled) {
+      _raw = 0;
+    }
+    if (_raw < 0 && !_swipeLeftEnabled) {
+      _raw = 0;
+    }
+    _drag.value = _rubber(_raw).clamp(-_limit, _limit);
     final crossed = _drag.value.abs() >= _threshold;
     if (crossed && !_armed) {
       _armed = true;
@@ -66,27 +93,49 @@ class _KvRubberSwipeState extends State<KvRubberSwipe>
     }
   }
 
+  Future<void> _commit(KvSwipeAction action) async {
+    final trigger = action.onTrigger;
+    if (trigger == null || _busy) {
+      return;
+    }
+    _busy = true;
+    HapticFeedback.mediumImpact();
+    try {
+      await trigger();
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Future<void> _close({double velocity = 0}) async {
+    _armed = false;
+    _raw = 0;
+    if (!mounted || kvReduceMotion(context)) {
+      _drag.value = 0;
+      return;
+    }
+    await kvSpringTo(_drag, 0, spring: KvSprings.swipe, velocity: velocity);
+  }
+
   Future<void> _onEnd(DragEndDetails details) async {
     if (!widget.enabled) {
       return;
     }
     final value = _drag.value;
-    if (value >= _threshold) {
-      await widget.onCopy();
-    } else if (value <= -_threshold) {
-      widget.onFavorite();
+    if (value >= _threshold && widget.startAction.enabled) {
+      await _commit(widget.startAction);
+    } else if (value <= -_threshold && widget.endAction.enabled) {
+      await _commit(widget.endAction);
     }
-    _armed = false;
-    if (!mounted || kvReduceMotion(context)) {
-      _drag.value = 0;
+    await _close(velocity: details.primaryVelocity ?? 0);
+  }
+
+  Future<void> _tapAction(KvSwipeAction action) async {
+    if (_drag.value.abs() < 2) {
       return;
     }
-    await kvSpringTo(
-      _drag,
-      0,
-      spring: KvSprings.swipe,
-      velocity: details.primaryVelocity ?? 0,
-    );
+    await _commit(action);
+    await _close();
   }
 
   @override
@@ -95,27 +144,22 @@ class _KvRubberSwipeState extends State<KvRubberSwipe>
       return widget.child;
     }
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final scheme = Theme.of(context).colorScheme;
     return GestureDetector(
       onHorizontalDragUpdate: _onUpdate,
       onHorizontalDragEnd: _onEnd,
       onHorizontalDragCancel: () {
-        _armed = false;
-        if (kvReduceMotion(context)) {
-          _drag.value = 0;
-        } else {
-          kvSpringTo(_drag, 0, spring: KvSprings.swipe);
-        }
+        _close();
       },
       child: AnimatedBuilder(
         animation: _drag,
         builder: (context, child) {
           final dx = kvReduceMotion(context) ? 0.0 : _drag.value;
           final revealing = dx.abs() > 2;
+          final action = dx >= 0 ? widget.startAction : widget.endAction;
           return ClipRect(
             child: Stack(
               children: [
-                if (revealing)
+                if (revealing && action.enabled)
                   Positioned.fill(
                     child: ColoredBox(
                       key: const Key('kv-swipe-backdrop'),
@@ -124,30 +168,49 @@ class _KvRubberSwipeState extends State<KvRubberSwipe>
                           : const Color(0xFFF4F6FA),
                       child: Align(
                         alignment: dx >= 0
-                            ? AlignmentDirectional.centerStart
-                            : AlignmentDirectional.centerEnd,
+                            ? Alignment.centerLeft
+                            : Alignment.centerRight,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           child: Opacity(
                             opacity: (dx.abs() / _threshold).clamp(0, 1),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: scheme.primary.withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(
-                                  color: scheme.outlineVariant,
-                                ),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                                child: Text(
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                key: Key(
                                   dx >= 0
-                                      ? widget.copyLabel
-                                      : widget.favoriteLabel,
-                                  style: TextStyle(color: scheme.onSurface),
+                                      ? 'kv-swipe-start-action'
+                                      : 'kv-swipe-end-action',
+                                ),
+                                onTap: () => _tapAction(action),
+                                borderRadius: BorderRadius.circular(999),
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: action.color.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(color: action.color),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 6,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          action.icon,
+                                          size: 18,
+                                          color: action.color,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          action.label,
+                                          style: TextStyle(color: action.color),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),

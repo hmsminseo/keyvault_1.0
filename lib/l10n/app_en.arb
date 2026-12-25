@@ -1276,5 +1276,11 @@
   "emergencyKitShare": "Share PDF",
   "emergencyKitSync": "Sync",
   "helpBackupKitTitle": "Backup and Emergency Kit",
-  "helpBackupKitBody": "Use this screen to export or restore a password-protected .kvbackup archive and to print an Emergency Kit. The kit lists the vault name, sync location, and recovery steps. It never prints the master password or recovery key."
+  "helpBackupKitBody": "Use this screen to export or restore a password-protected .kvbackup archive and to print an Emergency Kit. The kit lists the vault name, sync location, and recovery steps. It never prints the master password or recovery key.",
+  "swipeActionsTitle": "Swipe actions",
+  "swipeRightAction": "Swipe right",
+  "swipeLeftAction": "Swipe left",
+  "swipeActionOff": "Off",
+  "helpSwipeActionsTitle": "Swipe actions",
+  "helpSwipeActionsBody": "Choose what a vault row does when you slide it right or left. Slide past the mark and release to run the action. Off turns that direction off. If an item has no password, username, or one-time code, that copy action stays unavailable for the row."
 }

@@ -405,8 +405,85 @@ class SettingsPageBody extends StatelessWidget {
             ),
           ],
         ),
+        KvSectionLabel(l10n.swipeActionsTitle),
+        KvGroup(
+          children: [
+            KvSettingsRow(
+              key: const Key('setting-swipe-right'),
+              icon: Icons.swipe_right_outlined,
+              title: l10n.swipeRightAction,
+              subtitle: _swipeActionLabel(l10n, settings.swipeRightAction),
+              helpTitle: l10n.helpSwipeActionsTitle,
+              helpBody: l10n.helpSwipeActionsBody,
+              onTap: () => _pickSwipeAction(context, right: true),
+            ),
+            KvSettingsRow(
+              key: const Key('setting-swipe-left'),
+              icon: Icons.swipe_left_outlined,
+              title: l10n.swipeLeftAction,
+              subtitle: _swipeActionLabel(l10n, settings.swipeLeftAction),
+              helpTitle: l10n.helpSwipeActionsTitle,
+              helpBody: l10n.helpSwipeActionsBody,
+              onTap: () => _pickSwipeAction(context, right: false),
+            ),
+          ],
+        ),
       ],
     );
+  }
+
+  String _swipeActionLabel(AppLocalizations l10n, String kind) {
+    return switch (kind) {
+      'copyPassword' => l10n.copyPassword,
+      'copyUsername' => l10n.copyUsername,
+      'favorite' => l10n.favorite,
+      'copyTotp' => l10n.copyCode,
+      'trash' => l10n.moveToTrash,
+      _ => l10n.swipeActionOff,
+    };
+  }
+
+  Future<void> _pickSwipeAction(
+    BuildContext context, {
+    required bool right,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+    final current = right
+        ? controller.settings.swipeRightAction
+        : controller.settings.swipeLeftAction;
+    final chosen = await kvShowModalBottomSheet<String>(
+      context: context,
+      backgroundColor: vaultPopupFill(context),
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: Text(
+                  right ? l10n.swipeRightAction : l10n.swipeLeftAction,
+                ),
+              ),
+              for (final kind in SettingsStore.swipeActions)
+                ListTile(
+                  key: Key('swipe-choice-$kind'),
+                  title: Text(_swipeActionLabel(l10n, kind)),
+                  trailing: current == kind ? const Icon(Icons.check) : null,
+                  onTap: () => Navigator.pop(context, kind),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (chosen == null) {
+      return;
+    }
+    if (right) {
+      await controller.setSwipeRightAction(chosen);
+    } else {
+      await controller.setSwipeLeftAction(chosen);
+    }
   }
 
   Widget _security(BuildContext context, AppLocalizations l10n) {

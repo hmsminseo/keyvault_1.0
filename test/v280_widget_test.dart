@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/autofill_flow.dart';
@@ -35,7 +36,10 @@ void main() {
       );
       expect(find.text(label), findsOneWidget);
     }
-    expect(find.byKey(const Key('setting-help-autofill-inline')), findsOneWidget);
+    expect(
+      find.byKey(const Key('setting-help-autofill-inline')),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const Key('setting-autofill-cards')));
     await tester.pump();
   });
@@ -116,6 +120,119 @@ void main() {
     expect(find.byType(ImportPage), findsOneWidget);
     expect(find.byType(BackupKitPage), findsNothing);
   });
+
+  testWidgets('swipe right copies the password and swipe left favorites', (
+    tester,
+  ) async {
+    final copied = _mockClipboard(tester);
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'list',
+      light: false,
+      liquidGlass: false,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('kv-swipe-backdrop')), findsNothing);
+    final starsBefore = find
+        .byKey(const Key('kv-favorite-star'))
+        .evaluate()
+        .length;
+
+    await _swipeRow(tester, 'Example Bank', const Offset(160, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Password copied'), findsOneWidget);
+    expect(copied, ['demo-bank-password']);
+
+    await _swipeRow(tester, 'Example Bank', const Offset(-160, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      find.byKey(const Key('kv-favorite-star')).evaluate().length,
+      starsBefore - 1,
+    );
+  });
+
+  testWidgets('settings can change swipe actions and the new action runs', (
+    tester,
+  ) async {
+    final copied = _mockClipboard(tester);
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'v280-swipe-settings',
+      light: false,
+      liquidGlass: false,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final scrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('setting-swipe-right')),
+      240,
+      scrollable: scrollable,
+    );
+    expect(find.text('Swipe right'), findsOneWidget);
+    expect(find.text('Swipe left'), findsOneWidget);
+    expect(find.text('Copy password'), findsWidgets);
+    expect(find.text('Favorite'), findsWidgets);
+    expect(find.byTooltip('About Swipe actions'), findsWidgets);
+
+    await tester.tap(find.byKey(const Key('setting-swipe-right')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('swipe-choice-copyUsername')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('swipe-choice-copyUsername')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Copy username'), findsWidgets);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('All Items'), findsWidgets);
+
+    await _swipeRow(tester, 'Example Bank', const Offset(160, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Username copied'), findsOneWidget);
+    expect(copied, ['ada@example.com']);
+  });
+}
+
+List<String> _mockClipboard(WidgetTester tester) {
+  final copied = <String>[];
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    const MethodChannel('app.keyvault/clipboard'),
+    (call) async {
+      if (call.method == 'setSensitive') {
+        copied.add('${(call.arguments as Map)['text']}');
+      }
+      return null;
+    },
+  );
+  addTearDown(() {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('app.keyvault/clipboard'),
+      null,
+    );
+  });
+  return copied;
+}
+
+Future<void> _swipeRow(WidgetTester tester, String title, Offset offset) async {
+  final row = find.text(title).first;
+  await tester.ensureVisible(row);
+  await tester.pump();
+  final gesture = await tester.startGesture(tester.getCenter(row));
+  const steps = 8;
+  for (var i = 0; i < steps; i++) {
+    await gesture.moveBy(Offset(offset.dx / steps, offset.dy / steps));
+    await tester.pump();
+  }
+  await gesture.up();
 }
 
 void _noop() {}

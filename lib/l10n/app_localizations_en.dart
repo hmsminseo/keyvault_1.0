@@ -3189,4 +3189,23 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get helpBackupKitBody =>
       'Use this screen to export or restore a password-protected .kvbackup archive and to print an Emergency Kit. The kit lists the vault name, sync location, and recovery steps. It never prints the master password or recovery key.';
+
+  @override
+  String get swipeActionsTitle => 'Swipe actions';
+
+  @override
+  String get swipeRightAction => 'Swipe right';
+
+  @override
+  String get swipeLeftAction => 'Swipe left';
+
+  @override
+  String get swipeActionOff => 'Off';
+
+  @override
+  String get helpSwipeActionsTitle => 'Swipe actions';
+
+  @override
+  String get helpSwipeActionsBody =>
+      'Choose what a vault row does when you slide it right or left. Slide past the mark and release to run the action. Off turns that direction off. If an item has no password, username, or one-time code, that copy action stays unavailable for the row.';
 }
