@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:animations/animations.dart';
 import 'package:flutter/services.dart';
 import 'package:keyvault/app_name.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
@@ -21,6 +22,8 @@ import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/list_index.dart';
 import 'package:keyvault/src/vault_pages.dart';
 import 'package:keyvault/src/kv_motion.dart';
+import 'package:keyvault/src/kv_shader.dart';
+import 'package:keyvault/src/kv_spring.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/vault_features.dart';
 import 'package:material_ui/material_ui.dart';
@@ -233,11 +236,66 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
   }
 }
 
-class _Home extends StatelessWidget {
+class _Home extends StatefulWidget {
   const _Home({required this.controller, required this.motion});
 
   final VaultController controller;
   final Duration motion;
+
+  @override
+  State<_Home> createState() => _HomeState();
+}
+
+class _HomeState extends State<_Home> {
+  VaultPhase? _lastPhase;
+  bool _unlockBurst = false;
+  Timer? _burstHide;
+
+  VaultController get controller => widget.controller;
+  Duration get motion => widget.motion;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastPhase = controller.phase;
+    controller.addListener(_onPhase);
+  }
+
+  @override
+  void didUpdateWidget(covariant _Home oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != controller) {
+      oldWidget.controller.removeListener(_onPhase);
+      controller.addListener(_onPhase);
+    }
+  }
+
+  void _onPhase() {
+    if (!mounted) {
+      return;
+    }
+    final phase = controller.phase;
+    if (_lastPhase == VaultPhase.unlock &&
+        phase == VaultPhase.ready &&
+        motion != Duration.zero &&
+        !kvReduceMotion(context)) {
+      _burstHide?.cancel();
+      setState(() => _unlockBurst = true);
+      _burstHide = Timer(KvMotion.unlock, () {
+        if (mounted) {
+          setState(() => _unlockBurst = false);
+        }
+      });
+    }
+    _lastPhase = phase;
+  }
+
+  @override
+  void dispose() {
+    controller.removeListener(_onPhase);
+    _burstHide?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -329,6 +387,7 @@ class _Home extends StatelessWidget {
                   right: 0,
                   child: TamperBanner(),
                 ),
+                Positioned.fill(child: KvUnlockBurst(play: _unlockBurst)),
               ],
             ),
           );
@@ -390,13 +449,6 @@ class _VaultShellState extends State<_VaultShell> {
         : _tabSwitch
         ? KvMotion.tabSwitch
         : KvMotion.pageEnter;
-    final reverseDuration = instant
-        ? Duration.zero
-        : reduce
-        ? KvMotion.reducedFade
-        : _tabSwitch
-        ? KvMotion.tabSwitch
-        : KvMotion.pageExit;
     if (spec.flexMode &&
         (controller.openItemId != null || controller.showingGenerator)) {
       return _FlexShell(controller: controller, spec: spec);
@@ -422,28 +474,26 @@ class _VaultShellState extends State<_VaultShell> {
       body: SafeArea(
         top: split,
         bottom: false,
-        child: AnimatedSwitcher(
+        child: PageTransitionSwitcher(
           duration: duration,
-          reverseDuration: reverseDuration,
-          switchInCurve: KvMotion.easeOutStrong,
-          switchOutCurve: KvMotion.easeOutStrong,
-          transitionBuilder: (child, animation) {
+          reverse: _goingBack && !_tabSwitch,
+          transitionBuilder: (child, primary, secondary) {
+            if (reduce || instant) {
+              return FadeTransition(opacity: primary, child: child);
+            }
             if (_tabSwitch) {
-              return kvFadeSlidePx(
-                animation: animation,
-                begin: const Offset(0, KvMotion.tabSlidePx),
-                reduceMotion: reduce,
+              return FadeThroughTransition(
+                animation: primary,
+                secondaryAnimation: secondary,
+                fillColor: Colors.transparent,
                 child: child,
               );
             }
-            final begin = Offset(
-              _goingBack ? -KvMotion.pageSlide : KvMotion.pageSlide,
-              0,
-            );
-            return kvFadeSlide(
-              animation: animation,
-              begin: begin,
-              reduceMotion: reduce,
+            return SharedAxisTransition(
+              animation: primary,
+              secondaryAnimation: secondary,
+              transitionType: SharedAxisTransitionType.horizontal,
+              fillColor: Colors.transparent,
               child: child,
             );
           },
@@ -581,11 +631,14 @@ class _SlimRail extends StatelessWidget {
     return Column(
       children: [
         const SizedBox(height: 8),
-        IconButton(
-          tooltip: l10n.addItem,
-          onPressed: () => _openAddSheet(context, controller),
-          style: IconButton.styleFrom(shape: const CircleBorder()),
-          icon: const Icon(Icons.add),
+        _AddOpenContainer(
+          controller: controller,
+          closed: IconButton(
+            tooltip: l10n.addItem,
+            onPressed: () {},
+            style: IconButton.styleFrom(shape: const CircleBorder()),
+            icon: const Icon(Icons.add),
+          ),
         ),
         dest(VaultSection.items, Icons.list_alt, l10n.allItems),
         dest(VaultSection.browse, Icons.grid_view, l10n.browse),
@@ -974,41 +1027,44 @@ class _PhoneBarState extends State<_PhoneBar> {
             clipBehavior: Clip.antiAlias,
             child: barChild,
           );
-    final addButton = glass
-        ? GlassPanel(
-            blur: true,
-            radius: kAddButtonSize / 2,
-            pressable: true,
-            child: ClipOval(
-              clipBehavior: Clip.antiAlias,
-              child: Material(
-                key: const Key('vault-add-material'),
-                type: MaterialType.transparency,
-                shape: const CircleBorder(),
+    final addButton = _AddOpenContainer(
+      controller: controller,
+      closed: glass
+          ? GlassPanel(
+              blur: true,
+              radius: kAddButtonSize / 2,
+              pressable: true,
+              child: ClipOval(
                 clipBehavior: Clip.antiAlias,
-                child: SizedBox(
-                  width: kAddButtonSize,
-                  height: kAddButtonSize,
-                  child: IconButton(
-                    tooltip: l10n.addItem,
-                    onPressed: () => _openAddSheet(context, controller),
-                    style: IconButton.styleFrom(shape: const CircleBorder()),
-                    icon: Icon(
-                      Icons.add,
-                      color: Theme.of(context).colorScheme.onSurface,
+                child: Material(
+                  key: const Key('vault-add-material'),
+                  type: MaterialType.transparency,
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: SizedBox(
+                    width: kAddButtonSize,
+                    height: kAddButtonSize,
+                    child: IconButton(
+                      tooltip: l10n.addItem,
+                      onPressed: () {},
+                      style: IconButton.styleFrom(shape: const CircleBorder()),
+                      icon: Icon(
+                        Icons.add,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
                     ),
                   ),
                 ),
               ),
+            )
+          : FloatingActionButton(
+              tooltip: l10n.addItem,
+              onPressed: () {},
+              elevation: 6,
+              shape: const CircleBorder(),
+              child: const Icon(Icons.add),
             ),
-          )
-        : FloatingActionButton(
-            tooltip: l10n.addItem,
-            onPressed: () => _openAddSheet(context, controller),
-            elevation: 6,
-            shape: const CircleBorder(),
-            child: const Icon(Icons.add),
-          );
+    );
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 10, 16, 12 + safeBottom),
       child: SizedBox(
@@ -1073,14 +1129,39 @@ class _MenuTab extends StatefulWidget {
   State<_MenuTab> createState() => _MenuTabState();
 }
 
-class _MenuTabState extends State<_MenuTab> {
+class _MenuTabState extends State<_MenuTab>
+    with SingleTickerProviderStateMixin {
   bool _pressed = false;
+  late final AnimationController _scale = AnimationController.unbounded(
+    vsync: this,
+    value: 1,
+  );
 
   void _setPressed(bool value) {
     if (_pressed == value) {
       return;
     }
     setState(() => _pressed = value);
+    final reduce = kvReduceMotion(context);
+    if (reduce) {
+      _scale.value = 1;
+      return;
+    }
+    if (value) {
+      _scale.animateTo(
+        0.94,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      kvSpringTo(_scale, 1, spring: KvSprings.press);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scale.dispose();
+    super.dispose();
   }
 
   @override
@@ -1118,12 +1199,14 @@ class _MenuTabState extends State<_MenuTab> {
           onTapUp: (_) => _setPressed(false),
           onTapCancel: () => _setPressed(false),
           onTap: () => widget.controller.showSection(widget.section),
-          child: AnimatedScale(
-            scale: _pressed && !reduceMotion ? 0.94 : 1,
-            duration: reduceMotion
-                ? Duration.zero
-                : const Duration(milliseconds: 110),
-            curve: Curves.easeOutCubic,
+          child: AnimatedBuilder(
+            animation: _scale,
+            builder: (context, child) {
+              return Transform.scale(
+                scale: reduceMotion ? 1 : _scale.value,
+                child: child,
+              );
+            },
             child: AnimatedContainer(
               key: Key('vault-tab-pill-${widget.section.name}'),
               duration: reduceMotion
@@ -1201,12 +1284,15 @@ class _Rail extends StatelessWidget {
       indicatorShape: const StadiumBorder(),
       leading: Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: FloatingActionButton(
-          tooltip: l10n.addItem,
-          onPressed: () => _openAddSheet(context, controller),
-          elevation: 4,
-          shape: const CircleBorder(),
-          child: const Icon(Icons.add),
+        child: _AddOpenContainer(
+          controller: controller,
+          closed: FloatingActionButton(
+            tooltip: l10n.addItem,
+            onPressed: () {},
+            elevation: 4,
+            shape: const CircleBorder(),
+            child: const Icon(Icons.add),
+          ),
         ),
       ),
       destinations: [
@@ -1252,31 +1338,62 @@ class _Rail extends StatelessWidget {
   }
 }
 
-Future<void> _openAddSheet(
-  BuildContext context,
-  VaultController controller,
-) async {
-  final spec = resolveAdaptive(
-    MediaQuery.sizeOf(context),
-    MediaQuery.displayFeaturesOf(context),
-  );
-  final paneWidth = spec.isTriPane
-      ? 400.0
-      : spec.isDualPane
-      ? (spec.verticalFolds.isEmpty
-            ? spec.size.width / 2
-            : spec.verticalFolds.first.bounds.left)
-      : spec.size.width;
-  await kvShowModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    constraints: BoxConstraints(maxWidth: paneWidth),
-    barrierColor: Theme.of(context).brightness == Brightness.dark
-        ? KvColors.scrimDark
-        : KvColors.scrimLight,
-    builder: (_) => AddItemSheet(controller: controller),
-  );
+Color kvContainerFill(BuildContext context) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  if (!dark) {
+    return Colors.white;
+  }
+  return vaultGlass(context)
+      ? const Color(0xFF101012)
+      : const Color(0xFF000000);
+}
+
+class _AddOpenContainer extends StatelessWidget {
+  const _AddOpenContainer({required this.controller, required this.closed});
+
+  final VaultController controller;
+  final Widget closed;
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = kvContainerFill(context);
+    final reduce = kvReduceMotion(context);
+    return OpenContainer<void>(
+      tappable: true,
+      closedColor: fill,
+      openColor: fill,
+      middleColor: fill,
+      closedElevation: 0,
+      openElevation: 0,
+      closedShape: const CircleBorder(),
+      openShape: const RoundedRectangleBorder(),
+      transitionDuration: reduce ? KvMotion.reducedFade : KvMotion.pageEnter,
+      closedBuilder: (context, open) {
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            IgnorePointer(child: closed),
+            Positioned.fill(
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: open,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+      openBuilder: (context, _) {
+        return Scaffold(
+          backgroundColor: fill,
+          body: SafeArea(child: AddItemSheet(controller: controller)),
+        );
+      },
+    );
+  }
 }
 
 class _CopyToast extends StatefulWidget {

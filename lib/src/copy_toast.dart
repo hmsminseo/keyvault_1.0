@@ -1,4 +1,5 @@
 import 'package:keyvault/src/kv_motion.dart';
+import 'package:keyvault/src/kv_shader.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -55,54 +56,59 @@ class _CopyToastBannerState extends State<CopyToastBanner>
     final text = dark ? Colors.white : const Color(0xFF12141C);
     final reduce = kvReduceMotion(context);
     final curved = CurvedAnimation(parent: _pop, curve: KvMotion.easeOutSnappy);
-    return Semantics(
-      liveRegion: true,
-      label: widget.message,
-      child: Material(
-        color: Colors.transparent,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: border, width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: dark ? const Color(0x66000000) : const Color(0x1A000000),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ScaleTransition(
-                  scale: reduce
-                      ? const AlwaysStoppedAnimation(1)
-                      : Tween<double>(begin: 0.92, end: 1).animate(curved),
-                  child: FadeTransition(
-                    opacity: curved,
-                    child: Icon(
-                      Icons.check_rounded,
-                      key: const Key('copy-toast-check'),
-                      size: 18,
-                      color: KvStatus.of(context).success,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    widget.message,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelLarge
-                        ?.copyWith(color: text),
-                  ),
+    return KvGleam(
+      play: widget.message.hashCode,
+      child: Semantics(
+        liveRegion: true,
+        label: widget.message,
+        child: Material(
+          color: Colors.transparent,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: fill,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: border, width: 1),
+              boxShadow: [
+                BoxShadow(
+                  color: dark
+                      ? const Color(0x66000000)
+                      : const Color(0x1A000000),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
                 ),
               ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ScaleTransition(
+                    scale: reduce
+                        ? const AlwaysStoppedAnimation(1)
+                        : Tween<double>(begin: 0.92, end: 1).animate(curved),
+                    child: FadeTransition(
+                      opacity: curved,
+                      child: Icon(
+                        Icons.check_rounded,
+                        key: const Key('copy-toast-check'),
+                        size: 18,
+                        color: KvStatus.of(context).success,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      widget.message,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(color: text),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

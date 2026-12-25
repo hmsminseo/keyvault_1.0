@@ -395,4 +395,37 @@ void main() {
     await tester.pump();
     expect(find.text('80'), findsOneWidget);
   });
+
+  testWidgets('audit score ring leaves room around the caption', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        home: const Scaffold(
+          body: KvAuditScoreRing(score: 80, caption: '3 OK'),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(KvMotion.auditRing);
+    final ring = tester.getSize(find.byKey(const Key('kv-audit-ring')));
+    expect(ring.width, 116);
+    expect(ring.height, 116);
+    expect(find.text('3 OK'), findsOneWidget);
+  });
+
+  testWidgets('unlock shader layer stays off when Liquid Glass is off', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        home: const Scaffold(
+          body: KvBreathingAura(child: SizedBox(width: 72, height: 72)),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('kv-unlock-aura')), findsOneWidget);
+    expect(find.byKey(const Key('kv-unlock-shader')), findsNothing);
+  });
 }

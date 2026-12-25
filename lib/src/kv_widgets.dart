@@ -1,5 +1,7 @@
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/kv_shader.dart';
+import 'package:keyvault/src/kv_spring.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:keyvault/src/kv_motion.dart';
@@ -103,13 +105,9 @@ class _KvGlidingChipRowState extends State<KvGlidingChipRow> {
             key: _stackKey,
             children: [
               if (_pill != null)
-                AnimatedPositioned(
-                  duration: reduce ? Duration.zero : KvMotion.chipGlide,
-                  curve: Curves.easeOutCubic,
-                  left: _pill!.left,
-                  top: _pill!.top,
-                  width: _pill!.width,
-                  height: _pill!.height,
+                KvSpringRect(
+                  rect: _pill!,
+                  reduceMotion: reduce,
                   child: IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
@@ -637,11 +635,12 @@ class _KvBreathingAuraState extends State<KvBreathingAura>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final glass = vaultGlass(context);
     return AnimatedBuilder(
       animation: _loop,
       builder: (context, child) {
         final t = Curves.easeInOut.transform(_loop.value);
-        return Stack(
+        final aura = Stack(
           key: const Key('kv-unlock-aura'),
           alignment: Alignment.center,
           children: [
@@ -667,6 +666,10 @@ class _KvBreathingAuraState extends State<KvBreathingAura>
             child!,
           ],
         );
+        if (!glass) {
+          return aura;
+        }
+        return KvAuroraLayer(child: aura);
       },
       child: widget.child,
     );
@@ -1086,8 +1089,8 @@ class KvAuditScoreRing extends StatelessWidget {
       curve: Curves.easeOutCubic,
       builder: (context, value, _) {
         return SizedBox(
-          width: 92,
-          height: 92,
+          width: 116,
+          height: 116,
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -1097,15 +1100,23 @@ class KvAuditScoreRing extends StatelessWidget {
                 color: status.success,
                 backgroundColor: Theme.of(context).colorScheme.outlineVariant,
               ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '${value.round()}',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  Text(caption, style: Theme.of(context).textTheme.labelSmall),
-                ],
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${value.round()}',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      caption,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

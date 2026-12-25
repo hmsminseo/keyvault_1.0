@@ -10,6 +10,8 @@ import 'package:keyvault/src/import_pages.dart';
 import 'package:keyvault/src/item_extras.dart';
 import 'package:keyvault/src/passkey_pages.dart';
 import 'package:keyvault/src/kv_motion.dart';
+import 'package:keyvault/src/kv_shader.dart';
+import 'package:keyvault/src/kv_swipe.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/cover_screen.dart';
 import 'package:keyvault/src/kv_widgets.dart';
@@ -848,47 +850,25 @@ class _ItemRow extends StatelessWidget {
         : reused
         ? l10n.reusedPassword
         : null;
-    return Dismissible(
+    return KvRubberSwipe(
       key: ValueKey('swipe-${item.id}'),
-      direction: controller.selecting
-          ? DismissDirection.none
-          : DismissDirection.horizontal,
-      confirmDismiss: (direction) async {
-        if (direction == DismissDirection.startToEnd) {
-          final secret = controller.readSecret(item.id, 'password');
-          if (secret != null && secret.isNotEmpty) {
-            await controller.copy(
-              secret,
-              kind: CopyKind.password,
-              itemId: item.id,
-            );
-          }
-        } else {
-          await controller.toggleFavoriteId(item.id);
-          HapticFeedback.selectionClick();
+      enabled: !controller.selecting,
+      copyLabel: l10n.copyPassword,
+      favoriteLabel: l10n.favorite,
+      onCopy: () async {
+        final secret = controller.readSecret(item.id, 'password');
+        if (secret != null && secret.isNotEmpty) {
+          await controller.copy(
+            secret,
+            kind: CopyKind.password,
+            itemId: item.id,
+          );
         }
-        return false;
       },
-      background: ColoredBox(
-        color: const Color(0xFF1D5BDB),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.only(start: 20),
-            child: Text(l10n.copyPassword),
-          ),
-        ),
-      ),
-      secondaryBackground: ColoredBox(
-        color: const Color(0xFF2F6FED),
-        child: Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.only(end: 20),
-            child: Text(l10n.favorite),
-          ),
-        ),
-      ),
+      onFavorite: () {
+        controller.toggleFavoriteId(item.id);
+        HapticFeedback.selectionClick();
+      },
       child: KvPressScale(
         child: AnimatedScale(
           scale:
@@ -1280,35 +1260,38 @@ class _AuditPageState extends State<AuditPage> {
         const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 140),
       ),
       children: [
-        GlassPanel(
-          radius: 22,
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              KvAuditScoreRing(
-                score: total == 0
-                    ? 100
-                    : (((total - need) / total) * 100).round(),
-                caption: l10n.okCount((total - need).clamp(0, total)),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.auditNeedAttention(need, total == 0 ? 1 : total),
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${l10n.weakCount(counts.weak)} · ${l10n.reusedCount(counts.reused)} · ${l10n.okCount((total - need).clamp(0, total))}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
+        KvAuroraLayer(
+          featured: true,
+          child: GlassPanel(
+            radius: 22,
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                KvAuditScoreRing(
+                  score: total == 0
+                      ? 100
+                      : (((total - need) / total) * 100).round(),
+                  caption: l10n.okCount((total - need).clamp(0, total)),
                 ),
-              ),
-            ],
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.auditNeedAttention(need, total == 0 ? 1 : total),
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${l10n.weakCount(counts.weak)} · ${l10n.reusedCount(counts.reused)} · ${l10n.okCount((total - need).clamp(0, total))}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         if (flagged.isNotEmpty) ...[
@@ -3318,6 +3301,7 @@ class GeneratorPage extends StatefulWidget {
 class _GeneratorPageState extends State<GeneratorPage> {
   String _value = '';
   String? _error;
+  int _gleam = 0;
 
   @override
   void initState() {
@@ -3346,6 +3330,7 @@ class _GeneratorPageState extends State<GeneratorPage> {
     setState(() {
       _value = value;
       _error = null;
+      _gleam++;
     });
   }
 
@@ -3369,53 +3354,59 @@ class _GeneratorPageState extends State<GeneratorPage> {
         ),
         if (_error != null) ...[const SizedBox(height: 8), Text(_error!)],
         const SizedBox(height: 8),
-        GlassPanel(
-          radius: 22,
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              Directionality(
-                textDirection: TextDirection.ltr,
-                child: KvScrambleText(
-                  value: _value,
-                  style: kvMono(context, size: 24, weight: FontWeight.w600),
-                ),
-              ),
-              if (_value.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                StrengthMeter(
-                  score: controller.strength(_value),
-                  label: strengthLabel(
-                    l10n,
-                    _value,
-                    controller.strength(_value),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              Row(
+        KvGleam(
+          play: _gleam,
+          child: KvAuroraLayer(
+            featured: true,
+            child: GlassPanel(
+              radius: 22,
+              padding: const EdgeInsets.all(16),
+              child: Column(
                 children: [
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: _value.isEmpty
-                          ? null
-                          : () => controller.copy(
-                              _value,
-                              kind: CopyKind.password,
-                            ),
-                      child: Text(l10n.copyPassword),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: KvScrambleText(
+                      value: _value,
+                      style: kvMono(context, size: 24, weight: FontWeight.w600),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FilledButton.tonal(
-                      onPressed: _generate,
-                      child: Text(l10n.regenerate),
+                  if (_value.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    StrengthMeter(
+                      score: controller.strength(_value),
+                      label: strengthLabel(
+                        l10n,
+                        _value,
+                        controller.strength(_value),
+                      ),
                     ),
+                  ],
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: _value.isEmpty
+                              ? null
+                              : () => controller.copy(
+                                  _value,
+                                  kind: CopyKind.password,
+                                ),
+                          child: Text(l10n.copyPassword),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton.tonal(
+                          onPressed: _generate,
+                          child: Text(l10n.regenerate),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
         const SizedBox(height: 16),

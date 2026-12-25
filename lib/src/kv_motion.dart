@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:animations/animations.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -86,35 +87,12 @@ class KvPageTransitionsBuilder extends PageTransitionsBuilder {
     if (reduce) {
       return FadeTransition(opacity: animation, child: child);
     }
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final sign = rtl ? -1.0 : 1.0;
-    final incoming = CurvedAnimation(
-      parent: animation,
-      curve: KvMotion.easeOutStrong,
-      reverseCurve: KvMotion.easeOutSnappy,
-    );
-    final outgoing = CurvedAnimation(
-      parent: secondaryAnimation,
-      curve: KvMotion.easeOutStrong,
-      reverseCurve: KvMotion.easeOutSnappy,
-    );
-    return SlideTransition(
-      position: Tween<Offset>(
-        begin: Offset.zero,
-        end: Offset(-KvMotion.pageParallax * sign, 0),
-      ).animate(outgoing),
-      child: ScaleTransition(
-        scale: Tween<double>(
-          begin: 1,
-          end: KvMotion.pageScaleBack,
-        ).animate(outgoing),
-        child: kvFadeSlide(
-          animation: incoming,
-          begin: Offset(KvMotion.pageSlide * sign, 0),
-          reduceMotion: false,
-          child: child,
-        ),
-      ),
+    return SharedAxisTransition(
+      animation: animation,
+      secondaryAnimation: secondaryAnimation,
+      transitionType: SharedAxisTransitionType.horizontal,
+      fillColor: Colors.transparent,
+      child: child,
     );
   }
 }

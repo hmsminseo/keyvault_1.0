@@ -144,6 +144,46 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
       await _savePng(tester, '$dir/v272-generator-motion.png');
+
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'unlock',
+        light: false,
+        size: logical,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.runAsync(() async {
+        await precacheImage(
+          const AssetImage('assets/brand/c3_key_shield.png'),
+          tester.element(find.byType(MaterialApp)),
+        );
+      });
+      await tester.pump();
+      await _savePng(tester, '$dir/v272-wave3-unlock-shader.png');
+
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'audit',
+        light: false,
+        size: logical,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+      await _savePng(tester, '$dir/v272-wave3-audit-ring-fixed.png');
+
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'copy-toast',
+        light: false,
+        size: logical,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 280));
+      await tester.longPress(find.text('Example Bank').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 240));
+      await _savePng(tester, '$dir/v272-wave3-vault-motion.png');
     },
     skip: (Platform.environment['KEYVAULT_V272_SHOTS'] ?? '').isEmpty,
     timeout: const Timeout(Duration(minutes: 4)),

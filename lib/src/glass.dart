@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:keyvault/src/kv_motion.dart';
+import 'package:keyvault/src/kv_spring.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -286,18 +287,14 @@ class PressScale extends StatefulWidget {
 
 class _PressScaleState extends State<PressScale>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _scale = AnimationController(
+  late final AnimationController _scale = AnimationController.unbounded(
     vsync: this,
-    duration: KvMotion.press,
-    reverseDuration: KvMotion.pressRelease,
     value: 1,
-    lowerBound: KvMotion.pressScale,
-    upperBound: 1,
   );
   bool _down = false;
 
   void _set(bool value) {
-    if (_down == value) {
+    if (!mounted || _down == value) {
       return;
     }
     _down = value;
@@ -316,11 +313,7 @@ class _PressScaleState extends State<PressScale>
         curve: KvMotion.easeOutStrong,
       );
     } else {
-      _scale.animateTo(
-        1,
-        duration: KvMotion.pressRelease,
-        curve: KvMotion.easeOutSnappy,
-      );
+      kvSpringTo(_scale, 1, spring: KvSprings.press);
     }
   }
 

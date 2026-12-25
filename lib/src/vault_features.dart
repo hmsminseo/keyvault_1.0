@@ -6,6 +6,7 @@ import 'package:keyvault/src/rust/api/vault.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:keyvault/src/kv_motion.dart';
+import 'package:keyvault/src/kv_spring.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 
 /// Opaque popup fill. Liquid Glass sets [ColorScheme.surface] to transparent,
@@ -313,10 +314,44 @@ class SmartFilterBar extends StatelessWidget {
   }
 }
 
-class BulkActionBar extends StatelessWidget {
+class BulkActionBar extends StatefulWidget {
   const BulkActionBar({super.key, required this.controller});
 
   final VaultController controller;
+
+  @override
+  State<BulkActionBar> createState() => _BulkActionBarState();
+}
+
+class _BulkActionBarState extends State<BulkActionBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _enter = AnimationController.unbounded(
+    vsync: this,
+    value: 0,
+  );
+
+  VaultController get controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      if (kvReduceMotion(context)) {
+        _enter.value = 1;
+      } else {
+        kvSpringTo(_enter, 1, spring: KvSprings.spatial);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _enter.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -428,11 +463,10 @@ class BulkActionBar extends StatelessWidget {
     if (reduce) {
       return bar;
     }
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 0, end: 1),
-      duration: KvMotion.barEnter,
-      curve: KvMotion.easeOutStrong,
-      builder: (context, t, child) {
+    return AnimatedBuilder(
+      animation: _enter,
+      builder: (context, child) {
+        final t = _enter.value.clamp(0.0, 1.0);
         return Opacity(
           opacity: t,
           child: Transform.translate(
