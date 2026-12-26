@@ -127,9 +127,19 @@ class _ImportSources extends StatelessWidget {
     Uint8List bytes;
     var path = picked.path ?? '';
     if (path.isNotEmpty && File(path).existsSync()) {
+      if (await File(path).length() > 64 * 1024 * 1024) {
+        controller.errorToken = 'too_large';
+        controller.refreshUi();
+        return;
+      }
       bytes = await File(path).readAsBytes();
     } else {
       bytes = await picked.readAsBytes();
+    }
+    if (bytes.length > 64 * 1024 * 1024) {
+      controller.errorToken = 'too_large';
+      controller.refreshUi();
+      return;
     }
     final name = path.isNotEmpty
         ? path.split(Platform.pathSeparator).last
@@ -260,9 +270,21 @@ class _ImportUnlockState extends State<_ImportUnlock> {
       return;
     }
     final path = picked.path ?? '';
+    if (path.isNotEmpty &&
+        File(path).existsSync() &&
+        await File(path).length() > 64 * 1024 * 1024) {
+      widget.controller.errorToken = 'too_large';
+      widget.controller.refreshUi();
+      return;
+    }
     final bytes = path.isNotEmpty && File(path).existsSync()
         ? await File(path).readAsBytes()
         : await picked.readAsBytes();
+    if (bytes.length > 64 * 1024 * 1024) {
+      widget.controller.errorToken = 'too_large';
+      widget.controller.refreshUi();
+      return;
+    }
     widget.controller.setImportKeyfile(
       bytes,
       path.isNotEmpty ? path.split(Platform.pathSeparator).last : picked.name,
@@ -396,6 +418,14 @@ class _ImportPreview extends StatelessWidget {
                 title: Text(l10n.importOnePassword),
                 onTap: () => Navigator.pop(context, 'onepassword'),
               ),
+              ListTile(
+                title: Text(l10n.importEnpass),
+                onTap: () => Navigator.pop(context, 'enpass'),
+              ),
+              ListTile(
+                title: Text(l10n.importKeePass),
+                onTap: () => Navigator.pop(context, 'keepass'),
+              ),
             ],
           ),
         );
@@ -407,6 +437,11 @@ class _ImportPreview extends StatelessWidget {
     controller.setImportSourceOverride(chosen);
     final path = controller.importExportPath;
     if (path != null && File(path).existsSync()) {
+      if (await File(path).length() > 64 * 1024 * 1024) {
+        controller.errorToken = 'too_large';
+        controller.refreshUi();
+        return;
+      }
       await controller.previewImportFile(
         chosen,
         await File(path).readAsBytes(),

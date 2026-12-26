@@ -335,6 +335,7 @@ pub(crate) fn preview(body: &VaultBody, parsed: &ParsedImport) -> ImportPreview 
     }
 }
 
+#[cfg(test)]
 pub(crate) fn commit(
     body: &mut VaultBody,
     parsed: &ParsedImport,

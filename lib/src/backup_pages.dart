@@ -145,25 +145,31 @@ class _BackupKitPageState extends State<BackupKitPage> {
       return;
     }
     final tmp = File(
-      '${Directory.systemTemp.path}${Platform.pathSeparator}keyvault-export.kvbackup',
+      '${Directory.systemTemp.path}${Platform.pathSeparator}keyvault-export-${DateTime.now().microsecondsSinceEpoch}.kvbackup',
     );
-    await widget.controller.exportKvbackupTo(tmp.path, _password.text);
-    if (!tmp.existsSync()) {
-      return;
+    try {
+      await widget.controller.exportKvbackupTo(tmp.path, _password.text);
+      if (!tmp.existsSync()) {
+        return;
+      }
+      final bytes = await tmp.readAsBytes();
+      if (!mounted) {
+        return;
+      }
+      await widget.controller.runWithAutoLockSuppressed(
+        () => FilePicker.saveFile(
+          dialogTitle: l10n.kvbackupExport,
+          fileName: 'keyvault-backup.kvbackup',
+          bytes: bytes,
+        ),
+      );
+    } finally {
+      if (tmp.existsSync()) {
+        await tmp.delete();
+      }
+      _password.clear();
+      _confirm.clear();
     }
-    final bytes = await tmp.readAsBytes();
-    await widget.controller.runWithAutoLockSuppressed(
-      () => FilePicker.saveFile(
-        dialogTitle: l10n.kvbackupExport,
-        fileName: 'keyvault-backup.kvbackup',
-        bytes: bytes,
-      ),
-    );
-    if (tmp.existsSync()) {
-      await tmp.delete();
-    }
-    _password.clear();
-    _confirm.clear();
   }
 }
 

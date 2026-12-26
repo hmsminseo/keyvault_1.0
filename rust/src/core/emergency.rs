@@ -19,7 +19,7 @@ pub(crate) fn render_pdf(kit: &EmergencyKit) -> Result<Vec<u8>, Error> {
         return Err(Error::InvalidInput);
     }
     let lines = kit_lines(kit);
-    Ok(build_pdf(&lines))
+    build_pdf(&lines)
 }
 
 fn kit_lines(kit: &EmergencyKit) -> Vec<String> {
@@ -41,13 +41,18 @@ fn kit_lines(kit: &EmergencyKit) -> Vec<String> {
     } else {
         kit.sync_location.clone()
     };
+    let vault_name = sanitize_kit_text(&kit.vault_name);
+    let vault_id = sanitize_kit_text(&kit.vault_id);
+    let created = sanitize_kit_text(&kit.created);
+    let provider = sanitize_kit_text(&provider);
+    let location = sanitize_kit_text(&location);
     if kit.locale_ko {
         vec![
             "Keyvault 비상 키트".to_string(),
             String::new(),
-            format!("금고 이름: {}", kit.vault_name),
-            format!("Vault ID: {}", kit.vault_id),
-            format!("만든 날짜: {}", kit.created),
+            format!("금고 이름: {vault_name}"),
+            format!("Vault ID: {vault_id}"),
+            format!("만든 날짜: {created}"),
             format!("동기화: {provider}"),
             format!("위치: {location}"),
             String::new(),
@@ -70,9 +75,9 @@ fn kit_lines(kit: &EmergencyKit) -> Vec<String> {
         vec![
             "Keyvault Emergency Kit".to_string(),
             String::new(),
-            format!("Vault name: {}", kit.vault_name),
-            format!("Vault ID: {}", kit.vault_id),
-            format!("Created: {}", kit.created),
+            format!("Vault name: {vault_name}"),
+            format!("Vault ID: {vault_id}"),
+            format!("Created: {created}"),
             format!("Sync: {provider}"),
             format!("Location: {location}"),
             String::new(),
@@ -98,10 +103,16 @@ fn kit_lines(kit: &EmergencyKit) -> Vec<String> {
 
 /// Minimal PDF 1.4 writer. Latin uses Helvetica. Korean embeds a subset
 /// Pretendard TrueType font with Identity-H and a ToUnicode map.
-fn build_pdf(lines: &[String]) -> Vec<u8> {
+fn sanitize_kit_text(text: &str) -> String {
+    text.chars()
+        .map(|ch| if ch.is_control() { ' ' } else { ch })
+        .collect()
+}
+
+fn build_pdf(lines: &[String]) -> Result<Vec<u8>, Error> {
     let needs_unicode = lines.iter().any(|line| !line.is_ascii());
     let font = if needs_unicode {
-        TtfFont::load(PRETENDARD_PDF).ok()
+        Some(TtfFont::load(PRETENDARD_PDF).map_err(|_| Error::InvalidInput)?)
     } else {
         None
     };
@@ -161,7 +172,7 @@ fn build_pdf(lines: &[String]) -> Vec<u8> {
         )
         .as_bytes(),
     );
-    pdf
+    Ok(pdf)
 }
 
 const PRETENDARD_PDF: &[u8] = include_bytes!("../../../assets/fonts/Pretendard-Regular-pdf.ttf");
@@ -221,6 +232,18 @@ impl TtfFont {
     }
 
     fn glyph(&self, ch: char) -> u16 {
+        let found = self.glyph_id(ch);
+        if found != 0 {
+            return found;
+        }
+        if ch == '?' {
+            0
+        } else {
+            self.glyph_id('?')
+        }
+    }
+
+    fn glyph_id(&self, ch: char) -> u16 {
         let needle = ch as u32;
         self.cmap
             .binary_search_by_key(&needle, |entry| entry.0)
@@ -458,6 +481,8 @@ fn pdf_escape(text: &str) -> String {
             '(' => out.push_str("\\("),
             ')' => out.push_str("\\)"),
             '\r' => out.push_str("\\r"),
+            '\n' => out.push_str("\\n"),
+            ch if ch.is_control() => out.push(' '),
             _ => out.push(ch),
         }
     }
@@ -521,5 +546,29 @@ mod tests {
         let mut kit = sample(false);
         kit.vault_id.clear();
         assert!(render_pdf(&kit).is_err());
+    }
+
+    #[test]
+    fn vault_name_control_characters_cannot_break_the_pdf() {
+        let mut kit = sample(false);
+        kit.vault_name = "Name)\nBT /F1 12 Tf (pwned)".to_string();
+        let pdf = render_pdf(&kit).unwrap();
+        let text = String::from_utf8_lossy(&pdf);
+        assert!(text.contains("Vault name: Name\\) BT /F1 12 Tf \\(pwned\\)"));
+        assert!(!text.contains("\nBT /F1 12 Tf (pwned)"));
+        assert!(text.contains("%%EOF"));
+    }
+
+    #[test]
+    fn missing_glyphs_fall_back_to_question_marks() {
+        let mut kit = sample(false);
+        kit.vault_name = "Vault مرحبا".to_string();
+        let pdf = render_pdf(&kit).unwrap();
+        let text = String::from_utf8_lossy(&pdf);
+        assert!(text.contains("/Identity-H"));
+        let font = TtfFont::load(PRETENDARD_PDF).unwrap();
+        assert_ne!(font.glyph('?'), 0);
+        assert!(text.contains(&font.encode_line("Vault ?????")));
+        assert!(!text.contains("correct horse"));
     }
 }

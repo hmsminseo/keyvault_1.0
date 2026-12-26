@@ -21,12 +21,25 @@ import io.flutter.plugin.common.MethodChannel
 class AutofillActivity : FlutterFragmentActivity() {
     override fun getDartEntrypointFunctionName(): String = "autofillMain"
 
+    private var completed = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setFlags(
             WindowManager.LayoutParams.FLAG_SECURE,
             WindowManager.LayoutParams.FLAG_SECURE,
         )
+    }
+
+    override fun onDestroy() {
+        if (!completed && !isChangingConfigurations) {
+            if (intent.getStringExtra(AutofillBridge.EXTRA_MODE) == "save") {
+                AutofillBridge.cancelSave()
+            } else {
+                AutofillBridge.fill = null
+            }
+        }
+        super.onDestroy()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -56,11 +69,13 @@ class AutofillActivity : FlutterFragmentActivity() {
                     }
                     "finishSave" -> {
                         AutofillBridge.completeSave()
+                        completed = true
                         finish()
                         result.success(null)
                     }
                     "cancel" -> {
                         AutofillBridge.cancel()
+                        completed = true
                         setResult(RESULT_CANCELED)
                         finish()
                         result.success(null)
@@ -137,6 +152,7 @@ class AutofillActivity : FlutterFragmentActivity() {
     ) {
         val fill = AutofillBridge.fill
         if (fill == null) {
+            completed = true
             setResult(RESULT_CANCELED)
             finish()
             return
@@ -160,6 +176,7 @@ class AutofillActivity : FlutterFragmentActivity() {
         val response = FillResponse.Builder().addDataset(dataset.build()).build()
         val data = Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, response)
         AutofillBridge.fill = null
+        completed = true
         setResult(RESULT_OK, data)
         finish()
     }
@@ -195,7 +212,7 @@ class AutofillActivity : FlutterFragmentActivity() {
             FieldKind.FamilyName -> pick("last_name")
             FieldKind.Phone -> pick("phone")
             FieldKind.PostalAddress -> pick("address")
-            FieldKind.PostalCode -> pick("postal_code", "address")
+            FieldKind.PostalCode -> pick("postal_code")
             FieldKind.Ignore -> ""
         }
     }

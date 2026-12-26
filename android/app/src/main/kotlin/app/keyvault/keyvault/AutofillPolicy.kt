@@ -127,3 +127,30 @@ internal fun FieldKind.isIdentity(): Boolean =
         this == FieldKind.Phone ||
         this == FieldKind.PostalAddress ||
         this == FieldKind.PostalCode
+
+/**
+ * Password fields make the form a login. A card or identity form that also
+ * has an email field stays a card or identity form.
+ */
+internal fun autofillFormKind(
+    hasPassword: Boolean,
+    hasCard: Boolean,
+    hasIdentity: Boolean,
+    hasLogin: Boolean,
+    cardsOn: Boolean = true,
+    identityOn: Boolean = true,
+): String {
+    if (hasPassword) {
+        return "login"
+    }
+    if (hasCard && cardsOn) {
+        return "card"
+    }
+    if (hasIdentity && identityOn) {
+        return "identity"
+    }
+    if (hasLogin) {
+        return "login"
+    }
+    return "login"
+}

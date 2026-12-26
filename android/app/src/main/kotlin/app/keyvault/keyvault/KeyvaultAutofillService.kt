@@ -17,6 +17,7 @@ import android.service.autofill.SaveRequest
 import android.view.autofill.AutofillValue
 import android.widget.RemoteViews
 import androidx.autofill.inline.v1.InlineSuggestionUi
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Android autofill. The response built here never contains a vault secret.
@@ -24,11 +25,16 @@ import androidx.autofill.inline.v1.InlineSuggestionUi
  * only by [AutofillActivity] after unlock.
  */
 class KeyvaultAutofillService : AutofillService() {
+    private val fillRequestCodes = AtomicInteger(1)
+
     override fun onFillRequest(
         request: FillRequest,
         cancellationSignal: CancellationSignal,
         callback: FillCallback,
     ) {
+        if (cancellationSignal.isCanceled) {
+            return
+        }
         val parsed = AutofillParser.fromFill(packageManager, request)
         if (parsed == null || parsed.fieldIds().isEmpty()) {
             callback.onSuccess(null)
@@ -49,12 +55,11 @@ class KeyvaultAutofillService : AutofillService() {
             callback.onSuccess(null)
             return
         }
-        val kind = when {
-            parsed.hasLogin() -> "login"
-            parsed.hasCard() && cardsOn -> "card"
-            parsed.hasIdentity() && identityOn -> "identity"
-            else -> "login"
+        val kind = parsed.fillKind(cardsOn, identityOn)
+        for (field in fields) {
+            field.value = ""
         }
+        parsed.wipe()
         AutofillBridge.fill = AutofillBridge.Fill(
             usernameId = parsed.usernameId,
             passwordId = parsed.passwordId,
@@ -66,7 +71,7 @@ class KeyvaultAutofillService : AutofillService() {
         )
         val pending = PendingIntent.getActivity(
             this,
-            1,
+            fillRequestCodes.incrementAndGet(),
             Intent(this, AutofillActivity::class.java).apply {
                 putExtra(AutofillBridge.EXTRA_MODE, "fill")
             },
@@ -89,19 +94,10 @@ class KeyvaultAutofillService : AutofillService() {
         val saveOn = AutofillPrefs.flag(this, "autofill_save", true)
         val response = FillResponse.Builder().addDataset(dataset)
         if (saveOn) {
-            var saveTypes = 0
-            if (parsed.hasLogin()) {
-                saveTypes = saveTypes or SaveInfo.SAVE_DATA_TYPE_PASSWORD or
-                    SaveInfo.SAVE_DATA_TYPE_USERNAME
-            }
-            if (parsed.hasCard() && cardsOn) {
-                saveTypes = saveTypes or SaveInfo.SAVE_DATA_TYPE_CREDIT_CARD
-            }
-            if (parsed.hasIdentity() && identityOn) {
-                saveTypes = saveTypes or SaveInfo.SAVE_DATA_TYPE_ADDRESS
-            }
-            if (saveTypes == 0) {
-                saveTypes = SaveInfo.SAVE_DATA_TYPE_GENERIC
+            val saveTypes = when (parsed.saveKind()) {
+                "card" -> SaveInfo.SAVE_DATA_TYPE_CREDIT_CARD
+                "identity" -> SaveInfo.SAVE_DATA_TYPE_ADDRESS
+                else -> SaveInfo.SAVE_DATA_TYPE_PASSWORD or SaveInfo.SAVE_DATA_TYPE_USERNAME
             }
             val required = saveRequiredIds(parsed, fields)
             if (required.isNotEmpty()) {
@@ -109,6 +105,10 @@ class KeyvaultAutofillService : AutofillService() {
                     SaveInfo.Builder(saveTypes, required).build(),
                 )
             }
+        }
+        if (cancellationSignal.isCanceled) {
+            AutofillBridge.fill = null
+            return
         }
         callback.onSuccess(response.build())
     }

@@ -30,6 +30,9 @@ internal class ParsedAutofill(
         return fields.map { it.id }.distinct().toTypedArray()
     }
 
+    fun hasPassword(): Boolean =
+        passwordId != null || fields.any { it.kind == FieldKind.Password }
+
     fun hasLogin(): Boolean = fields.any { it.kind.isLogin() && it.kind != FieldKind.Otp } ||
         usernameId != null ||
         passwordId != null
@@ -40,11 +43,23 @@ internal class ParsedAutofill(
         (fields.any { it.kind == FieldKind.Email } && passwordId == null && usernameId == null)
 
     fun saveKind(): String {
-        return when {
-            hasCard() && !hasLogin() -> "card"
-            hasIdentity() && !hasLogin() -> "identity"
-            else -> "login"
-        }
+        return autofillFormKind(
+            hasPassword = hasPassword(),
+            hasCard = hasCard(),
+            hasIdentity = hasIdentity(),
+            hasLogin = hasLogin(),
+        )
+    }
+
+    fun fillKind(cardsOn: Boolean, identityOn: Boolean): String {
+        return autofillFormKind(
+            hasPassword = hasPassword(),
+            hasCard = hasCard() && cardsOn,
+            hasIdentity = hasIdentity() && identityOn,
+            hasLogin = hasLogin(),
+            cardsOn = cardsOn,
+            identityOn = identityOn,
+        )
     }
 
     fun valueOf(kind: FieldKind): String {

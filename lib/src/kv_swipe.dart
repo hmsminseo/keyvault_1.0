@@ -111,10 +111,18 @@ class _KvRubberSwipeState extends State<KvRubberSwipe>
     _armed = false;
     _raw = 0;
     if (!mounted || kvReduceMotion(context)) {
-      _drag.value = 0;
+      if (mounted) {
+        _drag.value = 0;
+      }
       return;
     }
-    await kvSpringTo(_drag, 0, spring: KvSprings.swipe, velocity: velocity);
+    try {
+      await kvSpringTo(_drag, 0, spring: KvSprings.swipe, velocity: velocity);
+    } catch (_) {
+      if (mounted) {
+        _drag.value = 0;
+      }
+    }
   }
 
   Future<void> _onEnd(DragEndDetails details) async {

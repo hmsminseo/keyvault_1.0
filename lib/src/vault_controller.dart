@@ -2481,7 +2481,7 @@ class VaultController {
       'wrong_password' => l10n.importWrongPassword,
       'bitwarden_account_encrypted' ||
       'encrypted_bitwarden' => l10n.importBitwardenAccountEncrypted,
-      'invalid_input' || 'needs_password' => l10n.importInvalidFile,
+      'invalid_input' || 'needs_password' || 'too_large' => l10n.importInvalidFile,
       _ => explainToken(l10n, errorToken, core.minMasterLength),
     };
   }
@@ -2530,6 +2530,11 @@ class VaultController {
   ) async {
     final id = sessionId;
     if (id == null) {
+      return;
+    }
+    if (bytes.length > 64 * 1024 * 1024) {
+      errorToken = 'too_large';
+      _notify();
       return;
     }
     try {

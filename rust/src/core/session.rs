@@ -1469,12 +1469,11 @@ pub(crate) fn commit_import(
     update_duplicates: bool,
     now_ms: i64,
 ) -> Result<ImportResult, Error> {
-    let mut map = sessions();
-    let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
-    let parsed = session.pending_import.take().ok_or(Error::InvalidInput)?;
-    let result = import::commit(&mut session.opened.body, &parsed, update_duplicates, now_ms)?;
-    persist(session)?;
-    Ok(result)
+    commit_import_with_policy(
+        id,
+        import::DuplicatePolicy::from_update_flag(update_duplicates),
+        now_ms,
+    )
 }
 
 pub(crate) fn commit_import_policy(
@@ -1482,12 +1481,35 @@ pub(crate) fn commit_import_policy(
     policy: &str,
     now_ms: i64,
 ) -> Result<ImportResult, Error> {
-    let policy = import::DuplicatePolicy::parse(policy)?;
+    commit_import_with_policy(id, import::DuplicatePolicy::parse(policy)?, now_ms)
+}
+
+fn commit_import_with_policy(
+    id: u64,
+    policy: import::DuplicatePolicy,
+    now_ms: i64,
+) -> Result<ImportResult, Error> {
     let mut map = sessions();
     let session = map.get_mut(&id).ok_or(Error::SessionExpired)?;
+    if session.pending_import.is_none() {
+        return Err(Error::InvalidInput);
+    }
+    let snapshot = session.opened.body.clone();
     let parsed = session.pending_import.take().ok_or(Error::InvalidInput)?;
-    let result = import::commit_with_policy(&mut session.opened.body, &parsed, policy, now_ms)?;
-    persist(session)?;
+    let result = match import::commit_with_policy(&mut session.opened.body, &parsed, policy, now_ms)
+    {
+        Ok(result) => result,
+        Err(err) => {
+            session.opened.body = snapshot;
+            session.pending_import = Some(parsed);
+            return Err(err);
+        }
+    };
+    if let Err(err) = persist(session) {
+        session.opened.body = snapshot;
+        session.pending_import = Some(parsed);
+        return Err(err);
+    }
     Ok(result)
 }
 
@@ -1508,7 +1530,9 @@ pub(crate) fn restore_kvbackup(
     backup_password: SecretString,
     master_password: SecretString,
 ) -> Result<(), Error> {
-    crate::core::backup::restore_archive(src, dest, backup_password, master_password)
+    crate::core::backup::restore_archive(src, dest, backup_password, master_password)?;
+    drop_sessions_at(dest);
+    Ok(())
 }
 
 pub(crate) fn looks_like_kvbackup(bytes: &[u8]) -> bool {

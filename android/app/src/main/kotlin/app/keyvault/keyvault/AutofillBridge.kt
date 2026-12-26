@@ -78,9 +78,13 @@ internal object AutofillBridge {
     }
 
     fun cancel() {
+        cancelSave()
+        fill = null
+    }
+
+    fun cancelSave() {
         val current = save
         save = null
-        fill = null
         current?.wipe()
         current?.callback?.onFailure("Cancelled")
     }

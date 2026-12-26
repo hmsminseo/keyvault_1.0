@@ -63,4 +63,44 @@ class AutofillPolicyTest {
         assertTrue(FieldKind.CardNumber.isCard())
         assertTrue(FieldKind.Phone.isIdentity())
     }
+
+    @Test
+    fun cardAndIdentityFormsStayOffTheLoginPathWhenEmailIsPresent() {
+        assertEquals(
+            "card",
+            autofillFormKind(
+                hasPassword = false,
+                hasCard = true,
+                hasIdentity = true,
+                hasLogin = true,
+            ),
+        )
+        assertEquals(
+            "identity",
+            autofillFormKind(
+                hasPassword = false,
+                hasCard = false,
+                hasIdentity = true,
+                hasLogin = true,
+            ),
+        )
+        assertEquals(
+            "login",
+            autofillFormKind(
+                hasPassword = true,
+                hasCard = true,
+                hasIdentity = true,
+                hasLogin = true,
+            ),
+        )
+        assertEquals(
+            "login",
+            autofillFormKind(
+                hasPassword = false,
+                hasCard = false,
+                hasIdentity = false,
+                hasLogin = true,
+            ),
+        )
+    }
 }
