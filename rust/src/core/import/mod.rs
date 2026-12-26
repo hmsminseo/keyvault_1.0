@@ -6,6 +6,7 @@ mod enpass;
 mod kcrypto;
 mod keepass;
 mod onepassword;
+mod samsung;
 mod sqlcipher;
 mod sqlite;
 mod zip;
@@ -22,6 +23,7 @@ pub(crate) const MAX_FILE_BYTES: usize = 64 * 1024 * 1024;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ImportSource {
     Chrome,
+    Samsung,
     Bitwarden,
     Enpass,
     OnePassword,
@@ -32,6 +34,7 @@ impl ImportSource {
     pub(crate) fn parse(name: &str) -> Result<Self, Error> {
         match name {
             "chrome" => Ok(Self::Chrome),
+            "samsung" => Ok(Self::Samsung),
             "bitwarden" => Ok(Self::Bitwarden),
             "enpass" => Ok(Self::Enpass),
             "onepassword" => Ok(Self::OnePassword),
@@ -43,10 +46,37 @@ impl ImportSource {
     pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Chrome => "chrome",
+            Self::Samsung => "samsung",
             Self::Bitwarden => "bitwarden",
             Self::Enpass => "enpass",
             Self::OnePassword => "onepassword",
             Self::KeePass => "keepass",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DuplicatePolicy {
+    Skip,
+    KeepBoth,
+    Replace,
+}
+
+impl DuplicatePolicy {
+    pub(crate) fn parse(name: &str) -> Result<Self, Error> {
+        match name {
+            "skip" => Ok(Self::Skip),
+            "keep" | "keep_both" | "both" => Ok(Self::KeepBoth),
+            "replace" | "update" => Ok(Self::Replace),
+            _ => Err(Error::InvalidInput),
+        }
+    }
+
+    pub(crate) fn from_update_flag(update: bool) -> Self {
+        if update {
+            Self::Replace
+        } else {
+            Self::Skip
         }
     }
 }
@@ -66,6 +96,7 @@ pub(crate) struct ImportLogin {
     pub(crate) url: String,
     pub(crate) notes: String,
     pub(crate) totp: String,
+    pub(crate) tags: Vec<String>,
 }
 
 impl Drop for ImportLogin {
@@ -76,6 +107,22 @@ impl Drop for ImportLogin {
     }
 }
 
+#[derive(Clone)]
+pub(crate) struct ImportExtra {
+    pub(crate) category: String,
+    pub(crate) title: String,
+    pub(crate) fields: Vec<(String, String)>,
+    pub(crate) tags: Vec<String>,
+}
+
+impl Drop for ImportExtra {
+    fn drop(&mut self) {
+        for (_, value) in &mut self.fields {
+            value.zeroize();
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct ImportPreview {
     pub(crate) source: String,
@@ -83,6 +130,10 @@ pub(crate) struct ImportPreview {
     pub(crate) duplicates: u32,
     pub(crate) skipped: u32,
     pub(crate) warnings: Vec<String>,
+    pub(crate) logins: u32,
+    pub(crate) cards: u32,
+    pub(crate) identities: u32,
+    pub(crate) notes: u32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -95,6 +146,7 @@ pub(crate) struct ImportResult {
 pub(crate) struct ParsedImport {
     pub(crate) source: ImportSource,
     pub(crate) logins: Vec<ImportLogin>,
+    pub(crate) extras: Vec<ImportExtra>,
     pub(crate) skipped: u32,
     pub(crate) warnings: Vec<String>,
 }
@@ -104,6 +156,7 @@ impl std::fmt::Debug for ParsedImport {
         f.debug_struct("ParsedImport")
             .field("source", &self.source)
             .field("logins", &self.logins.len())
+            .field("extras", &self.extras.len())
             .field("skipped", &self.skipped)
             .field("warnings", &self.warnings)
             .finish()
@@ -118,7 +171,7 @@ pub(crate) fn inspect(source: ImportSource, bytes: &[u8]) -> Result<ImportInspec
         return Err(Error::InvalidInput);
     }
     match source {
-        ImportSource::Chrome => Ok(plain_inspect()),
+        ImportSource::Chrome | ImportSource::Samsung => Ok(plain_inspect()),
         ImportSource::OnePassword => Ok(plain_inspect()),
         ImportSource::KeePass => {
             if keepass::is_kdbx(bytes) {
@@ -189,6 +242,10 @@ pub(crate) fn parse_with_secret(
             let text = utf8(bytes)?;
             parse_chrome(text)
         }
+        ImportSource::Samsung => {
+            let text = utf8(bytes)?;
+            samsung::parse(text)
+        }
         ImportSource::Bitwarden => parse_bitwarden_bytes(bytes, password),
         ImportSource::Enpass => parse_enpass_bytes(bytes, password, keyfile),
         ImportSource::OnePassword => parse_onepassword_bytes(bytes),
@@ -200,7 +257,8 @@ pub(crate) fn parse_with_secret(
 }
 
 fn utf8(bytes: &[u8]) -> Result<&str, Error> {
-    std::str::from_utf8(bytes).map_err(|_| Error::InvalidInput)
+    let text = std::str::from_utf8(bytes).map_err(|_| Error::InvalidInput)?;
+    Ok(text.strip_prefix('\u{feff}').unwrap_or(text))
 }
 
 fn parse_bitwarden_bytes(bytes: &[u8], password: Option<&str>) -> Result<ParsedImport, Error> {
@@ -239,8 +297,26 @@ fn parse_onepassword_bytes(bytes: &[u8]) -> Result<ParsedImport, Error> {
 pub(crate) fn preview(body: &VaultBody, parsed: &ParsedImport) -> ImportPreview {
     let mut to_add = 0;
     let mut duplicates = 0;
+    let mut logins = 0;
+    let mut cards = 0;
+    let mut identities = 0;
+    let mut notes = 0;
     for login in &parsed.logins {
+        logins += 1;
         if find_duplicate(body, login).is_some() {
+            duplicates += 1;
+        } else {
+            to_add += 1;
+        }
+    }
+    for extra in &parsed.extras {
+        match extra.category.as_str() {
+            "card" => cards += 1,
+            "identity" => identities += 1,
+            "note" => notes += 1,
+            _ => {}
+        }
+        if find_extra_duplicate(body, extra).is_some() {
             duplicates += 1;
         } else {
             to_add += 1;
@@ -252,13 +328,32 @@ pub(crate) fn preview(body: &VaultBody, parsed: &ParsedImport) -> ImportPreview 
         duplicates,
         skipped: parsed.skipped,
         warnings: parsed.warnings.clone(),
+        logins,
+        cards,
+        identities,
+        notes,
     }
 }
 
+#[cfg(test)]
 pub(crate) fn commit(
     body: &mut VaultBody,
     parsed: &ParsedImport,
     update_duplicates: bool,
+    now_ms: i64,
+) -> Result<ImportResult, Error> {
+    commit_with_policy(
+        body,
+        parsed,
+        DuplicatePolicy::from_update_flag(update_duplicates),
+        now_ms,
+    )
+}
+
+pub(crate) fn commit_with_policy(
+    body: &mut VaultBody,
+    parsed: &ParsedImport,
+    policy: DuplicatePolicy,
     now_ms: i64,
 ) -> Result<ImportResult, Error> {
     let mut result = ImportResult {
@@ -267,41 +362,115 @@ pub(crate) fn commit(
     };
     for login in &parsed.logins {
         if let Some(id) = find_duplicate(body, login) {
-            if !update_duplicates {
-                result.skipped += 1;
-                continue;
+            match policy {
+                DuplicatePolicy::Skip => {
+                    result.skipped += 1;
+                    continue;
+                }
+                DuplicatePolicy::KeepBoth => {}
+                DuplicatePolicy::Replace => {
+                    replace_login(body, &id, login, now_ms)?;
+                    result.updated += 1;
+                    continue;
+                }
             }
-            let existing = body.get(&id)?;
-            let mut draft = ItemDraft {
-                id: Some(id),
-                category: existing.category.clone(),
-                favorite: existing.favorite,
-                tags: existing.tags.clone(),
-                audit_excluded: existing.audit_excluded,
-                fields: existing.fields.clone(),
-                expires_at: existing.expires_at.clone(),
-                travel_safe: existing.travel_safe,
-                custom_icon: existing.custom_icon.clone(),
-                custom_fields: existing.custom_fields.clone(),
-            };
-            set_field(&mut draft.fields, "password", login.password.clone());
-            if field_of(&draft.fields, "url").is_empty() && !login.url.is_empty() {
-                set_field(&mut draft.fields, "url", login.url.clone());
-            }
-            if field_of(&draft.fields, "notes").is_empty() && !login.notes.is_empty() {
-                set_field(&mut draft.fields, "notes", login.notes.clone());
-            }
-            if field_of(&draft.fields, "totp").is_empty() && !login.totp.is_empty() {
-                set_field(&mut draft.fields, "totp", login.totp.clone());
-            }
-            body.upsert(draft, now_ms)?;
-            result.updated += 1;
-            continue;
         }
         body.upsert(draft_from_login(login), now_ms)?;
         result.added += 1;
     }
+    for extra in &parsed.extras {
+        if let Some(id) = find_extra_duplicate(body, extra) {
+            match policy {
+                DuplicatePolicy::Skip => {
+                    result.skipped += 1;
+                    continue;
+                }
+                DuplicatePolicy::KeepBoth => {}
+                DuplicatePolicy::Replace => {
+                    replace_extra(body, &id, extra, now_ms)?;
+                    result.updated += 1;
+                    continue;
+                }
+            }
+        }
+        body.upsert(draft_from_extra(extra), now_ms)?;
+        result.added += 1;
+    }
     Ok(result)
+}
+
+fn replace_login(
+    body: &mut VaultBody,
+    id: &str,
+    login: &ImportLogin,
+    now_ms: i64,
+) -> Result<(), Error> {
+    let existing = body.get(id)?;
+    let mut draft = ItemDraft {
+        id: Some(id.to_string()),
+        category: existing.category.clone(),
+        favorite: existing.favorite,
+        tags: merge_tags(&existing.tags, &login.tags),
+        audit_excluded: existing.audit_excluded,
+        fields: existing.fields.clone(),
+        expires_at: existing.expires_at.clone(),
+        travel_safe: existing.travel_safe,
+        custom_icon: existing.custom_icon.clone(),
+        custom_fields: existing.custom_fields.clone(),
+    };
+    set_field(&mut draft.fields, "password", login.password.clone());
+    if !login.url.is_empty() {
+        set_field(&mut draft.fields, "url", login.url.clone());
+    }
+    if !login.notes.is_empty() {
+        set_field(&mut draft.fields, "notes", login.notes.clone());
+    }
+    if !login.totp.is_empty() {
+        set_field(&mut draft.fields, "totp", login.totp.clone());
+    }
+    if !login.title.is_empty() {
+        set_field(&mut draft.fields, "title", login.title.clone());
+    }
+    body.upsert(draft, now_ms)?;
+    Ok(())
+}
+
+fn replace_extra(
+    body: &mut VaultBody,
+    id: &str,
+    extra: &ImportExtra,
+    now_ms: i64,
+) -> Result<(), Error> {
+    let existing = body.get(id)?;
+    let mut draft = ItemDraft {
+        id: Some(id.to_string()),
+        category: extra.category.clone(),
+        favorite: existing.favorite,
+        tags: merge_tags(&existing.tags, &extra.tags),
+        audit_excluded: existing.audit_excluded,
+        fields: existing.fields.clone(),
+        expires_at: existing.expires_at.clone(),
+        travel_safe: existing.travel_safe,
+        custom_icon: existing.custom_icon.clone(),
+        custom_fields: existing.custom_fields.clone(),
+    };
+    for (key, value) in &extra.fields {
+        if !value.is_empty() {
+            set_field(&mut draft.fields, key, value.clone());
+        }
+    }
+    body.upsert(draft, now_ms)?;
+    Ok(())
+}
+
+fn merge_tags(existing: &[String], incoming: &[String]) -> Vec<String> {
+    let mut tags = existing.to_vec();
+    for tag in incoming {
+        if !tags.iter().any(|seen| seen.eq_ignore_ascii_case(tag)) {
+            tags.push(tag.clone());
+        }
+    }
+    tags
 }
 
 pub(crate) fn try_delete_export(path: &str) -> bool {
@@ -343,6 +512,7 @@ fn parse_onepassword(text: &str) -> Result<ParsedImport, Error> {
 }
 
 fn parse_bitwarden(text: &str) -> Result<ParsedImport, Error> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let trimmed = text.trim_start();
     if trimmed.starts_with('{') {
         return parse_bitwarden_json(trimmed);
@@ -365,13 +535,13 @@ fn parse_bitwarden_json(text: &str) -> Result<ParsedImport, Error> {
     bitwarden::parse_plain_json(text)
 }
 
-struct CsvColumns<'a> {
-    titles: &'a [&'a str],
-    urls: &'a [&'a str],
-    users: &'a [&'a str],
-    passwords: &'a [&'a str],
-    notes: &'a [&'a str],
-    totps: &'a [&'a str],
+pub(crate) struct CsvColumns<'a> {
+    pub titles: &'a [&'a str],
+    pub urls: &'a [&'a str],
+    pub users: &'a [&'a str],
+    pub passwords: &'a [&'a str],
+    pub notes: &'a [&'a str],
+    pub totps: &'a [&'a str],
 }
 
 fn parse_login_csv(
@@ -380,39 +550,51 @@ fn parse_login_csv(
     columns: CsvColumns<'_>,
 ) -> Result<ParsedImport, Error> {
     let rows = csv::parse(text)?;
+    parse_login_csv_rows(source, &rows, columns)
+}
+
+pub(crate) fn parse_login_csv_rows(
+    source: ImportSource,
+    rows: &[Vec<String>],
+    columns: CsvColumns<'_>,
+) -> Result<ParsedImport, Error> {
     if rows.is_empty() {
         return Err(Error::InvalidInput);
     }
     let headers = csv::header_map(&rows[0]);
-    if !headers
+    let has_password = headers
         .iter()
-        .any(|header| columns.passwords.iter().any(|name| header == name))
-    {
+        .any(|header| columns.passwords.iter().any(|name| header == name));
+    let has_typed_rows = headers.iter().any(|header| header == "type");
+    if !has_password && !has_typed_rows {
         return Err(Error::InvalidInput);
     }
     let mut parsed = empty_parsed(source);
-    if source == ImportSource::Bitwarden {
-        // CSV type column: keep logins, skip cards and notes.
-    }
     for row in rows.iter().skip(1) {
-        if parsed.logins.len() + parsed.skipped as usize >= csv::MAX_ROWS {
+        if parsed.logins.len() + parsed.extras.len() + parsed.skipped as usize >= csv::MAX_ROWS {
             return Err(Error::TooLarge);
         }
-        if source == ImportSource::Bitwarden {
-            let kind = csv::column(&headers, row, &["type"]).to_ascii_lowercase();
-            if !kind.is_empty() && kind != "login" {
-                parsed.skipped += 1;
+        let kind = csv::column(&headers, row, &["type"]).to_ascii_lowercase();
+        if source == ImportSource::Bitwarden || source == ImportSource::OnePassword {
+            if kind == "note" || kind == "secure note" || kind == "securenote" {
+                push_note_from_csv(&mut parsed, &headers, row, &columns);
                 continue;
             }
-        }
-        if source == ImportSource::OnePassword {
-            let kind = csv::column(&headers, row, &["type"]).to_ascii_lowercase();
+            if kind == "card" || kind == "credit card" || kind == "creditcard" {
+                push_card_from_csv(&mut parsed, &headers, row);
+                continue;
+            }
+            if kind == "identity" {
+                push_identity_from_csv(&mut parsed, &headers, row);
+                continue;
+            }
             if !kind.is_empty() && kind != "login" && kind != "password" {
                 parsed.skipped += 1;
                 continue;
             }
         }
-        push_login(
+        let tags = folder_tags(&headers, row);
+        push_login_tagged(
             &mut parsed,
             csv::column(&headers, row, columns.titles).to_string(),
             csv::column(&headers, row, columns.users).to_string(),
@@ -420,9 +602,151 @@ fn parse_login_csv(
             csv::column(&headers, row, columns.urls).to_string(),
             csv::column(&headers, row, columns.notes).to_string(),
             csv::column(&headers, row, columns.totps).to_string(),
+            tags,
         );
     }
     Ok(parsed)
+}
+
+fn folder_tags(headers: &[String], row: &[String]) -> Vec<String> {
+    let folder = csv::column(headers, row, &["folder", "folders", "grouping", "tags"]);
+    folder
+        .split([',', ';', '|'])
+        .map(str::trim)
+        .filter(|tag| !tag.is_empty())
+        .map(ToOwned::to_owned)
+        .collect()
+}
+
+fn push_note_from_csv(
+    parsed: &mut ParsedImport,
+    headers: &[String],
+    row: &[String],
+    columns: &CsvColumns<'_>,
+) {
+    let title = csv::column(headers, row, columns.titles).to_string();
+    let body = first_nonempty(&[
+        csv::column(headers, row, columns.notes).to_string(),
+        csv::column(headers, row, &["body", "notes", "note"]).to_string(),
+    ]);
+    push_extra(
+        parsed,
+        "note",
+        title,
+        vec![("body".to_string(), body)],
+        folder_tags(headers, row),
+    );
+}
+
+fn push_card_from_csv(parsed: &mut ParsedImport, headers: &[String], row: &[String]) {
+    let title = csv::column(headers, row, &["name", "title"]).to_string();
+    let holder = csv::column(
+        headers,
+        row,
+        &[
+            "card_cardholdername",
+            "cardholder",
+            "cardholder_name",
+            "holder",
+        ],
+    )
+    .to_string();
+    let number = csv::column(headers, row, &["card_number", "number", "ccnum"]).to_string();
+    let month = csv::column(
+        headers,
+        row,
+        &["card_expmonth", "exp_month", "expiry_month"],
+    );
+    let year = csv::column(headers, row, &["card_expyear", "exp_year", "expiry_year"]);
+    let expiry = first_nonempty(&[
+        csv::column(headers, row, &["expiry", "expiration", "cardexpiry"]).to_string(),
+        join_expiry(month, year),
+    ]);
+    let cvv = csv::column(headers, row, &["card_code", "cvv", "cvc", "security_code"]).to_string();
+    let notes = csv::column(headers, row, &["notes", "note"]).to_string();
+    push_extra(
+        parsed,
+        "card",
+        title,
+        vec![
+            ("holder".to_string(), holder),
+            ("number".to_string(), number),
+            ("expiry".to_string(), expiry),
+            ("cvv".to_string(), cvv),
+            ("notes".to_string(), notes),
+        ],
+        folder_tags(headers, row),
+    );
+}
+
+fn push_identity_from_csv(parsed: &mut ParsedImport, headers: &[String], row: &[String]) {
+    let title = csv::column(headers, row, &["name", "title"]).to_string();
+    let first = csv::column(
+        headers,
+        row,
+        &["identity_firstname", "first_name", "firstname"],
+    )
+    .to_string();
+    let last = csv::column(
+        headers,
+        row,
+        &["identity_lastname", "last_name", "lastname"],
+    )
+    .to_string();
+    let email = csv::column(headers, row, &["identity_email", "email"]).to_string();
+    let phone = csv::column(headers, row, &["identity_phone", "phone"]).to_string();
+    let address = join_address(&[
+        csv::column(headers, row, &["identity_address1", "address", "street"]),
+        csv::column(headers, row, &["identity_city", "city"]),
+        csv::column(headers, row, &["identity_state", "state"]),
+        csv::column(headers, row, &["identity_postalcode", "postal_code", "zip"]),
+        csv::column(headers, row, &["identity_country", "country"]),
+    ]);
+    let id_number = csv::column(
+        headers,
+        row,
+        &["identity_ssn", "identity_passportnumber", "id_number"],
+    )
+    .to_string();
+    let notes = csv::column(headers, row, &["notes", "note"]).to_string();
+    push_extra(
+        parsed,
+        "identity",
+        title,
+        vec![
+            ("first_name".to_string(), first),
+            ("last_name".to_string(), last),
+            ("email".to_string(), email),
+            ("phone".to_string(), phone),
+            ("address".to_string(), address),
+            ("id_number".to_string(), id_number),
+            ("notes".to_string(), notes),
+        ],
+        folder_tags(headers, row),
+    );
+}
+
+fn join_expiry(month: &str, year: &str) -> String {
+    let month = month.trim();
+    let year = year.trim();
+    if month.is_empty() && year.is_empty() {
+        String::new()
+    } else if year.is_empty() {
+        month.to_string()
+    } else if month.is_empty() {
+        year.to_string()
+    } else {
+        format!("{month}/{year}")
+    }
+}
+
+fn join_address(parts: &[&str]) -> String {
+    parts
+        .iter()
+        .map(|part| part.trim())
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 pub(crate) fn push_login(
@@ -433,6 +757,29 @@ pub(crate) fn push_login(
     url: String,
     notes: String,
     totp: String,
+) {
+    push_login_tagged(
+        parsed,
+        title,
+        username,
+        password,
+        url,
+        notes,
+        totp,
+        Vec::new(),
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn push_login_tagged(
+    parsed: &mut ParsedImport,
+    title: String,
+    username: String,
+    password: String,
+    url: String,
+    notes: String,
+    totp: String,
+    tags: Vec<String>,
 ) {
     if too_long(&title)
         || too_long(&username)
@@ -472,6 +819,42 @@ pub(crate) fn push_login(
         url,
         notes: notes.trim().to_string(),
         totp: totp.trim().to_string(),
+        tags,
+    });
+}
+
+pub(crate) fn push_extra(
+    parsed: &mut ParsedImport,
+    category: &str,
+    title: String,
+    fields: Vec<(String, String)>,
+    tags: Vec<String>,
+) {
+    if too_long(&title) || fields.iter().any(|(_, value)| too_long(value)) {
+        parsed.skipped += 1;
+        parsed.warnings.push("field_too_long".to_string());
+        return;
+    }
+    let title = title.trim().to_string();
+    if title.is_empty() && fields.iter().all(|(_, value)| value.trim().is_empty()) {
+        parsed.skipped += 1;
+        return;
+    }
+    let title = if title.is_empty() {
+        fields
+            .iter()
+            .map(|(_, value)| value.trim())
+            .find(|value| !value.is_empty())
+            .unwrap_or("Imported item")
+            .to_string()
+    } else {
+        title
+    };
+    parsed.extras.push(ImportExtra {
+        category: category.to_string(),
+        title,
+        fields,
+        tags,
     });
 }
 
@@ -530,7 +913,7 @@ fn draft_from_login(login: &ImportLogin) -> ItemDraft {
         id: None,
         category: "login".to_string(),
         favorite: false,
-        tags: Vec::new(),
+        tags: login.tags.clone(),
         audit_excluded: false,
         fields,
         expires_at: None,
@@ -540,13 +923,151 @@ fn draft_from_login(login: &ImportLogin) -> ItemDraft {
     }
 }
 
+fn draft_from_extra(extra: &ImportExtra) -> ItemDraft {
+    let mut fields = blank_fields(&extra.category).unwrap_or_default();
+    set_field(&mut fields, "title", extra.title.clone());
+    for (key, value) in &extra.fields {
+        set_field(&mut fields, key, value.clone());
+    }
+    ItemDraft {
+        id: None,
+        category: extra.category.clone(),
+        favorite: false,
+        tags: extra.tags.clone(),
+        audit_excluded: false,
+        fields,
+        expires_at: None,
+        travel_safe: false,
+        custom_icon: None,
+        custom_fields: Vec::new(),
+    }
+}
+
+fn find_extra_duplicate(body: &VaultBody, extra: &ImportExtra) -> Option<String> {
+    body.list("")
+        .into_iter()
+        .find(|row| {
+            if row.category != extra.category {
+                return false;
+            }
+            let Ok(item) = body.get(&row.id) else {
+                return false;
+            };
+            match extra.category.as_str() {
+                "card" => {
+                    let number = extra_field(extra, "number").replace([' ', '-'], "");
+                    let saved = item.value("number").replace([' ', '-'], "");
+                    if !number.is_empty() && number == saved {
+                        return true;
+                    }
+                    item.value("title").eq_ignore_ascii_case(&extra.title)
+                        && item
+                            .value("holder")
+                            .eq_ignore_ascii_case(extra_field(extra, "holder"))
+                }
+                "identity" => {
+                    let email = extra_field(extra, "email").trim().to_lowercase();
+                    let saved_email = item.value("email").trim().to_lowercase();
+                    if !email.is_empty() && email == saved_email {
+                        return item.value("title").eq_ignore_ascii_case(&extra.title)
+                            || saved_email == email;
+                    }
+                    item.value("title").eq_ignore_ascii_case(&extra.title)
+                }
+                "note" => {
+                    item.value("title").eq_ignore_ascii_case(&extra.title)
+                        && item.value("body") == extra_field(extra, "body")
+                }
+                _ => item.value("title").eq_ignore_ascii_case(&extra.title),
+            }
+        })
+        .map(|row| row.id)
+}
+
+fn extra_field<'a>(extra: &'a ImportExtra, key: &str) -> &'a str {
+    extra
+        .fields
+        .iter()
+        .find(|(name, _)| name == key)
+        .map(|(_, value)| value.as_str())
+        .unwrap_or("")
+}
+
 pub(crate) fn empty_parsed(source: ImportSource) -> ParsedImport {
     ParsedImport {
         source,
         logins: Vec::new(),
+        extras: Vec::new(),
         skipped: 0,
         warnings: Vec::new(),
     }
+}
+
+/// Best-effort source guess from the file name and contents.
+pub(crate) fn detect_source(bytes: &[u8], filename: &str) -> Option<ImportSource> {
+    let name = filename.to_ascii_lowercase();
+    if name.ends_with(".1pux") || onepassword::looks_1pux(bytes) {
+        return Some(ImportSource::OnePassword);
+    }
+    if name.ends_with(".kdbx") || keepass::is_kdbx(bytes) {
+        return Some(ImportSource::KeePass);
+    }
+    if name.ends_with(".enpassbackup")
+        || name.ends_with(".enpassvault")
+        || enpass::looks_encrypted(bytes)
+    {
+        return Some(ImportSource::Enpass);
+    }
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        let trimmed = text.trim_start_matches('\u{feff}').trim_start();
+        if trimmed.starts_with('{') {
+            if bitwarden::encrypted_kind(trimmed).is_some()
+                || trimmed.contains("\"encrypted\"")
+                || (trimmed.contains("\"items\"") && trimmed.contains("\"folders\""))
+                || trimmed.contains("\"login\"")
+            {
+                return Some(ImportSource::Bitwarden);
+            }
+            if trimmed.contains("\"accounts\"") {
+                return Some(ImportSource::OnePassword);
+            }
+        }
+        if samsung::looks_like(text) || name.contains("samsung") {
+            return Some(ImportSource::Samsung);
+        }
+        if let Ok(rows) = csv::parse(text) {
+            if let Some(header) = rows.first() {
+                let headers = csv::header_map(header);
+                if headers
+                    .iter()
+                    .any(|h| h == "login_username" || h == "login_uri")
+                {
+                    return Some(ImportSource::Bitwarden);
+                }
+                if headers
+                    .iter()
+                    .any(|h| h == "otpauth" || h == "one_time_password")
+                {
+                    return Some(ImportSource::OnePassword);
+                }
+                if headers.iter().any(|h| h == "username")
+                    && headers.iter().any(|h| h == "password")
+                {
+                    return Some(ImportSource::Chrome);
+                }
+            }
+        }
+    }
+    if name.contains("bitwarden") {
+        return Some(ImportSource::Bitwarden);
+    }
+    if name.contains("1password") || name.contains("onepassword") {
+        return Some(ImportSource::OnePassword);
+    }
+    if name.contains("chrome") || name.contains("google") {
+        return Some(ImportSource::Chrome);
+    }
+    None
 }
 
 pub(crate) fn json_str(value: &serde_json::Value, key: &str) -> String {
@@ -567,14 +1088,6 @@ pub(crate) fn first_nonempty(values: &[String]) -> String {
 
 fn too_long(value: &str) -> bool {
     value.chars().count() > MAX_FIELD_CHARS
-}
-
-fn field_of<'a>(fields: &'a [Field], key: &str) -> &'a str {
-    fields
-        .iter()
-        .find(|field| field.key == key)
-        .map(|field| field.value.as_str())
-        .unwrap_or("")
 }
 
 fn set_field(fields: &mut [Field], key: &str, value: String) {
@@ -626,7 +1139,8 @@ mod tests {
         let csv = "folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n,,login,Mail,, ,0,https://mail.example,ada,secret,\n,,note,Scratch,,,,,\n";
         let parsed = parse_export(ImportSource::Bitwarden, csv.as_bytes()).unwrap();
         assert_eq!(parsed.logins.len(), 1);
-        assert_eq!(parsed.skipped, 1);
+        assert_eq!(parsed.extras.len(), 1);
+        assert_eq!(parsed.extras[0].category, "note");
         assert_eq!(parsed.logins[0].username, "ada");
 
         let json = r#"{
@@ -640,7 +1154,8 @@ mod tests {
         assert_eq!(parsed.logins.len(), 1);
         assert_eq!(parsed.logins[0].title, "Cafe");
         assert_eq!(parsed.logins[0].notes, "한글");
-        assert_eq!(parsed.skipped, 1);
+        assert_eq!(parsed.extras.len(), 1);
+        assert_eq!(parsed.extras[0].category, "note");
     }
 
     #[test]
@@ -728,7 +1243,83 @@ mod tests {
         let _ = parse_export(ImportSource::Enpass, b"[]");
         let _ = parse_export(ImportSource::OnePassword, b"not,csv,really");
         let _ = parse_export(ImportSource::KeePass, b"\x03\xd9\xa2\x9a");
+        let _ = parse_export(ImportSource::Samsung, b"\xff\xfe");
         let _ = parse_with_secret(ImportSource::KeePass, b"nope", Some("pw"), None);
+    }
+
+    #[test]
+    fn detect_chrome_samsung_bitwarden_and_onepassword() {
+        let chrome = b"name,url,username,password,note\nBank,https://bank.example,ada,secret,n\n";
+        assert_eq!(
+            detect_source(chrome, "Chrome Passwords.csv"),
+            Some(ImportSource::Chrome)
+        );
+        let samsung = "title,url,id,password,memo\nBank,https://bank.example,ada,secret,n\n";
+        assert_eq!(
+            detect_source(samsung.as_bytes(), "samsung-pass.csv"),
+            Some(ImportSource::Samsung)
+        );
+        let bitwarden = br#"{"encrypted":false,"folders":[],"items":[{"type":1,"name":"Mail","login":{"username":"ada","password":"x","uris":[{"uri":"https://mail.example"}]}}]}"#;
+        assert_eq!(
+            detect_source(bitwarden, "bitwarden.json"),
+            Some(ImportSource::Bitwarden)
+        );
+        let onepass = b"Title,Url,Username,Password,OTPAuth\nMail,https://mail.example,ada,x,\n";
+        assert_eq!(
+            detect_source(onepass, "1password.csv"),
+            Some(ImportSource::OnePassword)
+        );
+    }
+
+    #[test]
+    fn bitwarden_json_with_bom_still_parses() {
+        let mut json = vec![0xEF, 0xBB, 0xBF];
+        json.extend_from_slice(
+            br#"{"encrypted":false,"folders":[],"items":[{"type":1,"name":"Mail","login":{"username":"ada","password":"x","uris":[{"uri":"https://mail.example"}]}}]}"#,
+        );
+        let parsed = parse_export(ImportSource::Bitwarden, &json).unwrap();
+        assert_eq!(parsed.logins.len(), 1);
+        assert_eq!(parsed.logins[0].username, "ada");
+    }
+
+    #[test]
+    fn chrome_csv_with_bom_still_parses() {
+        let csv = "\u{feff}name,url,username,password\nBank,https://bank.example,ada,secret\n";
+        let parsed = parse_export(ImportSource::Chrome, csv.as_bytes()).unwrap();
+        assert_eq!(parsed.logins.len(), 1);
+        assert_eq!(parsed.logins[0].title, "Bank");
+    }
+
+    #[test]
+    fn bitwarden_json_imports_card_identity_note_and_folder() {
+        let json = r#"{
+          "encrypted": false,
+          "folders": [{"id": "f1", "name": "Work"}],
+          "items": [
+            {"type": 1, "name": "Mail", "folderId": "f1", "login": {"username": "ada", "password": "x", "totp": "otpauth://totp/Mail?secret=JBSWY3DPEHPK3PXP", "uris": [{"uri": "https://mail.example"}]}},
+            {"type": 2, "name": "Door", "notes": "code 12"},
+            {"type": 3, "name": "Visa", "card": {"cardholderName": "Ada", "number": "4111111111111111", "expMonth": "12", "expYear": "2028", "code": "123"}},
+            {"type": 4, "name": "Ada", "identity": {"firstName": "Ada", "lastName": "Lovelace", "email": "ada@example.com", "phone": "555", "address1": "1 Main", "city": "Seoul", "postalCode": "00000"}}
+          ]
+        }"#;
+        let parsed = parse_export(ImportSource::Bitwarden, json.as_bytes()).unwrap();
+        assert_eq!(parsed.logins.len(), 1);
+        assert_eq!(parsed.logins[0].tags, vec!["Work".to_string()]);
+        assert!(!parsed.logins[0].totp.is_empty());
+        assert_eq!(parsed.extras.len(), 3);
+        assert!(parsed.extras.iter().any(|item| item.category == "card"));
+        assert!(parsed.extras.iter().any(|item| item.category == "identity"));
+        assert!(parsed.extras.iter().any(|item| item.category == "note"));
+    }
+
+    #[test]
+    fn keep_both_adds_a_second_login() {
+        let mut body = vault_with("Bank", "ada", "old", "https://bank.example");
+        let csv = "name,url,username,password\nBank,https://bank.example,ada,new\n";
+        let parsed = parse_export(ImportSource::Chrome, csv.as_bytes()).unwrap();
+        let result = commit_with_policy(&mut body, &parsed, DuplicatePolicy::KeepBoth, 70).unwrap();
+        assert_eq!(result.added, 1);
+        assert_eq!(body.list("").len(), 2);
     }
 
     #[test]

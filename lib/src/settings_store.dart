@@ -88,6 +88,13 @@ class SettingsStore {
     this.autoCopyTotp = false,
     this.closeToTray = false,
     this.browserPairing = true,
+    this.autofillInline = true,
+    this.autofillCards = true,
+    this.autofillIdentity = true,
+    this.autofillSave = true,
+    this.autofillFillTotp = true,
+    this.swipeRightAction = 'copyPassword',
+    this.swipeLeftAction = 'favorite',
   });
 
   /// In-memory settings for tests and screenshots.
@@ -117,7 +124,14 @@ class SettingsStore {
       websiteIcons = false,
       autoCopyTotp = false,
       closeToTray = false,
-      browserPairing = true;
+      browserPairing = true,
+      autofillInline = true,
+      autofillCards = true,
+      autofillIdentity = true,
+      autofillSave = true,
+      autofillFillTotp = true,
+      swipeRightAction = 'copyPassword',
+      swipeLeftAction = 'favorite';
 
   /// Seconds before an idle vault locks. Zero means the next idle check.
   static const timeouts = <int>[0, 30, 60, 300, 900];
@@ -195,6 +209,43 @@ class SettingsStore {
   /// Desktop: allow the browser extension to talk to this unlocked vault.
   bool browserPairing;
 
+  /// Offer inline keyboard chips on Android 11 and later.
+  bool autofillInline;
+
+  /// Offer saved cards on payment forms.
+  bool autofillCards;
+
+  /// Offer saved identity items on name, address, phone, and email forms.
+  bool autofillIdentity;
+
+  /// Ask to save or update a login, card, or identity after a sign-in.
+  bool autofillSave;
+
+  /// Put the current one-time code into an OTP field after unlock.
+  bool autofillFillTotp;
+
+  /// Action for a swipe toward the end of a vault row. Right in LTR.
+  String swipeRightAction;
+
+  /// Action for a swipe toward the start of a vault row. Left in LTR.
+  String swipeLeftAction;
+
+  static const swipeActions = <String>[
+    'copyPassword',
+    'copyUsername',
+    'favorite',
+    'copyTotp',
+    'trash',
+    'off',
+  ];
+
+  static String normalizeSwipeAction(String? raw, String fallback) {
+    if (raw != null && swipeActions.contains(raw)) {
+      return raw;
+    }
+    return fallback;
+  }
+
   static const expiryLeadChoices = <int>[7, 14, 30];
 
   static Future<SettingsStore> load() async {
@@ -236,6 +287,19 @@ class SettingsStore {
       autoCopyTotp: prefs.getBool('auto_copy_totp') ?? false,
       closeToTray: prefs.getBool('close_to_tray') ?? false,
       browserPairing: prefs.getBool('browser_pairing') ?? true,
+      autofillInline: prefs.getBool('autofill_inline') ?? true,
+      autofillCards: prefs.getBool('autofill_cards') ?? true,
+      autofillIdentity: prefs.getBool('autofill_identity') ?? true,
+      autofillSave: prefs.getBool('autofill_save') ?? true,
+      autofillFillTotp: prefs.getBool('autofill_fill_totp') ?? true,
+      swipeRightAction: normalizeSwipeAction(
+        prefs.getString('swipe_right_action'),
+        'copyPassword',
+      ),
+      swipeLeftAction: normalizeSwipeAction(
+        prefs.getString('swipe_left_action'),
+        'favorite',
+      ),
       generator: GeneratorSettings(
         passphrase: prefs.getBool('gen_passphrase') ?? defaults.passphrase,
         length: prefs.getInt('gen_length') ?? defaults.length,
@@ -280,6 +344,13 @@ class SettingsStore {
     await prefs.setBool('auto_copy_totp', autoCopyTotp);
     await prefs.setBool('close_to_tray', closeToTray);
     await prefs.setBool('browser_pairing', browserPairing);
+    await prefs.setBool('autofill_inline', autofillInline);
+    await prefs.setBool('autofill_cards', autofillCards);
+    await prefs.setBool('autofill_identity', autofillIdentity);
+    await prefs.setBool('autofill_save', autofillSave);
+    await prefs.setBool('autofill_fill_totp', autofillFillTotp);
+    await prefs.setString('swipe_right_action', swipeRightAction);
+    await prefs.setString('swipe_left_action', swipeLeftAction);
     if (folderName == null || folderName!.isEmpty) {
       await prefs.remove('folder_name');
     } else {

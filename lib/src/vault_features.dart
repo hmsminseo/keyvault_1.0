@@ -3,6 +3,7 @@ import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/rust/api/vault.dart';
+import 'package:keyvault/src/backup_pages.dart';
 import 'package:keyvault/src/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:keyvault/src/kv_motion.dart';
@@ -936,6 +937,11 @@ class _EmergencyKitPageState extends State<EmergencyKitPage> {
               children: [
                 Text('${l10n.vaultName}: ${vault?.name ?? l10n.vaultPersonal}'),
                 Text('${l10n.vaultIdLabel}: ${vault?.id ?? ''}'),
+                Text(
+                  '${l10n.emergencyKitSync}: ${controller.cloudProvider.isEmpty ? l10n.cloudStatusNotConfigured : controller.cloudProvider}',
+                ),
+                if ((controller.folderName ?? '').isNotEmpty)
+                  Text(controller.folderName!),
                 Text(l10n.emergencyKitPasswordBlank),
                 const SizedBox(height: 8),
                 Text(l10n.emergencyKitInstructions),
@@ -957,6 +963,20 @@ class _EmergencyKitPageState extends State<EmergencyKitPage> {
                   fileName: 'keyvault-emergency-kit.pdf',
                   bytes: bytes,
                 );
+              });
+            },
+          ),
+          const SizedBox(height: 8),
+          KvFilledButton(
+            key: const Key('emergency-kit-share'),
+            label: l10n.emergencyKitShare,
+            onPressed: () async {
+              final bytes = controller.emergencyPdfBytes;
+              if (bytes == null) {
+                return;
+              }
+              await controller.runWithAutoLockSuppressed(() async {
+                await sharePdfBytes(bytes, 'keyvault-emergency-kit.pdf');
               });
             },
           ),

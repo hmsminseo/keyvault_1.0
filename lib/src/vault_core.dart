@@ -126,6 +126,17 @@ abstract class VaultCore {
   /// Verifies [password] against the backup, then atomically replaces [dest].
   void restoreBackup(String src, String dest, String password);
 
+  void exportKvbackup(BigInt sessionId, String dest, String password);
+
+  void restoreKvbackup(
+    String src,
+    String dest,
+    String backupPassword,
+    String masterPassword,
+  );
+
+  bool looksLikeKvbackup(Uint8List bytes);
+
   rust.SharingKeyView sharingKey(BigInt sessionId);
 
   List<rust.ContactSummary> listSharingContacts(BigInt sessionId);
@@ -168,6 +179,10 @@ abstract class VaultCore {
   );
 
   rust.ImportResultView commitImport(BigInt sessionId, bool updateDuplicates);
+
+  rust.ImportResultView commitImportPolicy(BigInt sessionId, String policy);
+
+  String detectImportFormat(Uint8List bytes, String filename);
 
   bool deleteExportFile(String path);
 
@@ -350,6 +365,8 @@ abstract class VaultCore {
     String vaultName,
     String created, {
     bool localeKo = false,
+    String syncProvider = '',
+    String syncLocation = '',
   });
 
   String vaultPathForId(String path, String id);
@@ -674,6 +691,29 @@ class RustVaultCore implements VaultCore {
   }
 
   @override
+  void exportKvbackup(BigInt sessionId, String dest, String password) {
+    rust.exportKvbackup(sessionId: sessionId, dest: dest, password: password);
+  }
+
+  @override
+  void restoreKvbackup(
+    String src,
+    String dest,
+    String backupPassword,
+    String masterPassword,
+  ) {
+    rust.restoreKvbackup(
+      src: src,
+      dest: dest,
+      backupPassword: backupPassword,
+      masterPassword: masterPassword,
+    );
+  }
+
+  @override
+  bool looksLikeKvbackup(Uint8List bytes) => rust.looksLikeKvbackup(bytes: bytes);
+
+  @override
   rust.SharingKeyView sharingKey(BigInt sessionId) =>
       rust.sharingKey(sessionId: sessionId);
 
@@ -763,6 +803,14 @@ class RustVaultCore implements VaultCore {
         sessionId: sessionId,
         updateDuplicates: updateDuplicates,
       );
+
+  @override
+  rust.ImportResultView commitImportPolicy(BigInt sessionId, String policy) =>
+      rust.commitImportPolicy(sessionId: sessionId, policy: policy);
+
+  @override
+  String detectImportFormat(Uint8List bytes, String filename) =>
+      rust.detectImportFormat(bytes: bytes, filename: filename);
 
   @override
   bool deleteExportFile(String path) => rust.deleteExportFile(path: path);
@@ -1384,12 +1432,16 @@ class RustVaultCore implements VaultCore {
     String vaultName,
     String created, {
     bool localeKo = false,
+    String syncProvider = '',
+    String syncLocation = '',
   }) {
     return rust.generateEmergencyKit(
       sessionId: sessionId,
       vaultName: vaultName,
       created: created,
       localeKo: localeKo,
+      syncProvider: syncProvider,
+      syncLocation: syncLocation,
     );
   }
 

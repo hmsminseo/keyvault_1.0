@@ -592,6 +592,34 @@ class MainActivity : FlutterFragmentActivity() {
         }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
+            "app.keyvault/share",
+        ).setMethodCallHandler { call, result ->
+            if (call.method == "shareFile") {
+                val path = call.argument<String>("path") ?: ""
+                val mime = call.argument<String>("mime") ?: "application/octet-stream"
+                try {
+                    val file = File(path)
+                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                        this,
+                        "$packageName.share",
+                        file,
+                    )
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = mime
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(intent, "Keyvault"))
+                    result.success(null)
+                } catch (error: Exception) {
+                    result.error("share", error.message, null)
+                }
+            } else {
+                result.notImplemented()
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
             "app.keyvault/hardware",
         ).setMethodCallHandler { call, result ->
             when (call.method) {

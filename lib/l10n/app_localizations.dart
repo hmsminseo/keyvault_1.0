@@ -3176,7 +3176,7 @@ abstract class AppLocalizations {
   /// No description provided for @importFromAppHelp.
   ///
   /// In en, this message translates to:
-  /// **'Chrome, Bitwarden, Enpass, 1Password, or KeePass'**
+  /// **'Chrome, Samsung Pass, Bitwarden, Enpass, 1Password, or KeePass'**
   String get importFromAppHelp;
 
   /// No description provided for @importSourceTitle.
@@ -3320,7 +3320,7 @@ abstract class AppLocalizations {
   /// No description provided for @importToAdd.
   ///
   /// In en, this message translates to:
-  /// **'New logins'**
+  /// **'New items'**
   String get importToAdd;
 
   /// No description provided for @importWarnings.
@@ -3338,7 +3338,7 @@ abstract class AppLocalizations {
   /// No description provided for @importSkipDuplicates.
   ///
   /// In en, this message translates to:
-  /// **'Skip matching logins'**
+  /// **'Skip duplicates'**
   String get importSkipDuplicates;
 
   /// No description provided for @importDoneTitle.
@@ -5656,6 +5656,282 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Field'**
   String get conflictField;
+
+  /// No description provided for @autofillInline.
+  ///
+  /// In en, this message translates to:
+  /// **'Inline keyboard suggestions'**
+  String get autofillInline;
+
+  /// No description provided for @autofillInlineHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Keyvault chips above the keyboard on Android 11 and later.'**
+  String get autofillInlineHelp;
+
+  /// No description provided for @autofillInlineHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'On Android 11 and later, Keyvault can offer a chip above the keyboard. If the keyboard cannot show chips, Android falls back to the usual dropdown. Secrets still appear only after you unlock.'**
+  String get autofillInlineHelpBody;
+
+  /// No description provided for @autofillCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill credit cards'**
+  String get autofillCards;
+
+  /// No description provided for @autofillCardsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer saved cards on payment forms.'**
+  String get autofillCardsHelp;
+
+  /// No description provided for @autofillCardsHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'When a form asks for a card number, expiry, or security code, Keyvault can offer cards from the unlocked vault. You unlock first. Card numbers are never placed in the first suggestion.'**
+  String get autofillCardsHelpBody;
+
+  /// No description provided for @autofillIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill identity details'**
+  String get autofillIdentity;
+
+  /// No description provided for @autofillIdentityHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer saved names, addresses, phones, and emails.'**
+  String get autofillIdentityHelp;
+
+  /// No description provided for @autofillIdentityHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'When a form asks for a name, postal address, phone, or email, Keyvault can offer identity items from the unlocked vault. You unlock first.'**
+  String get autofillIdentityHelpBody;
+
+  /// No description provided for @autofillSavePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask to save new logins'**
+  String get autofillSavePrompt;
+
+  /// No description provided for @autofillSavePromptHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'After a sign-in, offer to save or update the item.'**
+  String get autofillSavePromptHelp;
+
+  /// No description provided for @autofillSavePromptHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'When Android sees a new password, card, or identity, Keyvault can ask to save it. If the vault is locked, you unlock first. An existing login with the same username is updated instead of duplicated.'**
+  String get autofillSavePromptHelpBody;
+
+  /// No description provided for @fillTotpAutomaticallyHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'When this is on and a form has a one-time code field, Keyvault fills the current code after you unlock. The code is never placed in the first suggestion.'**
+  String get fillTotpAutomaticallyHelpBody;
+
+  /// No description provided for @importSamsung.
+  ///
+  /// In en, this message translates to:
+  /// **'Samsung Pass'**
+  String get importSamsung;
+
+  /// No description provided for @importSamsungHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV, including tab-separated and Korean headers'**
+  String get importSamsungHelp;
+
+  /// No description provided for @importAutoDetect.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected format'**
+  String get importAutoDetect;
+
+  /// No description provided for @importOverrideFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a different format'**
+  String get importOverrideFormat;
+
+  /// No description provided for @importLogins.
+  ///
+  /// In en, this message translates to:
+  /// **'Logins'**
+  String get importLogins;
+
+  /// No description provided for @importCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards'**
+  String get importCards;
+
+  /// No description provided for @importIdentities.
+  ///
+  /// In en, this message translates to:
+  /// **'Identities'**
+  String get importIdentities;
+
+  /// No description provided for @importNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get importNotes;
+
+  /// No description provided for @importKeepBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep both'**
+  String get importKeepBoth;
+
+  /// No description provided for @importReplaceDuplicates.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace matching items'**
+  String get importReplaceDuplicates;
+
+  /// No description provided for @importPickFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an export file'**
+  String get importPickFile;
+
+  /// No description provided for @importPickFileHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyvault detects Chrome, Samsung Pass, Bitwarden, or 1Password. You can override the format.'**
+  String get importPickFileHelp;
+
+  /// No description provided for @backupKitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup and Emergency Kit'**
+  String get backupKitTitle;
+
+  /// No description provided for @backupKitSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted archive, restore, and printable recovery sheet'**
+  String get backupKitSubtitle;
+
+  /// No description provided for @kvbackupExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export encrypted .kvbackup'**
+  String get kvbackupExport;
+
+  /// No description provided for @kvbackupExportHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrap the vault and attachments with a backup password. The file is never plaintext.'**
+  String get kvbackupExportHelp;
+
+  /// No description provided for @kvbackupPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup password'**
+  String get kvbackupPassword;
+
+  /// No description provided for @kvbackupConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm backup password'**
+  String get kvbackupConfirm;
+
+  /// No description provided for @kvbackupRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from .kvbackup'**
+  String get kvbackupRestore;
+
+  /// No description provided for @kvbackupRestoreHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a .kvbackup file, enter the backup password, then the vault master password.'**
+  String get kvbackupRestoreHelp;
+
+  /// No description provided for @kvbackupWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'A .kvbackup file is encrypted. Keep the backup password offline. Keyvault never writes a plaintext archive.'**
+  String get kvbackupWarning;
+
+  /// No description provided for @kvbackupHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted backup'**
+  String get kvbackupHelpTitle;
+
+  /// No description provided for @kvbackupHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Export writes a password-protected .kvbackup archive using Argon2id and XChaCha20-Poly1305. Restore asks for the backup password first, then the master password of the vault inside. A wrong password leaves the current vault untouched.'**
+  String get kvbackupHelpBody;
+
+  /// No description provided for @emergencyKitShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share PDF'**
+  String get emergencyKitShare;
+
+  /// No description provided for @emergencyKitSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get emergencyKitSync;
+
+  /// No description provided for @helpBackupKitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup and Emergency Kit'**
+  String get helpBackupKitTitle;
+
+  /// No description provided for @helpBackupKitBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this screen to export or restore a password-protected .kvbackup archive and to print an Emergency Kit. The kit lists the vault name, sync location, and recovery steps. It never prints the master password or recovery key.'**
+  String get helpBackupKitBody;
+
+  /// No description provided for @swipeActionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe actions'**
+  String get swipeActionsTitle;
+
+  /// No description provided for @swipeRightAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe right'**
+  String get swipeRightAction;
+
+  /// No description provided for @swipeLeftAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe left'**
+  String get swipeLeftAction;
+
+  /// No description provided for @swipeActionOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get swipeActionOff;
+
+  /// No description provided for @helpSwipeActionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe actions'**
+  String get helpSwipeActionsTitle;
+
+  /// No description provided for @helpSwipeActionsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what a vault row does when you slide it right or left. Slide past the mark and release to run the action. Off turns that direction off. If an item has no password, username, or one-time code, that copy action stays unavailable for the row.'**
+  String get helpSwipeActionsBody;
 }
 
 class _AppLocalizationsDelegate

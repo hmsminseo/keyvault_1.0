@@ -17,33 +17,61 @@ import android.service.autofill.SaveRequest
 import android.view.autofill.AutofillValue
 import android.widget.RemoteViews
 import androidx.autofill.inline.v1.InlineSuggestionUi
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Android autofill. The response built here never contains a vault secret.
- * Field values are [AutofillPolicy.placeholder]. The real username and
- * password are added only by [AutofillActivity] after unlock.
+ * Field values are [AutofillPolicy.placeholder]. The real values are added
+ * only by [AutofillActivity] after unlock.
  */
 class KeyvaultAutofillService : AutofillService() {
+    private val fillRequestCodes = AtomicInteger(1)
+
     override fun onFillRequest(
         request: FillRequest,
         cancellationSignal: CancellationSignal,
         callback: FillCallback,
     ) {
+        if (cancellationSignal.isCanceled) {
+            return
+        }
         val parsed = AutofillParser.fromFill(packageManager, request)
         if (parsed == null || parsed.fieldIds().isEmpty()) {
             callback.onSuccess(null)
             return
         }
+        val cardsOn = AutofillPrefs.flag(this, "autofill_cards", true)
+        val identityOn = AutofillPrefs.flag(this, "autofill_identity", true)
+        val totpOn = AutofillPrefs.flag(this, "autofill_fill_totp", true)
+        val fields = parsed.fields.filter { field ->
+            when {
+                field.kind.isCard() -> cardsOn
+                field.kind.isIdentity() && field.kind != FieldKind.Email -> identityOn
+                field.kind == FieldKind.Otp -> totpOn
+                else -> true
+            }
+        }
+        if (fields.isEmpty()) {
+            callback.onSuccess(null)
+            return
+        }
+        val kind = parsed.fillKind(cardsOn, identityOn)
+        for (field in fields) {
+            field.value = ""
+        }
+        parsed.wipe()
         AutofillBridge.fill = AutofillBridge.Fill(
             usernameId = parsed.usernameId,
             passwordId = parsed.passwordId,
             packageName = parsed.packageName,
             certSha256 = parsed.certSha256,
             webDomain = parsed.webDomain,
+            fields = fields,
+            kind = kind,
         )
         val pending = PendingIntent.getActivity(
             this,
-            1,
+            fillRequestCodes.incrementAndGet(),
             Intent(this, AutofillActivity::class.java).apply {
                 putExtra(AutofillBridge.EXTRA_MODE, "fill")
             },
@@ -55,29 +83,81 @@ class KeyvaultAutofillService : AutofillService() {
         val placeholder = AutofillValue.forText(AutofillPolicy.placeholder())
         val dataset = Dataset.Builder().apply {
             setAuthentication(pending.intentSender)
-            for (id in parsed.fieldIds()) {
-                setValue(id, placeholder, presentation)
+            for (field in fields) {
+                setValue(field.id, placeholder, presentation)
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val inlineOn = AutofillPrefs.flag(this@KeyvaultAutofillService, "autofill_inline", true)
+            if (inlineOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 inlinePresentation(request, pending)?.let { setInlinePresentation(it) }
             }
         }.build()
-        val response = FillResponse.Builder()
-            .addDataset(dataset)
-            .setSaveInfo(
-                SaveInfo.Builder(
-                    SaveInfo.SAVE_DATA_TYPE_PASSWORD or SaveInfo.SAVE_DATA_TYPE_USERNAME,
-                    parsed.fieldIds(),
-                ).build(),
-            )
-            .build()
-        callback.onSuccess(response)
+        val saveOn = AutofillPrefs.flag(this, "autofill_save", true)
+        val response = FillResponse.Builder().addDataset(dataset)
+        if (saveOn) {
+            val saveTypes = when (parsed.saveKind()) {
+                "card" -> SaveInfo.SAVE_DATA_TYPE_CREDIT_CARD
+                "identity" -> SaveInfo.SAVE_DATA_TYPE_ADDRESS
+                else -> SaveInfo.SAVE_DATA_TYPE_PASSWORD or SaveInfo.SAVE_DATA_TYPE_USERNAME
+            }
+            val required = saveRequiredIds(parsed, fields)
+            if (required.isNotEmpty()) {
+                response.setSaveInfo(
+                    SaveInfo.Builder(saveTypes, required).build(),
+                )
+            }
+        }
+        if (cancellationSignal.isCanceled) {
+            AutofillBridge.fill = null
+            return
+        }
+        callback.onSuccess(response.build())
     }
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
+        if (!AutofillPrefs.flag(this, "autofill_save", true)) {
+            callback.onFailure("Save is off")
+            return
+        }
         val parsed = AutofillParser.fromSave(packageManager, request)
-        if (parsed == null || parsed.password.isEmpty()) {
+        if (parsed == null) {
             callback.onFailure("Nothing to save")
+            return
+        }
+        val kind = parsed.saveKind()
+        val expiry = parsed.valueOf(FieldKind.CardExpiry).ifEmpty {
+            val month = parsed.valueOf(FieldKind.CardExpiryMonth)
+            val year = parsed.valueOf(FieldKind.CardExpiryYear)
+            if (month.isEmpty() && year.isEmpty()) "" else "$month/$year"
+        }
+        val address = listOf(
+            parsed.valueOf(FieldKind.PostalAddress),
+            parsed.valueOf(FieldKind.PostalCode),
+        ).filter { it.isNotEmpty() }.joinToString(", ")
+        val name = parsed.valueOf(FieldKind.PersonName).ifEmpty {
+            listOf(
+                parsed.valueOf(FieldKind.GivenName),
+                parsed.valueOf(FieldKind.FamilyName),
+            ).filter { it.isNotEmpty() }.joinToString(" ")
+        }
+        if (kind == "login" && parsed.password.isEmpty()) {
+            callback.onFailure("Nothing to save")
+            parsed.wipe()
+            return
+        }
+        if (kind == "card" && parsed.valueOf(FieldKind.CardNumber).isEmpty()) {
+            callback.onFailure("Nothing to save")
+            parsed.wipe()
+            return
+        }
+        if (kind == "identity" &&
+            name.isEmpty() &&
+            parsed.valueOf(FieldKind.Email).isEmpty() &&
+            parsed.username.isEmpty() &&
+            parsed.valueOf(FieldKind.Phone).isEmpty() &&
+            address.isEmpty()
+        ) {
+            callback.onFailure("Nothing to save")
+            parsed.wipe()
             return
         }
         AutofillBridge.replaceSave(
@@ -88,10 +168,19 @@ class KeyvaultAutofillService : AutofillService() {
                 title = parsed.title,
                 username = parsed.username,
                 password = parsed.password,
+                kind = kind,
+                holder = parsed.valueOf(FieldKind.CardHolder),
+                number = parsed.valueOf(FieldKind.CardNumber),
+                expiry = expiry,
+                cvv = parsed.valueOf(FieldKind.CardCvv),
+                name = name,
+                email = parsed.valueOf(FieldKind.Email).ifEmpty { parsed.username },
+                phone = parsed.valueOf(FieldKind.Phone),
+                address = address,
                 callback = callback,
             ),
         )
-        parsed.password = ""
+        parsed.wipe()
         try {
             startActivity(
                 Intent(this, AutofillActivity::class.java).apply {
@@ -103,6 +192,27 @@ class KeyvaultAutofillService : AutofillService() {
         } catch (_: Exception) {
             AutofillBridge.cancel()
         }
+    }
+
+    private fun saveRequiredIds(
+        parsed: ParsedAutofill,
+        fields: List<ParsedField>,
+    ): Array<android.view.autofill.AutofillId> {
+        val required = mutableListOf<android.view.autofill.AutofillId>()
+        when (parsed.saveKind()) {
+            "card" -> fields.filter { it.kind == FieldKind.CardNumber }.forEach { required.add(it.id) }
+            "identity" -> fields.firstOrNull { it.kind.isIdentity() }?.let { required.add(it.id) }
+            else -> {
+                parsed.passwordId?.let { required.add(it) }
+                if (required.isEmpty()) {
+                    parsed.usernameId?.let { required.add(it) }
+                }
+            }
+        }
+        if (required.isEmpty()) {
+            required.addAll(fields.map { it.id }.distinct())
+        }
+        return required.toTypedArray()
     }
 
     private fun pendingFlags(): Int {

@@ -4,8 +4,10 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/kv_motion.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/vault_controller.dart';
+import 'package:keyvault/src/vault_features.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ImportPage extends StatelessWidget {
@@ -46,6 +48,18 @@ class _ImportSources extends StatelessWidget {
           icon: Icons.warning_amber_rounded,
         ),
         const SizedBox(height: 12),
+        KvFilledButton(
+          key: const Key('import-pick-file'),
+          label: l10n.importPickFile,
+          icon: Icons.file_open_outlined,
+          onPressed: () => _pick(context, 'auto'),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          l10n.importPickFileHelp,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 12),
         KvGroup(
           children: [
             KvSettingsRow(
@@ -53,6 +67,12 @@ class _ImportSources extends StatelessWidget {
               title: l10n.importChrome,
               subtitle: l10n.importChromeHelp,
               onTap: () => _pick(context, 'chrome'),
+            ),
+            KvSettingsRow(
+              icon: Icons.phone_android_outlined,
+              title: l10n.importSamsung,
+              subtitle: l10n.importSamsungHelp,
+              onTap: () => _pick(context, 'samsung'),
             ),
             KvSettingsRow(
               icon: Icons.shield_outlined,
@@ -107,9 +127,19 @@ class _ImportSources extends StatelessWidget {
     Uint8List bytes;
     var path = picked.path ?? '';
     if (path.isNotEmpty && File(path).existsSync()) {
+      if (await File(path).length() > 64 * 1024 * 1024) {
+        controller.errorToken = 'too_large';
+        controller.refreshUi();
+        return;
+      }
       bytes = await File(path).readAsBytes();
     } else {
       bytes = await picked.readAsBytes();
+    }
+    if (bytes.length > 64 * 1024 * 1024) {
+      controller.errorToken = 'too_large';
+      controller.refreshUi();
+      return;
     }
     final name = path.isNotEmpty
         ? path.split(Platform.pathSeparator).last
@@ -151,6 +181,7 @@ class _ImportUnlockState extends State<_ImportUnlock> {
       'enpass' => l10n.importEnpass,
       'keepass' => l10n.importKeePass,
       'onepassword' => l10n.importOnePassword,
+      'samsung' => l10n.importSamsung,
       _ => l10n.importChrome,
     };
     return ListView(
@@ -181,9 +212,7 @@ class _ImportUnlockState extends State<_ImportUnlock> {
             suffixIcon: IconButton(
               tooltip: _obscure ? l10n.showPassword : l10n.hidePassword,
               onPressed: () => setState(() => _obscure = !_obscure),
-              icon: Icon(
-                _obscure ? Icons.visibility : Icons.visibility_off,
-              ),
+              icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
             ),
           ),
           onChanged: (_) => setState(() {}),
@@ -201,7 +230,8 @@ class _ImportUnlockState extends State<_ImportUnlock> {
                     ? null
                     : IconButton(
                         tooltip: l10n.importClearKeyfile,
-                        onPressed: () => controller.setImportKeyfile(null, null),
+                        onPressed: () =>
+                            controller.setImportKeyfile(null, null),
                         icon: const Icon(Icons.close),
                       ),
               ),
@@ -240,9 +270,21 @@ class _ImportUnlockState extends State<_ImportUnlock> {
       return;
     }
     final path = picked.path ?? '';
+    if (path.isNotEmpty &&
+        File(path).existsSync() &&
+        await File(path).length() > 64 * 1024 * 1024) {
+      widget.controller.errorToken = 'too_large';
+      widget.controller.refreshUi();
+      return;
+    }
     final bytes = path.isNotEmpty && File(path).existsSync()
         ? await File(path).readAsBytes()
         : await picked.readAsBytes();
+    if (bytes.length > 64 * 1024 * 1024) {
+      widget.controller.errorToken = 'too_large';
+      widget.controller.refreshUi();
+      return;
+    }
     widget.controller.setImportKeyfile(
       bytes,
       path.isNotEmpty ? path.split(Platform.pathSeparator).last : picked.name,
@@ -265,10 +307,36 @@ class _ImportPreview extends StatelessWidget {
     return ListView(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
       children: [
+        Text(
+          '${l10n.importAutoDetect}: ${_importSourceLabel(l10n, preview.source)}',
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        const SizedBox(height: 8),
+        KvGroup(
+          children: [
+            KvSettingsRow(
+              title: l10n.importOverrideFormat,
+              subtitle: _importSourceLabel(l10n, preview.source),
+              onTap: () => _overrideFormat(context),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
         GlassPanel(
           radius: 22,
           child: Column(
             children: [
+              _CountRow(label: l10n.importLogins, count: preview.logins),
+              const _Hairline(),
+              _CountRow(label: l10n.importCards, count: preview.cards),
+              const _Hairline(),
+              _CountRow(
+                label: l10n.importIdentities,
+                count: preview.identities,
+              ),
+              const _Hairline(),
+              _CountRow(label: l10n.importNotes, count: preview.notes),
+              const _Hairline(),
               _CountRow(label: l10n.importToAdd, count: preview.toAdd),
               const _Hairline(),
               _CountRow(
@@ -292,14 +360,19 @@ class _ImportPreview extends StatelessWidget {
           KvGroup(
             children: [
               KvRadioRow(
-                label: l10n.importUpdateDuplicates,
-                selected: controller.importUpdateDuplicates,
-                onTap: () => controller.setImportUpdateDuplicates(true),
+                label: l10n.importSkipDuplicates,
+                selected: controller.importDuplicatePolicy == 'skip',
+                onTap: () => controller.setImportDuplicatePolicy('skip'),
               ),
               KvRadioRow(
-                label: l10n.importSkipDuplicates,
-                selected: !controller.importUpdateDuplicates,
-                onTap: () => controller.setImportUpdateDuplicates(false),
+                label: l10n.importKeepBoth,
+                selected: controller.importDuplicatePolicy == 'keep',
+                onTap: () => controller.setImportDuplicatePolicy('keep'),
+              ),
+              KvRadioRow(
+                label: l10n.importReplaceDuplicates,
+                selected: controller.importDuplicatePolicy == 'replace',
+                onTap: () => controller.setImportDuplicatePolicy('replace'),
               ),
             ],
           ),
@@ -318,6 +391,76 @@ class _ImportPreview extends StatelessWidget {
       ],
     );
   }
+
+  Future<void> _overrideFormat(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final chosen = await kvShowModalBottomSheet<String>(
+      context: context,
+      backgroundColor: vaultPopupFill(context),
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: Text(l10n.importChrome),
+                onTap: () => Navigator.pop(context, 'chrome'),
+              ),
+              ListTile(
+                title: Text(l10n.importSamsung),
+                onTap: () => Navigator.pop(context, 'samsung'),
+              ),
+              ListTile(
+                title: Text(l10n.importBitwarden),
+                onTap: () => Navigator.pop(context, 'bitwarden'),
+              ),
+              ListTile(
+                title: Text(l10n.importOnePassword),
+                onTap: () => Navigator.pop(context, 'onepassword'),
+              ),
+              ListTile(
+                title: Text(l10n.importEnpass),
+                onTap: () => Navigator.pop(context, 'enpass'),
+              ),
+              ListTile(
+                title: Text(l10n.importKeePass),
+                onTap: () => Navigator.pop(context, 'keepass'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (chosen == null) {
+      return;
+    }
+    controller.setImportSourceOverride(chosen);
+    final path = controller.importExportPath;
+    if (path != null && File(path).existsSync()) {
+      if (await File(path).length() > 64 * 1024 * 1024) {
+        controller.errorToken = 'too_large';
+        controller.refreshUi();
+        return;
+      }
+      await controller.previewImportFile(
+        chosen,
+        await File(path).readAsBytes(),
+        path,
+      );
+    }
+  }
+}
+
+String _importSourceLabel(AppLocalizations l10n, String source) {
+  return switch (source) {
+    'chrome' => l10n.importChrome,
+    'samsung' => l10n.importSamsung,
+    'bitwarden' => l10n.importBitwarden,
+    'onepassword' => l10n.importOnePassword,
+    'enpass' => l10n.importEnpass,
+    'keepass' => l10n.importKeePass,
+    _ => source,
+  };
 }
 
 class _ImportDone extends StatelessWidget {

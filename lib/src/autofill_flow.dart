@@ -323,6 +323,14 @@ class _PasswordEntryState extends State<_PasswordEntry> {
   }
 }
 
+String _maskedCardNumber(String number) {
+  final digits = number.replaceAll(RegExp(r'\D'), '');
+  if (digits.length < 4) {
+    return '••••';
+  }
+  return '•••• ${digits.substring(digits.length - 4)}';
+}
+
 class AutofillApp extends StatelessWidget {
   const AutofillApp({
     super.key,
@@ -402,6 +410,15 @@ class _Pending {
   String get title => raw['title'] ?? '';
   String get username => raw['username'] ?? '';
   String get password => raw['password'] ?? '';
+  String get kind => raw['kind'] ?? 'login';
+  String get holder => raw['holder'] ?? '';
+  String get number => raw['number'] ?? '';
+  String get expiry => raw['expiry'] ?? '';
+  String get cvv => raw['cvv'] ?? '';
+  String get name => raw['name'] ?? '';
+  String get email => raw['email'] ?? '';
+  String get phone => raw['phone'] ?? '';
+  String get address => raw['address'] ?? '';
 }
 
 class _AutofillGateState extends State<AutofillGate> {
@@ -504,13 +521,15 @@ class _AutofillGateState extends State<AutofillGate> {
       return;
     }
     if (pending.mode == 'save') {
-      final update = rust.autofillSaveWouldUpdate(
-        sessionId: session,
-        package: pending.package,
-        certSha256: pending.cert,
-        host: pending.host,
-        username: pending.username,
-      );
+      final update = pending.kind == 'login'
+          ? rust.autofillSaveWouldUpdate(
+              sessionId: session,
+              package: pending.package,
+              certSha256: pending.cert,
+              host: pending.host,
+              username: pending.username,
+            )
+          : false;
       if (!mounted) {
         return;
       }
@@ -520,12 +539,31 @@ class _AutofillGateState extends State<AutofillGate> {
       });
       return;
     }
+    if (pending.kind == 'card' || pending.kind == 'identity') {
+      final lookup = rust.lookupAutofillCategory(
+        sessionId: session,
+        category: pending.kind,
+      );
+      await _offerChoices(lookup);
+      return;
+    }
     final lookup = rust.lookupAutofill(
       sessionId: session,
       package: pending.package,
       certSha256: pending.cert,
       host: pending.host,
     );
+    if (lookup.status == 'signer_changed') {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _step = 'signer');
+      return;
+    }
+    await _offerChoices(lookup);
+  }
+
+  Future<void> _offerChoices(rust.FillLookup lookup) async {
     if (lookup.status == 'signer_changed') {
       if (!mounted) {
         return;
@@ -563,17 +601,49 @@ class _AutofillGateState extends State<AutofillGate> {
 
   Future<void> _fill(AutofillLoginChoice choice) async {
     final session = _session;
+    final pending = _pending;
     if (session == null) {
+      return;
+    }
+    if (pending?.kind == 'card' || pending?.kind == 'identity') {
+      final fields = rust.autofillItemFields(
+        sessionId: session,
+        itemId: choice.id,
+      );
+      final mapped = <String, String>{
+        for (var i = 0; i < fields.keys.length; i++)
+          fields.keys[i]: i < fields.values.length ? fields.values[i] : '',
+      };
+      await autofillChannel.invokeMethod<void>('finishFillFields', {
+        'fields': mapped,
+      });
       return;
     }
     final secret = rust.autofillCredential(
       sessionId: session,
       itemId: choice.id,
     );
-    await autofillChannel.invokeMethod<void>('finishFill', {
-      'username': secret.username,
-      'password': secret.password,
-    });
+    final settings = await SettingsStore.load();
+    if (settings.autofillFillTotp) {
+      final fields = rust.autofillItemFields(
+        sessionId: session,
+        itemId: choice.id,
+      );
+      final mapped = <String, String>{
+        'username': secret.username,
+        'password': secret.password,
+        for (var i = 0; i < fields.keys.length; i++)
+          fields.keys[i]: i < fields.values.length ? fields.values[i] : '',
+      };
+      await autofillChannel.invokeMethod<void>('finishFillFields', {
+        'fields': mapped,
+      });
+    } else {
+      await autofillChannel.invokeMethod<void>('finishFill', {
+        'username': secret.username,
+        'password': secret.password,
+      });
+    }
     await _copyAutofillTotp(session, choice.id);
   }
 
@@ -591,10 +661,12 @@ class _AutofillGateState extends State<AutofillGate> {
       if (totpSecret.isEmpty) {
         return;
       }
-      final code = rust.totpNow(
-        secret: totpSecret,
-        unixSeconds: DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      ).code;
+      final code = rust
+          .totpNow(
+            secret: totpSecret,
+            unixSeconds: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+          )
+          .code;
       const channel = MethodChannel('app.keyvault/clipboard');
       try {
         await channel.invokeMethod<void>('setSensitive', {'text': code});
@@ -610,15 +682,35 @@ class _AutofillGateState extends State<AutofillGate> {
     if (pending == null || session == null) {
       return;
     }
-    rust.commitAutofillSave(
-      sessionId: session,
-      package: pending.package,
-      certSha256: pending.cert,
-      host: pending.host,
-      title: pending.title,
-      username: pending.username,
-      password: pending.password,
-    );
+    if (pending.kind == 'card') {
+      rust.commitAutofillCard(
+        sessionId: session,
+        title: pending.title,
+        holder: pending.holder,
+        number: pending.number,
+        expiry: pending.expiry,
+        cvv: pending.cvv,
+      );
+    } else if (pending.kind == 'identity') {
+      rust.commitAutofillIdentity(
+        sessionId: session,
+        title: pending.title,
+        name: pending.name,
+        email: pending.email,
+        phone: pending.phone,
+        address: pending.address,
+      );
+    } else {
+      rust.commitAutofillSave(
+        sessionId: session,
+        package: pending.package,
+        certSha256: pending.cert,
+        host: pending.host,
+        title: pending.title,
+        username: pending.username,
+        password: pending.password,
+      );
+    }
     await autofillChannel.invokeMethod<void>('finishSave');
   }
 
@@ -690,7 +782,13 @@ class _AutofillGateState extends State<AutofillGate> {
         title: _pending?.title.isNotEmpty == true
             ? _pending!.title
             : (_pending?.host ?? ''),
-        username: _pending?.username ?? '',
+        username: _pending?.kind == 'card'
+            ? _maskedCardNumber(_pending?.number ?? '')
+            : _pending?.kind == 'identity'
+            ? ((_pending?.email.isNotEmpty == true)
+                  ? _pending!.email
+                  : (_pending?.name ?? ''))
+            : (_pending?.username ?? ''),
         onConfirm: () => unawaited(_confirmSave()),
         onCancel: () => unawaited(_cancel()),
       ),

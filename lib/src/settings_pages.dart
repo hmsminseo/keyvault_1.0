@@ -20,6 +20,7 @@ import 'package:keyvault/src/settings_store.dart';
 import 'package:keyvault/src/sharing_pages.dart';
 import 'package:keyvault/src/theme.dart';
 import 'package:keyvault/src/vault_controller.dart';
+import 'package:keyvault/src/backup_pages.dart';
 import 'package:keyvault/src/vault_features.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:keyvault/src/kv_motion.dart';
@@ -130,6 +131,15 @@ class SettingsMenu extends StatelessWidget {
               subtitle: l10n.importFromAppHelp,
               onTap: () =>
                   controller.openSettings(SettingsPage.importPasswords),
+            ),
+            KvSettingsRow(
+              key: const Key('setting-backup-kit'),
+              icon: Icons.inventory_2_outlined,
+              title: l10n.backupKitTitle,
+              subtitle: l10n.backupKitSubtitle,
+              helpTitle: l10n.helpBackupKitTitle,
+              helpBody: l10n.helpBackupKitBody,
+              onTap: () => controller.openSettings(SettingsPage.backupKit),
             ),
             KvSettingsRow(
               icon: Icons.ios_share,
@@ -289,6 +299,7 @@ class SettingsPageBody extends StatelessWidget {
       SettingsPage.about => _about(context, l10n),
       SettingsPage.sharing => SharingPage(controller: controller),
       SettingsPage.importPasswords => const SizedBox.shrink(),
+      SettingsPage.backupKit => BackupKitPage(controller: controller),
       SettingsPage.desktop => _desktop(context, l10n),
       SettingsPage.browserExtension => BrowserExtensionPage(
         controller: controller,
@@ -394,8 +405,85 @@ class SettingsPageBody extends StatelessWidget {
             ),
           ],
         ),
+        KvSectionLabel(l10n.swipeActionsTitle),
+        KvGroup(
+          children: [
+            KvSettingsRow(
+              key: const Key('setting-swipe-right'),
+              icon: Icons.swipe_right_outlined,
+              title: l10n.swipeRightAction,
+              subtitle: _swipeActionLabel(l10n, settings.swipeRightAction),
+              helpTitle: l10n.helpSwipeActionsTitle,
+              helpBody: l10n.helpSwipeActionsBody,
+              onTap: () => _pickSwipeAction(context, right: true),
+            ),
+            KvSettingsRow(
+              key: const Key('setting-swipe-left'),
+              icon: Icons.swipe_left_outlined,
+              title: l10n.swipeLeftAction,
+              subtitle: _swipeActionLabel(l10n, settings.swipeLeftAction),
+              helpTitle: l10n.helpSwipeActionsTitle,
+              helpBody: l10n.helpSwipeActionsBody,
+              onTap: () => _pickSwipeAction(context, right: false),
+            ),
+          ],
+        ),
       ],
     );
+  }
+
+  String _swipeActionLabel(AppLocalizations l10n, String kind) {
+    return switch (kind) {
+      'copyPassword' => l10n.copyPassword,
+      'copyUsername' => l10n.copyUsername,
+      'favorite' => l10n.favorite,
+      'copyTotp' => l10n.copyCode,
+      'trash' => l10n.moveToTrash,
+      _ => l10n.swipeActionOff,
+    };
+  }
+
+  Future<void> _pickSwipeAction(
+    BuildContext context, {
+    required bool right,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+    final current = right
+        ? controller.settings.swipeRightAction
+        : controller.settings.swipeLeftAction;
+    final chosen = await kvShowModalBottomSheet<String>(
+      context: context,
+      backgroundColor: vaultPopupFill(context),
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: Text(
+                  right ? l10n.swipeRightAction : l10n.swipeLeftAction,
+                ),
+              ),
+              for (final kind in SettingsStore.swipeActions)
+                ListTile(
+                  key: Key('swipe-choice-$kind'),
+                  title: Text(_swipeActionLabel(l10n, kind)),
+                  trailing: current == kind ? const Icon(Icons.check) : null,
+                  onTap: () => Navigator.pop(context, kind),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (chosen == null) {
+      return;
+    }
+    if (right) {
+      await controller.setSwipeRightAction(chosen);
+    } else {
+      await controller.setSwipeLeftAction(chosen);
+    }
   }
 
   Widget _security(BuildContext context, AppLocalizations l10n) {
@@ -643,6 +731,91 @@ class SettingsPageBody extends StatelessWidget {
           subtitle: Text(l10n.autoCopyTotpHelp),
           value: controller.settings.autoCopyTotp,
           onChanged: controller.setAutoCopyTotp,
+        ),
+        SwitchListTile(
+          key: const Key('setting-autofill-inline'),
+          contentPadding: EdgeInsets.zero,
+          title: Row(
+            children: [
+              Expanded(child: Text(l10n.autofillInline)),
+              KvHelpButton(
+                key: const Key('setting-help-autofill-inline'),
+                title: l10n.autofillInline,
+                body: l10n.autofillInlineHelpBody,
+              ),
+            ],
+          ),
+          subtitle: Text(l10n.autofillInlineHelp),
+          value: controller.settings.autofillInline,
+          onChanged: controller.setAutofillInline,
+        ),
+        SwitchListTile(
+          key: const Key('setting-autofill-cards'),
+          contentPadding: EdgeInsets.zero,
+          title: Row(
+            children: [
+              Expanded(child: Text(l10n.autofillCards)),
+              KvHelpButton(
+                key: const Key('setting-help-autofill-cards'),
+                title: l10n.autofillCards,
+                body: l10n.autofillCardsHelpBody,
+              ),
+            ],
+          ),
+          subtitle: Text(l10n.autofillCardsHelp),
+          value: controller.settings.autofillCards,
+          onChanged: controller.setAutofillCards,
+        ),
+        SwitchListTile(
+          key: const Key('setting-autofill-identity'),
+          contentPadding: EdgeInsets.zero,
+          title: Row(
+            children: [
+              Expanded(child: Text(l10n.autofillIdentity)),
+              KvHelpButton(
+                key: const Key('setting-help-autofill-identity'),
+                title: l10n.autofillIdentity,
+                body: l10n.autofillIdentityHelpBody,
+              ),
+            ],
+          ),
+          subtitle: Text(l10n.autofillIdentityHelp),
+          value: controller.settings.autofillIdentity,
+          onChanged: controller.setAutofillIdentity,
+        ),
+        SwitchListTile(
+          key: const Key('setting-autofill-save'),
+          contentPadding: EdgeInsets.zero,
+          title: Row(
+            children: [
+              Expanded(child: Text(l10n.autofillSavePrompt)),
+              KvHelpButton(
+                key: const Key('setting-help-autofill-save'),
+                title: l10n.autofillSavePrompt,
+                body: l10n.autofillSavePromptHelpBody,
+              ),
+            ],
+          ),
+          subtitle: Text(l10n.autofillSavePromptHelp),
+          value: controller.settings.autofillSave,
+          onChanged: controller.setAutofillSave,
+        ),
+        SwitchListTile(
+          key: const Key('setting-autofill-totp'),
+          contentPadding: EdgeInsets.zero,
+          title: Row(
+            children: [
+              Expanded(child: Text(l10n.fillTotpAutomatically)),
+              KvHelpButton(
+                key: const Key('setting-help-autofill-totp'),
+                title: l10n.fillTotpAutomatically,
+                body: l10n.fillTotpAutomaticallyHelpBody,
+              ),
+            ],
+          ),
+          subtitle: Text(l10n.fillTotpAutomaticallyHelp),
+          value: controller.settings.autofillFillTotp,
+          onChanged: controller.setAutofillFillTotp,
         ),
       ],
     );

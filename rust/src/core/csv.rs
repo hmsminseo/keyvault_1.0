@@ -7,6 +7,40 @@ pub(crate) const MAX_FIELD_CHARS: usize = 8_192;
 pub(crate) const MAX_ROWS: usize = 10_000;
 
 pub(crate) fn parse(text: &str) -> Result<Vec<Vec<String>>, Error> {
+    parse_delimited(text, detect_delimiter(text))
+}
+
+/// Tab when the first line has more tabs than commas outside quotes.
+pub(crate) fn detect_delimiter(text: &str) -> char {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let mut commas = 0usize;
+    let mut tabs = 0usize;
+    let mut in_quotes = false;
+    for ch in text.chars() {
+        if ch == '"' {
+            in_quotes = !in_quotes;
+            continue;
+        }
+        if in_quotes {
+            continue;
+        }
+        if ch == '\n' || ch == '\r' {
+            break;
+        }
+        if ch == ',' {
+            commas += 1;
+        } else if ch == '\t' {
+            tabs += 1;
+        }
+    }
+    if tabs > commas {
+        '\t'
+    } else {
+        ','
+    }
+}
+
+pub(crate) fn parse_delimited(text: &str, delimiter: char) -> Result<Vec<Vec<String>>, Error> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut rows = Vec::new();
     let mut row = Vec::new();
@@ -32,7 +66,7 @@ pub(crate) fn parse(text: &str) -> Result<Vec<Vec<String>>, Error> {
         }
         match ch {
             '"' if field.is_empty() => in_quotes = true,
-            ',' => {
+            ch if ch == delimiter => {
                 row.push(take_field(&mut field));
             }
             '\n' => {
@@ -133,5 +167,24 @@ mod tests {
     #[test]
     fn unclosed_quote_is_rejected() {
         assert!(parse("a,\"unterminated").is_err());
+    }
+
+    #[test]
+    fn bom_and_multiline_quoted_fields_are_read() {
+        let rows = parse("\u{feff}name,note\nBank,\"line1\nline2\"\n").unwrap();
+        assert_eq!(rows[0][0], "name");
+        assert_eq!(rows[1][1], "line1\nline2");
+    }
+
+    #[test]
+    fn tab_separated_rows_are_read() {
+        let rows =
+            parse("name\turl\tusername\tpassword\nBank\thttps://bank.example\tada\tsecret\n")
+                .unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[1][0], "Bank");
+        assert_eq!(rows[1][2], "ada");
+        assert_eq!(detect_delimiter("a\tb\tc\n"), '\t');
+        assert_eq!(detect_delimiter("a,b,c\n"), ',');
     }
 }

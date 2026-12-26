@@ -4,7 +4,8 @@ Licensed under the SIL Open Font License, Version 1.1. The license text is OFL.t
 
 This app ships the Regular, SemiBold, and Bold weights. The files include the
 full Hangul syllable block (U+AC00 through U+D7A3) plus Latin. Korean glyphs
-were not subset.
+were not subset. The Emergency Kit PDF embeds Pretendard-Regular-pdf.ttf, a
+TrueType conversion of the Regular face subset to Latin and Hangul.
 
 Noto Sans Mono
 Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)

@@ -6,6 +6,7 @@ import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/autofill_flow.dart';
 import 'package:keyvault/src/generator_controls.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/backup_pages.dart';
 import 'package:keyvault/src/import_pages.dart';
 import 'package:keyvault/src/item_extras.dart';
 import 'package:keyvault/src/passkey_pages.dart';
@@ -192,6 +193,7 @@ String settingsLabel(AppLocalizations l10n, VaultController controller) {
       ImportPane.preview => l10n.importPreviewTitle,
       ImportPane.done => l10n.importDoneTitle,
     },
+    SettingsPage.backupKit => l10n.backupKitTitle,
     null => l10n.settings,
   };
 }
@@ -303,6 +305,9 @@ class VaultBody extends StatelessWidget {
     if (controller.settingsPage == SettingsPage.importPasswords) {
       return ImportPage(controller: controller);
     }
+    if (controller.settingsPage == SettingsPage.backupKit) {
+      return BackupKitPage(controller: controller);
+    }
     if (controller.emergencyKitOpen) {
       return EmergencyKitPage(controller: controller);
     }
@@ -355,6 +360,9 @@ class VaultBody extends StatelessWidget {
     if (controller.settingsPage == SettingsPage.importPasswords &&
         !preferList) {
       return ImportPage(controller: controller);
+    }
+    if (controller.settingsPage == SettingsPage.backupKit && !preferList) {
+      return BackupKitPage(controller: controller);
     }
     if (controller.emergencyKitOpen && !preferList) {
       return EmergencyKitPage(controller: controller);
@@ -853,22 +861,18 @@ class _ItemRow extends StatelessWidget {
     return KvRubberSwipe(
       key: ValueKey('swipe-${item.id}'),
       enabled: !controller.selecting,
-      copyLabel: l10n.copyPassword,
-      favoriteLabel: l10n.favorite,
-      onCopy: () async {
-        final secret = controller.readSecret(item.id, 'password');
-        if (secret != null && secret.isNotEmpty) {
-          await controller.copy(
-            secret,
-            kind: CopyKind.password,
-            itemId: item.id,
-          );
-        }
-      },
-      onFavorite: () {
-        controller.toggleFavoriteId(item.id);
-        HapticFeedback.selectionClick();
-      },
+      startAction: _swipeAction(
+        context,
+        controller,
+        item,
+        controller.settings.swipeRightAction,
+      ),
+      endAction: _swipeAction(
+        context,
+        controller,
+        item,
+        controller.settings.swipeLeftAction,
+      ),
       child: KvPressScale(
         child: AnimatedScale(
           scale:
@@ -960,6 +964,66 @@ class _ItemRow extends StatelessWidget {
       ),
     );
   }
+}
+
+KvSwipeAction _swipeAction(
+  BuildContext context,
+  VaultController controller,
+  ItemSummary item,
+  String kind,
+) {
+  final l10n = AppLocalizations.of(context);
+  final scheme = Theme.of(context).colorScheme;
+  Future<void> Function()? trigger;
+  var label = l10n.swipeActionOff;
+  var icon = Icons.block;
+  var color = scheme.onSurfaceVariant;
+  switch (kind) {
+    case 'copyPassword':
+      final secret = controller.readSecret(item.id, 'password') ?? '';
+      label = l10n.copyPassword;
+      icon = Icons.password;
+      color = scheme.primary;
+      if (secret.isNotEmpty) {
+        trigger = () =>
+            controller.copy(secret, kind: CopyKind.password, itemId: item.id);
+      }
+    case 'copyUsername':
+      final username = controller.readSecret(item.id, 'username') ?? '';
+      label = l10n.copyUsername;
+      icon = Icons.person_outline;
+      color = scheme.primary;
+      if (username.isNotEmpty) {
+        trigger = () => controller.copy(username, kind: CopyKind.username);
+      }
+    case 'favorite':
+      label = l10n.favorite;
+      icon = item.favorite ? Icons.star : Icons.star_outline;
+      color = KvStatus.of(context).warning;
+      trigger = () => controller.toggleFavoriteId(item.id);
+    case 'copyTotp':
+      final secret = controller.readSecret(item.id, 'totp') ?? '';
+      label = l10n.copyCode;
+      icon = Icons.pin_outlined;
+      color = scheme.primary;
+      if (secret.isNotEmpty) {
+        trigger = () =>
+            controller.copy(controller.totp(secret).code, kind: CopyKind.otp);
+      }
+    case 'trash':
+      label = l10n.moveToTrash;
+      icon = Icons.delete_outline;
+      color = scheme.error;
+      trigger = () => controller.deleteItemById(item.id);
+    default:
+      break;
+  }
+  return KvSwipeAction(
+    label: label,
+    icon: icon,
+    color: color,
+    onTrigger: trigger,
+  );
 }
 
 class _SelectCheck extends StatelessWidget {

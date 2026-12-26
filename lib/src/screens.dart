@@ -96,12 +96,14 @@ class RestoreScreen extends StatefulWidget {
 
 class _RestoreScreenState extends State<RestoreScreen> {
   final _password = TextEditingController();
+  final _backupPassword = TextEditingController();
   bool _obscure = true;
   bool _fromFolder = false;
 
   @override
   void dispose() {
     _password.dispose();
+    _backupPassword.dispose();
     super.dispose();
   }
 
@@ -214,6 +216,22 @@ class _RestoreScreenState extends State<RestoreScreen> {
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                           const SizedBox(height: 12),
+                          if (controller.pendingRestoreKvbackup) ...[
+                            Text(l10n.kvbackupRestoreHelp),
+                            const SizedBox(height: 8),
+                            TextField(
+                              controller: _backupPassword,
+                              obscureText: _obscure,
+                              enableIMEPersonalizedLearning: false,
+                              enableSuggestions: false,
+                              autocorrect: false,
+                              decoration: InputDecoration(
+                                labelText: l10n.kvbackupPassword,
+                              ),
+                              onChanged: (_) => setState(() {}),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
                           TextField(
                             controller: _password,
                             obscureText: _obscure,
@@ -260,9 +278,16 @@ class _RestoreScreenState extends State<RestoreScreen> {
                             label: controller.busy
                                 ? l10n.working
                                 : l10n.restoreButton,
-                            onPressed: controller.busy || _password.text.isEmpty
+                            onPressed:
+                                controller.busy ||
+                                    _password.text.isEmpty ||
+                                    (controller.pendingRestoreKvbackup &&
+                                        _backupPassword.text.isEmpty)
                                 ? null
-                                : () => controller.restoreFromBackup(
+                                : () => controller.restoreFromBackupSecrets(
+                                    controller.pendingRestoreKvbackup
+                                        ? _backupPassword.text
+                                        : _password.text,
                                     _password.text,
                                   ),
                           ),
