@@ -80,7 +80,8 @@ object ExpiryReminderScheduler {
             return
         }
         ensureChannel(context)
-        val title = prefs.getString(KEY_TITLE, "Keyvault") ?: "Keyvault"
+        val fallbackTitle = context.getString(R.string.app_name)
+        val title = prefs.getString(KEY_TITLE, fallbackTitle) ?: fallbackTitle
         val body = prefs.getString(KEY_BODY, "") ?: ""
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
         val content = PendingIntent.getActivity(
@@ -118,7 +119,7 @@ object ExpiryReminderScheduler {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Keyvault",
+            context.getString(R.string.app_name),
             NotificationManager.IMPORTANCE_DEFAULT,
         )
         manager.createNotificationChannel(channel)

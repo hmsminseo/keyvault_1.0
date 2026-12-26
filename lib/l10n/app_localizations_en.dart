@@ -10,6 +10,9 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get appName => 'Keyvault 1.0';
+
+  @override
   String get welcomeBody =>
       'Your vault stays on this device. Start a new one, or bring back an encrypted backup.';
 
@@ -1914,7 +1917,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Attachments in this vault are at the 100 MB limit.';
 
   @override
-  String get notifyExpiryTitle => 'Keyvault';
+  String get notifyExpiryTitle => 'Keyvault 1.0';
 
   @override
   String get notifyExpiryBody => 'You have items expiring soon in Keyvault';

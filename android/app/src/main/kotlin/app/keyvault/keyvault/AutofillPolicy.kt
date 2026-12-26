@@ -8,7 +8,7 @@ package app.keyvault.keyvault
  * unit test locks that rule.
  */
 internal object AutofillPolicy {
-    const val presentation = "Keyvault"
+    const val presentation = "Keyvault 1.0"
 
     fun placeholder(): String = ""
 

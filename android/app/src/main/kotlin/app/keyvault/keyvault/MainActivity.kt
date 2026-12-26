@@ -582,7 +582,7 @@ class MainActivity : FlutterFragmentActivity() {
                 "schedule" -> {
                     val enabled = call.argument<Boolean>("enabled") ?: false
                     val notify = call.argument<Boolean>("notify") ?: false
-                    val title = call.argument<String>("title") ?: "Keyvault"
+                    val title = call.argument<String>("title") ?: getString(R.string.app_name)
                     val body = call.argument<String>("body") ?: ""
                     ExpiryReminderScheduler.save(this, enabled, notify, title, body)
                     result.success(null)
@@ -601,7 +601,7 @@ class MainActivity : FlutterFragmentActivity() {
                     val file = File(path)
                     val uri = androidx.core.content.FileProvider.getUriForFile(
                         this,
-                        "$packageName.share",
+                        "${applicationContext.packageName}.share",
                         file,
                     )
                     val intent = Intent(Intent.ACTION_SEND).apply {
@@ -609,7 +609,7 @@ class MainActivity : FlutterFragmentActivity() {
                         putExtra(Intent.EXTRA_STREAM, uri)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
-                    startActivity(Intent.createChooser(intent, "Keyvault"))
+                    startActivity(Intent.createChooser(intent, getString(R.string.app_name)))
                     result.success(null)
                 } catch (error: Exception) {
                     result.error("share", error.message, null)

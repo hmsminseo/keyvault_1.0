@@ -8,7 +8,7 @@ class MainFlutterWindow: NSWindow {
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)
     self.minSize = NSSize(width: 840, height: 600)
-    self.title = "KeyVault"
+    self.title = "Keyvault 1.0"
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 

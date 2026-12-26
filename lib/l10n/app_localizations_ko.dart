@@ -10,6 +10,9 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get appName => 'Keyvault 1.0';
+
+  @override
   String get welcomeBody => '보관함은 이 기기에 있습니다. 새로 만들거나 암호화된 백업을 가져오세요.';
 
   @override
@@ -1852,7 +1855,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get attachmentVaultFull => '이 보관함의 첨부 용량이 100 MB에 도달했습니다.';
 
   @override
-  String get notifyExpiryTitle => 'Keyvault';
+  String get notifyExpiryTitle => 'Keyvault 1.0';
 
   @override
   String get notifyExpiryBody => 'Keyvault에 곧 만료되는 항목이 있습니다';

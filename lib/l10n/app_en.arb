@@ -1,5 +1,6 @@
 {
   "@@locale": "en",
+  "appName": "Keyvault 1.0",
   "welcomeBody": "Your vault stays on this device. Start a new one, or bring back an encrypted backup.",
   "welcomeLocal": "Stays on this device",
   "welcomeEncrypt": "Strong encryption",
@@ -812,7 +813,7 @@
   "attachmentViewer": "Attachment",
   "attachmentTooLarge": "That file is over the 10 MB limit.",
   "attachmentVaultFull": "Attachments in this vault are at the 100 MB limit.",
-  "notifyExpiryTitle": "Keyvault",
+  "notifyExpiryTitle": "Keyvault 1.0",
   "notifyExpiryBody": "You have items expiring soon in Keyvault",
   "websiteIcons": "Website icons",
   "websiteIconsHelp": "Off by default. When on, only bare domain names are requested.",

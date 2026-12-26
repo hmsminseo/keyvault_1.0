@@ -11,7 +11,7 @@ class AutofillPolicyTest {
         val value = AutofillPolicy.placeholder()
         assertEquals("", value)
         assertFalse(AutofillPolicy.carriesSecret(value))
-        assertEquals("Keyvault", AutofillPolicy.presentation)
+        assertEquals("Keyvault 1.0", AutofillPolicy.presentation)
     }
 
     @Test

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:keyvault/app_name.dart';
 
 const desktopChannel = MethodChannel('app.keyvault/desktop');
 
@@ -96,7 +97,7 @@ Future<void> configureDesktopWindow() async {
       'minHeight': kDesktopMinHeight,
       'width': kDesktopDefaultWidth,
       'height': kDesktopDefaultHeight,
-      'title': 'KeyVault',
+      'title': kAppName,
     });
   } on MissingPluginException {
     // Headless Linux and widget tests have no window channel.

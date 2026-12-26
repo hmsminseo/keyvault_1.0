@@ -959,6 +959,13 @@ class SettingsPageBody extends StatelessWidget {
         const SizedBox(height: 8),
         const Center(child: Mh2Mark(height: 64, freezeAt: 1)),
         const SizedBox(height: 16),
+        Center(
+          child: Text(
+            kAppName,
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+        ),
+        const SizedBox(height: 8),
         Center(child: Text(l10n.aboutVersion(kAppVersion))),
         const SizedBox(height: 16),
         ListTile(

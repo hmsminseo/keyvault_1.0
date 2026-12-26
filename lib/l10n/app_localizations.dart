@@ -95,6 +95,12 @@ abstract class AppLocalizations {
     Locale('ko'),
   ];
 
+  /// No description provided for @appName.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyvault 1.0'**
+  String get appName;
+
   /// No description provided for @welcomeBody.
   ///
   /// In en, this message translates to:
@@ -3584,7 +3590,7 @@ abstract class AppLocalizations {
   /// No description provided for @notifyExpiryTitle.
   ///
   /// In en, this message translates to:
-  /// **'Keyvault'**
+  /// **'Keyvault 1.0'**
   String get notifyExpiryTitle;
 
   /// No description provided for @notifyExpiryBody.

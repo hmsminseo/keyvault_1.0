@@ -241,6 +241,10 @@ void main() {
     final xml = File('android/app/src/main/res/values/strings.xml')
         .readAsStringSync();
     expect(xml.contains('<string name="app_name">$kAppName</string>'), isTrue);
+    final en = File('lib/l10n/app_en.arb').readAsStringSync();
+    final ko = File('lib/l10n/app_ko.arb').readAsStringSync();
+    expect(en.contains('"appName": "$kAppName"'), isTrue);
+    expect(ko.contains('"appName": "$kAppName"'), isTrue);
   });
 
   testWidgets('create vault screen is localized and shows the strength meter', (
