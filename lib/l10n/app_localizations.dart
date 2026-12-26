@@ -3320,7 +3320,7 @@ abstract class AppLocalizations {
   /// No description provided for @importToAdd.
   ///
   /// In en, this message translates to:
-  /// **'New logins'**
+  /// **'New items'**
   String get importToAdd;
 
   /// No description provided for @importWarnings.

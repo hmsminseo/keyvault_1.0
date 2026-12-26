@@ -103,9 +103,12 @@ class KeyvaultAutofillService : AutofillService() {
             if (saveTypes == 0) {
                 saveTypes = SaveInfo.SAVE_DATA_TYPE_GENERIC
             }
-            response.setSaveInfo(
-                SaveInfo.Builder(saveTypes, fields.map { it.id }.toTypedArray()).build(),
-            )
+            val required = saveRequiredIds(parsed, fields)
+            if (required.isNotEmpty()) {
+                response.setSaveInfo(
+                    SaveInfo.Builder(saveTypes, required).build(),
+                )
+            }
         }
         callback.onSuccess(response.build())
     }
@@ -146,6 +149,17 @@ class KeyvaultAutofillService : AutofillService() {
             parsed.wipe()
             return
         }
+        if (kind == "identity" &&
+            name.isEmpty() &&
+            parsed.valueOf(FieldKind.Email).isEmpty() &&
+            parsed.username.isEmpty() &&
+            parsed.valueOf(FieldKind.Phone).isEmpty() &&
+            address.isEmpty()
+        ) {
+            callback.onFailure("Nothing to save")
+            parsed.wipe()
+            return
+        }
         AutofillBridge.replaceSave(
             AutofillBridge.Save(
                 packageName = parsed.packageName,
@@ -178,6 +192,27 @@ class KeyvaultAutofillService : AutofillService() {
         } catch (_: Exception) {
             AutofillBridge.cancel()
         }
+    }
+
+    private fun saveRequiredIds(
+        parsed: ParsedAutofill,
+        fields: List<ParsedField>,
+    ): Array<android.view.autofill.AutofillId> {
+        val required = mutableListOf<android.view.autofill.AutofillId>()
+        when (parsed.saveKind()) {
+            "card" -> fields.filter { it.kind == FieldKind.CardNumber }.forEach { required.add(it.id) }
+            "identity" -> fields.firstOrNull { it.kind.isIdentity() }?.let { required.add(it.id) }
+            else -> {
+                parsed.passwordId?.let { required.add(it) }
+                if (required.isEmpty()) {
+                    parsed.usernameId?.let { required.add(it) }
+                }
+            }
+        }
+        if (required.isEmpty()) {
+            required.addAll(fields.map { it.id }.distinct())
+        }
+        return required.toTypedArray()
     }
 
     private fun pendingFlags(): Int {

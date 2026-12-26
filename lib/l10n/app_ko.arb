@@ -594,7 +594,7 @@
   "importInvalidFile": "이 앱의 내보내기 파일로 읽을 수 없습니다.",
   "importChooseFile": "내보내기 파일 선택",
   "importDuplicates": "중복",
-  "importToAdd": "새 로그인",
+  "importToAdd": "새 항목",
   "importWarnings": "경고",
   "importUpdateDuplicates": "같은 로그인의 비밀번호 바꾸기",
   "importSkipDuplicates": "중복 건너뛰기",

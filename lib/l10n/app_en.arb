@@ -736,7 +736,7 @@
   "importInvalidFile": "That file could not be read as this app's export.",
   "importChooseFile": "Choose export file",
   "importDuplicates": "Duplicates",
-  "importToAdd": "New logins",
+  "importToAdd": "New items",
   "importWarnings": "Warnings",
   "importUpdateDuplicates": "Update matching passwords",
   "importSkipDuplicates": "Skip duplicates",

@@ -44,8 +44,13 @@ class AutofillActivity : FlutterFragmentActivity() {
                         result.success(null)
                     }
                     "finishFillFields" -> {
-                        @Suppress("UNCHECKED_CAST")
-                        val fields = call.argument<Map<String, String>>("fields") ?: emptyMap()
+                        val raw = call.argument<Map<*, *>>("fields") ?: emptyMap<Any, Any>()
+                        val fields = buildMap {
+                            for ((key, value) in raw) {
+                                val name = key as? String ?: continue
+                                put(name, value?.toString().orEmpty())
+                            }
+                        }
                         deliverFill("", "", fields)
                         result.success(null)
                     }

@@ -48,9 +48,8 @@ internal fun classifyField(hints: List<String>, passwordInput: Boolean): FieldKi
         return FieldKind.Password
     }
     if (folded.any { hint ->
-            hint.contains("smotp") ||
+            hint.contains("otp") ||
                 hint.contains("onetimecode") ||
-                hint == "otp" ||
                 hint.contains("2fa")
         }
     ) {

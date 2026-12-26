@@ -323,6 +323,14 @@ class _PasswordEntryState extends State<_PasswordEntry> {
   }
 }
 
+String _maskedCardNumber(String number) {
+  final digits = number.replaceAll(RegExp(r'\D'), '');
+  if (digits.length < 4) {
+    return '••••';
+  }
+  return '•••• ${digits.substring(digits.length - 4)}';
+}
+
 class AutofillApp extends StatelessWidget {
   const AutofillApp({
     super.key,
@@ -653,10 +661,12 @@ class _AutofillGateState extends State<AutofillGate> {
       if (totpSecret.isEmpty) {
         return;
       }
-      final code = rust.totpNow(
-        secret: totpSecret,
-        unixSeconds: DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      ).code;
+      final code = rust
+          .totpNow(
+            secret: totpSecret,
+            unixSeconds: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+          )
+          .code;
       const channel = MethodChannel('app.keyvault/clipboard');
       try {
         await channel.invokeMethod<void>('setSensitive', {'text': code});
@@ -773,7 +783,7 @@ class _AutofillGateState extends State<AutofillGate> {
             ? _pending!.title
             : (_pending?.host ?? ''),
         username: _pending?.kind == 'card'
-            ? (_pending?.number ?? '')
+            ? _maskedCardNumber(_pending?.number ?? '')
             : _pending?.kind == 'identity'
             ? ((_pending?.email.isNotEmpty == true)
                   ? _pending!.email

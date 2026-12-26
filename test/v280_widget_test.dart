@@ -54,6 +54,10 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Detected format: Bitwarden'), findsOneWidget);
+    expect(find.text('bitwarden'), findsNothing);
+    expect(find.text('New items'), findsOneWidget);
+    expect(find.text('New logins'), findsNothing);
     expect(find.text('Logins'), findsWidgets);
     expect(find.text('Cards'), findsWidgets);
     expect(find.text('Skip duplicates'), findsOneWidget);
@@ -88,7 +92,7 @@ void main() {
         home: AutofillSavePage(
           update: false,
           title: 'Visa',
-          username: '4111',
+          username: '•••• 1111',
           onConfirm: _noop,
           onCancel: _noop,
         ),

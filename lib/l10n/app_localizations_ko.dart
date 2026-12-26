@@ -1709,7 +1709,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get importDuplicates => '중복';
 
   @override
-  String get importToAdd => '새 로그인';
+  String get importToAdd => '새 항목';
 
   @override
   String get importWarnings => '경고';

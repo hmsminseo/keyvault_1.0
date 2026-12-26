@@ -1766,7 +1766,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importDuplicates => 'Duplicates';
 
   @override
-  String get importToAdd => 'New logins';
+  String get importToAdd => 'New items';
 
   @override
   String get importWarnings => 'Warnings';

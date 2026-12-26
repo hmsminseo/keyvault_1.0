@@ -257,7 +257,8 @@ pub(crate) fn parse_with_secret(
 }
 
 fn utf8(bytes: &[u8]) -> Result<&str, Error> {
-    std::str::from_utf8(bytes).map_err(|_| Error::InvalidInput)
+    let text = std::str::from_utf8(bytes).map_err(|_| Error::InvalidInput)?;
+    Ok(text.strip_prefix('\u{feff}').unwrap_or(text))
 }
 
 fn parse_bitwarden_bytes(bytes: &[u8], password: Option<&str>) -> Result<ParsedImport, Error> {
@@ -510,6 +511,7 @@ fn parse_onepassword(text: &str) -> Result<ParsedImport, Error> {
 }
 
 fn parse_bitwarden(text: &str) -> Result<ParsedImport, Error> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let trimmed = text.trim_start();
     if trimmed.starts_with('{') {
         return parse_bitwarden_json(trimmed);
@@ -1266,6 +1268,25 @@ mod tests {
             detect_source(onepass, "1password.csv"),
             Some(ImportSource::OnePassword)
         );
+    }
+
+    #[test]
+    fn bitwarden_json_with_bom_still_parses() {
+        let mut json = vec![0xEF, 0xBB, 0xBF];
+        json.extend_from_slice(
+            br#"{"encrypted":false,"folders":[],"items":[{"type":1,"name":"Mail","login":{"username":"ada","password":"x","uris":[{"uri":"https://mail.example"}]}}]}"#,
+        );
+        let parsed = parse_export(ImportSource::Bitwarden, &json).unwrap();
+        assert_eq!(parsed.logins.len(), 1);
+        assert_eq!(parsed.logins[0].username, "ada");
+    }
+
+    #[test]
+    fn chrome_csv_with_bom_still_parses() {
+        let csv = "\u{feff}name,url,username,password\nBank,https://bank.example,ada,secret\n";
+        let parsed = parse_export(ImportSource::Chrome, csv.as_bytes()).unwrap();
+        assert_eq!(parsed.logins.len(), 1);
+        assert_eq!(parsed.logins[0].title, "Bank");
     }
 
     #[test]

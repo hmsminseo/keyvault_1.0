@@ -350,4 +350,39 @@ mod tests {
         assert_eq!(fs::read(&restored).unwrap(), b"keep-me");
         let _ = fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn truncated_or_tampered_archive_leaves_dest_untouched() {
+        let dir = temp_dir();
+        let vault_path = dir.join("vault.keyvault");
+        let archive = dir.join("vault.kvbackup");
+        let restored = dir.join("restored.keyvault");
+        let master = SecretString::from("correct-horse-battery".to_string());
+        let backup = SecretString::from("backup-password-1".to_string());
+        let mut opened =
+            format::create_vault(&master, KdfParams::fast_for_tests().unwrap(), 1).unwrap();
+        fs::write(&vault_path, format::seal(&mut opened).unwrap()).unwrap();
+        export_archive(&vault_path, &archive, backup.clone()).unwrap();
+        fs::write(&restored, b"keep-me").unwrap();
+
+        let mut truncated = fs::read(&archive).unwrap();
+        truncated.truncate(truncated.len() / 2);
+        fs::write(&archive, &truncated).unwrap();
+        let err = restore_archive(&archive, &restored, backup.clone(), master.clone()).unwrap_err();
+        assert!(matches!(
+            err,
+            Error::Damaged | Error::WrongPassword | Error::InvalidInput
+        ));
+        assert_eq!(fs::read(&restored).unwrap(), b"keep-me");
+
+        export_archive(&vault_path, &archive, backup.clone()).unwrap();
+        let mut tampered = fs::read(&archive).unwrap();
+        let last = tampered.len() - 1;
+        tampered[last] ^= 0x5a;
+        fs::write(&archive, &tampered).unwrap();
+        let err = restore_archive(&archive, &restored, backup, master).unwrap_err();
+        assert_eq!(err, Error::WrongPassword);
+        assert_eq!(fs::read(&restored).unwrap(), b"keep-me");
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

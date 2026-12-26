@@ -170,6 +170,13 @@ mod tests {
     }
 
     #[test]
+    fn bom_and_multiline_quoted_fields_are_read() {
+        let rows = parse("\u{feff}name,note\nBank,\"line1\nline2\"\n").unwrap();
+        assert_eq!(rows[0][0], "name");
+        assert_eq!(rows[1][1], "line1\nline2");
+    }
+
+    #[test]
     fn tab_separated_rows_are_read() {
         let rows =
             parse("name\turl\tusername\tpassword\nBank\thttps://bank.example\tada\tsecret\n")

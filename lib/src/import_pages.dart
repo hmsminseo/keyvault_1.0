@@ -7,6 +7,7 @@ import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/kv_motion.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/vault_controller.dart';
+import 'package:keyvault/src/vault_features.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ImportPage extends StatelessWidget {
@@ -201,9 +202,7 @@ class _ImportUnlockState extends State<_ImportUnlock> {
             suffixIcon: IconButton(
               tooltip: _obscure ? l10n.showPassword : l10n.hidePassword,
               onPressed: () => setState(() => _obscure = !_obscure),
-              icon: Icon(
-                _obscure ? Icons.visibility : Icons.visibility_off,
-              ),
+              icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
             ),
           ),
           onChanged: (_) => setState(() {}),
@@ -221,7 +220,8 @@ class _ImportUnlockState extends State<_ImportUnlock> {
                     ? null
                     : IconButton(
                         tooltip: l10n.importClearKeyfile,
-                        onPressed: () => controller.setImportKeyfile(null, null),
+                        onPressed: () =>
+                            controller.setImportKeyfile(null, null),
                         icon: const Icon(Icons.close),
                       ),
               ),
@@ -286,7 +286,7 @@ class _ImportPreview extends StatelessWidget {
       padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
       children: [
         Text(
-          '${l10n.importAutoDetect}: ${preview.source}',
+          '${l10n.importAutoDetect}: ${_importSourceLabel(l10n, preview.source)}',
           style: Theme.of(context).textTheme.titleSmall,
         ),
         const SizedBox(height: 8),
@@ -294,7 +294,7 @@ class _ImportPreview extends StatelessWidget {
           children: [
             KvSettingsRow(
               title: l10n.importOverrideFormat,
-              subtitle: preview.source,
+              subtitle: _importSourceLabel(l10n, preview.source),
               onTap: () => _overrideFormat(context),
             ),
           ],
@@ -308,7 +308,10 @@ class _ImportPreview extends StatelessWidget {
               const _Hairline(),
               _CountRow(label: l10n.importCards, count: preview.cards),
               const _Hairline(),
-              _CountRow(label: l10n.importIdentities, count: preview.identities),
+              _CountRow(
+                label: l10n.importIdentities,
+                count: preview.identities,
+              ),
               const _Hairline(),
               _CountRow(label: l10n.importNotes, count: preview.notes),
               const _Hairline(),
@@ -371,6 +374,7 @@ class _ImportPreview extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final chosen = await kvShowModalBottomSheet<String>(
       context: context,
+      backgroundColor: vaultPopupFill(context),
       builder: (context) {
         return SafeArea(
           child: Column(
@@ -410,6 +414,18 @@ class _ImportPreview extends StatelessWidget {
       );
     }
   }
+}
+
+String _importSourceLabel(AppLocalizations l10n, String source) {
+  return switch (source) {
+    'chrome' => l10n.importChrome,
+    'samsung' => l10n.importSamsung,
+    'bitwarden' => l10n.importBitwarden,
+    'onepassword' => l10n.importOnePassword,
+    'enpass' => l10n.importEnpass,
+    'keepass' => l10n.importKeePass,
+    _ => source,
+  };
 }
 
 class _ImportDone extends StatelessWidget {
