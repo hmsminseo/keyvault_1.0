@@ -805,7 +805,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyPolicyBody =>
-      'The vault and these settings stay on this device. The only network call is an optional check you start yourself: Have I Been Pwned receives the first five characters of a password hash, over HTTPS, and Keyvault compares the rest on this device. Nothing else is sent.';
+      'The vault and these settings stay on this device. Keyvault makes network requests only when you start them. An optional Have I Been Pwned breach check sends the first five characters of a password SHA-1 hash over HTTPS (k-anonymity); Keyvault compares the rest on this device. If you enable optional cloud sync, Keyvault syncs end-to-end encrypted vault data with Google Drive, Dropbox, WebDAV, or S3-compatible storage. Plaintext passwords and analytics are never sent.';
 
   @override
   String get termsOfUse => 'Terms of use';

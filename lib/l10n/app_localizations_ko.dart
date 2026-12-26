@@ -783,7 +783,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get privacyPolicyBody =>
-      '보관함과 이 설정은 기기에만 있습니다. 네트워크를 쓰는 경우는 직접 시작한 선택 확인뿐입니다. Have I Been Pwned에는 비밀번호 해시의 앞 다섯 글자만 HTTPS로 보내지고, 나머지는 이 기기에서 비교합니다. 그 외에는 아무것도 보내지 않습니다.';
+      '보관함과 이 설정은 기기에만 있습니다. Keyvault는 직접 시작한 경우에만 네트워크 요청을 합니다. 선택 사항인 Have I Been Pwned 유출 확인은 비밀번호 SHA-1 해시의 앞 다섯 글자만 HTTPS로 보내며(k-익명성), 나머지는 이 기기에서 비교합니다. 선택 사항인 클라우드 동기화를 켜면 Google Drive, Dropbox, WebDAV 또는 S3 호환 저장소와 종단 간 암호화된 보관함 데이터를 동기화합니다. 평문 비밀번호와 분석 데이터는 절대 보내지 않습니다.';
 
   @override
   String get termsOfUse => '이용 약관';
