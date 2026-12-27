@@ -31,6 +31,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingCloudFilePick: MethodChannel.Result? = null
     private var pendingNotifyPermission: MethodChannel.Result? = null
     private var oauthChannel: MethodChannel? = null
+    private var windowChannel: MethodChannel? = null
     private var pendingOauthCallback: String? = null
     private val askNotify =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -153,6 +154,23 @@ class MainActivity : FlutterFragmentActivity() {
         preferHighestRefreshRate()
     }
 
+    override fun onPause() {
+        // Tell Dart before the Flutter engine pauses, so lock-on-leave still
+        // runs when Android stops Dart timers.
+        windowChannel?.invokeMethod("paused", null)
+        super.onPause()
+    }
+
+    override fun onStop() {
+        windowChannel?.invokeMethod("paused", null)
+        super.onStop()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        windowChannel?.invokeMethod("resumed", null)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -199,23 +217,25 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(
+        windowChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "app.keyvault/window",
-        ).setMethodCallHandler { call, result ->
-            if (call.method == "setSecure") {
-                val secure = call.argument<Boolean>("secure") ?: true
-                if (secure) {
-                    window.setFlags(
-                        WindowManager.LayoutParams.FLAG_SECURE,
-                        WindowManager.LayoutParams.FLAG_SECURE,
-                    )
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                if (call.method == "setSecure") {
+                    val secure = call.argument<Boolean>("secure") ?: true
+                    if (secure) {
+                        window.setFlags(
+                            WindowManager.LayoutParams.FLAG_SECURE,
+                            WindowManager.LayoutParams.FLAG_SECURE,
+                        )
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                    result.success(null)
                 } else {
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    result.notImplemented()
                 }
-                result.success(null)
-            } else {
-                result.notImplemented()
             }
         }
         MethodChannel(
