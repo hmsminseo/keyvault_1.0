@@ -2747,6 +2747,50 @@ void _expectSixWordRows(WidgetTester tester) {
   expect(rects[3].top, greaterThan(rects[0].bottom - 1));
 }
 
+Future<void> pumpKeyvaultUnlocked(
+  WidgetTester tester, {
+  bool light = false,
+  bool liquidGlass = false,
+  bool lockOnLeave = true,
+  int autoLockSeconds = 60,
+  Size size = const Size(412, 915),
+  DateTime Function()? clock,
+}) async {
+  final vaultFile = File(
+    '/tmp/keyvault-leave-${identityHashCode(tester)}.keyvault',
+  );
+  vaultFile.writeAsStringSync('present');
+  addTearDown(() {
+    if (vaultFile.existsSync()) {
+      vaultFile.deleteSync();
+    }
+  });
+  await tester.binding.setSurfaceSize(size);
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  final settings = SettingsStore.memory()
+    ..languageCode = 'en'
+    ..liquidGlass = liquidGlass
+    ..theme = light ? AppThemeChoice.light : AppThemeChoice.dark
+    ..lockOnLeave = lockOnLeave
+    ..autoLockSeconds = autoLockSeconds;
+  await tester.pumpWidget(
+    KeyvaultApp(
+      key: UniqueKey(),
+      core: _FakeCore(),
+      settings: settings,
+      biometrics: UnavailableBiometric(),
+      vaultPath: vaultFile.path,
+      lightOnly: false,
+      trackIdle: false,
+      motion: Duration.zero,
+      clock: clock,
+    ),
+  );
+  await tester.pump();
+  await tester.pump();
+}
+
 Future<void> pumpKeyvaultForPreview(
   WidgetTester tester, {
   required String screenshot,

@@ -68,6 +68,7 @@ class KeyvaultApp extends StatefulWidget {
 
 class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
   late final VaultController _controller;
+  late final AppLifecycleListener _lifecycle;
   final _navigatorKey = GlobalKey<NavigatorState>();
   Size? _lastSize;
 
@@ -83,11 +84,35 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
       trackIdle: widget.trackIdle,
       now: widget.clock,
     );
+    _lifecycle = AppLifecycleListener(
+      onHide: () => _controller.handleAppBackgrounded(),
+      onPause: () => _controller.handleAppBackgrounded(),
+      onResume: () {
+        _controller.settleLeaveOnResume();
+        _controller.onAppResumed();
+      },
+    );
     _controller.addListener(() {
-      if (mounted) {
-        setState(() {});
+      if (!mounted) {
+        return;
       }
+      if (_controller.phase != VaultPhase.ready) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final navigator = _navigatorKey.currentState;
+          if (navigator != null && navigator.canPop()) {
+            navigator.popUntil((route) => route.isFirst);
+          }
+        });
+      }
+      setState(() {});
     });
+    SecureWindow.listenLifecycle(
+      onPaused: _controller.handleAppBackgrounded,
+      onResumed: () {
+        _controller.settleLeaveOnResume();
+        _controller.onAppResumed();
+      },
+    );
     SecureWindow.setSecure(!widget.settings.allowScreenshots);
     configureDesktopWindow();
     setCloseToTrayNative(widget.settings.closeToTray);
@@ -104,6 +129,7 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _lifecycle.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -148,7 +174,7 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _controller.cancelPendingLeave();
+      _controller.settleLeaveOnResume();
       _controller.onAppResumed();
       return;
     }
@@ -157,18 +183,12 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
     }
     final background =
         state == AppLifecycleState.paused || state == AppLifecycleState.hidden;
-    if (background && _controller.suppressesLeave) {
-      _controller.noteLeaveDuringGrace();
+    if (background) {
+      _controller.handleAppBackgrounded();
       return;
     }
-    _controller.setForeground(
-      !background && state != AppLifecycleState.inactive,
-    );
-    if (background &&
-        _controller.autoLock &&
-        _controller.settings.lockOnLeave &&
-        !_controller.suppressesLeave) {
-      _controller.lock();
+    if (state == AppLifecycleState.inactive) {
+      _controller.setForeground(false);
     }
   }
 

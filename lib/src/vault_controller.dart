@@ -266,7 +266,10 @@ class VaultController {
   bool suppressLock = false;
   bool biometricNeedsPassword = false;
   String? prefillPassword;
-  DateTime _active = DateTime.now();
+  final Stopwatch _mono = Stopwatch()..start();
+  Duration _activeMono = Duration.zero;
+  Duration? _leftMono;
+  bool _leftApp = false;
   Timer? _idle;
   Timer? _totpCopyTimer;
   Timer? _clipboardClearTimer;
@@ -277,7 +280,7 @@ class VaultController {
   bool _confirming = false;
 
   /// Pause events the biometric dialog still delivers after it closes.
-  DateTime? _suppressLeaveUntil;
+  Duration? _suppressLeaveUntilMono;
   bool _leaveDuringGrace = false;
   Timer? _graceTimer;
 
@@ -308,7 +311,15 @@ class VaultController {
     return state == null || state == AppLifecycleState.resumed;
   }
 
-  DateTime _now() => (now ?? DateTime.now)();
+  /// Monotonic elapsed time. Tests that inject [now] advance this clock too,
+  /// so a paused Dart timer cannot hide time spent in the background.
+  Duration _monoNow() {
+    final injected = now;
+    if (injected != null) {
+      return Duration(microseconds: injected().microsecondsSinceEpoch);
+    }
+    return _mono.elapsed;
+  }
 
   /// True while a biometric dialog is up, and for a short time after it
   /// closes, so its own pause is not treated as leaving the app.
@@ -316,8 +327,8 @@ class VaultController {
     if (_promptInFlight || suppressLock || _externalPickerDepth > 0) {
       return true;
     }
-    final until = _suppressLeaveUntil;
-    return until != null && _now().isBefore(until);
+    final until = _suppressLeaveUntilMono;
+    return until != null && _monoNow() < until;
   }
 
   /// Runs [action] while a system file, folder, or save picker is open.
@@ -344,8 +355,8 @@ class VaultController {
     if (_externalPickerDepth > 0) {
       return;
     }
-    _suppressLeaveUntil = _now().add(_promptLeaveGrace);
-    if (_leaveDuringGrace) {
+    _armLeaveGrace();
+    if (_leaveDuringGrace && !inForeground) {
       noteLeaveDuringGrace();
     }
   }
@@ -353,7 +364,16 @@ class VaultController {
   void _releaseBiometricDialog() {
     _promptInFlight = false;
     suppressLock = false;
-    _suppressLeaveUntil = _now().add(_promptLeaveGrace);
+    _armLeaveGrace();
+  }
+
+  void _armLeaveGrace() {
+    _suppressLeaveUntilMono = _monoNow() + _promptLeaveGrace;
+  }
+
+  bool get _graceOpen {
+    final until = _suppressLeaveUntilMono;
+    return until != null && _monoNow() < until;
   }
 
   /// Starts the short pause that follows a biometric prompt. Tests use this
@@ -369,8 +389,8 @@ class VaultController {
     if (_externalPickerDepth > 0 || _promptInFlight || suppressLock) {
       return;
     }
-    final until = _suppressLeaveUntil;
-    final wait = until == null ? Duration.zero : until.difference(_now());
+    final until = _suppressLeaveUntilMono;
+    final wait = until == null ? Duration.zero : until - _monoNow();
     _graceTimer = Timer(wait.isNegative ? Duration.zero : wait, () {
       _graceTimer = null;
       finishPendingLeave();
@@ -382,8 +402,7 @@ class VaultController {
     if (!_leaveDuringGrace || inForeground || suppressesLeave) {
       return false;
     }
-    final until = _suppressLeaveUntil;
-    if (until != null && _now().isBefore(until)) {
+    if (_graceOpen) {
       return false;
     }
     _leaveDuringGrace = false;
@@ -398,7 +417,87 @@ class VaultController {
     _leaveDuringGrace = false;
     _graceTimer?.cancel();
     _graceTimer = null;
+    _leftApp = false;
+    _leftMono = null;
     inForeground = true;
+  }
+
+  /// Native or Flutter pause. Locks immediately when lock-on-leave is on.
+  ///
+  /// Android can pause the Dart isolate before Flutter delivers
+  /// [AppLifecycleState.paused]. Resume still re-checks with the monotonic
+  /// clock if that immediate lock did not run.
+  void handleAppBackgrounded() {
+    noteBackgrounded();
+    if (suppressesLeave) {
+      noteLeaveDuringGrace();
+      return;
+    }
+    setForeground(false);
+    final lockOnLeave = settings.lockOnLeave || settings.autoLockSeconds <= 0;
+    if (autoLock &&
+        lockOnLeave &&
+        phase == VaultPhase.ready &&
+        !suppressesLeave) {
+      lock();
+    }
+  }
+
+  /// Records that the app went to hidden or paused.
+  void noteBackgrounded() {
+    _leftApp = true;
+    _leftMono ??= _monoNow();
+    inForeground = false;
+  }
+
+  /// Applies a leave that happened while the app was backgrounded.
+  ///
+  /// Android pauses Dart timers, so a biometric or picker grace cannot be
+  /// trusted to lock later. Resume re-checks the leave with the monotonic
+  /// clock. Returning during the short grace stays unlocked. Returning after
+  /// that grace, or after the idle timeout, locks.
+  void settleLeaveOnResume() {
+    final left = _leftApp;
+    final leftAt = _leftMono;
+    final away = leftAt == null ? Duration.zero : _monoNow() - leftAt;
+    _graceTimer?.cancel();
+    _graceTimer = null;
+
+    final exemptNow =
+        _externalPickerDepth > 0 || _promptInFlight || suppressLock;
+    if (exemptNow) {
+      inForeground = true;
+      return;
+    }
+    if (!left || phase != VaultPhase.ready || !autoLock) {
+      _leaveDuringGrace = false;
+      _leftApp = false;
+      _leftMono = null;
+      inForeground = true;
+      return;
+    }
+
+    if (_graceOpen) {
+      _leaveDuringGrace = false;
+      _leftApp = false;
+      _leftMono = null;
+      inForeground = true;
+      return;
+    }
+
+    final immediate = settings.autoLockSeconds <= 0;
+    final timeout = Duration(seconds: immediate ? 0 : settings.autoLockSeconds);
+    final idleExpired =
+        _monoNow() - _activeMono >= (immediate ? Duration.zero : timeout);
+    final shouldLock =
+        settings.lockOnLeave || immediate || away >= timeout || idleExpired;
+    _leaveDuringGrace = false;
+    _leftApp = false;
+    _leftMono = null;
+    inForeground = true;
+    if (shouldLock) {
+      lock();
+    }
   }
 
   /// Marks this lock event as already prompted. A second call in the same
@@ -418,7 +517,7 @@ class VaultController {
   }
 
   Future<void> start({String? screenshot}) async {
-    _active = _now();
+    _activeMono = _monoNow();
     if (trackIdle) {
       _idle = Timer.periodic(const Duration(seconds: 1), (_) => _checkIdle());
     }
@@ -1124,7 +1223,7 @@ class VaultController {
   }
 
   void bumpActivity() {
-    _active = _now();
+    _activeMono = _monoNow();
   }
 
   void _checkIdle() {
@@ -1144,7 +1243,7 @@ class VaultController {
     final seconds = settings.autoLockSeconds <= 0
         ? 1
         : settings.autoLockSeconds;
-    if (_now().difference(_active) >= Duration(seconds: seconds)) {
+    if (_monoNow() - _activeMono >= Duration(seconds: seconds)) {
       lock();
     }
   }
@@ -1169,7 +1268,7 @@ class VaultController {
     await _run(() async {
       final info = await core.createVault(vaultPath, password);
       sessionId = info.sessionId;
-      _active = _now();
+      _activeMono = _monoNow();
       await _applyTravelMode();
       await _reload();
       phase = await _nextAfterSetup();
@@ -1258,7 +1357,7 @@ class VaultController {
       biometricNeedsPassword = false;
       errorToken = null;
       recoveryUnlocked = true;
-      _active = _now();
+      _activeMono = _monoNow();
       await _applyTravelMode();
       await _reload();
       refreshVaultSecurity();
@@ -1392,7 +1491,7 @@ class VaultController {
     sessionId = info.sessionId;
     biometricNeedsPassword = false;
     errorToken = null;
-    _active = _now();
+    _activeMono = _monoNow();
     writeDesktopPrefsSync(
       autoCopyTotp: settings.autoCopyTotp,
       pairingEnabled: settings.browserPairing,
