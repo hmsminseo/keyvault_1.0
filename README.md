@@ -164,3 +164,7 @@ The public suffix list is bundled and refreshed with each app update. Run `tool/
 - A master-password change re-seals the single payload under the same vault key. It does not re-encrypt each item under a new key.
 - The strength meter is a short heuristic, not an estimate of crack time.
 - A release APK is signed with the configured release keystore. If that configuration is missing, the APK is signed with the debug key and should only be installed from a build you trust.
+
+## License
+
+Licensed under the Apache License 2.0. Copyright 2026 MH_2.
