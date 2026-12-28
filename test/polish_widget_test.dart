@@ -2,6 +2,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/settings_store.dart';
+
+import 'widget_test.dart' show pumpKeyvaultForPreview;
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:keyvault/src/kv_shape.dart';
 import 'package:keyvault/src/kv_slider.dart';
@@ -178,6 +181,37 @@ void main() {
     await tester.pump();
     expect(find.byType(Slider), findsOneWidget);
     expect(tester.getSemantics(find.byType(Slider)), isNotNull);
+  });
+
+  testWidgets('list labels stay clear of the add button', (tester) async {
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'list',
+      light: true,
+      liquidGlass: false,
+    );
+    await tester.pumpAndSettle();
+    final add = tester.getRect(find.byTooltip('Add item'));
+    final viewport = tester.getRect(find.byType(ListView).last);
+    for (final element in find.byType(Text).evaluate()) {
+      final box = element.renderObject as RenderBox?;
+      if (box == null || !box.hasSize) {
+        continue;
+      }
+      final rect = box.localToGlobal(Offset.zero) & box.size;
+      final visible = rect.intersect(viewport);
+      if (visible.isEmpty) {
+        continue;
+      }
+      expect(
+        visible.overlaps(add),
+        isFalse,
+        reason: '${(element.widget as Text).data} paints under the add button',
+      );
+    }
+    final bar = tester.widget<Material>(find.byKey(const Key('vault-bar')));
+    final shape = bar.shape! as NotchedPillBorder;
+    expect(shape.side.width, 1);
   });
 
   testWidgets('slider keeps keyboard and RTL semantics', (tester) async {

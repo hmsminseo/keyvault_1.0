@@ -709,8 +709,8 @@ class ItemListPage extends StatelessWidget {
                               (hideSearch
                                       ? 24
                                       : controller.selecting
-                                      ? 96
-                                      : 88) +
+                                      ? 32
+                                      : 24) +
                                   MediaQuery.paddingOf(context).bottom,
                             ),
                             itemCount: groups.length,
@@ -794,7 +794,7 @@ class _EmptyVault extends StatelessWidget {
       );
     }
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 88),
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
       children: [
         const KvEmptyFloat(child: Icon(Icons.lock_open_rounded, size: 40)),
         const SizedBox(height: 12),
@@ -1136,7 +1136,7 @@ class BrowsePage extends StatelessWidget {
           child: ListView(
             padding: barClearance(
               context,
-              const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 96),
+              const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
             ),
             children: [
               KvSectionLabel(l10n.categories),

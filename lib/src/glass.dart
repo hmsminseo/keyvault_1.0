@@ -216,10 +216,12 @@ class NotchedPillBorder extends ShapeBorder {
     if (side.style == BorderStyle.none || side.width <= 0) {
       return;
     }
-    canvas.drawPath(
-      getOuterPath(rect, textDirection: textDirection),
-      side.toPaint(),
-    );
+    final paint = side.toPaint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = side.width
+      ..strokeJoin = StrokeJoin.round
+      ..isAntiAlias = true;
+    canvas.drawPath(getOuterPath(rect, textDirection: textDirection), paint);
   }
 
   @override

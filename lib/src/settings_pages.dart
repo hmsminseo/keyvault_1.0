@@ -46,7 +46,7 @@ class SettingsMenu extends StatelessWidget {
       AppThemeChoice.dark => l10n.themeDark,
     };
     return ListView(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 96),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
       children: [
         GlassPanel(
           radius: 22,

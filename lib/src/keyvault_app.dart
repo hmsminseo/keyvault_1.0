@@ -476,7 +476,7 @@ class _VaultShellState extends State<_VaultShell> {
     }
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      extendBody: phoneChrome && !spec.isLargeSlab,
+      extendBody: false,
       appBar: split
           ? null
           : AppBar(
@@ -1039,25 +1039,20 @@ class _PhoneBarState extends State<_PhoneBar> {
             shape: const NotchedPillBorder(),
             child: barChild,
           )
-        : DecoratedBox(
-            decoration: ShapeDecoration(
-              color: barColor,
-              shape: NotchedPillBorder(
-                side: BorderSide(
-                  color: dark ? KvColors.darkBarEdge : KvColors.lightBarEdge,
-                ),
+        : Material(
+            key: const Key('vault-bar'),
+            elevation: 0,
+            surfaceTintColor: Colors.transparent,
+            shadowColor: Colors.transparent,
+            color: barColor,
+            shape: NotchedPillBorder(
+              side: BorderSide(
+                color: dark ? KvColors.darkBarEdge : KvColors.lightBarEdge,
+                width: 1,
               ),
-              shadows: dark ? const <BoxShadow>[] : KvShadows.barLight,
             ),
-            child: Material(
-              key: const Key('vault-bar'),
-              elevation: 0,
-              surfaceTintColor: Colors.transparent,
-              color: barColor,
-              shape: const NotchedPillBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: barChild,
-            ),
+            clipBehavior: Clip.antiAlias,
+            child: barChild,
           );
     final addButton = _AddOpenContainer(
       controller: controller,
@@ -1092,8 +1087,18 @@ class _PhoneBarState extends State<_PhoneBar> {
           : FloatingActionButton(
               tooltip: l10n.addItem,
               onPressed: () {},
-              elevation: 6,
-              shape: const CircleBorder(),
+              elevation: 0,
+              focusElevation: 0,
+              hoverElevation: 0,
+              highlightElevation: 0,
+              backgroundColor: barColor,
+              foregroundColor: Theme.of(context).colorScheme.onSurface,
+              shape: CircleBorder(
+                side: BorderSide(
+                  color: dark ? KvColors.darkBarEdge : KvColors.lightBarEdge,
+                  width: 1,
+                ),
+              ),
               child: const Icon(Icons.add),
             ),
     );

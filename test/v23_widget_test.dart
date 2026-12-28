@@ -68,9 +68,14 @@ void main() {
     expect(find.text('Mail'), findsOneWidget);
     final favorites = tester.getTopLeft(find.text('Favorites'));
     final bank = tester.getTopLeft(find.text('Example Bank'));
-    final visa = tester.getTopLeft(find.text('Visa'));
     expect(favorites.dy, lessThan(bank.dy));
-    expect(bank.dy, lessThan(visa.dy));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -480));
+    await tester.pumpAndSettle();
+    expect(find.text('Visa'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Visa')).dy,
+      greaterThan(bank.dy),
+    );
   });
 
   testWidgets('edit login shows a tappable icon and a glass action menu', (

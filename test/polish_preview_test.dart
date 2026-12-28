@@ -44,6 +44,22 @@ void main() {
 
       await shoot('list-dark.png', light: false);
       await shoot('list-light.png', light: true);
+
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: 'settings',
+        light: true,
+        liquidGlass: false,
+      );
+      await tester.scrollUntilVisible(find.text('Appearance'), 200);
+      await tester.tap(find.text('Appearance'));
+      await tester.pumpAndSettle();
+      expect(find.text('Light'), findsWidgets);
+      expect(find.text('Dark'), findsWidgets);
+      expect(find.text('System'), findsWidgets);
+      expect(find.text('Liquid Glass'), findsNothing);
+      expect(find.text('Reduce transparency'), findsNothing);
+      await _savePng(tester, '$dir/appearance-light.png');
     },
     skip: (Platform.environment['KEYVAULT_POLISH_SHOTS'] ?? '').isEmpty,
     timeout: const Timeout(Duration(minutes: 2)),
