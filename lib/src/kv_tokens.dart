@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Direction C colour, type, and motion tokens (W3C DTCG, r3).
+/// Direction C colour, type, spacing, radius, and motion tokens.
+///
+/// Values Dieter set in the 2026-12-29 1.0 polish delta are final. A few
+/// supporting numbers that he did not name stay marked provisional.
 class KvColors {
   const KvColors._();
 
@@ -41,14 +44,128 @@ class KvColors {
   static const badgePassword = Color(0xFF14808D);
   static const badgeOther = Color(0xFF6F7580);
 
+  /// Icon inks for Dark cards. Badge fills stay put so white letters keep
+  /// 4.5:1; these lighter inks keep category icons at 4.5:1 on `#101012`.
+  static const badgeLoginOnDark = Color(0xFF6EA2FF);
+  static const badgeCardOnDark = Color(0xFFD4A05A);
+  static const badgeIdentityOnDark = Color(0xFFA894FF);
+  static const badgeNoteOnDark = Color(0xFF4CB888);
+  static const badgePasswordOnDark = Color(0xFF3DB8C4);
+  static const badgeOtherOnDark = Color(0xFFA8AEB8);
+
   static const scrimDark = Color(0xA6000000);
   static const scrimLight = Color(0x6612141C);
+
+  static const darkBar = Color(0xFF1A1A1A);
+  static const lightBar = Color(0xFFFFFFFF);
+  static const darkCardEdge = Color(0xFF333333);
+  static const lightCardEdge = Color(0x00000000);
+  static const darkBarEdge = Color(0xFF333333);
+  static const lightBarEdge = Color(0xFFDADCE2);
+  static const darkHairline = Color(0xFF333333);
+  static const lightHairline = Color(0xFFDADCE2);
+  static const lightCardShadowNear = Color(0x0F12141C);
+  static const lightCardShadowFar = Color(0x0D12141C);
+  static const lightBarShadow = Color(0x1412141C);
+
+  /// Category icon colour that meets 4.5:1 on the current card fill.
+  static Color iconOnCard(Color badge, Brightness brightness) {
+    if (brightness == Brightness.light) {
+      return badge;
+    }
+    if (badge == badgeLogin) return badgeLoginOnDark;
+    if (badge == badgeCard) return badgeCardOnDark;
+    if (badge == badgeIdentity) return badgeIdentityOnDark;
+    if (badge == badgeNote) return badgeNoteOnDark;
+    if (badge == badgePassword) return badgePasswordOnDark;
+    if (badge == badgeOther) return badgeOtherOnDark;
+    return badge;
+  }
+}
+
+/// Radii from the 1.0 polish delta. Superellipse corners use these 1:1.
+class KvRadii {
+  const KvRadii._();
+
+  static const card = 22.0;
+  static const cardInset = 12.0;
+  static const cardNested = 10.0;
+  static const group = 22.0;
+  static const sheet = 28.0;
+  static const sheetInset = 16.0;
+  static const sheetNested = 12.0;
+  static const dialog = 24.0;
+  static const menu = 12.0;
+  static const field = 16.0;
+  static const badge = 10.0;
+  static const chip = 12.0;
+  static const fab = 18.0;
+  static const tile = 20.0;
+  static const tileIcon = 12.0;
+  static const overlay = 28.0;
+  static const segmentTrack = 24.0;
+  static const segmentInset = 4.0;
+  static const segmentThumb = 20.0;
+}
+
+/// Spacing. Card inset 12 and sheet inset 16 are from the polish delta.
+class KvSpace {
+  const KvSpace._();
+
+  static const xs = 4.0;
+  static const sm = 8.0;
+  static const md = 12.0;
+  static const lg = 16.0;
+  static const xl = 24.0;
+  static const tilePad = 14.0; // provisional
+  static const iconBox = 40.0; // provisional
+}
+
+/// Slider chrome from the 1.0 polish delta.
+class KvSliderTokens {
+  const KvSliderTokens._();
+
+  static const touchHeight = 48.0;
+  static const trackHeight = 6.0;
+  static const trackRadius = 3.0;
+  static const thumbRadius = 12.0;
+  static const thumbGapRing = 3.0;
+  static const overlayRadius = 20.0;
+  static const haloOpacity = 0.14;
+  static const detentDot = 4.0;
+  static const detents = <int>[16, 20, 32];
+}
+
+/// Card and bar shadows from the 1.0 polish delta.
+class KvShadows {
+  const KvShadows._();
+
+  static const cardLight = <BoxShadow>[
+    BoxShadow(
+      color: KvColors.lightCardShadowNear,
+      offset: Offset(0, 1),
+      blurRadius: 2,
+    ),
+    BoxShadow(
+      color: KvColors.lightCardShadowFar,
+      offset: Offset(0, 4),
+      blurRadius: 12,
+    ),
+  ];
+
+  static const barLight = <BoxShadow>[
+    BoxShadow(
+      color: KvColors.lightBarShadow,
+      offset: Offset(0, 4),
+      blurRadius: 14,
+    ),
+  ];
 }
 
 class KvMotion {
   const KvMotion._();
 
-  static const press = Duration(milliseconds: 180);
+  static const press = Duration(milliseconds: 90);
   static const pressRelease = Duration(milliseconds: 220);
   static const short = Duration(milliseconds: 200);
   static const shortLong = Duration(milliseconds: 240);
@@ -56,7 +173,8 @@ class KvMotion {
   static const long = Duration(milliseconds: 520);
   static const copyFeedback = Duration(milliseconds: 1400);
   static const meterFill = Duration(milliseconds: 380);
-  static const reducedCrossfade = Duration(milliseconds: 100);
+  static const reducedCrossfade = Duration(milliseconds: 120);
+  static const reducedPressFade = Duration(milliseconds: 120);
   static const reducedFade = Duration(milliseconds: 150);
   static const pageEnter = Duration(milliseconds: 460);
   static const pageExit = Duration(milliseconds: 360);
@@ -90,13 +208,15 @@ class KvMotion {
   static const reveal = Duration(milliseconds: 360);
 
   static const standard = Cubic(0.2, 0, 0, 1);
+  static const standardDecelerate = Cubic(0, 0, 0, 1);
+  static const pressStateLayer = 0.10;
   static const emphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1);
   static const emphasizedAccelerate = Cubic(0.3, 0, 0.8, 0.15);
   static const easeOutStrong = Cubic(0.22, 1.0, 0.36, 1.0);
   static const easeOutSnappy = Cubic(0.16, 1.0, 0.3, 1.0);
   static const sheetCurve = Cubic(0.22, 1.0, 0.36, 1.0);
 
-  static const pressScale = 0.96;
+  static const pressScale = 0.97;
   static const dialogScale = 0.92;
   static const unlockScale = 0.94;
   static const unlockLiftPx = 12.0;
@@ -138,7 +258,7 @@ class KvStatus extends ThemeExtension<KvStatus> {
     onWarningContainer: Color(0xFFFFE6A8),
     success: Color(0xFF7AD69B),
     info: Color(0xFFA8C7FA),
-    track: Color(0xFF6B6B6B),
+    track: Color(0xFF7A7A7A),
   );
 
   static const light = KvStatus(
@@ -147,7 +267,7 @@ class KvStatus extends ThemeExtension<KvStatus> {
     onWarningContainer: Color(0xFF2A1C00),
     success: Color(0xFF1B7A43),
     info: Color(0xFF2457C5),
-    track: Color(0xFF8E9199),
+    track: Color(0xFF7E8189),
   );
 
   static KvStatus of(BuildContext context) {
@@ -212,6 +332,7 @@ TextTheme kvTextTheme(Color onSurface, Color onSurfaceVariant) {
       height: height,
       letterSpacing: 0,
       color: color ?? onSurface,
+      fontFeatures: const [FontFeature.tabularFigures()],
     );
   }
 
@@ -231,7 +352,7 @@ TextTheme kvTextTheme(Color onSurface, Color onSurfaceVariant) {
     ),
     labelLarge: sans(size: 14, weight: FontWeight.w600, height: 1.4286),
     labelMedium: sans(size: 12, weight: FontWeight.w600, height: 1.3333),
-    labelSmall: sans(size: 11, weight: FontWeight.w600, height: 1.4545),
+    labelSmall: sans(size: 12, weight: FontWeight.w600, height: 1.3333),
   );
 }
 

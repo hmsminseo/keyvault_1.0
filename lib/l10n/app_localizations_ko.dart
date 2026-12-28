@@ -496,17 +496,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get themeSystem => '시스템';
 
   @override
-  String get themeGlass => '리퀴드 글라스';
+  String lengthCharacters(int count) {
+    return '$count자';
+  }
 
   @override
-  String get themeGlassHelp => '서리 유리 표면입니다. 위의 밝게, 어둡게, 시스템 선택을 따릅니다.';
-
-  @override
-  String get reduceTransparency => '투명도 줄이기';
-
-  @override
-  String get reduceTransparencyHelp =>
-      '유리를 훨씬 더 흐리게 합니다(70%). 배경은 그대로 비칩니다. 목록 행은 흐림 없이 색만 씁니다. 고대비에서도 같습니다.';
+  String get lengthCharactersSuffix => '자';
 
   @override
   String get licencesHeading => '라이선스';

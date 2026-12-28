@@ -18,11 +18,8 @@ class KvSprings {
     damping: 30.2,
   );
 
-  static const press = SpringDescription(
-    mass: 0.7,
-    stiffness: 400,
-    damping: 26.8,
-  );
+  /// Provisional press-release spring. Stiffness 600 / damping 49.
+  static const press = SpringDescription(mass: 1, stiffness: 600, damping: 49);
 
   static const sheet = SpringDescription(
     mass: 1,

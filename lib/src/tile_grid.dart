@@ -1,4 +1,6 @@
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/kv_shape.dart';
+import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 class IconTile extends StatelessWidget {
@@ -19,26 +21,28 @@ class IconTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final iconColor = KvColors.iconOnCard(color, Theme.of(context).brightness);
+    final innerRadius = concentricRadius(KvRadii.card, KvSpace.xs);
     return VaultCard(
-      radius: 18,
+      radius: KvRadii.card,
       pressable: true,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        customBorder: kvSuperellipse(radius: KvRadii.card),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: KvSpace.iconBox,
+                height: KvSpace.iconBox,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(12),
+                decoration: ShapeDecoration(
+                  color: iconColor.withValues(alpha: 0.18),
+                  shape: kvSuperellipse(radius: innerRadius),
                 ),
-                child: Icon(icon, color: color, size: 22),
+                child: Icon(icon, color: iconColor, size: 22),
               ),
               const Spacer(),
               if (count != null)

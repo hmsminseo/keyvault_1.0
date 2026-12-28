@@ -1404,7 +1404,10 @@ class _AuditPageState extends State<AuditPage> {
             if (show(l10n.oldPasswords))
               IconTile(
                 icon: Icons.schedule_outlined,
-                color: KvColors.badgeCard,
+                color: KvColors.iconOnCard(
+                  KvColors.badgeCard,
+                  Theme.of(context).brightness,
+                ),
                 label: l10n.oldPasswords,
                 count: counts.old,
                 onTap: () => controller.openAudit('old'),
@@ -1412,7 +1415,10 @@ class _AuditPageState extends State<AuditPage> {
             if (show(l10n.twoFaSetUp))
               IconTile(
                 icon: Icons.phonelink_lock_outlined,
-                color: KvColors.badgeLogin,
+                color: KvColors.iconOnCard(
+                  KvColors.badgeLogin,
+                  Theme.of(context).brightness,
+                ),
                 label: l10n.twoFaSetUp,
                 count: counts.totp,
                 onTap: () => controller.openAudit('totp'),

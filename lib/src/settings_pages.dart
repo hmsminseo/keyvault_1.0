@@ -165,9 +165,7 @@ class SettingsMenu extends StatelessWidget {
             KvSettingsRow(
               icon: Icons.palette_outlined,
               title: l10n.appearance,
-              subtitle: controller.settings.liquidGlass
-                  ? '$themeLabel · ${l10n.themeGlass}'
-                  : themeLabel,
+              subtitle: themeLabel,
               onTap: () => controller.openSettings(SettingsPage.general),
             ),
             KvSettingsRow(
@@ -345,33 +343,6 @@ class SettingsPageBody extends StatelessWidget {
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 12),
-        KvGroup(
-          children: [
-            SwitchListTile(
-              title: Text(l10n.themeGlass),
-              subtitle: Text(l10n.themeGlassHelp),
-              value: settings.liquidGlass,
-              onChanged: controller.setLiquidGlass,
-            ),
-            Semantics(
-              label: l10n.reduceTransparency,
-              hint: l10n.reduceTransparencyHelp,
-              toggled: settings.reduceTransparency,
-              enabled: true,
-              onTap: () => controller.setReduceTransparency(
-                !settings.reduceTransparency,
-              ),
-              child: ExcludeSemantics(
-                child: SwitchListTile(
-                  title: Text(l10n.reduceTransparency),
-                  value: settings.reduceTransparency,
-                  onChanged: controller.setReduceTransparency,
-                ),
-              ),
-            ),
-          ],
         ),
         KvSectionLabel(l10n.displayHeading),
         KvGroup(

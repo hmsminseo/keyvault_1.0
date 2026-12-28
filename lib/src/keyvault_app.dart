@@ -22,9 +22,9 @@ import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/list_index.dart';
 import 'package:keyvault/src/vault_pages.dart';
 import 'package:keyvault/src/kv_motion.dart';
+import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/kv_shader.dart';
 import 'package:keyvault/src/kv_spring.dart';
-import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/vault_features.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -196,7 +196,6 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final language = _controller.settings.languageCode;
     final settings = _controller.settings;
-    final glass = !widget.lightOnly && settings.liquidGlass;
     final mode = widget.lightOnly
         ? ThemeMode.light
         : switch (settings.theme) {
@@ -210,18 +209,8 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
       child: MaterialApp(
         title: kAppName,
         debugShowCheckedModeBanner: false,
-        theme: glass
-            ? liquidGlassTheme(
-                reduced: settings.reduceTransparency,
-                brightness: Brightness.light,
-              )
-            : keyvaultTheme(Brightness.light),
-        darkTheme: glass
-            ? liquidGlassTheme(
-                reduced: settings.reduceTransparency,
-                brightness: Brightness.dark,
-              )
-            : keyvaultTheme(Brightness.dark),
+        theme: keyvaultTheme(Brightness.light),
+        darkTheme: keyvaultTheme(Brightness.dark),
         themeMode: mode,
         locale: language == null ? null : Locale(language),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -246,10 +235,7 @@ class _KeyvaultAppState extends State<KeyvaultApp> with WidgetsBindingObserver {
         },
         home: KvAppMotion(
           looping: widget.motion != Duration.zero,
-          child: DesktopShortcuts(
-            controller: _controller,
-            child: glass ? GlassBackdrop(child: home) : home,
-          ),
+          child: DesktopShortcuts(controller: _controller, child: home),
         ),
       ),
     );
@@ -979,7 +965,7 @@ class _PhoneBarState extends State<_PhoneBar> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     final showLabels = MediaQuery.textScalerOf(context).scale(1) < 1.7;
-    final barColor = dark ? const Color(0xFF1A1A1A) : Colors.white;
+    final barColor = dark ? KvColors.darkBar : KvColors.lightBar;
     final glass = vaultGlass(context);
     final reduce = kvReduceMotion(context);
     // The circle stays 56dp, centred, and 10dp above the 64dp bar.
@@ -1053,15 +1039,25 @@ class _PhoneBarState extends State<_PhoneBar> {
             shape: const NotchedPillBorder(),
             child: barChild,
           )
-        : Material(
-            key: const Key('vault-bar'),
-            elevation: 8,
-            shadowColor: Colors.black.withValues(alpha: dark ? 0.45 : 0.18),
-            surfaceTintColor: Colors.transparent,
-            color: barColor,
-            shape: const NotchedPillBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: barChild,
+        : DecoratedBox(
+            decoration: ShapeDecoration(
+              color: barColor,
+              shape: NotchedPillBorder(
+                side: BorderSide(
+                  color: dark ? KvColors.darkBarEdge : KvColors.lightBarEdge,
+                ),
+              ),
+              shadows: dark ? const <BoxShadow>[] : KvShadows.barLight,
+            ),
+            child: Material(
+              key: const Key('vault-bar'),
+              elevation: 0,
+              surfaceTintColor: Colors.transparent,
+              color: barColor,
+              shape: const NotchedPillBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: barChild,
+            ),
           );
     final addButton = _AddOpenContainer(
       controller: controller,
@@ -1185,9 +1181,9 @@ class _MenuTabState extends State<_MenuTab>
     }
     if (value) {
       _scale.animateTo(
-        0.94,
-        duration: KvMotion.short,
-        curve: KvMotion.easeOutStrong,
+        KvMotion.pressScale,
+        duration: KvMotion.press,
+        curve: KvMotion.standardDecelerate,
       );
     } else {
       kvSpringTo(_scale, 1, spring: KvSprings.press);
@@ -1238,10 +1234,7 @@ class _MenuTabState extends State<_MenuTab>
           child: AnimatedBuilder(
             animation: _scale,
             builder: (context, child) {
-              return Transform.scale(
-                scale: reduceMotion ? 1 : _scale.value,
-                child: child,
-              );
+              return Transform.scale(scale: _scale.value, child: child);
             },
             child: AnimatedContainer(
               key: Key('vault-tab-pill-${widget.section.name}'),
@@ -1271,9 +1264,9 @@ class _MenuTabState extends State<_MenuTab>
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: color,
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: selected
-                              ? FontWeight.w600
+                              ? FontWeight.w700
                               : FontWeight.w400,
                         ),
                       ),
@@ -1302,7 +1295,7 @@ class _Rail extends StatelessWidget {
     final extended = size.width >= 1100;
     final short = size.height < 480;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final barColor = dark ? const Color(0xFF1A1A1A) : Colors.white;
+    final barColor = dark ? KvColors.darkBar : KvColors.lightBar;
     final rail = NavigationRail(
       backgroundColor: Colors.transparent,
       extended: extended,

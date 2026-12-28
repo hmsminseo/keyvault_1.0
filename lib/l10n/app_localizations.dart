@@ -1043,29 +1043,17 @@ abstract class AppLocalizations {
   /// **'System'**
   String get themeSystem;
 
-  /// No description provided for @themeGlass.
+  /// No description provided for @lengthCharacters.
   ///
   /// In en, this message translates to:
-  /// **'Liquid Glass'**
-  String get themeGlass;
+  /// **'{count} characters'**
+  String lengthCharacters(int count);
 
-  /// No description provided for @themeGlassHelp.
+  /// No description provided for @lengthCharactersSuffix.
   ///
   /// In en, this message translates to:
-  /// **'Frosted surfaces. Uses the Light, Dark, or System choice above.'**
-  String get themeGlassHelp;
-
-  /// No description provided for @reduceTransparency.
-  ///
-  /// In en, this message translates to:
-  /// **'Reduce transparency'**
-  String get reduceTransparency;
-
-  /// No description provided for @reduceTransparencyHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Blur the glass much more (70%) so the background still shows through. List rows skip the blur. High contrast does this too.'**
-  String get reduceTransparencyHelp;
+  /// **'characters'**
+  String get lengthCharactersSuffix;
 
   /// No description provided for @licencesHeading.
   ///

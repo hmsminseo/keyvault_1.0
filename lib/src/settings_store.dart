@@ -250,13 +250,15 @@ class SettingsStore {
 
   static Future<SettingsStore> load() async {
     final prefs = await SharedPreferences.getInstance();
-    final language = prefs.getString('language');
+    final language = _storedString(prefs, 'language');
     final defaults = GeneratorSettings.defaults();
-    final storedTheme = prefs.getString('theme');
+    final storedTheme = _storedString(prefs, 'theme');
     // Older builds stored Liquid Glass as the theme value. That look was dark.
+    // 1.0 polish ignores liquid_glass and reduce_transparency, including values
+    // of the wrong type, so an old preference cannot crash startup.
     final legacyGlass = storedTheme == 'glass';
     final theme = storedTheme == null
-        ? ((prefs.getBool('theme_light') ?? false)
+        ? ((_storedBool(prefs, 'theme_light') ?? false)
               ? AppThemeChoice.light
               : AppThemeChoice.dark)
         : themeChoiceFrom(legacyGlass ? 'dark' : storedTheme);
@@ -265,8 +267,8 @@ class SettingsStore {
       biometricEnabled: prefs.getBool('biometric_enabled') ?? false,
       languageCode: language == null || language.isEmpty ? null : language,
       theme: theme,
-      liquidGlass: legacyGlass || (prefs.getBool('liquid_glass') ?? false),
-      reduceTransparency: prefs.getBool('reduce_transparency') ?? false,
+      liquidGlass: false,
+      reduceTransparency: false,
       unlockSound: prefs.getBool('unlock_sound') ?? false,
       showItemCounts: prefs.getBool('show_item_counts') ?? true,
       showSubtitles: prefs.getBool('show_subtitles') ?? true,
@@ -323,8 +325,8 @@ class SettingsStore {
     await prefs.setInt('auto_lock_seconds', autoLockSeconds);
     await prefs.setBool('biometric_enabled', biometricEnabled);
     await prefs.setString('theme', theme.name);
-    await prefs.setBool('liquid_glass', liquidGlass);
-    await prefs.setBool('reduce_transparency', reduceTransparency);
+    await prefs.remove('liquid_glass');
+    await prefs.remove('reduce_transparency');
     await prefs.setBool('unlock_sound', unlockSound);
     await prefs.setBool('show_item_counts', showItemCounts);
     await prefs.setBool('show_subtitles', showSubtitles);
@@ -376,4 +378,14 @@ class SettingsStore {
     await prefs.setBool('gen_ambiguous', generator.excludeAmbiguous);
     await prefs.setString('gen_separator', generator.separator);
   }
+}
+
+String? _storedString(SharedPreferences prefs, String key) {
+  final value = prefs.get(key);
+  return value is String ? value : null;
+}
+
+bool? _storedBool(SharedPreferences prefs, String key) {
+  final value = prefs.get(key);
+  return value is bool ? value : null;
 }

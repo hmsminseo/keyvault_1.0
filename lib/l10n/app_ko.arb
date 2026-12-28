@@ -193,10 +193,13 @@
   "themeDark": "어둡게",
   "themeLight": "밝게",
   "themeSystem": "시스템",
-  "themeGlass": "리퀴드 글라스",
-  "themeGlassHelp": "서리 유리 표면입니다. 위의 밝게, 어둡게, 시스템 선택을 따릅니다.",
-  "reduceTransparency": "투명도 줄이기",
-  "reduceTransparencyHelp": "유리를 훨씬 더 흐리게 합니다(70%). 배경은 그대로 비칩니다. 목록 행은 흐림 없이 색만 씁니다. 고대비에서도 같습니다.",
+  "lengthCharacters": "{count}자",
+  "lengthCharactersSuffix": "자",
+  "@lengthCharacters": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "licencesHeading": "라이선스",
   "licencesBody": "Pretendard Regular와 Bold는 SIL Open Font License 1.1입니다. EFF 대형 단어 목록은 CC BY 3.0입니다.",
   "auditAge": "비밀번호 기간",

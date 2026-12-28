@@ -1,4 +1,6 @@
 import 'package:keyvault/l10n/app_localizations.dart';
+import 'package:keyvault/src/kv_slider.dart';
+import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/settings_store.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,7 +39,7 @@ class GeneratorControls extends StatelessWidget {
         const SizedBox(height: 12),
         if (settings.passphrase) ...[
           Text('${l10n.wordCount}: ${settings.words}'),
-          Slider(
+          KvSlider(
             value: settings.words.toDouble(),
             min: 4,
             max: 12,
@@ -59,18 +61,45 @@ class GeneratorControls extends StatelessWidget {
             onFieldSubmitted: (_) => onCommit(),
           ),
         ] else ...[
-          Text('${l10n.lengthLabel}: ${settings.length}'),
-          Slider(
-            value: settings.length.toDouble(),
-            min: 8,
-            max: 64,
-            divisions: 56,
-            label: '${settings.length}',
-            onChanged: (value) {
-              settings.length = value.round();
-              onEdited();
-            },
-            onChangeEnd: (_) => onCommit(),
+          Row(
+            children: [
+              Text(l10n.lengthLabel),
+              const Spacer(),
+              SizedBox(
+                width: 36,
+                child: Text(
+                  '${settings.length}',
+                  textAlign: TextAlign.end,
+                  style: kvMono(context, size: 16, weight: FontWeight.w600)
+                      .copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(l10n.lengthCharactersSuffix),
+            ],
+          ),
+          Row(
+            children: [
+              Text('8', style: Theme.of(context).textTheme.bodySmall),
+              Expanded(
+                child: KvSlider(
+                  value: settings.length.toDouble(),
+                  min: 8,
+                  max: 64,
+                  divisions: 56,
+                  label: l10n.lengthCharacters(settings.length),
+                  detents: KvSliderTokens.detents,
+                  onChanged: (value) {
+                    settings.length = value.round();
+                    onEdited();
+                  },
+                  onChangeEnd: (_) => onCommit(),
+                ),
+              ),
+              Text('64', style: Theme.of(context).textTheme.bodySmall),
+            ],
           ),
           _set(
             l10n.lowercase,

@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/kv_motion.dart';
+import 'package:keyvault/src/kv_shape.dart';
+import 'package:keyvault/src/kv_slider.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,8 +32,8 @@ ThemeData keyvaultTheme(Brightness brightness) {
   final primary = scheme.primary;
   final menuFill = dark ? KvColors.darkSurfaceHigh : KvColors.lightSurfaceHigh;
   final menuBorder = dark ? const Color(0x33FFFFFF) : scheme.outlineVariant;
-  final menuShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(12),
+  final menuShape = kvSuperellipse(
+    radius: KvRadii.menu,
     side: BorderSide(color: menuBorder, width: 1),
   );
   final menuStyle = MenuStyle(
@@ -72,6 +74,17 @@ ThemeData keyvaultTheme(Brightness brightness) {
           ? KvColors.darkSurfaceHigh
           : KvColors.lightSurfaceHigh,
       surfaceTintColor: Colors.transparent,
+      shape: kvSuperellipse(radius: KvRadii.dialog),
+    ),
+    sliderTheme: kvSliderTheme(
+      scheme,
+      surface: surface,
+      track: (dark ? KvStatus.dark : KvStatus.light).track,
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: menuFill,
+      surfaceTintColor: Colors.transparent,
+      shape: kvSuperellipse(radius: KvRadii.sheet),
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: menuFill,
@@ -154,8 +167,8 @@ ThemeData liquidGlassTheme({
   final scheme = base.copyWith(surface: Colors.transparent);
   final menuFill = dark ? kDarkGlassFill : Colors.white;
   final menuBorder = dark ? kDarkGlassHairline : const Color(0x1712141C);
-  final menuShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(12),
+  final menuShape = kvSuperellipse(
+    radius: KvRadii.menu,
     side: BorderSide(color: menuBorder, width: 1),
   );
   final menuStyle = MenuStyle(
@@ -186,9 +199,22 @@ ThemeData liquidGlassTheme({
       surfaceTintColor: Colors.transparent,
       systemOverlayStyle: keyvaultStatusBar(brightness),
     ),
-    dialogTheme: const DialogThemeData(
+    dialogTheme: DialogThemeData(
       backgroundColor: Colors.transparent,
       elevation: 0,
+      shape: kvSuperellipse(radius: KvRadii.dialog),
+    ),
+    sliderTheme: kvSliderTheme(
+      scheme,
+      surface: dark ? KvColors.darkSurface : KvColors.lightSurface,
+      track: (dark ? KvStatus.dark : KvStatus.light).track,
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: reduced
+          ? (dark ? KvColors.darkSurfaceHigh : KvColors.lightSurfaceHigh)
+          : menuFill,
+      surfaceTintColor: Colors.transparent,
+      shape: kvSuperellipse(radius: KvRadii.sheet),
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: menuFill,
