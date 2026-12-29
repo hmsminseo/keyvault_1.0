@@ -1011,7 +1011,7 @@ void main() {
       glassSurfaceColor(kGlassTint, brightness: Brightness.dark),
       kDarkGlassFill,
     );
-    expect(kDarkGlassFill, const Color(0xFF101012));
+    expect(kDarkGlassFill, const Color(0xFF1A1A1A));
     expect(
       glassSurfaceColor(kGlassTintLight, brightness: Brightness.light).a,
       closeTo(1.0, 0.001),

@@ -96,7 +96,7 @@ Future<void> configureDesktopWindow() async {
       'minHeight': kDesktopMinHeight,
       'width': kDesktopDefaultWidth,
       'height': kDesktopDefaultHeight,
-      'title': 'KeyVault',
+      'title': 'Keyvault',
     });
   } on MissingPluginException {
     // Headless Linux and widget tests have no window channel.

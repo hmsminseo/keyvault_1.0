@@ -1039,20 +1039,31 @@ class _PhoneBarState extends State<_PhoneBar> {
             shape: const NotchedPillBorder(),
             child: barChild,
           )
-        : Material(
-            key: const Key('vault-bar'),
-            elevation: 0,
-            surfaceTintColor: Colors.transparent,
-            shadowColor: Colors.transparent,
-            color: barColor,
-            shape: NotchedPillBorder(
-              side: BorderSide(
-                color: dark ? KvColors.darkBarEdge : KvColors.lightBarEdge,
-                width: 1,
+        : DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: NotchedPillBorder(
+                side: BorderSide(
+                  color: dark ? KvColors.darkBarEdge : KvColors.lightBarEdge,
+                  width: 1,
+                ),
               ),
+              shadows: dark ? const <BoxShadow>[] : KvShadows.barLight,
             ),
-            clipBehavior: Clip.antiAlias,
-            child: barChild,
+            child: Material(
+              key: const Key('vault-bar'),
+              elevation: 0,
+              surfaceTintColor: Colors.transparent,
+              shadowColor: Colors.transparent,
+              color: barColor,
+              shape: NotchedPillBorder(
+                side: BorderSide(
+                  color: dark ? KvColors.darkBarEdge : KvColors.lightBarEdge,
+                  width: 1,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: barChild,
+            ),
           );
     final addButton = _AddOpenContainer(
       controller: controller,
@@ -1376,7 +1387,7 @@ Color kvContainerFill(BuildContext context) {
     return Colors.white;
   }
   return vaultGlass(context)
-      ? const Color(0xFF101012)
+      ? const Color(0xFF1A1A1A)
       : const Color(0xFF000000);
 }
 

@@ -172,7 +172,7 @@ class _KvRubberSwipeState extends State<KvRubberSwipe>
                     child: ColoredBox(
                       key: const Key('kv-swipe-backdrop'),
                       color: dark
-                          ? const Color(0xFF101012)
+                          ? const Color(0xFF1A1A1A)
                           : const Color(0xFFF4F6FA),
                       child: Align(
                         alignment: dx >= 0

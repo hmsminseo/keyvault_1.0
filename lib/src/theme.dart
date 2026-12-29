@@ -56,6 +56,9 @@ ThemeData keyvaultTheme(Brightness brightness) {
     textTheme: kvTextTheme(scheme.onSurface, scheme.onSurfaceVariant),
     visualDensity: VisualDensity.standard,
     pageTransitionsTheme: kvPageTransitionsTheme,
+    splashFactory: NoSplash.splashFactory,
+    splashColor: Colors.transparent,
+    highlightColor: Colors.transparent,
     extensions: [dark ? KvStatus.dark : KvStatus.light],
     appBarTheme: AppBarTheme(
       backgroundColor: surface,

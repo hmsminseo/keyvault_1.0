@@ -18,6 +18,43 @@ class KvPressScale extends StatelessWidget {
   }
 }
 
+/// Full-width rows: state layer only, no scale.
+class KvRowPress extends StatefulWidget {
+  const KvRowPress({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<KvRowPress> createState() => _KvRowPressState();
+}
+
+class _KvRowPressState extends State<KvRowPress> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Listener(
+      onPointerDown: (_) {
+        if (mounted) setState(() => _down = true);
+      },
+      onPointerUp: (_) {
+        if (mounted) setState(() => _down = false);
+      },
+      onPointerCancel: (_) {
+        if (mounted) setState(() => _down = false);
+      },
+      child: AnimatedContainer(
+        duration: _down ? Duration.zero : KvMotion.reducedPressFade,
+        color: _down
+            ? scheme.onSurface.withValues(alpha: 0.10)
+            : scheme.onSurface.withValues(alpha: 0),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
 /// Horizontal chip row with a gliding selected pill.
 class KvGlidingChipRow extends StatefulWidget {
   const KvGlidingChipRow({

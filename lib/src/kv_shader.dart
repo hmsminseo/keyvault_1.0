@@ -57,11 +57,6 @@ class _KvAuroraLayerState extends State<KvAuroraLayer>
   @override
   void initState() {
     super.initState();
-    KvAuroraProgram.ensureLoaded().then((_) {
-      if (mounted) {
-        setState(() {});
-      }
-    });
   }
 
   @override
@@ -90,51 +85,7 @@ class _KvAuroraLayerState extends State<KvAuroraLayer>
 
   @override
   Widget build(BuildContext context) {
-    if (!vaultGlass(context)) {
-      return widget.child;
-    }
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return AnimatedBuilder(
-      animation: _loop,
-      builder: (context, child) {
-        final paint = IgnorePointer(
-          child: CustomPaint(
-            painter: KvAuroraPainter(
-              time: _loop.value,
-              dark: dark,
-              program: KvAuroraProgram.program,
-            ),
-          ),
-        );
-        if (widget.featured) {
-          return ClipRRect(
-            key: const Key('kv-glass-sheen'),
-            borderRadius: BorderRadius.circular(22),
-            child: Stack(
-              children: [
-                Positioned.fill(child: paint),
-                child!,
-              ],
-            ),
-          );
-        }
-        return SizedBox(
-          key: const Key('kv-unlock-shader'),
-          width: widget.size,
-          height: widget.size,
-          child: ClipOval(
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Positioned.fill(child: paint),
-                child!,
-              ],
-            ),
-          ),
-        );
-      },
-      child: widget.child,
-    );
+    return widget.child;
   }
 }
 

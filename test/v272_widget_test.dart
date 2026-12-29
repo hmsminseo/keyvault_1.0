@@ -480,7 +480,7 @@ void main() {
     );
     expect(darkCards, isNotEmpty);
     expect(
-      darkCards.every((card) => card.color == const Color(0xFF101012)),
+      darkCards.every((card) => card.color == const Color(0xFF1A1A1A)),
       isTrue,
     );
 
@@ -516,7 +516,7 @@ void main() {
     );
     expect(darkSolid, isNotEmpty);
     expect(
-      darkSolid.every((card) => card.color == const Color(0xFF101012)),
+      darkSolid.every((card) => card.color == const Color(0xFF1A1A1A)),
       isTrue,
     );
 

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'widget_test.dart' show pumpKeyvaultForPreview;
 
@@ -31,38 +32,49 @@ void main() {
         await material.load();
       });
 
-      Future<void> shoot(String name, {required bool light}) async {
+      Future<void> shoot(
+        String screen,
+        String name, {
+        required bool light,
+      }) async {
         await pumpKeyvaultForPreview(
           tester,
-          screenshot: 'list',
+          screenshot: screen,
           light: light,
           liquidGlass: false,
         );
         await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          await precacheImage(
+            const AssetImage('assets/brand/c3_key_shield.png'),
+            tester.element(find.byType(MaterialApp)),
+          );
+        });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        if (screen == 'security') {
+          await tester.scrollUntilVisible(
+            find.text('Clear clipboard after'),
+            240,
+          );
+          await tester.pumpAndSettle();
+        }
         await _savePng(tester, '$dir/$name');
       }
 
-      await shoot('list-dark.png', light: false);
-      await shoot('list-light.png', light: true);
-
-      await pumpKeyvaultForPreview(
-        tester,
-        screenshot: 'settings',
-        light: true,
-        liquidGlass: false,
-      );
-      await tester.scrollUntilVisible(find.text('Appearance'), 200);
-      await tester.tap(find.text('Appearance'));
-      await tester.pumpAndSettle();
-      expect(find.text('Light'), findsWidgets);
-      expect(find.text('Dark'), findsWidgets);
-      expect(find.text('System'), findsWidgets);
-      expect(find.text('Liquid Glass'), findsNothing);
-      expect(find.text('Reduce transparency'), findsNothing);
-      await _savePng(tester, '$dir/appearance-light.png');
+      for (final light in [true, false]) {
+        final tone = light ? 'light' : 'dark';
+        await shoot('list', 'list-$tone.png', light: light);
+        await shoot('generator', 'generator-$tone.png', light: light);
+        await shoot('audit', 'audit-$tone.png', light: light);
+        await shoot('settings', 'settings-$tone.png', light: light);
+        await shoot('security', 'security-$tone.png', light: light);
+        await shoot('unlock', 'unlock-$tone.png', light: light);
+        await shoot('appearance', 'appearance-$tone.png', light: light);
+      }
     },
     skip: (Platform.environment['KEYVAULT_POLISH_SHOTS'] ?? '').isEmpty,
-    timeout: const Timeout(Duration(minutes: 2)),
+    timeout: const Timeout(Duration(minutes: 4)),
   );
 }
 

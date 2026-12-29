@@ -14,7 +14,7 @@ import 'package:keyvault/src/kv_tokens.dart';
 /// so vault sheets and dialogs must not use that color.
 Color vaultPopupFill(BuildContext context) {
   return Theme.of(context).brightness == Brightness.dark
-      ? const Color(0xFF101012)
+      ? const Color(0xFF1A1A1A)
       : Colors.white;
 }
 
@@ -516,7 +516,7 @@ class _BulkActionBarState extends State<BulkActionBar>
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: color,
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

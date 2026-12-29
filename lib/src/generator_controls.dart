@@ -1,4 +1,5 @@
 import 'package:keyvault/l10n/app_localizations.dart';
+import 'package:keyvault/src/kv_segmented.dart';
 import 'package:keyvault/src/kv_slider.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/settings_store.dart';
@@ -24,14 +25,15 @@ class GeneratorControls extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SegmentedButton<bool>(
+        KvSegmented<bool>(
+          showCheck: true,
           segments: [
-            ButtonSegment(value: false, label: Text(l10n.passwordMode)),
-            ButtonSegment(value: true, label: Text(l10n.passphraseMode)),
+            KvSegment(value: false, label: l10n.passwordMode),
+            KvSegment(value: true, label: l10n.passphraseMode),
           ],
-          selected: {settings.passphrase},
-          onSelectionChanged: (value) {
-            settings.passphrase = value.first;
+          selected: settings.passphrase,
+          onChanged: (value) {
+            settings.passphrase = value;
             onEdited();
             onCommit();
           },

@@ -454,12 +454,20 @@ class _AppMark extends StatelessWidget {
     return Semantics(
       label: kAppName,
       child: ExcludeSemantics(
-        child: Image.asset(
-          'assets/brand/c3_key_shield.png',
-          width: size,
-          height: size,
-          filterQuality: FilterQuality.high,
-          gaplessPlayback: true,
+        child: ColorFiltered(
+          colorFilter: ColorFilter.mode(
+            Theme.of(context).brightness == Brightness.light
+                ? Theme.of(context).colorScheme.onSurface
+                : Colors.white,
+            BlendMode.srcIn,
+          ),
+          child: Image.asset(
+            'assets/brand/c3_key_shield.png',
+            width: size,
+            height: size,
+            filterQuality: FilterQuality.high,
+            gaplessPlayback: true,
+          ),
         ),
       ),
     );
@@ -905,7 +913,7 @@ class _UnlockScreenState extends State<UnlockScreen> {
     final promptFirst = biometricOn && !fallback;
     final lockedOut = controller.errorToken?.startsWith('locked_out:') ?? false;
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: PageFrame(
           child: Column(

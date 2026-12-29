@@ -12,8 +12,8 @@ class KvColors {
   static const darkSecondaryContainer = Color(0xFF2E2E2E);
   static const darkOnSecondaryContainer = Color(0xFFFFFFFF);
   static const darkSurface = Color(0xFF000000);
-  static const darkSurfaceHigh = Color(0xFF101012);
-  static const darkSurfaceHighest = Color(0xFF161618);
+  static const darkSurfaceHigh = Color(0xFF1A1A1A);
+  static const darkSurfaceHighest = Color(0xFF242424);
   static const darkOnSurface = Color(0xFFFFFFFF);
   static const darkOnSurfaceVariant = Color(0xFFC8C8C8);
   static const darkOutline = Color(0xFF8A8A8A);

@@ -47,7 +47,7 @@ const double kGlassLightTintOpacity = 0.65;
 
 /// Dark glass card fill. Deeper than the old 10% white frost, still lifted
 /// off the pure black page so a 1dp hairline can separate each card.
-const Color kDarkGlassFill = Color(0xFF101012);
+const Color kDarkGlassFill = Color(0xFF1A1A1A);
 
 /// Subtle 1dp hairline on dark glass cards.
 const Color kDarkGlassHairline = Color(0x33FFFFFF);
@@ -339,6 +339,7 @@ class _PressScaleState extends State<PressScale>
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     Widget child = AnimatedBuilder(
       animation: _scale,
       builder: (context, child) {
@@ -348,7 +349,23 @@ class _PressScaleState extends State<PressScale>
           child: child,
         );
       },
-      child: widget.child,
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          widget.child,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: _down ? 1 : 0,
+                duration: _down ? Duration.zero : KvMotion.reducedPressFade,
+                child: ColoredBox(
+                  color: scheme.onSurface.withValues(alpha: 0.10),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
     if (widget.report) {
       child = _PressMark(pressed: _down, child: child);
@@ -436,8 +453,16 @@ class GlassPanel extends StatelessWidget {
         );
         return pressable ? PressScale(child: solid) : solid;
       }
-      final plain = Padding(padding: padding, child: child);
-      return pressable ? PressScale(child: plain) : plain;
+      if (KvSurfaceScope.stacked(context)) {
+        final plain = Padding(padding: padding, child: child);
+        return pressable ? PressScale(child: plain) : plain;
+      }
+      final card = VaultCard(
+        radius: KvRadii.card,
+        pressable: pressable,
+        child: Padding(padding: padding, child: child),
+      );
+      return card;
     }
     if (!overlay && KvSurfaceScope.stacked(context)) {
       final plain = Padding(padding: padding, child: child);

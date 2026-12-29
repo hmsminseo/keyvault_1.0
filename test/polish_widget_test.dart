@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keyvault/src/glass.dart';
@@ -9,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:keyvault/src/kv_shape.dart';
 import 'package:keyvault/src/kv_slider.dart';
 import 'package:keyvault/src/kv_tokens.dart';
+import 'package:keyvault/src/kv_segmented.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -238,5 +241,51 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pump();
     expect(value, isNot(0.4));
+  });
+
+  testWidgets('segmented control tap changes the selection', (tester) async {
+    var selected = false;
+    await tester.pumpWidget(
+      _app(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              return KvSegmented<bool>(
+                segments: const [
+                  KvSegment(value: false, label: 'Password'),
+                  KvSegment(value: true, label: 'Passphrase'),
+                ],
+                selected: selected,
+                onChanged: (value) => setState(() => selected = value),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Passphrase'));
+    await tester.pump();
+    expect(selected, isTrue);
+    final semantics = tester.getSemantics(find.text('Passphrase'));
+    expect(semantics.flagsCollection.isSelected, Tristate.isTrue);
+  });
+
+  testWidgets('settings generator and audit cards paint a surface', (
+    tester,
+  ) async {
+    for (final screen in ['settings', 'generator', 'audit']) {
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: screen,
+        light: true,
+        liquidGlass: false,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('vault-solid-card'), skipOffstage: false),
+        findsWidgets,
+        reason: '$screen should paint a card surface when glass is off',
+      );
+    }
   });
 }
