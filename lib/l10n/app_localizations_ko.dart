@@ -260,9 +260,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get generatorNeedsSet => '문자 종류를 하나 이상 선택하세요.';
 
   @override
-  String get generatedValue => '생성된 값';
-
-  @override
   String get useInNewLogin => '새 로그인에 사용';
 
   @override
@@ -333,6 +330,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get sectionSecurity => '보안';
+
+  @override
+  String get sectionTravel => '여행 및 알림';
 
   @override
   String get sectionVault => '보관함';

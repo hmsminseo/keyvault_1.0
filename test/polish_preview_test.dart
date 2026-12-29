@@ -53,10 +53,18 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
         if (screen == 'security') {
-          await tester.scrollUntilVisible(
-            find.text('Clear clipboard after'),
-            240,
+          await tester.scrollUntilVisible(find.text('Biometric unlock'), 240);
+          await tester.pumpAndSettle();
+        }
+        if (screen == 'list') {
+          await pumpKeyvaultForPreview(
+            tester,
+            screenshot: 'settings',
+            light: light,
+            liquidGlass: false,
           );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('All Items'));
           await tester.pumpAndSettle();
         }
         await _savePng(tester, '$dir/$name');

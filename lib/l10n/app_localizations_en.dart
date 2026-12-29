@@ -263,9 +263,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get generatorNeedsSet => 'Choose at least one character set.';
 
   @override
-  String get generatedValue => 'Generated value';
-
-  @override
   String get useInNewLogin => 'Use in a new login';
 
   @override
@@ -339,6 +336,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sectionSecurity => 'Security';
+
+  @override
+  String get sectionTravel => 'Travel and reminders';
 
   @override
   String get sectionVault => 'Vault';

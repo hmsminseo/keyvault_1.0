@@ -454,20 +454,12 @@ class _AppMark extends StatelessWidget {
     return Semantics(
       label: kAppName,
       child: ExcludeSemantics(
-        child: ColorFiltered(
-          colorFilter: ColorFilter.mode(
-            Theme.of(context).brightness == Brightness.light
-                ? Theme.of(context).colorScheme.onSurface
-                : Colors.white,
-            BlendMode.srcIn,
-          ),
-          child: Image.asset(
-            'assets/brand/c3_key_shield.png',
-            width: size,
-            height: size,
-            filterQuality: FilterQuality.high,
-            gaplessPlayback: true,
-          ),
+        child: Image.asset(
+          'assets/brand/c3_key_shield.png',
+          width: size,
+          height: size,
+          filterQuality: FilterQuality.high,
+          gaplessPlayback: true,
         ),
       ),
     );
@@ -922,9 +914,7 @@ class _UnlockScreenState extends State<UnlockScreen> {
                 child: ListView(
                   padding: const EdgeInsetsDirectional.fromSTEB(24, 48, 24, 24),
                   children: [
-                    const Center(
-                      child: KvBreathingAura(child: _AppMark(compact: true)),
-                    ),
+                    const Center(child: _AppMark(compact: true)),
                     const SizedBox(height: 16),
                     Text(
                       kAppName,
@@ -1055,7 +1045,7 @@ class _UnlockScreenState extends State<UnlockScreen> {
               ),
               const Padding(
                 padding: EdgeInsets.fromLTRB(24, 20, 24, 24),
-                child: Mh2Mark(height: 40),
+                child: Mh2Mark(height: 40, color: Color(0xFF8A8A8A)),
               ),
             ],
           ),

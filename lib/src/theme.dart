@@ -4,6 +4,7 @@ import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/kv_motion.dart';
 import 'package:keyvault/src/kv_shape.dart';
 import 'package:keyvault/src/kv_slider.dart';
+import 'package:keyvault/src/kv_sheet.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -120,16 +121,16 @@ ThemeData keyvaultTheme(Brightness brightness) {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: dark ? KvColors.darkSurfaceHigh : KvColors.lightSurfaceHigh,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+      border: KvSuperellipseInputBorder(
+        radius: KvRadii.field,
         borderSide: BorderSide(color: scheme.outline),
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+      enabledBorder: KvSuperellipseInputBorder(
+        radius: KvRadii.field,
         borderSide: BorderSide(color: scheme.outline),
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+      focusedBorder: KvSuperellipseInputBorder(
+        radius: KvRadii.field,
         borderSide: BorderSide(color: scheme.primary, width: 1.5),
       ),
     ),
@@ -147,8 +148,6 @@ ThemeData keyvaultTheme(Brightness brightness) {
 FilledButtonThemeData _neutralButtons({required bool dark}) {
   return FilledButtonThemeData(
     style: FilledButton.styleFrom(
-      backgroundColor: dark ? const Color(0xFFE8E8E8) : const Color(0xFF1A1A1A),
-      foregroundColor: dark ? Colors.black : Colors.white,
       disabledBackgroundColor: dark
           ? const Color(0xFF2A2A2A)
           : const Color(0xFFE4E4E4),

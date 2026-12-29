@@ -1325,7 +1325,7 @@ class _AuditPageState extends State<AuditPage> {
           featured: true,
           child: GlassPanel(
             radius: 22,
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             child: Row(
               children: [
                 KvAuditScoreRing(
@@ -3431,7 +3431,7 @@ class _GeneratorPageState extends State<GeneratorPage> {
             featured: true,
             child: GlassPanel(
               radius: 22,
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(12),
               child: Column(
                 children: [
                   Directionality(
@@ -3490,23 +3490,6 @@ class _GeneratorPageState extends State<GeneratorPage> {
             ),
           ),
         ),
-        const SizedBox(height: 16),
-        Text(
-          l10n.generatedValue,
-          style: Theme.of(context).textTheme.labelLarge,
-        ),
-        if (_value.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Builder(
-            builder: (context) {
-              final score = controller.strength(_value);
-              return StrengthMeter(
-                score: score,
-                label: strengthLabel(l10n, _value, score),
-              );
-            },
-          ),
-        ],
         const SizedBox(height: 16),
         OutlinedButton(
           onPressed: _value.isEmpty

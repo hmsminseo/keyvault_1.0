@@ -54,19 +54,11 @@ class SettingsMenu extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
           child: Row(
             children: [
-              ColorFiltered(
-                colorFilter: ColorFilter.mode(
-                  Theme.of(context).brightness == Brightness.light
-                      ? Theme.of(context).colorScheme.onSurface
-                      : Colors.white,
-                  BlendMode.srcIn,
-                ),
-                child: Image.asset(
-                  'assets/brand/c3_key_shield.png',
-                  width: 40,
-                  height: 40,
-                  filterQuality: FilterQuality.medium,
-                ),
+              Image.asset(
+                'assets/brand/c3_key_shield.png',
+                width: 40,
+                height: 40,
+                filterQuality: FilterQuality.medium,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -331,38 +323,29 @@ class SettingsPageBody extends StatelessWidget {
     return ListView(
       padding: _pagePadding(context),
       children: [
-        GlassPanel(
-          radius: 22,
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(l10n.theme, style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: 8),
-              KvSegmented<AppThemeChoice>(
-                segments: [
-                  KvSegment(
-                    value: AppThemeChoice.dark,
-                    label: l10n.themeDark,
-                    icon: Icons.dark_mode_outlined,
-                  ),
-                  KvSegment(
-                    value: AppThemeChoice.light,
-                    label: l10n.themeLight,
-                    icon: Icons.light_mode_outlined,
-                  ),
-                  KvSegment(
-                    value: AppThemeChoice.system,
-                    label: l10n.themeSystem,
-                    icon: Icons.brightness_auto_outlined,
-                  ),
-                ],
-                selected: settings.theme,
-                onChanged: controller.setTheme,
-              ),
-            ],
-          ),
+        KvSectionLabel(l10n.theme),
+        KvSegmented<AppThemeChoice>(
+          segments: [
+            KvSegment(
+              value: AppThemeChoice.dark,
+              label: l10n.themeDark,
+              icon: Icons.dark_mode_outlined,
+            ),
+            KvSegment(
+              value: AppThemeChoice.light,
+              label: l10n.themeLight,
+              icon: Icons.light_mode_outlined,
+            ),
+            KvSegment(
+              value: AppThemeChoice.system,
+              label: l10n.themeSystem,
+              icon: Icons.brightness_auto_outlined,
+            ),
+          ],
+          selected: settings.theme,
+          onChanged: controller.setTheme,
         ),
+        const SizedBox(height: 8),
         KvSectionLabel(l10n.displayHeading),
         KvGroup(
           children: [
@@ -516,6 +499,7 @@ class SettingsPageBody extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
+        KvSectionLabel(l10n.sectionTravel),
         KvGroup(
           children: [
             SwitchListTile(
@@ -575,6 +559,11 @@ class SettingsPageBody extends StatelessWidget {
                 controller.refreshVisible();
               },
             ),
+          ],
+        ),
+        KvSectionLabel(l10n.sectionSecurity),
+        KvGroup(
+          children: [
             SwitchListTile(
               title: Text(l10n.biometric),
               value: settings.biometricEnabled,

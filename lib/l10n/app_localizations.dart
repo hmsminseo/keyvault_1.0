@@ -581,12 +581,6 @@ abstract class AppLocalizations {
   /// **'Choose at least one character set.'**
   String get generatorNeedsSet;
 
-  /// No description provided for @generatedValue.
-  ///
-  /// In en, this message translates to:
-  /// **'Generated value'**
-  String get generatedValue;
-
   /// No description provided for @useInNewLogin.
   ///
   /// In en, this message translates to:
@@ -730,6 +724,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Security'**
   String get sectionSecurity;
+
+  /// No description provided for @sectionTravel.
+  ///
+  /// In en, this message translates to:
+  /// **'Travel and reminders'**
+  String get sectionTravel;
 
   /// No description provided for @sectionVault.
   ///

@@ -13,6 +13,7 @@ import 'package:keyvault/src/kv_slider.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:keyvault/src/kv_segmented.dart';
 import 'package:keyvault/src/kv_widgets.dart';
+import 'package:keyvault/src/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _app({required Widget home, bool reduceMotion = false}) {
@@ -287,5 +288,90 @@ void main() {
         reason: '$screen should paint a card surface when glass is off',
       );
     }
+  });
+
+  testWidgets('key-shield logo is drawn without a colour filter', (
+    tester,
+  ) async {
+    for (final screen in ['settings', 'unlock']) {
+      await pumpKeyvaultForPreview(
+        tester,
+        screenshot: screen,
+        light: true,
+        liquidGlass: false,
+      );
+      await tester.pumpAndSettle();
+      final logo = find.image(
+        const AssetImage('assets/brand/c3_key_shield.png'),
+      );
+      expect(logo, findsWidgets);
+      expect(
+        find.ancestor(of: logo, matching: find.byType(ColorFiltered)),
+        findsNothing,
+      );
+    }
+  });
+
+  testWidgets('generator shows a single strength meter', (tester) async {
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'generator',
+      light: true,
+      liquidGlass: false,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Generated value'), findsNothing);
+    expect(find.byType(StrengthMeter), findsOneWidget);
+  });
+
+  testWidgets('security card keeps biometric hide and key storage', (
+    tester,
+  ) async {
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'security',
+      light: true,
+      liquidGlass: false,
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Biometric unlock'), 240);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Travel and reminders', skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(find.text('Security', skipOffstage: false), findsWidgets);
+    expect(find.text('Biometric unlock'), findsOneWidget);
+    expect(find.text('Hide sensitive fields'), findsOneWidget);
+    expect(find.text('Key storage'), findsOneWidget);
+    final travel = tester
+        .getTopLeft(find.text('Travel Mode', skipOffstage: false))
+        .dy;
+    final security = tester
+        .getTopLeft(find.text('Security', skipOffstage: false).last)
+        .dy;
+    final biometric = tester.getTopLeft(find.text('Biometric unlock')).dy;
+    expect(travel, lessThan(security));
+    expect(security, lessThan(biometric));
+  });
+
+  testWidgets('list screenshot setup turns website icons on', (tester) async {
+    await pumpKeyvaultForPreview(
+      tester,
+      screenshot: 'list',
+      light: true,
+      liquidGlass: false,
+    );
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 24; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      if (find.byKey(const Key('item-badge-icon')).evaluate().isNotEmpty) {
+        break;
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 16)),
+      );
+    }
+    expect(find.byKey(const Key('item-badge-icon')), findsWidgets);
   });
 }
