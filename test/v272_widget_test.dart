@@ -220,7 +220,6 @@ void main() {
       tester.getCenter(find.byKey(const Key('press-target'))),
     );
     await tester.pump();
-    await tester.pump(KvMotion.press);
     final reduced = tester.widget<Transform>(
       find.byKey(const Key('kv-press-scale')),
     );
@@ -479,10 +478,9 @@ void main() {
     final darkCards = tester.widgetList<Material>(
       find.byKey(const Key('vault-solid-card')),
     );
-    expect(darkCards, isEmpty);
-    final darkGlass = tester.widgetList<Material>(find.byType(Material));
+    expect(darkCards, isNotEmpty);
     expect(
-      darkGlass.any((card) => card.color == const Color(0xFF101012)),
+      darkCards.every((card) => card.color == const Color(0xFF1A1A1A)),
       isTrue,
     );
 
@@ -518,7 +516,7 @@ void main() {
     );
     expect(darkSolid, isNotEmpty);
     expect(
-      darkSolid.every((card) => card.color == const Color(0xFF101012)),
+      darkSolid.every((card) => card.color == const Color(0xFF1A1A1A)),
       isTrue,
     );
 

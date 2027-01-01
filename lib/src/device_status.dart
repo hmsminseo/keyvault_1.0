@@ -185,7 +185,7 @@ class _KeystoreLineState extends State<KeystoreLine> {
       _ => l10n.keystoreUnknown,
     };
     return ListTile(
-      contentPadding: EdgeInsets.zero,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       title: Text(l10n.keystoreTitle),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

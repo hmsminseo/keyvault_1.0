@@ -934,36 +934,16 @@ void main() {
     expect(find.byTooltip('Copy password'), findsOneWidget);
   });
 
-  testWidgets('settings switches to liquid glass and can turn the blur off', (
+  testWidgets('appearance keeps the theme choice and drops glass switches', (
     tester,
   ) async {
     await _pump(tester, screenshot: 'settings', lightOnly: false);
     await _scrollTap(tester, 'Appearance');
     await tester.pump();
-    expect(find.text('Reduce transparency'), findsOneWidget);
-    expect(find.textContaining('70%'), findsNothing);
-    final reduce = tester.getSemantics(
-      find.bySemanticsLabel('Reduce transparency'),
-    );
-    expect(
-      reduce,
-      matchesSemantics(
-        label: 'Reduce transparency',
-        hint: 'Blur the glass much more (70%) so the background still shows through. List rows skip the blur. High contrast does this too.',
-        hasToggledState: true,
-        isEnabled: true,
-        hasEnabledState: true,
-        hasTapAction: true,
-      ),
-    );
-    await tester.tap(find.text('Liquid Glass'));
-    await tester.pump();
-    expect(find.byKey(const Key('vault-glass')), findsOneWidget);
-
-    await tester.tap(find.text('Reduce transparency'));
-    await tester.pump();
-    expect(find.byKey(const Key('vault-glass')), findsOneWidget);
-    expect(find.text('Liquid Glass'), findsWidgets);
+    expect(find.text('Liquid Glass'), findsNothing);
+    expect(find.text('Reduce transparency'), findsNothing);
+    expect(find.text('Dark'), findsWidgets);
+    expect(find.text('Light'), findsWidgets);
 
     await tester.tap(find.text('Dark'));
     await tester.pump();
@@ -975,7 +955,7 @@ void main() {
       const Duration(seconds: 3),
     );
     expect(
-      Theme.of(tester.element(find.byKey(const Key('vault-glass')))).brightness,
+      Theme.of(tester.element(find.byType(Scaffold).first)).brightness,
       Brightness.light,
     );
   });
@@ -1031,7 +1011,7 @@ void main() {
       glassSurfaceColor(kGlassTint, brightness: Brightness.dark),
       kDarkGlassFill,
     );
-    expect(kDarkGlassFill, const Color(0xFF101012));
+    expect(kDarkGlassFill, const Color(0xFF1A1A1A));
     expect(
       glassSurfaceColor(kGlassTintLight, brightness: Brightness.light).a,
       closeTo(1.0, 0.001),
@@ -1091,7 +1071,7 @@ void main() {
     }
   });
 
-  testWidgets('reduce transparency keeps the normal tint and a heavier blur', (
+  testWidgets('saved glass flags no longer turn Liquid Glass on', (
     tester,
   ) async {
     await _pump(
@@ -1101,13 +1081,9 @@ void main() {
       liquidGlass: true,
       reduceTransparency: true,
     );
-    final chrome = Theme.of(
-      tester.element(find.byKey(const Key('vault-glass'))),
-    ).extension<VaultChrome>()!;
-    expect(chrome.glass, isTrue);
-    expect(chrome.reduced, isTrue);
-    expect(glassBlurSigma(reduced: chrome.reduced), kGlassBlurSigmaReduced);
-    expect(glassBlurSigma(reduced: false), kGlassBlurSigma);
+    expect(find.byKey(const Key('vault-glass')), findsNothing);
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(vaultGlass(tester.element(find.byType(Scaffold).first)), isFalse);
   });
 
   testWidgets('sharing asks for a fingerprint or the master password', (
@@ -1262,7 +1238,8 @@ void main() {
       }
 
       await openPage('Appearance');
-      expect(find.text('Reduce transparency'), findsOneWidget);
+      expect(find.text('Reduce transparency'), findsNothing);
+      expect(find.text('Liquid Glass'), findsNothing);
       expect(find.textContaining('70%'), findsNothing);
       await _savePng(tester, '$dir/general-dark.png');
       _expectPngSize(File('$dir/general-dark.png'), 412, 915);
@@ -3634,10 +3611,7 @@ class _FakeCore implements VaultCore {
 
   @override
   ImportResultView commitImport(BigInt sessionId, bool updateDuplicates) {
-    return commitImportPolicy(
-      sessionId,
-      updateDuplicates ? 'replace' : 'skip',
-    );
+    return commitImportPolicy(sessionId, updateDuplicates ? 'replace' : 'skip');
   }
 
   @override

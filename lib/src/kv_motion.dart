@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:animations/animations.dart';
+import 'package:keyvault/src/kv_sheet.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -206,7 +207,13 @@ Future<T?> kvShowModalBottomSheet<T>({
   final reduce = kvReduceMotion(context);
   return showModalBottomSheet<T>(
     context: context,
-    builder: builder,
+    builder: (sheetContext) {
+      return Theme(
+        data: Theme.of(sheetContext)
+            .copyWith(inputDecorationTheme: kvSheetInputTheme(sheetContext)),
+        child: builder(sheetContext),
+      );
+    },
     backgroundColor: backgroundColor,
     barrierLabel: barrierLabel,
     elevation: elevation,

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:keyvault/src/kv_motion.dart';
+import 'package:keyvault/src/kv_shape.dart';
 import 'package:keyvault/src/kv_spring.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,7 +47,7 @@ const double kGlassLightTintOpacity = 0.65;
 
 /// Dark glass card fill. Deeper than the old 10% white frost, still lifted
 /// off the pure black page so a 1dp hairline can separate each card.
-const Color kDarkGlassFill = Color(0xFF101012);
+const Color kDarkGlassFill = Color(0xFF1A1A1A);
 
 /// Subtle 1dp hairline on dark glass cards.
 const Color kDarkGlassHairline = Color(0x33FFFFFF);
@@ -141,7 +141,8 @@ class VaultChrome extends ThemeExtension<VaultChrome> {
 }
 
 bool vaultGlass(BuildContext context) {
-  return Theme.of(context).extension<VaultChrome>()?.glass ?? false;
+  // 1.0 polish is solid Direction C. Saved Liquid Glass values are ignored.
+  return false;
 }
 
 /// Reduce-transparency toggle, or the platform high-contrast setting.
@@ -193,7 +194,9 @@ const double kNotchShoulder = kNotchRadius + 16;
 /// the add button, and the corners of the scoop ease back into the top edge
 /// the way [CircularNotchedRectangle] does.
 class NotchedPillBorder extends ShapeBorder {
-  const NotchedPillBorder();
+  const NotchedPillBorder({this.side = BorderSide.none});
+
+  final BorderSide side;
 
   @override
   EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
@@ -209,10 +212,20 @@ class NotchedPillBorder extends ShapeBorder {
   }
 
   @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    if (side.style == BorderStyle.none || side.width <= 0) {
+      return;
+    }
+    final paint = side.toPaint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = side.width
+      ..strokeJoin = StrokeJoin.round
+      ..isAntiAlias = true;
+    canvas.drawPath(getOuterPath(rect, textDirection: textDirection), paint);
+  }
 
   @override
-  ShapeBorder scale(double t) => const NotchedPillBorder();
+  ShapeBorder scale(double t) => NotchedPillBorder(side: side.scale(t));
 }
 
 Path notchedPillPath(Rect host) {
@@ -272,7 +285,8 @@ List<Offset> _notchControlPoints(Rect host, Rect guest) {
   return [for (final point in points) point + guest.center];
 }
 
-/// Scales to 0.96 while pressed, unless the platform asks to reduce motion.
+/// Scales to [KvMotion.pressScale] over 90 ms, then springs back.
+/// Reduce Motion skips the scale.
 class PressScale extends StatefulWidget {
   const PressScale({super.key, required this.child, this.report = false});
 
@@ -310,7 +324,7 @@ class _PressScaleState extends State<PressScale>
       _scale.animateTo(
         KvMotion.pressScale,
         duration: KvMotion.press,
-        curve: KvMotion.easeOutStrong,
+        curve: KvMotion.standardDecelerate,
       );
     } else {
       kvSpringTo(_scale, 1, spring: KvSprings.press);
@@ -325,16 +339,33 @@ class _PressScaleState extends State<PressScale>
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     Widget child = AnimatedBuilder(
       animation: _scale,
       builder: (context, child) {
         return Transform.scale(
           key: const Key('kv-press-scale'),
-          scale: kvReduceMotion(context) ? 1 : _scale.value,
+          scale: _scale.value,
           child: child,
         );
       },
-      child: widget.child,
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          widget.child,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: _down ? 1 : 0,
+                duration: _down ? Duration.zero : KvMotion.reducedPressFade,
+                child: ColoredBox(
+                  color: scheme.onSurface.withValues(alpha: 0.10),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
     if (widget.report) {
       child = _PressMark(pressed: _down, child: child);
@@ -408,25 +439,45 @@ class GlassPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!vaultGlass(context)) {
       if (overlay) {
-        final solid = _SolidOverlay(
-          radius: radius,
-          padding: padding,
-          shape: shape,
-          child: child,
+        if (KvSurfaceScope.stacked(context)) {
+          final plain = Padding(padding: padding, child: child);
+          return pressable ? PressScale(child: plain) : plain;
+        }
+        final solid = KvSurfaceScope(
+          child: _SolidOverlay(
+            radius: radius,
+            padding: padding,
+            shape: shape,
+            child: child,
+          ),
         );
         return pressable ? PressScale(child: solid) : solid;
       }
+      if (KvSurfaceScope.stacked(context)) {
+        final plain = Padding(padding: padding, child: child);
+        return pressable ? PressScale(child: plain) : plain;
+      }
+      final card = VaultCard(
+        radius: KvRadii.card,
+        pressable: pressable,
+        child: Padding(padding: padding, child: child),
+      );
+      return card;
+    }
+    if (!overlay && KvSurfaceScope.stacked(context)) {
       final plain = Padding(padding: padding, child: child);
       return pressable ? PressScale(child: plain) : plain;
     }
-    final surface = _GlassBody(
-      radius: radius,
-      padding: padding,
-      blur: blur,
-      blurSigma: blurSigma,
-      shape: shape,
-      fill: fill,
-      child: child,
+    final surface = KvSurfaceScope(
+      child: _GlassBody(
+        radius: radius,
+        padding: padding,
+        blur: false,
+        blurSigma: blurSigma,
+        shape: shape,
+        fill: fill,
+        child: child,
+      ),
     );
     if (!pressable) {
       return surface;
@@ -441,7 +492,7 @@ class VaultCard extends StatelessWidget {
   const VaultCard({
     super.key,
     required this.child,
-    this.radius = 18,
+    this.radius = KvRadii.card,
     this.pressable = false,
   });
 
@@ -451,6 +502,9 @@ class VaultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (KvSurfaceScope.stacked(context)) {
+      return pressable ? PressScale(child: child) : child;
+    }
     if (vaultGlass(context)) {
       return GlassPanel(
         blur: false,
@@ -461,22 +515,25 @@ class VaultCard extends StatelessWidget {
     }
     final dark = Theme.of(context).brightness == Brightness.dark;
     final fill = dark ? KvColors.darkSurfaceHigh : KvColors.lightSurfaceHigh;
-    final card = Material(
-      key: const Key('vault-solid-card'),
-      color: fill,
-      elevation: 0,
-      surfaceTintColor: Colors.transparent,
-      shadowColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radius),
-        side: BorderSide(
-          color: dark
-              ? const Color(0x33FFFFFF)
-              : Theme.of(context).colorScheme.outlineVariant,
+    final shape = kvSuperellipse(radius: radius, side: kvCardSide(context));
+    final card = KvSurfaceScope(
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: fill,
+          shape: shape,
+          shadows: kvCardShadows(context),
+        ),
+        child: Material(
+          key: const Key('vault-solid-card'),
+          color: fill,
+          elevation: 0,
+          surfaceTintColor: Colors.transparent,
+          shadowColor: Colors.transparent,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: child,
         ),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: child,
     );
     return pressable ? PressScale(child: card) : card;
   }
@@ -504,14 +561,14 @@ class _SolidOverlay extends StatelessWidget {
     final border = dark ? const Color(0x33FFFFFF) : scheme.outlineVariant;
     final outline =
         shape ??
-        RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius),
+        kvSuperellipse(
+          radius: radius,
           side: BorderSide(color: border, width: 1),
         );
     return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: shape == null ? BorderRadius.circular(radius) : null,
-        boxShadow: [
+      decoration: ShapeDecoration(
+        shape: outline,
+        shadows: [
           BoxShadow(
             color: Color(dark ? 0x59000000 : 0x28000000),
             blurRadius: 16,
@@ -558,15 +615,18 @@ class _GlassBody extends StatelessWidget {
     final palette = glassPalette(brightness);
     final reduced = vaultReduced(context);
     final pressed = _PressMark.read(context);
-    final shape = BorderRadius.circular(radius);
     final sigma = blurSigma ?? glassBlurSigma(reduced: reduced);
-    final fill =
-        this.fill ?? glassSurfaceColor(palette.tint, brightness: brightness);
-    if (this.shape != null) {
+    assert(!blur || sigma >= 0);
+    var fillColor =
+        fill ?? glassSurfaceColor(palette.tint, brightness: brightness);
+    if (reduced) {
+      fillColor = fillColor.withValues(alpha: 1);
+    }
+    if (shape != null) {
       return _ShapedGlass(
-        shape: this.shape!,
-        fill: fill,
-        blur: blur,
+        shape: shape!,
+        fill: fillColor,
+        blur: false,
         sigma: sigma,
         padding: padding,
         sheen: palette.sheen,
@@ -577,11 +637,11 @@ class _GlassBody extends StatelessWidget {
       );
     }
     Widget body = Material(
-      color: fill,
+      color: fillColor,
       elevation: 0,
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: shape),
+      shape: kvSuperellipse(radius: radius),
       clipBehavior: Clip.antiAlias,
       child: Padding(padding: padding, child: child),
     );
@@ -589,19 +649,14 @@ class _GlassBody extends StatelessWidget {
       foregroundPainter: _SheenPainter(palette.sheen, radius),
       child: body,
     );
-    body = ClipRRect(
-      borderRadius: shape,
-      child: blur
-          ? BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-              child: body,
-            )
-          : body,
+    body = ClipRSuperellipse(
+      borderRadius: kvSuperellipseRadius(radius),
+      child: body,
     );
     return RepaintBoundary(
       child: DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: shape,
+          borderRadius: BorderRadius.circular(radius),
           border: brightness == Brightness.dark
               ? Border.all(color: kDarkGlassHairline, width: 1)
               : null,
@@ -709,6 +764,8 @@ class _ShapedGlass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Blur is intentionally unused: this pass draws no BackdropFilter.
+    assert(!blur || sigma >= 0);
     Widget body = Material(
       color: fill,
       elevation: 0,
@@ -719,15 +776,7 @@ class _ShapedGlass extends StatelessWidget {
       child: Padding(padding: padding, child: child),
     );
     body = CustomPaint(foregroundPainter: _SheenPainter(sheen, 0), child: body);
-    body = ClipPath(
-      clipper: _ShapeClipper(shape),
-      child: blur
-          ? BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-              child: body,
-            )
-          : body,
-    );
+    body = ClipPath(clipper: _ShapeClipper(shape), child: body);
     return RepaintBoundary(
       child: CustomPaint(
         painter: _ShapeShadowPainter(shape, shadows),
@@ -862,7 +911,11 @@ class GlassDialog extends StatelessWidget {
       child: GlassPanel(
         blur: true,
         radius: 24,
-        fill: light ? const Color(0xF7FFFFFF) : null,
+        fill: light
+            ? (vaultReduced(context)
+                  ? const Color(0xFFFFFFFF)
+                  : const Color(0xF7FFFFFF))
+            : null,
         padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,

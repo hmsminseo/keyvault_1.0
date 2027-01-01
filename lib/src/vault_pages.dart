@@ -11,6 +11,7 @@ import 'package:keyvault/src/import_pages.dart';
 import 'package:keyvault/src/item_extras.dart';
 import 'package:keyvault/src/passkey_pages.dart';
 import 'package:keyvault/src/kv_motion.dart';
+import 'package:keyvault/src/kv_sheet.dart';
 import 'package:keyvault/src/kv_shader.dart';
 import 'package:keyvault/src/kv_swipe.dart';
 import 'package:keyvault/src/kv_tokens.dart';
@@ -709,8 +710,8 @@ class ItemListPage extends StatelessWidget {
                               (hideSearch
                                       ? 24
                                       : controller.selecting
-                                      ? 96
-                                      : 88) +
+                                      ? 32
+                                      : 24) +
                                   MediaQuery.paddingOf(context).bottom,
                             ),
                             itemCount: groups.length,
@@ -794,7 +795,7 @@ class _EmptyVault extends StatelessWidget {
       );
     }
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 88),
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
       children: [
         const KvEmptyFloat(child: Icon(Icons.lock_open_rounded, size: 40)),
         const SizedBox(height: 12),
@@ -873,7 +874,7 @@ class _ItemRow extends StatelessWidget {
         item,
         controller.settings.swipeLeftAction,
       ),
-      child: KvPressScale(
+      child: KvRowPress(
         child: AnimatedScale(
           scale:
               controller.selecting &&
@@ -1136,7 +1137,7 @@ class BrowsePage extends StatelessWidget {
           child: ListView(
             padding: barClearance(
               context,
-              const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 96),
+              const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
             ),
             children: [
               KvSectionLabel(l10n.categories),
@@ -1324,7 +1325,7 @@ class _AuditPageState extends State<AuditPage> {
           featured: true,
           child: GlassPanel(
             radius: 22,
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             child: Row(
               children: [
                 KvAuditScoreRing(
@@ -1404,7 +1405,10 @@ class _AuditPageState extends State<AuditPage> {
             if (show(l10n.oldPasswords))
               IconTile(
                 icon: Icons.schedule_outlined,
-                color: KvColors.badgeCard,
+                color: KvColors.iconOnCard(
+                  KvColors.badgeCard,
+                  Theme.of(context).brightness,
+                ),
                 label: l10n.oldPasswords,
                 count: counts.old,
                 onTap: () => controller.openAudit('old'),
@@ -1412,7 +1416,10 @@ class _AuditPageState extends State<AuditPage> {
             if (show(l10n.twoFaSetUp))
               IconTile(
                 icon: Icons.phonelink_lock_outlined,
-                color: KvColors.badgeLogin,
+                color: KvColors.iconOnCard(
+                  KvColors.badgeLogin,
+                  Theme.of(context).brightness,
+                ),
                 label: l10n.twoFaSetUp,
                 count: counts.totp,
                 onTap: () => controller.openAudit('totp'),
@@ -2288,33 +2295,37 @@ class _AddItemSheetState extends State<AddItemSheet> {
     String? category,
     ScrollController? scroll,
   ) {
-    final sheet = GlassPanel(
-      radius: 28,
-      blur: true,
-      overlay: true,
-      blurSigma: 24,
-      fill: light ? const Color(0xFAFFFFFF) : const Color(0xF5000000),
-      padding: EdgeInsets.zero,
-      child: category == null
-          ? _typeList(context, l10n, scroll)
-          : ItemForm(
-              controller: widget.controller,
-              category: category,
-              quick: true,
-              startExpanded: widget.startWithMore,
-              scrollController: scroll,
-              onDirty: (dirty) => _dirty = dirty,
-              onCancel: _askDiscard,
-              header: Focus(
-                autofocus: true,
-                child: _handle(
-                  context,
-                  title: category == 'note'
-                      ? l10n.categorySecureNote
-                      : categoryLabel(l10n, category),
+    final sheet = Theme(
+      data: Theme.of(context)
+          .copyWith(inputDecorationTheme: kvSheetInputTheme(context)),
+      child: GlassPanel(
+        radius: 28,
+        blur: true,
+        overlay: true,
+        blurSigma: 24,
+        fill: light ? const Color(0xFAFFFFFF) : const Color(0xF5000000),
+        padding: EdgeInsets.zero,
+        child: category == null
+            ? _typeList(context, l10n, scroll)
+            : ItemForm(
+                controller: widget.controller,
+                category: category,
+                quick: true,
+                startExpanded: widget.startWithMore,
+                scrollController: scroll,
+                onDirty: (dirty) => _dirty = dirty,
+                onCancel: _askDiscard,
+                header: Focus(
+                  autofocus: true,
+                  child: _handle(
+                    context,
+                    title: category == 'note'
+                        ? l10n.categorySecureNote
+                        : categoryLabel(l10n, category),
+                  ),
                 ),
               ),
-            ),
+      ),
     );
     if (!widget.showDiscard) {
       return sheet;
@@ -3420,7 +3431,7 @@ class _GeneratorPageState extends State<GeneratorPage> {
             featured: true,
             child: GlassPanel(
               radius: 22,
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(12),
               child: Column(
                 children: [
                   Directionality(
@@ -3446,6 +3457,11 @@ class _GeneratorPageState extends State<GeneratorPage> {
                     children: [
                       Expanded(
                         child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            shape: RoundedSuperellipseBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
                           onPressed: _value.isEmpty
                               ? null
                               : () => controller.copy(
@@ -3458,6 +3474,11 @@ class _GeneratorPageState extends State<GeneratorPage> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: FilledButton.tonal(
+                          style: FilledButton.styleFrom(
+                            shape: RoundedSuperellipseBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
                           onPressed: _generate,
                           child: Text(l10n.regenerate),
                         ),
@@ -3469,23 +3490,6 @@ class _GeneratorPageState extends State<GeneratorPage> {
             ),
           ),
         ),
-        const SizedBox(height: 16),
-        Text(
-          l10n.generatedValue,
-          style: Theme.of(context).textTheme.labelLarge,
-        ),
-        if (_value.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Builder(
-            builder: (context) {
-              final score = controller.strength(_value);
-              return StrengthMeter(
-                score: score,
-                label: strengthLabel(l10n, _value, score),
-              );
-            },
-          ),
-        ],
         const SizedBox(height: 16),
         OutlinedButton(
           onPressed: _value.isEmpty

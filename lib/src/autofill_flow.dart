@@ -345,7 +345,6 @@ class AutofillApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glass = settings.liquidGlass;
     final mode = switch (settings.theme) {
       AppThemeChoice.light => ThemeMode.light,
       AppThemeChoice.system => ThemeMode.system,
@@ -354,29 +353,17 @@ class AutofillApp extends StatelessWidget {
     final language = settings.languageCode;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: glass
-          ? liquidGlassTheme(
-              reduced: settings.reduceTransparency,
-              brightness: Brightness.light,
-            )
-          : keyvaultTheme(Brightness.light),
-      darkTheme: glass
-          ? liquidGlassTheme(
-              reduced: settings.reduceTransparency,
-              brightness: Brightness.dark,
-            )
-          : keyvaultTheme(Brightness.dark),
+      theme: keyvaultTheme(Brightness.light),
+      darkTheme: keyvaultTheme(Brightness.dark),
       themeMode: mode,
       themeAnimationDuration: Duration.zero,
       locale: language == null ? null : Locale(language),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: GlassBackdrop(
-        child: AutofillGate(
-          vaultPath: vaultPath,
-          biometrics: biometrics,
-          biometricEnabled: settings.biometricEnabled,
-        ),
+      home: AutofillGate(
+        vaultPath: vaultPath,
+        biometrics: biometrics,
+        biometricEnabled: settings.biometricEnabled,
       ),
     );
   }

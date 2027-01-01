@@ -41,7 +41,7 @@ void main() {
     expect(find.byKey(const Key('vault-manage')), findsNothing);
     expect(find.text('Manage vaults'), findsNothing);
     final sheet = tester.widget<Material>(find.byKey(const Key('vault-sheet')));
-    expect(sheet.color, const Color(0xFF101012));
+    expect(sheet.color, const Color(0xFF1A1A1A));
     expect(sheet.color!.a, 1);
   });
 
@@ -131,7 +131,7 @@ void main() {
     final dialog = tester.widget<AlertDialog>(
       find.byKey(const Key('vault-create-dialog')),
     );
-    expect(dialog.backgroundColor, const Color(0xFF101012));
+    expect(dialog.backgroundColor, const Color(0xFF1A1A1A));
     expect(dialog.backgroundColor!.a, 1);
   });
 
@@ -231,7 +231,7 @@ void main() {
     final barMaterial = tester.widget<Material>(
       find.byKey(const Key('bulk-bar')),
     );
-    expect(barMaterial.color, const Color(0xFF101012));
+    expect(barMaterial.color, const Color(0xFF1A1A1A));
     expect(barMaterial.color!.a, 1);
     expect(
       find.descendant(

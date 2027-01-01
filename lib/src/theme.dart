@@ -2,6 +2,9 @@ import 'package:flutter/services.dart';
 import 'package:keyvault/l10n/app_localizations.dart';
 import 'package:keyvault/src/glass.dart';
 import 'package:keyvault/src/kv_motion.dart';
+import 'package:keyvault/src/kv_shape.dart';
+import 'package:keyvault/src/kv_slider.dart';
+import 'package:keyvault/src/kv_sheet.dart';
 import 'package:keyvault/src/kv_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,8 +33,8 @@ ThemeData keyvaultTheme(Brightness brightness) {
   final primary = scheme.primary;
   final menuFill = dark ? KvColors.darkSurfaceHigh : KvColors.lightSurfaceHigh;
   final menuBorder = dark ? const Color(0x33FFFFFF) : scheme.outlineVariant;
-  final menuShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(12),
+  final menuShape = kvSuperellipse(
+    radius: KvRadii.menu,
     side: BorderSide(color: menuBorder, width: 1),
   );
   final menuStyle = MenuStyle(
@@ -54,6 +57,9 @@ ThemeData keyvaultTheme(Brightness brightness) {
     textTheme: kvTextTheme(scheme.onSurface, scheme.onSurfaceVariant),
     visualDensity: VisualDensity.standard,
     pageTransitionsTheme: kvPageTransitionsTheme,
+    splashFactory: NoSplash.splashFactory,
+    splashColor: Colors.transparent,
+    highlightColor: Colors.transparent,
     extensions: [dark ? KvStatus.dark : KvStatus.light],
     appBarTheme: AppBarTheme(
       backgroundColor: surface,
@@ -72,6 +78,17 @@ ThemeData keyvaultTheme(Brightness brightness) {
           ? KvColors.darkSurfaceHigh
           : KvColors.lightSurfaceHigh,
       surfaceTintColor: Colors.transparent,
+      shape: kvSuperellipse(radius: KvRadii.dialog),
+    ),
+    sliderTheme: kvSliderTheme(
+      scheme,
+      surface: surface,
+      track: (dark ? KvStatus.dark : KvStatus.light).track,
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: menuFill,
+      surfaceTintColor: Colors.transparent,
+      shape: kvSuperellipse(radius: KvRadii.sheet),
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: menuFill,
@@ -104,16 +121,16 @@ ThemeData keyvaultTheme(Brightness brightness) {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: dark ? KvColors.darkSurfaceHigh : KvColors.lightSurfaceHigh,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+      border: KvSuperellipseInputBorder(
+        radius: KvRadii.field,
         borderSide: BorderSide(color: scheme.outline),
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+      enabledBorder: KvSuperellipseInputBorder(
+        radius: KvRadii.field,
         borderSide: BorderSide(color: scheme.outline),
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+      focusedBorder: KvSuperellipseInputBorder(
+        radius: KvRadii.field,
         borderSide: BorderSide(color: scheme.primary, width: 1.5),
       ),
     ),
@@ -131,8 +148,6 @@ ThemeData keyvaultTheme(Brightness brightness) {
 FilledButtonThemeData _neutralButtons({required bool dark}) {
   return FilledButtonThemeData(
     style: FilledButton.styleFrom(
-      backgroundColor: dark ? const Color(0xFFE8E8E8) : const Color(0xFF1A1A1A),
-      foregroundColor: dark ? Colors.black : Colors.white,
       disabledBackgroundColor: dark
           ? const Color(0xFF2A2A2A)
           : const Color(0xFFE4E4E4),
@@ -154,8 +169,8 @@ ThemeData liquidGlassTheme({
   final scheme = base.copyWith(surface: Colors.transparent);
   final menuFill = dark ? kDarkGlassFill : Colors.white;
   final menuBorder = dark ? kDarkGlassHairline : const Color(0x1712141C);
-  final menuShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(12),
+  final menuShape = kvSuperellipse(
+    radius: KvRadii.menu,
     side: BorderSide(color: menuBorder, width: 1),
   );
   final menuStyle = MenuStyle(
@@ -186,9 +201,22 @@ ThemeData liquidGlassTheme({
       surfaceTintColor: Colors.transparent,
       systemOverlayStyle: keyvaultStatusBar(brightness),
     ),
-    dialogTheme: const DialogThemeData(
+    dialogTheme: DialogThemeData(
       backgroundColor: Colors.transparent,
       elevation: 0,
+      shape: kvSuperellipse(radius: KvRadii.dialog),
+    ),
+    sliderTheme: kvSliderTheme(
+      scheme,
+      surface: dark ? KvColors.darkSurface : KvColors.lightSurface,
+      track: (dark ? KvStatus.dark : KvStatus.light).track,
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: reduced
+          ? (dark ? KvColors.darkSurfaceHigh : KvColors.lightSurfaceHigh)
+          : menuFill,
+      surfaceTintColor: Colors.transparent,
+      shape: kvSuperellipse(radius: KvRadii.sheet),
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: menuFill,

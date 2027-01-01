@@ -263,9 +263,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get generatorNeedsSet => 'Choose at least one character set.';
 
   @override
-  String get generatedValue => 'Generated value';
-
-  @override
   String get useInNewLogin => 'Use in a new login';
 
   @override
@@ -339,6 +336,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sectionSecurity => 'Security';
+
+  @override
+  String get sectionTravel => 'Travel and reminders';
 
   @override
   String get sectionVault => 'Vault';
@@ -504,18 +504,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeSystem => 'System';
 
   @override
-  String get themeGlass => 'Liquid Glass';
+  String lengthCharacters(int count) {
+    return '$count characters';
+  }
 
   @override
-  String get themeGlassHelp =>
-      'Frosted surfaces. Uses the Light, Dark, or System choice above.';
-
-  @override
-  String get reduceTransparency => 'Reduce transparency';
-
-  @override
-  String get reduceTransparencyHelp =>
-      'Blur the glass much more (70%) so the background still shows through. List rows skip the blur. High contrast does this too.';
+  String get lengthCharactersSuffix => 'characters';
 
   @override
   String get licencesHeading => 'Licences';

@@ -11,6 +11,7 @@ import 'package:keyvault/src/cloud_sync_page.dart';
 import 'package:keyvault/src/desktop_host.dart';
 import 'package:keyvault/src/folder_sync_page.dart';
 import 'package:keyvault/src/glass.dart';
+import 'package:keyvault/src/kv_segmented.dart';
 import 'package:keyvault/src/kv_widgets.dart';
 import 'package:keyvault/src/mh2_mark.dart';
 import 'package:keyvault/src/passkey_channel.dart';
@@ -46,14 +47,19 @@ class SettingsMenu extends StatelessWidget {
       AppThemeChoice.dark => l10n.themeDark,
     };
     return ListView(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 96),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
       children: [
         GlassPanel(
           radius: 22,
           padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
           child: Row(
             children: [
-              const Icon(Icons.shield_outlined),
+              Image.asset(
+                'assets/brand/c3_key_shield.png',
+                width: 40,
+                height: 40,
+                filterQuality: FilterQuality.medium,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -72,6 +78,11 @@ class SettingsMenu extends StatelessWidget {
               ),
               FilledButton.tonalIcon(
                 onPressed: controller.lock,
+                style: FilledButton.styleFrom(
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
                 icon: const Icon(Icons.lock_outline, size: 18),
                 label: Text(l10n.lockNowShort),
               ),
@@ -165,9 +176,7 @@ class SettingsMenu extends StatelessWidget {
             KvSettingsRow(
               icon: Icons.palette_outlined,
               title: l10n.appearance,
-              subtitle: controller.settings.liquidGlass
-                  ? '$themeLabel · ${l10n.themeGlass}'
-                  : themeLabel,
+              subtitle: themeLabel,
               onTap: () => controller.openSettings(SettingsPage.general),
             ),
             KvSettingsRow(
@@ -314,65 +323,29 @@ class SettingsPageBody extends StatelessWidget {
     return ListView(
       padding: _pagePadding(context),
       children: [
-        GlassPanel(
-          radius: 22,
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(l10n.theme, style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: 8),
-              SegmentedButton<AppThemeChoice>(
-                segments: [
-                  ButtonSegment(
-                    value: AppThemeChoice.dark,
-                    label: Text(l10n.themeDark),
-                    icon: const Icon(Icons.dark_mode_outlined),
-                  ),
-                  ButtonSegment(
-                    value: AppThemeChoice.light,
-                    label: Text(l10n.themeLight),
-                    icon: const Icon(Icons.light_mode_outlined),
-                  ),
-                  ButtonSegment(
-                    value: AppThemeChoice.system,
-                    label: Text(l10n.themeSystem),
-                    icon: const Icon(Icons.brightness_auto_outlined),
-                  ),
-                ],
-                selected: {settings.theme},
-                onSelectionChanged: (value) => controller.setTheme(value.first),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        KvGroup(
-          children: [
-            SwitchListTile(
-              title: Text(l10n.themeGlass),
-              subtitle: Text(l10n.themeGlassHelp),
-              value: settings.liquidGlass,
-              onChanged: controller.setLiquidGlass,
+        KvSectionLabel(l10n.theme),
+        KvSegmented<AppThemeChoice>(
+          segments: [
+            KvSegment(
+              value: AppThemeChoice.dark,
+              label: l10n.themeDark,
+              icon: Icons.dark_mode_outlined,
             ),
-            Semantics(
-              label: l10n.reduceTransparency,
-              hint: l10n.reduceTransparencyHelp,
-              toggled: settings.reduceTransparency,
-              enabled: true,
-              onTap: () => controller.setReduceTransparency(
-                !settings.reduceTransparency,
-              ),
-              child: ExcludeSemantics(
-                child: SwitchListTile(
-                  title: Text(l10n.reduceTransparency),
-                  value: settings.reduceTransparency,
-                  onChanged: controller.setReduceTransparency,
-                ),
-              ),
+            KvSegment(
+              value: AppThemeChoice.light,
+              label: l10n.themeLight,
+              icon: Icons.light_mode_outlined,
+            ),
+            KvSegment(
+              value: AppThemeChoice.system,
+              label: l10n.themeSystem,
+              icon: Icons.brightness_auto_outlined,
             ),
           ],
+          selected: settings.theme,
+          onChanged: controller.setTheme,
         ),
+        const SizedBox(height: 8),
         KvSectionLabel(l10n.displayHeading),
         KvGroup(
           children: [
@@ -526,6 +499,7 @@ class SettingsPageBody extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
+        KvSectionLabel(l10n.sectionTravel),
         KvGroup(
           children: [
             SwitchListTile(
@@ -561,17 +535,16 @@ class SettingsPageBody extends StatelessWidget {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 8),
-                    SegmentedButton<int>(
+                    KvSegmented<int>(
                       segments: [
                         for (final days in SettingsStore.expiryLeadChoices)
-                          ButtonSegment(
+                          KvSegment(
                             value: days,
-                            label: Text(l10n.expiryLeadDays(days)),
+                            label: l10n.expiryLeadDays(days),
                           ),
                       ],
-                      selected: {settings.expiryLeadDays},
-                      onSelectionChanged: (value) =>
-                          controller.setExpiryLeadDays(value.first),
+                      selected: settings.expiryLeadDays,
+                      onChanged: controller.setExpiryLeadDays,
                     ),
                   ],
                 ),
@@ -586,6 +559,11 @@ class SettingsPageBody extends StatelessWidget {
                 controller.refreshVisible();
               },
             ),
+          ],
+        ),
+        KvSectionLabel(l10n.sectionSecurity),
+        KvGroup(
+          children: [
             SwitchListTile(
               title: Text(l10n.biometric),
               value: settings.biometricEnabled,
@@ -596,6 +574,12 @@ class SettingsPageBody extends StatelessWidget {
                 cancel: l10n.cancel,
               ),
             ),
+            SwitchListTile(
+              title: Text(l10n.hideSensitive),
+              value: settings.hideSensitiveFields,
+              onChanged: controller.setHideSensitiveFields,
+            ),
+            const KeystoreLine(),
           ],
         ),
         Padding(
@@ -604,16 +588,6 @@ class SettingsPageBody extends StatelessWidget {
             l10n.autoLockNote,
             style: Theme.of(context).textTheme.bodySmall,
           ),
-        ),
-        KvSectionLabel(l10n.privacyHeading),
-        KvGroup(
-          children: [
-            SwitchListTile(
-              title: Text(l10n.hideSensitive),
-              value: settings.hideSensitiveFields,
-              onChanged: controller.setHideSensitiveFields,
-            ),
-          ],
         ),
         KvSectionLabel(
           l10n.clipboardHeading,
@@ -627,23 +601,14 @@ class SettingsPageBody extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(l10n.clearClipboard),
         ),
-        GlassPanel(
-          radius: 22,
-          padding: const EdgeInsets.all(12),
-          child: SegmentedButton<int>(
-            segments: [
-              for (final seconds in SettingsStore.clipboardTimeouts)
-                ButtonSegment(
-                  value: seconds,
-                  label: Text(_clipboardLabel(l10n, seconds)),
-                ),
-            ],
-            selected: {_knownClipboard(settings.clipboardClearSeconds)},
-            onSelectionChanged: (value) =>
-                controller.setClipboardClear(value.first),
-          ),
+        KvSegmented<int>(
+          segments: [
+            for (final seconds in SettingsStore.clipboardTimeouts)
+              KvSegment(value: seconds, label: _clipboardLabel(l10n, seconds)),
+          ],
+          selected: _knownClipboard(settings.clipboardClearSeconds),
+          onChanged: controller.setClipboardClear,
         ),
-        const KeystoreLine(),
         if (controller.errorToken != null)
           Padding(
             padding: const EdgeInsetsDirectional.only(top: 12),

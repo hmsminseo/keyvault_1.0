@@ -61,9 +61,12 @@ double mh2SheenOpacity(double progress) {
 
 /// Small animated maker's mark. Decorative only: it never blocks unlock.
 class Mh2Mark extends StatefulWidget {
-  const Mh2Mark({super.key, this.height = 40, this.freezeAt});
+  const Mh2Mark({super.key, this.height = 40, this.freezeAt, this.color});
 
   final double height;
+
+  /// Optional paint colour. Unlock uses a subtle grey.
+  final Color? color;
 
   /// When set, the draw stays at this progress. Screenshots use it.
   final double? freezeAt;
@@ -121,7 +124,8 @@ class Mh2MarkState extends State<Mh2Mark> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final color = dark ? Colors.white : const Color(0xFF111111);
+    final color =
+        widget.color ?? (dark ? Colors.white : const Color(0xFF111111));
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final heightPx = math.max(1, (widget.height * dpr).round());
     final widthPx = math.max(
